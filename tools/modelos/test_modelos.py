@@ -196,11 +196,13 @@ def test_traer(tmp):
         except SystemExit:
             pass
         # Un animal necesita esqueleto y clips: la version low-poly queda para riggear, sin entrar al juego.
-        assert modelos.traer("animal.salvaje.liebre", archivo=src, log=quiet) == 0
-        assert os.path.isfile(os.path.join(root, "arte", "modelos", "para_riggear", "animal.salvaje.liebre.glb"))
+        # Va con un animal que sigue sin modelo (la liebre lo tiene desde la v0.17.5).
+        assert modelos.find_item(items, "animal.salvaje.antilope")["estado"] == "pendiente"
+        assert modelos.traer("animal.salvaje.antilope", archivo=src, log=quiet) == 0
+        assert os.path.isfile(os.path.join(root, "arte", "modelos", "para_riggear", "animal.salvaje.antilope.glb"))
         items, _ = inventario.load()
-        assert modelos.find_item(items, "animal.salvaje.liebre")["estado"] == "pendiente"
-        assert not os.path.isfile(os.path.join(root, "assets", "models", "animal", "salvaje", "liebre.glb"))
+        assert modelos.find_item(items, "animal.salvaje.antilope")["estado"] == "pendiente"
+        assert not os.path.isfile(os.path.join(root, "assets", "models", "animal", "salvaje", "antilope.glb"))
         errors, _ = inventario.validate(items)
         clips, _ = animaciones.load_clips()
         aerrors, _ = animaciones.validate(items, clips)
