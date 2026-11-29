@@ -146,13 +146,14 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
   ni de deformar.
 - **Las texturas,** chicas y pixeladas, sin huecos ni negros.
 - **Variantes de color:** la ropa y el tono de piel cambian, para que el mundo parezca más variado con las mismas mallas.
-- **Personajes especiales:** el usuario marca en la ficha cuáles son. Esos no aparecen en cualquier lado, solo en su papel.
+- **Personajes especiales:** no aparecen en cualquier lado, solo en su papel o en su región. Cuáles son lo dijo el
+  usuario el 29/11 (ver «El reparto», en los pasos).
 
 ### La ficha
 - **Las hojas:** `docs/plan_personajes/ficha_personas_1.png` (#01 a #35) y `ficha_personas_2.png` (#36 a #67). Cada
   persona aparece de frente (+Z) y de espalda (-Z).
-- **La numeración** sigue la carpeta y el número de archivo (la tabla, al final). El usuario indica los roles especiales
-  con esos números.
+- **La numeración** sigue la carpeta y el número de archivo (la tabla, al final). Con esos números, el usuario indicó el
+  29/11 los personajes especiales y los restringidos a una región (ver «El reparto», en los pasos).
 - **El emparejado de cada malla con su imagen** no salió solo: ni la silueta ni los bordes alcanzaron, porque las
   siluetas en pose T se parecen demasiado (una misma imagen ganaba en 16 mallas).
   - Para el color hace falta una ficha más: cada malla con sus 3 imágenes más parecidas.
@@ -196,7 +197,8 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
        vecinos;
      - los bordes, rellenos: ni huecos ni negros;
    - **las variantes de color:**
-     - la textura guarda la capa de cada píxel (piel, pelo, ropa 1, ropa 2, cuero, metal o pieles) y su luz;
+     - la textura guarda la capa de cada píxel (piel, pelo, tocado, ropa 1, ropa 2, cuero, metal o pieles) y su luz. El
+       tocado es el turbante, la capucha o el gorro;
      - el shader de modelos pinta cada capa con la paleta de esa persona, elegida por su id: tonos de piel y tintes de la
        época (lana cruda, rubia, índigo, ocre, gualda y negro);
      - en GLSL 330 y ES 100, y si el shader falta, la textura tal cual;
@@ -212,14 +214,35 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
      - cada persona recibe siempre la misma, elegida por su id;
      - los especiales, solo en su papel;
    - **sin equipo encima:** las armas, sí, en las manos de la malla; la coraza, el casco y las botas, solo en el jugador.
-5. **El reparto:**
-   - los especiales, los que indique el usuario en la ficha;
-   - el resto, por parecido, con todas las mallas en uso:
-     - las pieles de oso, para los grandes guerreros;
-     - los encapuchados, para el culto;
-     - las armaduras, para el imperio y los mercenarios;
-     - las túnicas, para el desierto y las caravanas;
-     - las mujeres y los niños, para las familias.
+5. **El reparto,** que decidió el usuario el 29/11: grupos de mallas con sus reglas de aparición.
+
+   | Mallas | Quiénes | Regla |
+   |---|---|---|
+   | #18 a #21 | Bandidos y asesinos | Exclusivas: nadie más las usa. La exclusión va en un solo sentido: los bandidos también pueden usar las generales |
+   | #22 a #25 | Los comerciantes de las caravanas | Exclusivas |
+   | #26 a #36 | La gente del desierto (`REGION_DESERT`), en todos sus oficios | Solo en el desierto. Los bandidos del desierto usan estas, con el turbante negro o rojo |
+   | #41 a #44 | La gente de los glaciares del altiplano (`REGION_HIGHLAND`), en varios oficios | Solo allí |
+   | #60 a #63 | Guerreros legendarios con piel de lobo | Especiales: hostiles, neutrales o amigos |
+   | #64 a #67 | Guerreros legendarios con piel de oso | Especiales: hostiles, neutrales o amigos |
+   | #01 a #17, #37 a #40 y #45 a #59 | El resto de los oficios, en todo el mundo | Generales. Las mujeres (#37 a #39) van a los papeles de mujer |
+
+   - **En el inventario,** cada malla lleva sus marcas:
+     - `solo:` con los oficios que la pueden usar; sin la marca, la usa cualquiera;
+     - `region:` con dónde aparece;
+     - `leyenda:lobo` o `leyenda:oso`.
+   - **La elección es una regla pura** (`src/sim/gente.c`, con sus pruebas).
+     - Para un NPC del oficio R en la región G, las candidatas son las mallas no legendarias que cumplen dos cosas: no
+       tienen `solo:` o lo tienen con R, y no tienen `region:` o la tienen con G.
+     - La malla y la paleta se eligen por el id de la persona: siempre las mismas.
+   - **El turbante de los bandidos del desierto:** la capa del tocado (ver «las variantes de color») toma el negro o el
+     rojo en su paleta.
+   - **Los asesinos** no existen hoy como tipo de enemigo; los bandidos son `ENEMY_BANDIT`, `ENEMY_ARCHER`, `ENEMY_RIDER`
+     y `ENEMY_HORSE_ARCHER` (`src/sim/combat.h`). Si se agregan, usan #18 a #21.
+   - **Los guerreros legendarios** son encuentros raros en el mundo, decididos por la semilla y la celda (sin azar
+     compartido). Su actitud sale en cada encuentro:
+     - hostil: pelea, más fuerte que un guerrero común;
+     - neutral: sigue su camino, y pelea si lo atacan;
+     - amigo: se puede hablar con él (`Enter`). Si se suma a la tropa, lo confirma el usuario.
 6. **En tandas:**
    - primero, de 8 a 10 personas (una por clase y los oficios que más se ven), para probar la herramienta, el retarget y
      el shader;
@@ -250,8 +273,13 @@ El usuario decidió el 28/11 que todo entra al juego:
   - como hoy, no se ven bajo el hielo.
 
 ## Lo que decide el usuario
-1. **Los personajes especiales,** con los números de la ficha. Para cada uno: su papel y dónde aparece.
-2. **La imagen de cada malla,** en la ficha de las 3 candidatas, al empezar la fase 3.
+1. **La imagen de cada malla,** en la ficha de las 3 candidatas, al empezar la fase 3.
+2. **Los niños:** en la ficha no se distingue ninguna malla de niño, porque vienen todas a la misma altura. Si hay alguna,
+   cuál; si no, si se usan mallas generales a menor escala.
+3. **Los guerreros legendarios amigos:** si se pueden sumar a la tropa.
+4. **Los bandidos del desierto:** si también pueden usar #18 a #21, o solo las del desierto con turbante.
+
+Decidido el 29/11: los personajes especiales y los restringidos a una región (ver «El reparto», en la fase 3).
 
 Ya decidido (28/11):
 - la ropa viene en la malla y el equipo es solo para el jugador;
@@ -297,5 +325,5 @@ Lo que se ve en la ficha:
 - **Abrigo de piel:** #44.
 - **Capucha:** #41 y #43.
 - **Con mantos o capas largas:** de #22 a #33.
-- **Con pieles de oso:** de #60 a #67.
+- **Guerreros legendarios:** con piel de lobo, #60 a #63; con piel de oso, #64 a #67.
 - **Gorros de ala o de piel:** #05 a #08, #13 y #14.
