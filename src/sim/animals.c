@@ -41,6 +41,8 @@ static const SpeciesDef SPECIES[SPECIES_COUNT] = {
     [SPECIES_SCORPION] = { N_("Escorpión"),         "animal.salvaje.escorpion",         CLASS_HOSTILE,   1.5f, 0.3f, 0.19f,  3.0f,  1.0f, 0.5f, 1.3f, WOUND_CUT,     2.5f, 0.0f,  false, 1.0f, false, false, true, 0.0f,   0, 0, 0, 1, 1, HAB_DESERT,                      0.8f, false, 15.0f, 3.0f },
     [SPECIES_SPIDER]   = { N_("Araña"),             "animal.salvaje.arana",             CLASS_HOSTILE,   1.2f, 0.3f, 0.28f,  2.0f,  0.5f, 0.5f, 1.5f, WOUND_BITE,    2.0f, 0.0f,  false, 1.0f, false, false, true, 0.0f,   0, 0, 0, 1, 1, HAB_STEPPE | HAB_DESERT | HAB_COLD | HAB_FOREST, 0.5f, false, 8.0f,  2.5f },
     [SPECIES_EAGLE]    = { N_("Águila real"),       "animal.ave.aguila",                CLASS_TAMEABLE, 18.0f, 3.0f, 1.0f,  24.0f,  6.0f, 1.2f, 1.2f, WOUND_CUT,    90.0f, 0.0f,  false, 1.0f, false, true,  false, 0.8f,  0, 0, 0, 1, 1, HAB_COLD | HAB_STEPPE | HAB_COAST,          0.3f, false, 0.0f, 0.0f },
+    // La oveja de cola gorda de Asia central (gissar): el carnero, 0,85 m a la cruz (docs/TAMANOS.md).
+    [SPECIES_SHEEP]    = { N_("Oveja"),             "animal.ganado.oveja",              CLASS_LIVESTOCK, 5.5f, 1.0f, 1.3f,  45.0f,  4.0f, 1.0f, 1.4f, WOUND_BRUISE, 25.0f, 0.0f,  false, 1.0f, true,  false, false, 0.0f,  3, 1, 1, 4, 8, HAB_STEPPE,                      0.0f, false, 0.0f, 0.0f },
 };
 // clang-format on
 

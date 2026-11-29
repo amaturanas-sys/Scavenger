@@ -19,7 +19,9 @@
 #include "sim/anim_index.h"
 #include "sim/apparel.h"
 #include "sim/clock.h"
+#include "sim/coats.h"
 #include "sim/hazards.h"
+#include "world/model_light.h"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "sim/lang.h"
@@ -132,6 +134,7 @@ void fg_init(GameActions *ga, const Terrain *t) {
         { SPECIES_GOAT, -20.0f, 12.0f },     { SPECIES_CALF, -24.0f, 6.0f },     { SPECIES_HORSE, 55.0f, 25.0f },
         { SPECIES_DEER, -55.0f, 40.0f },     { SPECIES_ANTELOPE, 75.0f, 70.0f }, { SPECIES_HARE, 28.0f, 34.0f },
         { SPECIES_DONKEY, -45.0f, -50.0f }, { SPECIES_WOLF, 70.0f, -85.0f },    { SPECIES_BOAR, -85.0f, -25.0f },
+        { SPECIES_SHEEP, -14.0f, 19.0f }, // al final: el azar de los de antes no cambia
     };
     for (size_t i = 0; i < sizeof(START) / sizeof(START[0]); i++) {
         if (deep_water(t, START[i].x, START[i].z) && !species_def(START[i].sp)->aquatic) continue;
@@ -810,7 +813,7 @@ void fg_update(GameActions *ga, Combat *cb, Player *p, Troop *troop, const Terra
             }
         }
     }
-    // Cada dia los pastores esquilan las cabras de su campamento: lana para fieltro y abrigos.
+    // Cada dia los pastores esquilan las cabras y las ovejas de su campamento: lana para fieltro y abrigos.
     static int shear_day = -1;
     if (clock_day(now) != shear_day) {
         bool first = shear_day < 0;
@@ -822,7 +825,8 @@ void fg_update(GameActions *ga, Combat *cb, Player *p, Troop *troop, const Terra
                 herder |= troop->members[m].status == STATUS_ACTIVE && troop->members[m].camp == k && troop->members[m].role == ROLE_HERDER;
             for (int i = 0; herder && i < ga->animal_count; i++) {
                 const Animal *a = &ga->animals[i];
-                if (alive(a) && a->species == SPECIES_GOAT && a->state == ANIMAL_TAMED && adist(a, (Vector3){ c->x, 0, c->z }) < CAMP_RADIUS_M)
+                if (alive(a) && (a->species == SPECIES_GOAT || a->species == SPECIES_SHEEP) && a->state == ANIMAL_TAMED &&
+                    adist(a, (Vector3){ c->x, 0, c->z }) < CAMP_RADIUS_M)
                     stock_add(&c->stock, "utileria.piel.cabra", 1);
             }
         }
@@ -1030,7 +1034,11 @@ void fg_draw_world(const GameActions *ga, Props *props, const Terrain *t, float 
             // Montado, la marcha va al ritmo de su velocidad (mount_follow la mide): los cascos no patinan.
             else if (a->ridden) anim_track_rate(tr, clip, tt, mount_gait_rate(clip, a->speed, top));
             Vector3 at = { pos.x, pos.y + a->alt, pos.z };
+            // Su pelaje (src/sim/coats.h): el de su hueco; la liebre, blanca con nieve.
+            const Coat *coat = coat_pick(a->species, i, coat_snowy(t->look.snow_cover, pos.y, t->look.snowline));
+            if (coat) model_light_coat(coat->rgb, coat_base(a->species)->rgb);
             props_draw_item_track(props, it, at, a->yaw - PI / 2.0f, clip, tt, !strcmp(clip, "atacar") ? a->attack_anim : 0.0f, tr);
+            if (coat) model_light_coat(NULL, NULL);
             Vector3 seat;
             if (a->state == ANIMAL_SADDLED && animal_seat(props, it, a, at, tt, tr, &seat))
                 saddled = draw_saddle(props, saddle, seat, a->yaw - PI / 2.0f);

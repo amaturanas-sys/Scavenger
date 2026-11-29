@@ -7,6 +7,7 @@
 #include "../src/sim/actions.h"
 #include "../src/sim/anim_index.h"
 #include "../src/sim/animals.h"
+#include "../src/sim/coats.h"
 #include "../src/sim/voxel.h"
 #include "../src/sim/voxmat.h"
 #include "../src/sim/economy.h"
@@ -1421,6 +1422,8 @@ static void test_animals_classes(void) {
         CHECK(species_def(prey[i])->cls == CLASS_PREY && species_is_prey(prey[i]) && species_def(prey[i])->meat > 0);
     CHECK(species_def(SPECIES_GOAT)->cls == CLASS_LIVESTOCK && species_def(SPECIES_GOAT)->milk > 0);
     CHECK(species_def(SPECIES_CALF)->cls == CLASS_LIVESTOCK && species_def(SPECIES_CALF)->meat > 0);
+    CHECK(species_def(SPECIES_SHEEP)->cls == CLASS_LIVESTOCK && species_def(SPECIES_SHEEP)->milk > 0 &&
+          species_def(SPECIES_SHEEP)->social && species_find("oveja") == SPECIES_SHEEP);
     CHECK(species_def(SPECIES_FALCON)->flier && species_def(SPECIES_RAVEN)->flier && !species_def(SPECIES_WOLF)->flier);
     // Sociales y solitarios.
     CHECK(species_def(SPECIES_WOLF)->social && species_def(SPECIES_HYENA)->social && species_def(SPECIES_DEER)->social);
@@ -3160,6 +3163,7 @@ static void test_apparel_and_climate(void) {
     // Las pieles de los depredadores (y del reno y la cabra) tienen nombre; las demas, curtidas.
     CHECK(!strcmp(species_pelt(SPECIES_WOLF), "utileria.piel.lobo") && !strcmp(species_pelt(SPECIES_BEAR), "utileria.piel.oso"));
     CHECK(species_pelt(SPECIES_HARE) == NULL && species_pelt(SPECIES_GOAT) != NULL);
+    CHECK(species_pelt(SPECIES_SHEEP) && !strcmp(species_pelt(SPECIES_SHEEP), species_pelt(SPECIES_GOAT))); // la lana
     // El desierto quema de dia y hiela de noche.
     CHECK(local_temperature(25.0f, 1.0f, 1.0f) > local_temperature(25.0f, 1.0f, 0.0f) + 8.0f);
     CHECK(local_temperature(5.0f, -1.0f, 1.0f) < local_temperature(5.0f, -1.0f, 0.0f) - 5.0f);
@@ -4641,6 +4645,44 @@ static void test_riding_mount_follow(void) {
     CHECK(mount_gait_rate("galopar", 8.5f, 3.5f) < mount_gait_rate("galopar", 8.5f, 1.9f)); // el elefante da trancos mas largos
     CHECK(mount_gait_rate("montado_idle", 3.0f, 1.9f) == 1.0f && mount_gait_rate(NULL, 3.0f, 1.9f) == 1.0f &&
           mount_gait_rate("galopar", 3.0f, 0.0f) == 1.0f);
+}
+
+// Los pelajes: la oveja con cinco colores (más cremas que negras), siempre el mismo para el mismo hueco; la liebre,
+// parda o blanca según la nieve; las demás especies, sin pelajes.
+static void test_coats(void) {
+    const Coat *base = coat_base(SPECIES_SHEEP);
+    CHECK(base && !strcmp(base->name, "crema") && base->species == SPECIES_SHEEP);
+    CHECK(coat_base(SPECIES_WOLF) == NULL && coat_pick(SPECIES_WOLF, 3, false) == NULL);
+    int crema = 0, negra = 0, otras = 0;
+    for (int i = 0; i < 1300; i++) {
+        const Coat *c = coat_pick(SPECIES_SHEEP, i, i % 2 == 0); // la nieve no cambia a la oveja
+        CHECK(c && c->species == SPECIES_SHEEP && c == coat_pick(SPECIES_SHEEP, i, false));
+        if (!c) continue;
+        if (!strcmp(c->name, "crema")) crema++;
+        else if (!strcmp(c->name, "negra")) negra++;
+        else otras++;
+    }
+    CHECK(crema > negra * 3 / 2 && negra > 0 && otras > crema);
+    // En un rebaño de 64 salen los cinco.
+    const char *vistos[5] = { NULL };
+    int n = 0;
+    for (int i = 0; i < 64; i++) {
+        const char *name = coat_pick(SPECIES_SHEEP, i, false)->name;
+        bool ya = false;
+        for (int k = 0; k < n; k++) ya |= !strcmp(vistos[k], name);
+        if (!ya && n < 5) vistos[n++] = name;
+    }
+    CHECK(n == 5);
+    // La liebre: parda sin nieve y blanca con nieve, siempre; la base es la de verano.
+    CHECK(!strcmp(coat_base(SPECIES_HARE)->name, "verano"));
+    for (int i = 0; i < 50; i++) CHECK(!coat_pick(SPECIES_HARE, i, false)->winter && coat_pick(SPECIES_HARE, i, true)->winter);
+    // La nieve: la del llano (desde 0,4) o la de las cumbres (a 30 m de la línea de nieve).
+    CHECK(coat_snowy(0.5f, 10.0f, 300.0f) && !coat_snowy(0.1f, 10.0f, 300.0f) && coat_snowy(0.0f, 290.0f, 300.0f));
+    // Cada capa, un RGB.
+    for (int s = 0; s < SPECIES_COUNT; s++) {
+        const Coat *c = coat_base(s);
+        for (int k = 0; c && k < COAT_LAYERS; k++) CHECK(c->rgb[k] <= 0xffffffu);
+    }
 }
 
 static void test_mounted_archery_and_lance(void) {
@@ -7318,6 +7360,7 @@ int main(void) {
     RUN(test_crafts_chains_add_value);
     RUN(test_daily_work_by_trade);
     RUN(test_riding_mount_follow);
+    RUN(test_coats);
     RUN(test_mounted_archery_and_lance);
     RUN(test_mount_stamina);
     RUN(test_horse_archer_harass);

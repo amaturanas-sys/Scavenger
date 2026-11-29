@@ -540,10 +540,10 @@ def escribir(nombres, padres, B, cadera, pos, nor, col, juntas, pesos, clips, no
         accs.append(d)
         return len(accs) - 1
 
+    rgba = col if col.shape[1] == 4 else np.column_stack([col, np.full(len(col), 255)])  # el alfa: la capa del pelaje
     attrs = {"POSITION": accesor(pos.astype(np.float32), 5126, "VEC3", 34962, minmax=True),
              "NORMAL": accesor(nor.astype(np.float32), 5126, "VEC3", 34962),
-             "COLOR_0": accesor(np.column_stack([col, np.full(len(col), 255)]).astype(np.uint8), 5121, "VEC4", 34962,
-                                normalized=True),
+             "COLOR_0": accesor(rgba.astype(np.uint8), 5121, "VEC4", 34962, normalized=True),
              "JOINTS_0": accesor(juntas.astype(np.uint8), 5121, "VEC4", 34962),
              "WEIGHTS_0": accesor(pesos.astype(np.float32), 5126, "VEC4", 34962)}
     L = local_de(B, padres)
@@ -643,9 +643,17 @@ def armar(malla_t, it, rig, nombre_rig, cruz=None, cuernos=False, mapa=None, val
     sol = np.array(lowres.SUN, float)
     sol /= np.linalg.norm(sol)
     luz = 0.72 + 0.38 * np.clip(n @ sol, 0.0, 1.0)
+    alfa = None
+    if cr.shape[1] == 4:  # el pelaje: la capa de cada cara, la de la mayoria de sus vertices (src/sim/coats.h)
+        c = np.round(cr[:, 3]).astype(np.int64)[fr]
+        alfa = np.where(c[:, 0] == c[:, 1], c[:, 0], c[:, 2])
+        cr = cr[:, :3]
     caras = np.clip(cr[fr].mean(axis=1) * luz[:, None], 0, 255)
+    col = np.repeat(caras, 3, axis=0)
+    if alfa is not None:
+        col = np.column_stack([col, np.repeat(alfa, 3)])
     datos = escribir(nombres, padres, B, rig.cadera, tri.reshape(-1, 3), lowres.normales_aristas(vr, fr).reshape(-1, 3),
-                     np.repeat(caras, 3, axis=0), juntas[fr].reshape(-1, 4), pesos[fr].reshape(-1, 4), clips, it["id"])
+                     col, juntas[fr].reshape(-1, 4), pesos[fr].reshape(-1, 4), clips, it["id"])
     c = vr.max(0) - vr.min(0)
     armar.ultimo = dict(B=B, nombres=nombres, padres=padres, v=vr, f=fr, m=m, juntas=juntas, pesos=pesos,
                         medidas=f"{c[2]:.2f}x{c[1]:.2f}x{c[0]:.2f}")
@@ -664,9 +672,11 @@ PINTADAS = os.path.join(ROOT, "arte", "modelos", "para_riggear")
 # id: (de donde vino la malla en IMPORTED/Better animals/Modelos, rig, altura a la cruz en m (docs/TAMANOS.md; None: el
 # alto del inventario, la giba del camello), color, opciones). La malla, en arte/fuentes/animales/mejores/<lo ultimo
 # del id>.glb. El color: (clave, sufijo) de la imagen de referencia (animales.imagen_de: la de silueta mas parecida),
-# "pintada" (el de su malla de arte/modelos/para_riggear: no hay imagen del caballo ni del lobo) o un RGB liso (el
-# mastin y el oso, como antes). Opciones: cuernos (los huesos de las orejas de la referencia, plegados en la cabeza:
-# ahi caen los cuernos, que no se mueven) y mapa (lo que cambia de MAPAS).
+# "pintada" (el de su malla de arte/modelos/para_riggear: no hay imagen del caballo ni del lobo), un RGB liso (el
+# mastin y el oso, como antes) o ("pelaje", especie): las capas de su pelaje (color_de_capas), que el juego pinta con
+# el de cada animal (src/sim/coats.h); esas mallas no se alisan. Opciones: cuernos (los huesos de las orejas de la
+# referencia, plegados en la cabeza: ahi caen los cuernos, que no se mueven; en la oveja, tambien la capa de los
+# cuernos) y mapa (lo que cambia de MAPAS).
 MEJORES = {
     "animal.montura.caballo_estepario": ("24_11/white_mesh(5)", "caballo", 1.58, "pintada", {}),
     "animal.montura.caballo_estepario_2": ("25_11/white_mesh(8)", "caballo", 1.58, "pintada", {}),
@@ -686,17 +696,23 @@ MEJORES = {
     "animal.salvaje.hiena": ("25_11/white_mesh(6)", "hiena", 0.90, ("striped hyena", ""), {}),
     "animal.salvaje.zorro": ("25_11/white_mesh(7)", "hiena", 0.50, ("red fox", "-1"), {}),
     "animal.salvaje.gacela": ("25_11/hy3d-model(4)", "caballo", 0.80, ("goitered gazelle", ""), {"cuernos": True}),
+    # Las del 27/11 (docs/PLAN_BIBLIOTECAS_Y_MONTURA.md, fase 2): con pelaje.
+    "animal.ganado.oveja": ("27_11/hy3d-model", "caballo", 0.85, ("pelaje", "SHEEP"), {"cuernos": True}),
+    "animal.ganado.oveja_2": ("27_11/white_mesh", "caballo", 0.85, ("pelaje", "SHEEP"), {}),
+    "animal.salvaje.liebre": ("27_11/hy3d-model(1)", "hiena", 0.40, ("pelaje", "HARE"), {}),
 }
 # Las variantes nuevas (id_2) que no estaban en el inventario: una fila como la de su especie.
-VARIANTES = {"animal.montura.burro_2": "animal.montura.burro"}
+VARIANTES = {"animal.montura.burro_2": "animal.montura.burro", "animal.ganado.oveja_2": "animal.ganado.oveja"}
 NOTA = ("Malla de IMPORTED/Better animals/Modelos ({origen}.glb), con el esqueleto y los clips del rig de referencia "
         "{rig} (tools/modelos/rigs.py).")
 DEL_RIG = {"caballo": "del caballo", "hiena": "de la hiena", "aguila": "del águila"}
+NOTA_PELAJE = "Con pelajes: cada animal pinta sus capas con el suyo (src/sim/coats.h); la malla, sin alisar."
 MEDIDAS = "Medidas: {cruz} m a la cruz, la de los ejemplares más grandes de la especie (docs/TAMANOS.md); lo demás, de la malla."
 MEDIDAS_ALTO = "Medidas: el alto, el de la giba (el del inventario); lo demás, de la malla."
 # Lo que dejan las notas viejas de la medida y de la malla (animales.py, piezas.py y esta), para no repetirlas.
 VIEJAS = (r"Medidas: .*?; lo demás, de la (?:imagen|malla)\. ?", r"Medidas: el alto, .*?; lo demás, de la malla\. ?",
-          r"Malla .*?\(tools/modelos/[a-z]+\.py[^)]*\)\. ?", r"La hoja la dibuja mirando a la derecha \(--voltear-lado\)\. ?")
+          r"Malla .*?\(tools/modelos/[a-z]+\.py[^)]*\)\. ?", r"La hoja la dibuja mirando a la derecha \(--voltear-lado\)\. ?",
+          r"Con pelajes: .*?sin alisar\. ?")
 
 
 def color_de_pintada(v, ruta):
@@ -722,13 +738,125 @@ def color_de_pintada(v, ruta):
     return img[py, px][cerca]
 
 
+# ------------------------------------------------------------------ los pelajes (src/sim/coats.h)
+COATS_C = os.path.join(ROOT, "src", "sim", "coats.c")
+
+
+def pelaje_base(especie):
+    """El color de cada capa del pelaje de base de una especie (SHEEP, HARE): la primera de sus filas en
+    src/sim/coats.c, la tabla del juego. Asi el modelo y el shader parten de la misma base."""
+    import re
+    for linea in open(COATS_C, encoding="utf-8"):
+        m = re.search(r'\{\s*SPECIES_(\w+),\s*"\w+",\s*\d+,\s*(?:true|false),\s*\{([^}]*)\}', linea)
+        if m and m.group(1) == especie:
+            return np.array([[(int(x, 16) >> s) & 255 for s in (16, 8, 0)] for x in m.group(2).split(",")], float)
+    raise SystemExit(f"{especie}: no tiene pelaje en src/sim/coats.c")
+
+
+def normales_vertices(v, f):
+    """La normal de cada vertice: la suma de las de sus caras (pesadas por el area)."""
+    fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    n = np.zeros_like(v)
+    for k in range(3):
+        np.add.at(n, f[:, k], fn)
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+
+def alisar_capas(capa, f, n_capas, veces=2):
+    """Cada vertice, a la capa de la mayoria entre el y sus vecinos: sin islas de un vertice en el borde de dos capas."""
+    from scipy.sparse import coo_matrix
+    a = np.concatenate([f[:, 0], f[:, 1], f[:, 2], f[:, 1], f[:, 2], f[:, 0]])
+    b = np.concatenate([f[:, 1], f[:, 2], f[:, 0], f[:, 0], f[:, 1], f[:, 2]])
+    A = coo_matrix((np.ones(len(a)), (a, b)), shape=(len(capa), len(capa))).tocsr()
+    A.data[:] = 1.0
+    for _ in range(veces):
+        votos = np.zeros((len(capa), n_capas))
+        votos[np.arange(len(capa)), capa] = 1.5  # el suyo pesa algo mas: un empate no lo cambia
+        votos += A @ np.eye(n_capas)[capa]
+        capa = np.argmax(votos, axis=1)
+    return capa
+
+
+def capas_oveja(v, f, cuernos=False):
+    """La capa de cada vertice de una oveja (de frente a +X, el suelo en y = 0; las de src/sim/coats.h):
+    - la cabeza (partes), la cara; sus costados (la normal de lado), las mejillas: la parda tiene la cara blanca con los
+      lados pardos;
+    - las patas, por debajo del vellon (el 75 % de la altura del vientre);
+    - los cuernos, si los tiene: lo de la cabeza que sale mas a los lados que el craneo, detras del hocico;
+    - lo demas, el vellon."""
+    P, m, e = medida(v, f)
+    parte = partes(v, f, m, e)
+    n = normales_vertices(v, f)
+    capa = np.zeros(len(v), np.int64)
+    cabeza = parte == 4
+    capa[cabeza] = 1
+    capa[cabeza & (np.abs(n[:, 2]) > 0.7)] = 2
+    capa[(parte <= 3) & (v[:, 1] < 0.75 * m["vientre"])] = 3
+    if cuernos:
+        hocico, nuca = e.pos[e.i("hocico")], e.pos[e.i("cabeza")]
+        craneo = cabeza & (v[:, 0] > 0.5 * (hocico[0] + nuca[0]))  # la mitad de adelante, sin cuernos
+        ancho = np.percentile(np.abs(v[craneo, 2]), 90) if craneo.any() else 0.1 * m["W"]
+        capa[cabeza & (np.abs(v[:, 2]) > 1.15 * ancho) & (v[:, 0] < hocico[0] - 0.4 * (hocico[0] - nuca[0]))] = 4
+    return alisar_capas(capa, f, COAT_CAPAS)
+
+
+def capas_liebre(v, f):
+    """La capa de cada vertice de una liebre (de frente a +X, el suelo en y = 0; las de src/sim/coats.h):
+    - las orejas: lo de la cabeza por encima de la coronilla; su cuarto de arriba, las puntas;
+    - la cabeza, la cara;
+    - el tronco por arriba (la normal hacia arriba), el lomo; por abajo, el vientre; lo demas, los costados;
+    - las patas y la cola, con el vientre (blancas)."""
+    P, m, e = medida(v, f)
+    parte = partes(v, f, m, e)
+    n = normales_vertices(v, f)
+    capa = np.full(len(v), 1, np.int64)
+    tronco = parte == 5
+    capa[tronco & (n[:, 1] > 0.45)] = 0
+    capa[tronco & (n[:, 1] < -0.3)] = 2
+    capa[parte <= 3] = 2
+    capa[tronco & (v[:, 0] < m["xt"] - 0.6 * m["radio"]) & (v[:, 1] > 0.8 * m["vientre"])] = 2  # la cola
+    cabeza = parte == 4
+    capa[cabeza] = 5
+    nuca = e.pos[e.i("cabeza")]
+    coronilla = nuca[1] + 0.06 * m["L"]
+    oreja = cabeza & (v[:, 1] > coronilla)
+    capa[oreja] = 3
+    if oreja.any():
+        alto = v[oreja, 1].max()
+        capa[oreja & (v[:, 1] > alto - 0.25 * (alto - coronilla))] = 4
+    return alisar_capas(capa, f, COAT_CAPAS)
+
+
+COAT_CAPAS = 6  # COAT_LAYERS (src/sim/coats.h)
+CAPAS = {"SHEEP": capas_oveja, "HARE": capas_liebre}
+
+
+def color_de_capas(v, f, especie, cuernos=False, log=print):
+    """El color de cada vertice desde su capa y el pelaje de base (pelaje_base), con algo de grano (como los mechones:
+    un ruido de valor por posicion, de +-6 %), y la capa en la cuarta columna (la del alfa: 254 - capa)."""
+    capa = CAPAS[especie](v, f, cuernos) if especie == "SHEEP" else CAPAS[especie](v, f)
+    base = pelaje_base(especie)
+    celda = np.floor(v / 0.035).astype(np.int64)  # el grano, de unos 3,5 cm en la malla sin escalar
+    h = (celda[:, 0] * 73856093 ^ celda[:, 1] * 19349663 ^ celda[:, 2] * 83492791) & 0xFFFF
+    grano = 1.0 + 0.12 * (h / 65535.0 - 0.5)
+    col = np.clip(base[capa] * grano[:, None], 0, 255)
+    log(f"  capas: {', '.join(str(int((capa == k).sum())) for k in range(COAT_CAPAS))} vertices")
+    return np.column_stack([col, 254 - capa])
+
+
 def preparar(mid, log=print):
-    """La malla de MEJORES de un id: limpia, de frente a +X, alisada y con su color (sin escala: va en armar)."""
-    origen, _, _, color, _ = MEJORES[mid]
+    """La malla de MEJORES de un id: limpia, de frente a +X, alisada y con su color (sin escala: va en armar). Las de
+    pelaje ("pelaje", especie) no se alisan: la superficie queda como vino (solo salen las piezas sueltas, pezuñas
+    repetidas que flotan lejos de las patas) y el color sale de sus capas (color_de_capas)."""
+    origen, _, _, color, op = MEJORES[mid]
     ruta = os.path.join(MEJORES_DIR, mid.split(".")[-1] + ".glb")
     v, f, _ = animales.cargar(ruta)
     v, f, _, sueltas = animales.limpiar(v, f, None)
-    if isinstance(color, tuple) and isinstance(color[0], str):
+    if isinstance(color, tuple) and color[0] == "pelaje":
+        v = animales.orientar(v, False)
+        v = v - [0.0, v[:, 1].min(), 0.5 * (v[:, 2].min() + v[:, 2].max())]
+        col = color_de_capas(v, f, color[1], op.get("cuernos", False), log)
+    elif isinstance(color, tuple) and isinstance(color[0], str):
         col = animales.color_de_imagen(v, animales.imagen_de(IMAGENES, *color))  # de lado, la cabeza a -X
         v = animales.orientar(animales.suavizar(v, f), False)
     else:
@@ -765,7 +893,7 @@ def main():
     por_id = {it["id"]: it for it in items}
     rigs_ = {}
     for mid in mids:
-        origen, nombre_rig, cruz, _, op = MEJORES[mid]
+        origen, nombre_rig, cruz, color, op = MEJORES[mid]
         if nombre_rig not in rigs_:
             rigs_[nombre_rig] = cargar(nombre_rig)
         datos, _ = armar(preparar(mid), por_id[mid], rigs_[nombre_rig], nombre_rig, cruz, op.get("cuernos", False),
@@ -780,7 +908,8 @@ def main():
         for patron_ in VIEJAS:
             nota = re.sub(patron_, "", nota)
         medidas = MEDIDAS.format(cruz=f"{cruz:g}") if cruz else MEDIDAS_ALTO
-        c[6] = " ".join(x for x in (nota.strip(), medidas, NOTA.format(origen=origen, rig=DEL_RIG[nombre_rig])) if x)
+        pelaje = NOTA_PELAJE if isinstance(color, tuple) and color[0] == "pelaje" else ""
+        c[6] = " ".join(x for x in (nota.strip(), medidas, NOTA.format(origen=origen, rig=DEL_RIG[nombre_rig]), pelaje) if x)
         filas[k] = "\t".join(c)
     open(inventario.TSV, "w", encoding="utf-8").write("\n".join(filas))
     print("Sigue: python3 tools/assets/inventario.py doc && python3 tools/assets/animaciones.py doc")

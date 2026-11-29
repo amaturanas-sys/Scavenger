@@ -112,7 +112,8 @@ const char *species_pelt(int species) {
     case SPECIES_HYENA: return "utileria.piel.hiena";
     case SPECIES_COYOTE: return "utileria.piel.coyote";
     case SPECIES_REINDEER: return "utileria.piel.reno";
-    case SPECIES_GOAT: return "utileria.piel.cabra";
+    case SPECIES_GOAT:
+    case SPECIES_SHEEP: return "utileria.piel.cabra"; // la lana: la de las cabras y la de las ovejas
     default: return NULL;
     }
 }
