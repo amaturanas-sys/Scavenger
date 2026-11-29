@@ -61,6 +61,7 @@
 #include "platform.h"
 #include "raylib.h"
 #include "raymath.h"
+#include "sim/anim_index.h"
 #include "sim/champion.h"
 #include "sim/climate.h"
 #include "sim/camview.h"
@@ -1037,6 +1038,7 @@ static Vector3 view_from_dir(const char *from, Vector3 fallback) {
 int main(int argc, char **argv) {
     const char *shot_path = NULL;
     int shot_frames = 90;
+    int shot_seq = 0, shot_step = 1; // --secuencia K [cada]: K fotos antes de la final, una cada `cada` cuadros (<foto>_00.png...)
     bool simulate_no_keyboard = false;
     bool gallery_mode = false;
     const char *view_id = NULL; // --ver: el id a mirar de cerca
@@ -1071,7 +1073,7 @@ int main(int argc, char **argv) {
     const char *start_goto = NULL;    // --ir lugar: a un sitio del mundo (ver go_to)
     const char *start_trade = NULL;   // --comerciar: raiz, vender, comprar, ciudad, caravana, asaltar, saquear o campos (src/game/trade_game.h)
     const char *start_siege = NULL;   // --asedio: puerta, trepa, escala, fuego, quemada, salida, rendicion, tomada, expedicion o ejercito (src/game/city_game.h)
-    const char *start_ride = NULL;    // --montado: lanza, pesada, parto, agotado (al paso) o quieto (src/game/combat_game.h); galopa solo hacia delante
+    const char *start_ride = NULL;    // --montado: lanza, pesada, parto, agotado (sin correr), trote (con sigilo), galope o quieto (src/game/combat_game.h); sigue derecho
     float start_cam_turn = 0.0f;      // --giro-camara grados: la camara girada respecto del jinete (--montado) o del jugador (90: de lado)
     bool start_breed = false;         // --cria: en el campamento inicial, una yegua por parir, un semental y un potro por crecer
     bool start_forge = false;         // --forja: la forja movil, hierro, carbon y un sable fragil empuñado; pica la veta y hace puntas
@@ -1105,6 +1107,10 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--screenshot") && i + 1 < argc) shot_path = argv[++i];
         else if (!strcmp(argv[i], "--frames") && i + 1 < argc) shot_frames = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--secuencia") && i + 1 < argc) {
+            shot_seq = atoi(argv[++i]);
+            if (i + 1 < argc && argv[i + 1][0] >= '1' && argv[i + 1][0] <= '9') shot_step = atoi(argv[++i]);
+        }
         else if (!strcmp(argv[i], "--sin-teclado")) simulate_no_keyboard = true;
         else if (!strcmp(argv[i], "--galeria")) gallery_mode = true;
         else if (!strcmp(argv[i], "--ver") && i + 1 < argc) gallery_mode = true, view_id = argv[++i];
@@ -1693,7 +1699,11 @@ int main(int argc, char **argv) {
             bool menu = ga_menu_open(&g_actions) || hud_picker_open();
             bool blocked = hud_picker_open() || ga_blocks_input(&g_actions) || hz_blocks_input(&g_hazards) || cb_blocks_input(&g_combat) || orbital;
             PlayerInput in = blocked ? (PlayerInput){ 0 } : player_read_input();
-            if (start_ride && strcmp(start_ride, "quieto") && frame > 6 && g_actions.mounted >= 0) in.move_z = 1.0f, in.run = true; // prueba: al galope
+            if (start_ride && strcmp(start_ride, "quieto") && frame > 6 && g_actions.mounted >= 0) { // prueba: al galope, por su rumbo
+                bool pace = !strcmp(start_ride, "trote");                                             // (trote: con sigilo, a 4 m/s)
+                in.move_x = sinf(start_cam_turn * DEG2RAD), in.move_z = cosf(start_cam_turn * DEG2RAD), in.run = !pace;
+                if (pace) player.sneaking = true; // --giro-camara 90: la camara de lado y el jinete sigue derecho
+            }
             if (start_migrate && !strcmp(start_migrate, "marcha") && frame > 8) in.move_z = 1.0f; // prueba: en marcha, al paso
             if (start_walk != 0.0f && frame > 6) in.move_z = start_walk; // prueba: caminar (por la boca de una cueva, adentro)
             if (g_actions.mounted >= 0 && fg_mount_winded()) in.run = false; // la montura agotada no galopa
@@ -1740,7 +1750,7 @@ int main(int argc, char **argv) {
             if (!gallery_mode) // la barra rapida (1..9) y su selector, antes que las acciones
                 hud_update(&g_actions, &g_props, &player, !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), log, sizeof(log));
             if (!gallery_mode) ga_update(&g_actions, &g_props, &terrain, &player, &troop, dt, log, sizeof(log));
-            if (!gallery_mode && !cave) ga_after_player(&g_actions, &g_props, &terrain, &player);
+            if (!gallery_mode && !cave) ga_after_player(&g_actions, &g_props, &terrain, &player, dt);
             if (start_trap && frame == 3 && !gallery_mode) { // prueba: la tribu ya esta ubicada
                 hz_force(&g_hazards, start_trap, &player, &g_actions, &troop, &terrain);
                 start_trap = NULL;
@@ -2191,6 +2201,17 @@ int main(int argc, char **argv) {
             UnloadImage(shot);
             start_save = -1;
         }
+        int seq_k = shot_frames - frame; // --secuencia: las fotos de antes de la final, <foto>_00.png, _01...
+        if (shot_path && shot_seq > 0 && seq_k > 0 && seq_k % shot_step == 0 && seq_k / shot_step <= shot_seq) {
+            char seq[512];
+            size_t n = strlen(shot_path);
+            int cut = n > 4 && !strcmp(shot_path + n - 4, ".png") ? (int)n - 4 : (int)n;
+            snprintf(seq, sizeof(seq), "%.*s_%02d.png", cut, shot_path, shot_seq - seq_k / shot_step);
+            Image img = LoadImageFromTexture(lowres.texture);
+            ImageFlipVertical(&img);
+            ExportImage(img, seq);
+            UnloadImage(img);
+        }
         if (shot_path && frame >= shot_frames) {
             Image img = LoadImageFromTexture(lowres.texture);
             ImageFlipVertical(&img);
@@ -2224,6 +2245,10 @@ int main(int argc, char **argv) {
             }
             printf("Jugador: (%.2f, %.2f, %.2f)%s\n", player.pos.x, player.pos.y, player.pos.z,
                    g_hazards.swimming ? ", nadando" : g_hazards.wading ? ", vadeando" : ""); // (las colisiones, al caminar)
+            if (g_actions.mounted >= 0) { // --montado: la marcha de la montura (mount_follow y anim_quadruped)
+                const Animal *m = &g_actions.animals[g_actions.mounted];
+                printf("Montura: %s a %.2f m/s\n", anim_quadruped(m), m->speed);
+            }
             break;
         }
     }

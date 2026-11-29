@@ -4605,6 +4605,44 @@ static void test_crafts_chains_add_value(void) {
     CHECK(!strcmp(craft_def(CRAFT_FELT_BOOTS)->mats[0].id, "utileria.material.fieltro") && !strcmp(craft_def(CRAFT_FELT)->mats[0].id, "utileria.piel.cabra"));
 }
 
+// La montura bajo el jinete: va donde el, mira hacia donde avanza y mide su velocidad, que elige y acompasa el clip de
+// su marcha (antes quedaba en 0 y se deslizaba con el clip de quieta).
+static void test_riding_mount_follow(void) {
+    float x = 0.0f, z = 0.0f, yaw = 0.0f, speed = 0.0f, dt = 1.0f / 60.0f;
+    // Al trote (4 m/s hacia +X: el jinete con sigilo): en medio segundo mide su velocidad y mira hacia +X.
+    for (int i = 1; i <= 30; i++) mount_follow(&x, &z, &yaw, &speed, 4.0f * dt * (float)i, 0.0f, true, 0.0f, dt);
+    CHECK(fabsf(speed - 4.0f) < 0.1f && fabsf(x - 2.0f) < 1e-4f && fabsf(yaw - 1.5707963f) < 0.05f);
+    // Suavizada: un paso suelto mas largo no la dispara.
+    mount_follow(&x, &z, &yaw, &speed, x + 0.2f, z, true, 0.0f, dt);
+    CHECK(speed > 4.0f && speed < 6.5f);
+    // Quieta, en menos de un segundo llega a 0, y gira con el jinete.
+    for (int i = 0; i < 45; i++) mount_follow(&x, &z, &yaw, &speed, x, z, false, -1.5707963f, dt);
+    CHECK(speed == 0.0f && fabsf(yaw + 1.5707963f) < 0.05f);
+    // Un salto de mas de 5 m (montar, cargar una partida) no cuenta como paso; sin tiempo, tampoco.
+    speed = 3.0f;
+    float x0 = x;
+    mount_follow(&x, &z, &yaw, &speed, x0 + 40.0f, z, true, 0.0f, dt);
+    CHECK(speed == 3.0f && fabsf(x - (x0 + 40.0f)) < 1e-3f);
+    mount_follow(&x, &z, &yaw, &speed, x + 1.0f, z, true, 0.0f, 0.0f);
+    CHECK(speed == 3.0f);
+    // La marcha que elige: quieta, al paso, al trote (con sigilo) y al galope (con W, el caballo ya va a 8-10 m/s).
+    Animal a;
+    animal_init(&a, SPECIES_HORSE, 0.0f, 0.0f);
+    a.ridden = true;
+    const float vel[] = { 0.0f, 1.5f, 4.0f, 8.5f };
+    const char *clip[] = { "montado_idle", "caminar", "trotar", "galopar" };
+    for (int i = 0; i < 4; i++) {
+        a.speed = vel[i];
+        CHECK(!strcmp(anim_quadruped(&a), clip[i]));
+    }
+    // El ritmo del clip: la velocidad sobre la natural de la marcha, que crece con el alto; acotado; otro clip, 1.
+    CHECK(fabsf(mount_gait_rate("galopar", 4.56f, 1.9f) - 1.0f) < 1e-3f);
+    CHECK(mount_gait_rate("trotar", 4.0f, 1.9f) == MOUNT_RATE_MAX && mount_gait_rate("caminar", 0.4f, 1.9f) == MOUNT_RATE_MIN);
+    CHECK(mount_gait_rate("galopar", 8.5f, 3.5f) < mount_gait_rate("galopar", 8.5f, 1.9f)); // el elefante da trancos mas largos
+    CHECK(mount_gait_rate("montado_idle", 3.0f, 1.9f) == 1.0f && mount_gait_rate(NULL, 3.0f, 1.9f) == 1.0f &&
+          mount_gait_rate("galopar", 3.0f, 0.0f) == 1.0f);
+}
+
 static void test_mounted_archery_and_lance(void) {
     // Quieto y hacia delante, a caballo se tira como a pie (la punteria aparte).
     CHECK(fabsf(mounted_shot_spread(0.0f, 0.0f, 0.0f, 0.0f) - 1.0f) < 1e-5f);
@@ -7279,6 +7317,7 @@ int main(void) {
     RUN(test_trade_markets_and_caravans);
     RUN(test_crafts_chains_add_value);
     RUN(test_daily_work_by_trade);
+    RUN(test_riding_mount_follow);
     RUN(test_mounted_archery_and_lance);
     RUN(test_mount_stamina);
     RUN(test_horse_archer_harass);

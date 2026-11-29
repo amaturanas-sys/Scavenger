@@ -263,7 +263,7 @@ void ga_toggle_cover(GameActions *ga, const Props *props, const Terrain *t, Play
 // La cobertura tapa al jugador de quien mira desde el otro lado del obstaculo (stealth_cover_blocks).
 bool ga_cover_blocks(const GameActions *ga, const Player *p, Vector3 observer);
 // Despues de mover al jugador: trepar, montura, escondite.
-void ga_after_player(GameActions *ga, Props *props, const Terrain *t, Player *p);
+void ga_after_player(GameActions *ga, Props *props, const Terrain *t, Player *p, float dt);
 // Un dia nuevo: comida y recoleccion, efectos de las construcciones, trabajos de los NPCs.
 void ga_new_day(GameActions *ga, Props *props, const Terrain *t, Troop *troop, MemoryMap *mem, float now, int day, float temp_mean,
                 char *log, size_t log_len);

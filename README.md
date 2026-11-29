@@ -165,7 +165,7 @@ A caballo (v0.7.1):
 - **Cría:** una hembra y un macho adultos de la tribu, bien comidos, en el campamento: la hembra queda preñada y a los 3 días nace la cría, que hereda el promedio de sus padres con algo de azar. A los 4 días es adulta (antes no se ensilla, ni da leche). La mula y el elefante no se crían. Los informes del guardián lo cuentan.
 - **Arqueros a caballo:** rodean a unos 24 m y tiran al galope; si te acercas a menos de 11 m, se alejan (tirando hacia atrás) y vuelven. Salen de las tribus rivales, con los jinetes y en la escolta de las caravanas.
 
-Pruebas: `--montado lanza|pesada|parto|agotado` (galopa solo hacia delante; `--montado quieto`, sin moverse, y con `--giro-camara 90` la cámara de lado, para ver la silla y al jinete), `--cria` (con `--minuto 29.9`: nace una cría al amanecer), `--enemigos arqueros_caballo`.
+Pruebas: `--montado lanza|pesada|parto|agotado|trote|galope` (sigue derecho; `--montado quieto`, sin moverse, y con `--giro-camara 90` la cámara de lado, para ver la silla, al jinete y las patas del caballo), `--cria` (con `--minuto 29.9`: nace una cría al amanecer), `--enemigos arqueros_caballo`.
 
 Las armas de la estepa (v0.8.0):
 - **Arco simple y arco compuesto reflejo:** el simple es el de siempre (el del equipo inicial). El reflejo tira más fuerte y es corto: a caballo tira como a pie, también el disparo parto. La empuñadura del arco toma el reflejo si lo tienes.
@@ -267,6 +267,20 @@ Las casas y los campos por persona (v0.10.4 y v0.10.7):
 El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo anterior y `Ctrl+E` al siguiente, además de `Tab` y `Mayús+Tab` (desde la v0.12.0, `O` y `Mayús+O`). La v0.10.6 no cambió el juego (solo la documentación de la tubería de modelos de la v0.9.3).
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
+
+La montura que anda (v0.17.5, en curso; el plan, en [docs/PLAN_BIBLIOTECAS_Y_MONTURA.md](docs/PLAN_BIBLIOTECAS_Y_MONTURA.md)):
+- **La marcha de la montura:** antes se deslizaba con el clip de quieta, porque nadie le medía la velocidad. Ahora la
+  mide al seguirte (`mount_follow`, `src/sim/riding.h`) y anda con el clip que le toca. El caballo multiplica tu paso
+  por 2,4: con sigilo trota (unos 4 m/s), con W galopa (de 8 a 10) y corriendo va al galope tendido (de 17 a 20).
+- **Los cascos no patinan:** el clip se acelera con la velocidad, hasta el doble. La velocidad natural de cada marcha
+  sale del caballo de referencia, por el avance de sus cascos: 0,75, 1 y 2,4 altos por segundo al paso, al trote y al
+  galope. Al galope tendido todavía resbalan un poco; para eso haría falta un clip de zancada más larga.
+- **El jinete sube y baja con el lomo** en cada marcha, y los jinetes enemigos acompasan su caballo igual.
+
+Pruebas: `--montado trote|agotado|galope --giro-camara 90 --vista media` (de lado: con sigilo, sin correr y al galope
+tendido). `--secuencia 8 2` con `--screenshot` guarda además ocho fotos antes de la final, una cada dos cuadros
+(`<foto>_00.png`...), para ver las patas cambiar. Al terminar, la captura dice el clip y la velocidad de la montura
+(«Montura: galopar a 17.31 m/s»).
 
 Los arreglos del combate (v0.17.4): lo que el usuario pidió arreglar antes de seguir.
 - **El odre:** su casilla lo llena frente al agua, un pozo o un recipiente con agua a mano (el acopio, la carreta, las

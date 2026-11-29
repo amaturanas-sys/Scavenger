@@ -1027,6 +1027,8 @@ void fg_draw_world(const GameActions *ga, Props *props, const Terrain *t, float 
             float tt = time + (float)i * 0.37f;
             AnimTrack *tr = &g_animal_track[i];
             if (a->state == ANIMAL_DEAD) *tr = (AnimTrack){ clip, tt - a->corpse, 1.0f, 0.0f };
+            // Montado, la marcha va al ritmo de su velocidad (mount_follow la mide): los cascos no patinan.
+            else if (a->ridden) anim_track_rate(tr, clip, tt, mount_gait_rate(clip, a->speed, top));
             Vector3 at = { pos.x, pos.y + a->alt, pos.z };
             props_draw_item_track(props, it, at, a->yaw - PI / 2.0f, clip, tt, !strcmp(clip, "atacar") ? a->attack_anim : 0.0f, tr);
             Vector3 seat;

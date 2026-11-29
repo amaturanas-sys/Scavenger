@@ -255,6 +255,18 @@ void props_draw_item_track(Props *p, const InvItem *item, Vector3 pos, float yaw
     props_draw_item(p, item, pos, yaw, 1.0f);
 }
 
+void anim_track_rate(AnimTrack *track, const char *clip, float time, float rate) {
+    if (!clip || rate <= 0.0f) return;
+    if (!track->clip || strcmp(track->clip, clip) != 0) {
+        *track = (AnimTrack){ clip, time, rate, 0.0f };
+        return;
+    }
+    if (fabsf(rate - track->rate) < 1e-3f) return;
+    float phase = (time - track->start) * track->rate; // los segundos del clip que ya van
+    track->start = time - phase / rate;
+    track->rate = rate;
+}
+
 bool props_bone_point(Props *p, const InvItem *item, Vector3 pos, float yaw, const AnimTrack *track, float time, const char *bone,
                       Vector3 *out) {
     Model *m;

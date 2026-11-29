@@ -1,7 +1,8 @@
 # Plan: las bibliotecas de animales y humanoides, y la montura que anda
 
-**Estado: en espera.** Se ejecuta cuando se restablezca el conteo de tokens, por fases y en este orden. Cada fase deja
-el juego compilando y la rama subida; la release, al cerrar cada bloque (ver «Orden y tamaño», al final).
+**Estado: la fase 1 está hecha (29/11, en la rama; sale con la v0.17.5); siguen la 2, la 3 y la 4.** Se ejecutan por
+fases y en este orden. Cada fase deja el juego compilando y la rama subida; la release, al cerrar cada bloque (ver «Orden
+y tamaño», al final).
 
 Lo pidió el usuario el 28/11: actualizar la biblioteca de animales y la de humanoides con lo que subió a la rama
 `cline/modelos-animales` (carpeta `IMPORTED`), y que la montura del jugador ande con su animación (hoy se desliza).
@@ -54,6 +55,27 @@ tar -xf /tmp/imp.tar -C /tmp/imp
 ## Fase 1. La montura que anda
 
 Va primero porque es chica y no depende de las otras dos.
+
+**Hecha el 29/11.** Lo que cambió respecto de lo planeado:
+- **La regla:** `mount_follow` (`src/sim/riding.c`) recibe la posición, el rumbo y la velocidad del animal por puntero, y
+  `mount_gait_rate`, el ritmo. Las velocidades naturales (0,75, 1 y 2,4 altos por segundo) quedaron en esa función, en
+  la simulación y con su prueba, en vez de en `src/world/monturas.inc`.
+- **El ritmo, acotado a [0,6, 2]** y no a [0,6, 1,6]: con 1,6, los cascos patinaban al galope con W.
+- **Las velocidades reales son otras:** el caballo multiplica el paso del jugador por su `ride_speed` (2,4). Con sigilo
+  va a unos 4 m/s (trote), con W a 8-10 (galope) y corriendo a 17-20 (galope tendido). El plan suponía 4 y 8,5. Con W,
+  el galope a ritmo 2 calza con el suelo. Al galope tendido los cascos todavía resbalan un poco: el clip de galope da
+  trancos de 2,4 m (dura 0,58 s), y a 17 m/s no alcanza ni al doble de ritmo.
+  - **Pendiente:** un clip de galope tendido de zancada más larga, en `tools/modelos/rigs.py`.
+- **Los jinetes enemigos** ya fijaban su velocidad (`e->speed`), así que no se deslizaban. Ahora su caballo también
+  acompasa el clip (`draw_enemy_mount`).
+- **La escolta de la caravana** sigue con caballos de cápsulas (`cb_draw_horse`): mueven las patas según la velocidad,
+  así que no se deslizan. El caballo con silla y su gente pasan a la fase 3, con la caravana.
+- **Para mirarlo:**
+  - `--montado trote` (con sigilo) y `--montado galope`, y el jinete de prueba sigue derecho: con `--giro-camara 90` se
+    ve de lado, andando;
+  - `--secuencia K [cada]`: K fotos antes de la final;
+  - la línea `Montura: <clip> a <v> m/s` al final de la captura;
+  - la captura de docs `jinete_galope`.
 
 **La causa** (verificada en el código):
 - `src/game/actions_game.c:1305-1313` (`ga_after_player`): montado, el animal toma la posición y el rumbo del jugador,

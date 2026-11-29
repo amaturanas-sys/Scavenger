@@ -1,6 +1,7 @@
 #include "sim/anim_index.h"
 
 #include "sim/melee.h"
+#include "sim/riding.h"
 
 #include <string.h>
 
@@ -121,7 +122,8 @@ const char *anim_quadruped(const Animal *a) {
     if (a->hit_anim > 0.0f) return "recibir_golpe";
     if (a->attack_anim > 0.0f) return "atacar";
     if (a->state == ANIMAL_BOUND) return "forcejear_lazo";
-    if (a->ridden) return a->speed > 6.0f ? "galopar" : a->speed > 0.3f ? "caminar" : "montado_idle";
+    // Montado, la marcha la da la velocidad que mide mount_follow (src/sim/riding.h): con sigilo trota; con W, galopa.
+    if (a->ridden) return a->speed > RIDE_GALLOP ? "galopar" : a->speed > MOUNT_TROT ? "trotar" : a->speed > 0.3f ? "caminar" : "montado_idle";
     if (a->mode == MODE_STALK) return "acechar";
     if (a->fleeing || a->speed > 4.5f) return "galopar";
     if (a->speed > 2.0f) return "trotar";
