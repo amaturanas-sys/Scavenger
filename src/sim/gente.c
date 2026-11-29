@@ -2,6 +2,9 @@
 
 #include <string.h>
 
+#include "combat.h"
+#include "troop.h"
+
 #define BIT(n) (1u << (unsigned)(n))
 #define TODAS (BIT(REGION_COUNT) - 1u)
 #define LARGO(a) ((uint32_t)(sizeof(a) / sizeof((a)[0])))
@@ -150,3 +153,23 @@ GenteLegendario gente_legendario(uint32_t semilla, int cx, int cz, Region region
 }
 
 bool gente_prefiere_morir(uint32_t id) { return azar(id, 30) < GENTE_PREFIERE_MORIR; }
+
+#include "gente_capas.inc"
+
+const unsigned *gente_base(int numero) { return numero >= 1 && numero <= GENTE_MALLAS ? GENTE_BASE[numero - 1] : NULL; }
+
+GenteRol gente_rol_oficio(int role) {
+    return role == ROLE_GUARD || role == ROLE_LIEUTENANT || role == ROLE_SOLDIER ? GENTE_GUERRERO : GENTE_TRIBU;
+}
+
+GenteRol gente_rol_enemigo(int kind) {
+    switch (kind) {
+    case ENEMY_BANDIT:
+    case ENEMY_ARCHER:
+    case ENEMY_RIDER:
+    case ENEMY_HORSE_ARCHER: return GENTE_BANDIDO;
+    case ENEMY_FANATIC:
+    case ENEMY_CAPTOR: return GENTE_CULTO;
+    default: return GENTE_SOLDADO; // los de los reinos: soldados, infantes, arqueros, ballesteros y el carro
+    }
+}

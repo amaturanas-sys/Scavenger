@@ -69,8 +69,21 @@ typedef struct {
 // sirva, la que haya; los bandidos del desierto llevan la ropa del desierto aunque no sea de su sexo.
 GenteCuerpo gente_cuerpo(uint32_t id, GenteRol rol, Region region, bool mujer, bool nino);
 
-// Las capas de color de la gente: el shader de modelos pinta cada una con la paleta de la persona.
+// Las capas de color de la gente: el shader de modelos pinta cada una con la paleta de la persona. Cada texel de la
+// textura de una persona lleva la suya en el alfa (254 la piel, 253 el pelo... 247 las pieles; 255, ninguna:
+// tools/modelos/personajes.py).
 enum { CAPA_PIEL, CAPA_PELO, CAPA_TOCADO, CAPA_ROPA1, CAPA_ROPA2, CAPA_CUERO, CAPA_METAL, CAPA_PIELES, GENTE_CAPAS };
+#define GENTE_SIN_CAPA 0xffffffffu // la persona no lleva esa capa (gente_base)
+
+// El color medio de cada capa (0xRRGGBB, o GENTE_SIN_CAPA) en la textura de la malla #numero, sobre el que el juego
+// la tiñe (src/sim/gente_capas.inc, de tools/modelos/personajes.py armar). NULL fuera de 1..GENTE_MALLAS.
+const unsigned *gente_base(int numero);
+
+// El papel de un integrante de la tropa por su oficio (Role, src/sim/troop.h): los guardias, los lugartenientes y los
+// soldados pelean (GENTE_GUERRERO); los demas, GENTE_TRIBU.
+GenteRol gente_rol_oficio(int role);
+// El de un enemigo (EnemyKind, src/sim/combat.h): bandidos, culto o soldados de los reinos.
+GenteRol gente_rol_enemigo(int kind);
 
 // Los colores de la persona `id`, 0xRRGGBB por capa: la piel y el pelo segun su region; la ropa y el tocado (turbante,
 // capucha o gorro) con los tintes de la epoca (lana cruda, rubia, indigo, ocre, gualda y negro). El turbante de los

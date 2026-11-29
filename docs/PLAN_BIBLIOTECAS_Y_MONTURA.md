@@ -1,7 +1,8 @@
 # Plan: las bibliotecas de animales y humanoides, y la montura que anda
 
-**Estado: las fases 1 y 2 están hechas y publicadas en la v0.17.5 (29/11). La 3 empezó: la ficha de las candidatas
-espera la elección del usuario. Después sigue la 4.** Se ejecutan por
+**Estado: las fases 1 y 2 están hechas y publicadas en la v0.17.5 (29/11). La 3 va por la primera tanda: 10 personas
+armadas, con la textura pintada por partes, y la tropa y los enemigos ya las llevan en el juego (ver «Lo hecho en la
+fase 3»). Faltan las otras 57 y los demás lugares donde se dibuja gente. Después sigue la 4.** Se ejecutan por
 fases y en este orden. Cada fase deja el juego compilando y la rama subida; la release, al cerrar cada bloque (ver «Orden
 y tamaño», al final).
 
@@ -334,6 +335,62 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
    - la caravana, una ciudad, una tribu, una cueva con prisioneros y una batalla;
    - el rendimiento en el PC, y la memoria y el tamaño del APK en Android;
    - las pruebas: el retarget, la paleta por id y la elección por oficio.
+
+### Lo hecho en la fase 3 (primera tanda: #05, #10, #16, #19, #24, #30, #37, #42, #49 y #61)
+`python3 tools/modelos/personajes.py armar <números>` arma cada persona en `assets/models/personaje/gente/pNN.glb`, con su
+fila en el inventario y sus capas en `src/sim/gente_capas.inc` (generado: no se edita a mano).
+- **La medida:**
+  - el hombro, por el borde de arriba de los brazos abiertos (las mangas anchas y los mantos cuelgan, pero el borde de
+    arriba sigue al brazo);
+  - el esqueleto entero, a la estatura de su clase: 1,70 m el hombre y 1,60 m la mujer (la del inventario). En las
+    personas sin tocado, el borde del hombro queda al 83,5 % de la estatura;
+  - lo que llevan sobre la cabeza las hace más altas: la primera tanda mide de 1,60 a 1,77 m.
+- **El esqueleto y los pesos:** el del maniquí, llevado a la pose T de la malla (los brazos hasta sus muñecas y las piernas
+  hasta sus tobillos), con los pesos por partes y suavizados. La malla, la de Hunyuan3D tal cual (5000 triángulos).
+- **Lo que cuelga de los brazos** en la pose T (las mangas anchas, un manto echado sobre ellos: #24 y #30):
+  - en el reposo, con los brazos abajo, cuelga derecho de donde toca el brazo, sin bajar de la altura que tenía;
+  - lleva el peso del brazo y el del torso, más del torso cuanto más abajo: no se balancea como una tabla;
+  - antes giraba con el brazo y quedaba como un faldón a los costados de la cadera. #30 pasó de 0,86 a 0,71 m de ancho.
+- **La textura, por partes** (lo pidió el usuario el 30/11: identificar las partes por su volumen y pintarlas con la imagen
+  de referencia, pixeladas y como pinceladas, para que se vean bien desde todos lados):
+  - **las partes:** cada región del cuerpo, por el hueso que más pesa: la cabeza, el torso, cada brazo y cada pierna;
+  - **las UV, a mano y sin bibliotecas:**
+    - cada región es un cilindro alrededor de su hueso, abierto en dos (el frente y la espalda, con la costura en los
+      costados), más sus tapas (la coronilla, los hombros, las suelas);
+    - lo que se tapa dentro de una carta (un faldón sobre el pantalón) va a otra;
+    - las cartas se empaquetan por su forma en 256×256: la cabeza, 1,6 veces más densa, y el frente, 1,25;
+  - **lo que se ve de frente,** de la imagen pintada (Kuwahara), tres píxeles adentro de la silueta: ni el fondo ni el
+    borde se cuelan;
+  - **lo que no se ve** (los costados, la espalda, arriba): el color de lo visto de la misma región, a la misma altura a
+    lo largo de su hueso y del lado más cercano alrededor de él, con un temblor de pincel.
+    - La faja da la vuelta; el frente abierto de un abrigo, no.
+    - La nuca toma el pelo o el tocado de los costados, nunca la cara.
+  - **el estilo:** una paleta de 40 colores por persona y el filtro al más cercano: pixelado.
+- **Las capas de color:**
+  - el alfa de cada texel guarda su capa: 254 la piel, 253 el pelo… 247 las pieles; 255, ninguna. Las capas son piel,
+    pelo, tocado, ropa 1 y 2, cuero, metal y pieles;
+  - la piel, del tono de la cara (o de las manos, si la cara va tapada): el matiz, la saturación y el brillo cerca de
+    los suyos, y solo en la cabeza, las manos o donde es lisa (un cuero o una lana beige no es piel). En la cara, con
+    más margen: la frente iluminada y la mejilla en sombra también son piel; las cejas y la barba, pelo;
+  - el tocado, lo de la cabeza que se aleja del cráneo; el metal y las pieles, por lo rugoso de la imagen;
+  - el shader de modelos (`src/world/model_light.c`) multiplica cada capa por el color de la persona (`gente_colores`)
+    sobre el medio de su textura (`gente_base`). En GLSL ES 100, con una cadena de si; sin shader, los de su imagen.
+- **El motor** (`src/world/props.c`):
+  - una persona no trae clips: lleva los de su clase (el cuerpo común o el de la mujer) a su medida;
+    - cada hueso gira lo que gira el de la clase desde su reposo, y sus articulaciones siguen sus propios largos;
+    - la cadera se corre a la escala de su altura, como `posar` de `personajes.py`;
+  - la pose va en un clip de un cuadro, en arreglos fijos, sin memoria por cuadro;
+  - `props_bone_point` (el jinete en la silla) y los anclajes (el arma en la mano, el escudo, el arco y la aljaba)
+    siguen sus huesos. Lo puesto (coraza, casco, botas) no va sobre la gente: es del jugador;
+  - `ga_person` elige la persona de cada uno con `gente_cuerpo`. Mientras falten personas por armar, otra elección
+    válida que tenga modelo; si ninguna, el cuerpo de la clase, como antes;
+  - **la tropa:** cada integrante, por su id, su oficio y su sexo; es gente de la estepa;
+  - **los enemigos:** por su papel y la región de donde salieron. El id sale de su casa y su hueco: siempre el mismo.
+- **Lo que falta:**
+  - las otras 57 personas;
+  - la gente de las caravanas, las ciudades, las tribus y las cuevas, cuando se dibuje con cuerpo;
+  - los niños a su escala;
+  - los legendarios en el mundo.
 
 ## Fase 4. Los props, el cofre y los peces
 

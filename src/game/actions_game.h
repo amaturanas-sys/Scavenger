@@ -28,6 +28,7 @@
 #include "game/dialog.h"
 #include "sim/camps.h"
 #include "sim/city.h"
+#include "sim/gente.h"
 #include "sim/jewelry.h"
 #include "sim/loadout.h"
 #include "sim/talents.h"
@@ -279,6 +280,12 @@ void ga_draw_held(const GameActions *ga, Props *props, const Player *p, float ti
 void ga_draw_gear(Props *props, const Inventory *inv, const InvItem *body, Vector3 pos, float yaw, const AnimTrack *track,
                   float time, const Armor *armor, const InvItem *right, bool right_out, const InvItem *left, bool left_out,
                   Color light);
+// La persona (src/sim/gente.h: personaje.gente.pNN) que le toca a alguien por su id, su papel, su region y su sexo, con
+// sus colores en capas (*tinte false: los de su imagen). Si esa todavia no tiene modelo, otra de las que le tocan que lo
+// tenga; si ninguna, NULL: se dibuja el cuerpo de su clase, como antes. Lo puesto no va sobre la gente (su ropa es la de
+// su malla); lo de las manos, si.
+const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
+                         unsigned capas[GENTE_CAPAS], bool *tinte);
 // La armadura del jugador (la de Combat), para dibujarla sobre el modelo del protagonista.
 void ga_set_player_armor(const Armor *armor);
 // --patron (prueba, con --ver <cuerpo>): el equipo del patron (arte/fuentes/patron) sobre ese cuerpo, a cada lado del

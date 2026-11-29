@@ -828,13 +828,45 @@ def test_personajes_uno_a_uno(tmp):
     assert por_num[63] == ("28_11", "hy3d-model(22).glb") and por_num[67] == ("282_11", "hy3d-model(3).glb")
 
 
+def test_personajes_atlas(tmp):
+    """El atlas de la gente (tools/modelos/personajes.py): cada cara con su lugar en la textura, sin pisarse con otra ni
+    las cartas entre ellas, y el atlas aprovechado. Un torso (una capsula parada) y un brazo (un cilindro acostado)."""
+    import personajes
+    import trimesh
+    torso = trimesh.creation.capsule(height=0.8, radius=0.2, count=[24, 12])
+    torso.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
+    brazo = trimesh.creation.cylinder(radius=0.06, height=0.5, sections=14)
+    brazo.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
+    brazo.apply_translation([0.5, 0.3, 0.0])
+    v = np.vstack([torso.vertices, brazo.vertices])
+    f = np.vstack([torso.faces, brazo.faces + len(torso.vertices)]).astype(np.int64)
+    reg = np.r_[np.ones(len(torso.faces), np.int64), np.full(len(brazo.faces), 2, np.int64)]
+    arriba = np.array([0.0, 1.0, 0.0])
+    marcos = [(np.zeros(3), arriba), (np.zeros(3), arriba), (np.array([0.25, 0.3, 0.0]), np.array([1.0, 0.0, 0.0]))]
+    marcos += [(np.zeros(3), -arriba)] * 3
+    orig, uv, fn, carta, cajas = personajes.atlas(v, f, reg, marcos)
+    assert uv.min() >= 0.0 and uv.max() <= 1.0
+    assert np.array_equal(orig[fn], f), "cada vertice nuevo es el de su cara"
+    tam = personajes.TEX
+    cuenta = np.zeros((tam, tam), np.int64)
+    for _, fil, col, *_ in personajes.triangulos(uv[fn] * tam, tam, tam, estricto=True):
+        cuenta[fil, col] += 1
+    assert (cuenta > 1).sum() <= 0.005 * (cuenta > 0).sum(), "las caras no se pisan: %d" % (cuenta > 1).sum()
+    assert (cuenta > 0).mean() > 0.25, "el atlas aprovechado: %.2f" % (cuenta > 0).mean()
+    huellas = np.zeros((tam, tam), np.int64)
+    for x0, y0, h in cajas:
+        huellas[y0:y0 + h.shape[0], x0:x0 + h.shape[1]] += h
+    assert huellas.max() <= 1, "las cartas no se pisan"
+    assert len(cajas) <= 16, "pocas cartas: el cilindro de cada region, en frente y espalda, y sus tapas (%d)" % len(cajas)
+
+
 def main():
     tests = [test_convertir, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
              test_tapar_rendijas, test_sanear, test_girar_casco, test_cabeza_signo, test_abertura, test_forro, test_penetran,
              test_asoman, test_contacto, test_regla_casco, test_glb_mallas, test_medir_paso, test_rigs_cuaterniones,
              test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete,
-             test_personajes_mascara, test_personajes_uno_a_uno]
+             test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

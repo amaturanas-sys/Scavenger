@@ -3,7 +3,7 @@
 > Generado por `tools/assets/inventario.py doc` a partir de [`assets/inventario.tsv`](../assets/inventario.tsv).
 > No editar a mano: edita el TSV y regenera.
 
-**737 objetos** · 366 con modelo · 371 pendientes.
+**747 objetos** · 376 con modelo · 371 pendientes.
 
 Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego lo carga solo y, mientras falte, dibuja un marcador con sus medidas. Convenciones de importación: [assets/models/README.md](../assets/models/README.md).
 
@@ -24,7 +24,7 @@ Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego
 | [Accesorios: amuletos, tatuajes, arreos y mensajes](#accesorio) | 33 | 32 | 0 | 1 | 0 |
 | [Maquinaria de asedio](#asedio) | 5 | 5 | 0 | 0 | 0 |
 | [Utilería y consumibles](#utileria) | 175 | 79 | 0 | 96 | 0 |
-| [Personajes y NPCs](#personaje) | 47 | 43 | 0 | 4 | 0 |
+| [Personajes y NPCs](#personaje) | 57 | 43 | 0 | 14 | 0 |
 
 ## Etiquetas
 
@@ -45,6 +45,7 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `requiere` | libre |
 | `motivo` | libre |
 | `manos` | `dos`, `escudo`, `una` |
+| `clips` | `clase` |
 
 <a id="mapa"></a>
 
@@ -880,4 +881,14 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `personaje.npc.mercenario` | Mercenario | 0.5x1.7x0.3 | 1500 | pendiente | `rig:humanoide` `faccion:neutral` `motivo:combate` |  |
 | `personaje.npc.nino` | Niño | 0.35x1.2x0.25 | 1500 | pendiente | `rig:humanoide` `faccion:cualquiera` `talla:pequena` `motivo:civil` |  |
 | `personaje.npc.anciano` | Anciano | 0.5x1.7x0.3 | 1500 | pendiente | `rig:humanoide` `faccion:cualquiera` `motivo:civil` |  |
+| `personaje.gente.p05` | Persona #05 | 0.75x1.73x0.43 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #05 de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen (lo de frente, de ella; los costados y la espalda, con lo que se ve de cada region), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_comun. |
+| `personaje.gente.p10` | Persona #10 | 0.72x1.69x0.39 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #10 de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen (lo de frente, de ella; los costados y la espalda, con lo que se ve de cada region), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_comun. |
+| `personaje.gente.p16` | Persona #16 | 0.65x1.62x0.35 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #16 de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen (lo de frente, de ella; los costados y la espalda, con lo que se ve de cada region), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_mujer. |
+| `personaje.gente.p19` | Persona #19 | 0.72x1.73x0.37 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #19 de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen (lo de frente, de ella; los costados y la espalda, con lo que se ve de cada region), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_comun. |
+| `personaje.gente.p24` | Persona #24 | 0.74x1.65x0.54 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #24 de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen (lo de frente, de ella; los costados y la espalda, con lo que se ve de cada region), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_comun. |
+| `personaje.gente.p30` | Persona #30 | 0.71x1.72x0.46 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #30 de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen (lo de frente, de ella; los costados y la espalda, con lo que se ve de cada region), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_comun. |
+| `personaje.gente.p37` | Persona #37 | 0.7x1.6x0.34 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #37 de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen (lo de frente, de ella; los costados y la espalda, con lo que se ve de cada region), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_mujer. |
+| `personaje.gente.p42` | Persona #42 | 0.78x1.72x0.49 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #42 de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen (lo de frente, de ella; los costados y la espalda, con lo que se ve de cada region), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_comun. |
+| `personaje.gente.p49` | Persona #49 | 0.71x1.77x0.41 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #49 de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen (lo de frente, de ella; los costados y la espalda, con lo que se ve de cada region), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_comun. |
+| `personaje.gente.p61` | Persona #61 | 0.83x1.77x0.54 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #61 de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen (lo de frente, de ella; los costados y la espalda, con lo que se ve de cada region), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_comun. |
 

@@ -3184,6 +3184,15 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
         bool struggling = e->state == EN_ICE; // en el agua helada: se agita
         if (struggling) at.y += 0.07f * sinf(time * 5.0f + (float)i);
         const InvItem *base = inventory_find(ga->inv, "personaje.base.cuerpo_comun"); // el cuerpo humano estandar
+        // La gente (src/sim/gente.h): la persona que le toca por su papel y la region de donde salio, siempre la misma
+        // (el id, de su casa y su hueco), con sus colores. Si no hay, su modelo propio o el cuerpo estandar, como antes.
+        uint32_t pid = (uint32_t)(int)floorf(e->home.x * 4.0f) * 73856093u ^ (uint32_t)(int)floorf(e->home.z * 4.0f) * 19349663u ^
+                       (uint32_t)i * 83492791u ^ (uint32_t)e->kind * 2654435761u;
+        Region home = t && t->world ? world_region(t->world, e->home.x, e->home.z) : REGION_STEPPE;
+        unsigned capas[GENTE_CAPAS];
+        bool tinte = false;
+        const InvItem *person = ga_person(props, ga->inv, pid, gente_rol_enemigo(e->kind), home, false, capas, &tinte);
+        if (person) it = person;
         bool own = props_has_model(props, it), modeled = own || (base && props_has_model(props, base));
         Vector3 seat; // a caballo, con modelo: donde va su pelvis, en la silla de su caballo
         bool seated = false;
@@ -3216,9 +3225,12 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             Color light = props_get_tint(), cloth = enemy_colors(e->kind, e->hit_anim > 0.0f).cloth;
             if (!own) props_set_tint(ColorTint(light, (Color){ (unsigned char)(96 + cloth.r * 5 / 8), (unsigned char)(96 + cloth.g * 5 / 8),
                                                               (unsigned char)(96 + cloth.b * 5 / 8), 255 }));
+            else if (person && e->hit_anim > 0.0f) props_set_tint(ColorTint(light, (Color){ 255, 214, 204, 255 })); // el golpe
             // El golpe de un enemigo empieza al levantar el arma (windup) y termina con el tajo (0,45 s).
             float fit = !anim_is_stroke(clip) ? 0.0f : hs.move > 1 ? e->move_anim : e->windup > 0.0f ? e->windup + 0.45f : e->attack_anim;
+            props_set_colors(person && tinte ? capas : NULL);
             props_draw_item_track(props, own ? it : base, at, e->yaw - PI / 2.0f, clip, tt, fit, &tracks[i % CB_MAX_ENEMIES]);
+            props_set_colors(NULL);
             props_set_tint(light);
             // Lo que lleva (src/sim/combat.c: su armadura, su arma, su escudo, su arco): en pelea, en la mano y el escudo
             // embrazado; si no, guardado. Muerto o abatido, solo lo puesto (lo de las manos lo solto: su botin).
@@ -3227,8 +3239,9 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             const InvItem *weapon = hands && e->armed && def->weapon ? inventory_find(ga->inv, def->weapon) : NULL;
             const InvItem *shield = hands && e->shield && def->shield ? inventory_find(ga->inv, def->shield) : NULL;
             const InvItem *bow = hands && !shield && def->ranged ? inventory_find(ga->inv, def->ranged) : NULL;
-            ga_draw_gear(props, ga->inv, own ? it : base, at, e->yaw - PI / 2.0f, &tracks[i % CB_MAX_ENEMIES], tt, &e->armor, weapon,
-                         fighting && !hs.ranged, shield ? shield : bow, shield ? fighting : hs.ranged != 0, light);
+            ga_draw_gear(props, ga->inv, own ? it : base, at, e->yaw - PI / 2.0f, &tracks[i % CB_MAX_ENEMIES], tt,
+                         person ? NULL : &e->armor, weapon, fighting && !hs.ranged, shield ? shield : bow,
+                         shield ? fighting : hs.ranged != 0, light);
             continue;
         }
         // Sin modelo: cuerpo articulado con su armadura (y su escudo).

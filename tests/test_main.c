@@ -4835,6 +4835,27 @@ static void test_gente(void) {
         mueren += gente_prefiere_morir(id);
     }
     CHECK(fabsf((float)mueren / 10000.0f - GENTE_PREFIERE_MORIR) < 0.03f);
+    // Las capas de la textura (src/sim/gente_capas.inc): una fila por malla, cada color 0xRRGGBB o GENTE_SIN_CAPA.
+    CHECK(gente_base(0) == NULL && gente_base(GENTE_MALLAS + 1) == NULL && gente_base(1) != NULL);
+    int armadas = 0;
+    for (int n = 1; n <= GENTE_MALLAS; n++) {
+        const unsigned *b = gente_base(n);
+        int capas = 0;
+        for (int c = 0; c < GENTE_CAPAS; c++) {
+            CHECK(b[c] == GENTE_SIN_CAPA || b[c] <= 0xffffffu);
+            capas += b[c] != GENTE_SIN_CAPA;
+        }
+        armadas += capas > 0;
+        if (capas) CHECK(capas >= 3); // una persona armada lleva al menos piel o pelo, y ropa
+    }
+    CHECK(armadas >= 10); // la primera tanda (tools/modelos/personajes.py armar)
+    // Los papeles de la tropa y de los enemigos.
+    CHECK(gente_rol_oficio(ROLE_GUARD) == GENTE_GUERRERO && gente_rol_oficio(ROLE_LIEUTENANT) == GENTE_GUERRERO);
+    CHECK(gente_rol_oficio(ROLE_SOLDIER) == GENTE_GUERRERO && gente_rol_oficio(ROLE_COOK) == GENTE_TRIBU);
+    CHECK(gente_rol_oficio(ROLE_NONE) == GENTE_TRIBU && gente_rol_oficio(ROLE_HERDER) == GENTE_TRIBU);
+    CHECK(gente_rol_enemigo(ENEMY_BANDIT) == GENTE_BANDIDO && gente_rol_enemigo(ENEMY_HORSE_ARCHER) == GENTE_BANDIDO);
+    CHECK(gente_rol_enemigo(ENEMY_FANATIC) == GENTE_CULTO && gente_rol_enemigo(ENEMY_CAPTOR) == GENTE_CULTO);
+    CHECK(gente_rol_enemigo(ENEMY_SOLDIER) == GENTE_SOLDADO && gente_rol_enemigo(ENEMY_CROSSBOWMAN) == GENTE_SOLDADO);
 }
 
 static void test_mounted_archery_and_lance(void) {

@@ -2,10 +2,12 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "platform.h"
 #include "sim/anim_index.h"
+#include "sim/gente.h"
 #include "model_light.h"
 #include "raymath.h"
 #include "rlgl.h"
@@ -233,6 +235,77 @@ static void animate(Model *m, const ModelAnimation *a, int frame) {
     skin_normals(m);
 }
 
+// ---------------------------------------------------------------- la gente (src/sim/gente.h)
+// Las personas (personaje.gente.pNN, de tools/modelos/personajes.py) no traen clips: llevan los del cuerpo de su clase
+// (el comun o el de la mujer) a su medida, como posar de personajes.py. Cada hueso gira lo que gira el de la clase desde
+// su reposo; sus articulaciones siguen sus propios largos, y la cadera se corre lo que la de la clase, a la escala de su
+// altura. La pose va en un clip de un cuadro, en arreglos fijos (nada se pide por cuadro), y raylib la pone en su piel.
+#define PERSON_BONES 64
+static Transform g_person_pose[PERSON_BONES];
+static Transform *g_person_frames[1] = { g_person_pose };
+static Quaternion g_person_turn[PERSON_BONES];
+static const unsigned *g_person_colors; // las capas de la que se dibuja (props_set_colors), o NULL: las de su imagen
+
+void props_set_colors(const unsigned *colors) { g_person_colors = colors; }
+
+// El numero de la persona del id (personaje.gente.pNN), o 0 si no es una persona.
+static int person_number(const InvItem *it) {
+    if (!it || strncmp(it->id, "personaje.gente.p", 17) != 0) return 0;
+    int n = atoi(it->id + 17);
+    return n >= 1 && n <= GENTE_MALLAS ? n : 0;
+}
+
+// El cuerpo de la clase de la persona, el que trae sus clips; NULL si it no es una persona. Los dos cuerpos se buscan una
+// vez por inventario (se pide varias veces por persona en cada cuadro).
+static const InvItem *person_class(Props *p, const InvItem *it) {
+    static const Inventory *de;
+    static const InvItem *clase[2];
+    int n = person_number(it);
+    if (!n || !p->inv) return NULL;
+    if (de != p->inv) {
+        clase[0] = inventory_find(p->inv, "personaje.base.cuerpo_comun");
+        clase[1] = inventory_find(p->inv, "personaje.base.cuerpo_mujer");
+        de = p->inv;
+    }
+    return clase[gente_malla(n).mujer ? 1 : 0];
+}
+
+// La pose de la persona pm en el cuadro frame del clip a de su clase cm, en g_person_pose. false si el esqueleto no es
+// el mismo (los 56 huesos del maniqui, en el mismo orden: los padres antes que los hijos).
+static bool person_pose(const Model *pm, const Model *cm, const ModelAnimation *a, int frame) {
+    int n = pm->boneCount;
+    if (n <= 0 || n > PERSON_BONES || n != cm->boneCount || n != a->boneCount || !pm->bindPose || !cm->bindPose) return false;
+    for (int b = 0; b < n; b++) {
+        Transform pb = pm->bindPose[b], cb = cm->bindPose[b], fr = a->framePoses[frame][b];
+        Quaternion turn = QuaternionMultiply(fr.rotation, QuaternionInvert(cb.rotation));
+        int up = pm->bones[b].parent;
+        Vector3 t = pb.translation;
+        if (up >= 0 && up < b) {
+            if (!strcmp(pm->bones[b].name, "pelvis") && fabsf(cb.translation.y) > 1e-4f)
+                t = Vector3Add(pb.translation, Vector3Scale(Vector3Subtract(fr.translation, cb.translation),
+                                                            pb.translation.y / cb.translation.y));
+            else
+                t = Vector3Add(g_person_pose[up].translation,
+                               Vector3RotateByQuaternion(Vector3Subtract(pb.translation, pm->bindPose[up].translation),
+                                                         g_person_turn[up]));
+        }
+        g_person_turn[b] = turn;
+        g_person_pose[b] = (Transform){ t, QuaternionMultiply(turn, pb.rotation), (Vector3){ 1.0f, 1.0f, 1.0f } };
+    }
+    return true;
+}
+
+// La piel de pm con la pose de g_person_pose.
+static void person_apply(Model *pm) {
+    ModelAnimation one;
+    memset(&one, 0, sizeof one);
+    one.boneCount = pm->boneCount;
+    one.frameCount = 1;
+    one.bones = pm->bones;
+    one.framePoses = g_person_frames;
+    animate(pm, &one, 0);
+}
+
 void props_draw_item_anim(Props *p, const InvItem *item, Vector3 pos, float yaw, const char *clip, float time) {
     Model *m;
     ModelAnimation *a = anim_clip(p, item, clip, &m);
@@ -242,8 +315,9 @@ void props_draw_item_anim(Props *p, const InvItem *item, Vector3 pos, float yaw,
 
 void props_draw_item_track(Props *p, const InvItem *item, Vector3 pos, float yaw, const char *clip, float time, float fit,
                            AnimTrack *track) {
+    const InvItem *klass = person_class(p, item); // una persona: con los clips de su clase
     Model *m;
-    ModelAnimation *a = anim_clip(p, item, clip, &m);
+    ModelAnimation *a = anim_clip(p, klass ? klass : item, clip, &m);
     bool again = fit > track->left + 0.05f; // otro golpe con el mismo clip (la lanza, el mismo golpe de la serie)
     track->left = fit;
     if (again || !track->clip || !clip || strcmp(track->clip, clip) != 0) {
@@ -251,13 +325,22 @@ void props_draw_item_track(Props *p, const InvItem *item, Vector3 pos, float yaw
         // Un golpe entero en lo que el juego le da (0,4 s el del jugador; los clips duran de 0,5 a 2 s).
         if (a && fit > 0.0f && !anim_loops(a->name)) track->rate = Clamp((float)a->frameCount / ANIM_FPS / fit, 0.5f, 5.0f);
     }
+    if (klass) {
+        Model *pm = cached_model(p, item);
+        if (pm && a && person_pose(pm, m, a, anim_frame(a, (time - track->start) * track->rate))) person_apply(pm);
+        if (g_person_colors) model_light_layers(g_person_colors, gente_base(person_number(item)));
+        props_draw_item(p, item, pos, yaw, 1.0f);
+        if (g_person_colors) model_light_layers(NULL, NULL);
+        return;
+    }
     if (a) animate(m, a, anim_frame(a, (time - track->start) * track->rate));
     props_draw_item(p, item, pos, yaw, 1.0f);
 }
 
 float props_clip_seconds(Props *p, const InvItem *item, const char *clip) {
+    const InvItem *klass = person_class(p, item);
     Model *m;
-    const ModelAnimation *a = clip ? anim_clip(p, item, clip, &m) : NULL;
+    const ModelAnimation *a = clip ? anim_clip(p, klass ? klass : item, clip, &m) : NULL;
     return a && !strcmp(a->name, clip) ? (float)a->frameCount / ANIM_FPS : 0.0f; // no el idle que lo reemplaza
 }
 
@@ -275,13 +358,17 @@ void anim_track_rate(AnimTrack *track, const char *clip, float time, float rate)
 
 bool props_bone_point(Props *p, const InvItem *item, Vector3 pos, float yaw, const AnimTrack *track, float time, const char *bone,
                       Vector3 *out) {
+    const InvItem *klass = person_class(p, item);
     Model *m;
-    ModelAnimation *a = track && track->clip ? anim_clip(p, item, track->clip, &m) : NULL;
+    ModelAnimation *a = track && track->clip ? anim_clip(p, klass ? klass : item, track->clip, &m) : NULL;
     if (!a) return false;
-    for (int b = 0; b < m->boneCount && b < a->boneCount; b++) {
-        if (strcmp(m->bones[b].name, bone) != 0) continue;
-        Transform t = a->framePoses[anim_frame(a, (time - track->start) * track->rate)][b];
-        Vector3 q = Vector3RotateByAxisAngle(Vector3Transform(t.translation, m->transform), (Vector3){ 0, 1, 0 }, yaw);
+    int frame = anim_frame(a, (time - track->start) * track->rate);
+    Model *pm = klass ? cached_model(p, item) : m; // una persona: sus huesos, con el clip de su clase
+    if (!pm || (klass && !person_pose(pm, m, a, frame))) return false;
+    for (int b = 0; b < pm->boneCount && b < a->boneCount; b++) {
+        if (strcmp(pm->bones[b].name, bone) != 0) continue;
+        Transform t = klass ? g_person_pose[b] : a->framePoses[frame][b];
+        Vector3 q = Vector3RotateByAxisAngle(Vector3Transform(t.translation, pm->transform), (Vector3){ 0, 1, 0 }, yaw);
         *out = Vector3Add(q, pos);
         return true;
     }
@@ -354,10 +441,9 @@ static ModelAnimation *track_frame(Props *p, const InvItem *body, const AnimTrac
     return a;
 }
 
-// La matriz de la piel del hueso b de m en el cuadro frame: la misma cuenta que UpdateModelAnimationBones (raylib
-// 5.5), para que lo rigido siga al hueso igual que la piel.
-static Matrix bone_matrix(const Model *m, const ModelAnimation *a, int frame, int b) {
-    Transform in = m->bindPose[b], out = a->framePoses[frame][b];
+// La matriz de la piel de un hueso que va del reposo in a la pose out: la misma cuenta que UpdateModelAnimationBones
+// (raylib 5.5), para que lo rigido siga al hueso igual que la piel.
+static Matrix skin_matrix(Transform in, Transform out) {
     Quaternion inv_r = QuaternionInvert(in.rotation);
     Vector3 inv_t = Vector3RotateByQuaternion(Vector3Negate(in.translation), inv_r);
     Vector3 inv_s = Vector3Divide((Vector3){ 1.0f, 1.0f, 1.0f }, in.scale);
@@ -365,6 +451,11 @@ static Matrix bone_matrix(const Model *m, const ModelAnimation *a, int frame, in
     Quaternion r = QuaternionMultiply(out.rotation, inv_r);
     Vector3 s = Vector3Multiply(out.scale, inv_s);
     return MatrixMultiply(MatrixMultiply(QuaternionToMatrix(r), MatrixTranslate(t.x, t.y, t.z)), MatrixScale(s.x, s.y, s.z));
+}
+
+// La del hueso b de m en el cuadro frame del clip a.
+static Matrix bone_matrix(const Model *m, const ModelAnimation *a, int frame, int b) {
+    return skin_matrix(m->bindPose[b], a->framePoses[frame][b]);
 }
 
 // Una prenda sin animar (su cuerpo no lo esta): de vuelta a su reposo, que la malla guarda la pose del ultimo que la
@@ -380,7 +471,7 @@ static void rest_pose(Model *m) {
 
 bool props_draw_worn(Props *p, const InvItem *wear, const InvItem *body, Vector3 pos, float yaw, const AnimTrack *track,
                      float time) {
-    if (!wear) return false;
+    if (!wear || person_class(p, body)) return false; // la gente lleva su ropa en su malla (lo puesto es del jugador)
     int bi = gear_body(body);
     int slot = bi ? load_slot(p, wear, BODY_VARIANT + bi) : -1;
     if (slot < 0 || !p->cache[slot].loaded) slot = load_slot(p, wear, -1); // sin su variante: la del comun
@@ -399,14 +490,19 @@ bool props_draw_worn(Props *p, const InvItem *wear, const InvItem *body, Vector3
 
 Matrix props_socket_matrix(Props *p, const InvItem *body, Vector3 pos, float yaw, const AnimTrack *track, float time,
                            GearSocket socket) {
-    const GearSocketDef *d = &GEAR_SOCKETS[gear_body(body)][socket];
+    // Una persona: el anclaje de su clase, llevado de su reposo al hueso de la persona en este cuadro (lo empunado va
+    // en su mano, con sus largos).
+    const InvItem *klass = person_class(p, body);
+    const GearSocketDef *d = &GEAR_SOCKETS[gear_body(klass ? klass : body)][socket];
     Model *bm;
     int frame;
-    ModelAnimation *a = track_frame(p, body, track, time, &bm, &frame);
-    Matrix bone = MatrixIdentity(), body_t = bm ? bm->transform : MatrixIdentity();
+    ModelAnimation *a = track_frame(p, klass ? klass : body, track, time, &bm, &frame);
+    Model *pm = klass ? cached_model(p, body) : NULL;
+    bool person = pm && a && person_pose(pm, bm, a, frame);
+    Matrix bone = MatrixIdentity(), body_t = person ? pm->transform : bm ? bm->transform : MatrixIdentity();
     for (int b = 0; a && b < bm->boneCount && b < a->boneCount; b++) {
         if (strcmp(bm->bones[b].name, d->bone) != 0) continue;
-        bone = bone_matrix(bm, a, frame, b);
+        bone = person ? skin_matrix(bm->bindPose[b], g_person_pose[b]) : bone_matrix(bm, a, frame, b);
         break;
     }
     Matrix world = MatrixMultiply(MatrixRotate((Vector3){ 0, 1, 0 }, yaw), MatrixTranslate(pos.x, pos.y, pos.z));

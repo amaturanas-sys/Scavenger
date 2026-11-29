@@ -25,7 +25,13 @@ El usuario eligio el 29/11 todas las A. Despues:
 
 lleva cada malla y su imagen a arte/fuentes/personajes, con el numero de la ficha: modelos/pNN.glb (la malla tal cual)
 e imagenes/pNN.jpg (la persona recortada, a media resolucion, con el fondo del color de su borde: el verde del croma no
-se cuela) con su mascara (pNN_mascara.png). personas.json dice de donde salio cada una.
+se cuela) con su mascara (pNN_mascara.png). personas.json dice de donde salio cada una. Y al final:
+
+  python3 tools/modelos/personajes.py armar 5 10 16 ...
+
+arma cada persona con el esqueleto del maniqui a su medida, sus pesos y su textura pintada por partes:
+assets/models/personaje/gente/pNN.glb, su fila en el inventario y sus capas de color en src/sim/gente_capas.inc (el
+metodo, en docs/PLAN_BIBLIOTECAS_Y_MONTURA.md, «Lo hecho en la fase 3»).
 """
 import argparse
 import glob
@@ -299,6 +305,871 @@ def traer(base, eleccion=None, destino=FUENTES, log=print):
     return personas
 
 
+# ------------------------------------------------------------------ armar una persona
+ESQUELETO = os.path.join(ROOT, "arte", "fuentes", "humanoide", "exported-model.glb")
+CUERPOS = os.path.join(ROOT, "assets", "models", "personaje", "base")
+MUJERES = {2, 3, 15, 16, 17, 37, 38, 39}  # las de la ficha y las que mostraron sus imagenes (como src/sim/gente.c)
+TEX = 256  # la textura, TEX x TEX: el frente en la mitad izquierda y la espalda (el frente espejado) en la derecha
+# El hombro de cada malla: el borde de arriba de sus brazos abiertos, que esta sobre el hueso del hombro el grosor del
+# brazo con su ropa (HOMBRO_GROSOR, en altos del esqueleto hasta head_leaf). En las personas sin tocado (#10, #16 y #37)
+# ese borde queda al 83,5 % de la estatura (HOMBRO_ESTATURA): es el que se pone a la altura que le toca.
+HOMBRO_GROSOR = 0.035
+HOMBRO_ESTATURA = 0.835
+
+
+def clase_de(num):
+    """El cuerpo de la clase de la persona: sus proporciones y, en el juego, sus clips."""
+    return "cuerpo_mujer" if num in MUJERES else "cuerpo_comun"
+
+
+def estatura(clase):
+    """La estatura del cuerpo de la clase, la de assets/inventario.tsv (1,70 m el comun, 1,60 m la mujer): la de las
+    personas de esa clase, sin lo que lleven sobre la cabeza."""
+    sys.path.insert(0, os.path.join(HERE, "..", "assets"))
+    import inventario
+    items, _ = inventario.load()
+    return float(next(it for it in items if it["id"] == "personaje.base." + clase)["medidas_m"].split("x")[1])
+
+
+def pesos_por_partes(esq, PT, v, f, alto):
+    """Cada vertice (en la pose T), a los dos huesos mas cercanos de su parte del cuerpo (brazo, pierna, torso, cabeza;
+    como humanoide.armar), suavizado sobre la malla: el paso de un hueso a otro se reparte en varios triangulos."""
+    import humanoide as H
+    import rigs
+    i = esq.idx
+
+    def dist(p, a, b):
+        ab = b - a
+        t = np.clip(((p - a) @ ab) / max(ab @ ab, 1e-12), 0.0, 1.0)
+        return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
+
+    suelo = PT[i["root"]][1]
+    entrepierna = PT[i["thigh_l"]][1] - 0.05 * alto
+    cuello = PT[i["neck_01"]][1] + 0.01 * alto
+    alto_brazo = v[:, 1] > suelo + 0.6 * alto  # en pose T los brazos van a la altura de los hombros
+    parte = np.where(alto_brazo & (v[:, 0] > PT[i["upperarm_l"]][0] + 0.02 * alto), 2,
+             np.where(alto_brazo & (v[:, 0] < PT[i["upperarm_r"]][0] - 0.02 * alto), 3,
+             np.where(v[:, 1] < entrepierna, np.where(v[:, 0] > PT[i["pelvis"]][0], 4, 5), np.where(v[:, 1] > cuello, 1, 0))))
+    juntas = np.zeros((len(v), 4), np.int64)
+    pesos = np.zeros((len(v), 4))
+    for pi, pn in enumerate(H.PARTS):
+        sel = np.where(parte == pi)[0]
+        if not len(sel):
+            continue
+        huesos = H.PARTS[pn]
+        d = np.stack([dist(v[sel], PT[i[b]], PT[i[H.TIP[b]]]) for b in huesos], axis=1)
+        orden = np.argsort(d, axis=1)[:, :2]
+        w = 1.0 / (np.take_along_axis(d, orden, axis=1) + 0.02 * alto) ** 4
+        w /= w.sum(axis=1, keepdims=True)
+        for kk in range(2):
+            juntas[sel, kk] = [i[huesos[o]] for o in orden[:, kk]]
+            pesos[sel, kk] = w[:, kk]
+    return rigs.suavizar_pesos(juntas, pesos, f, len(esq.nodes), veces=4, k=0.5)
+
+
+def colgados(esq, PT, m, juntas, pesos, alto):
+    """Lo que en la pose T cuelga de los brazos fuera del cuerpo (las mangas anchas, un manto echado sobre ellos): sus
+    vertices, del hueso del brazo de donde cuelgan (y del torso, cuanto mas abajo: no se balancea como una tabla).
+    Cambia juntas y pesos y devuelve [(vertices, hueso, agarre en la T, caida)] para descolgarlos en el reposo."""
+    i = esq.idx
+    pel = PT[i["pelvis"]]
+    out = []
+    for lado in ("l", "r"):
+        h, c, mano = PT[i["upperarm_" + lado]], PT[i["lowerarm_" + lado]], PT[i["hand_" + lado]]
+        largo = mano[0] - h[0]
+        t = (m[:, 0] - h[0]) / largo
+        eje_y = h[1] + np.clip(t, 0.0, 1.0) * (mano[1] - h[1])
+        caida = eje_y - 0.06 * alto - m[:, 1]  # bajo el brazo y su grosor
+        afuera = np.abs(m[:, 0] - pel[0]) > np.abs(h[0] - pel[0]) + 0.08 * alto  # mas alla del hombro: no es el cuerpo
+        sel = np.where((t > 0.0) & (t <= 1.0) & afuera & (caida > 0.0))[0]
+        if not len(sel):
+            continue
+        hueso = np.where(t[sel] < (c[0] - h[0]) / largo, i["upperarm_" + lado], i["lowerarm_" + lado])
+        w = np.clip(1.0 - caida[sel] / (0.4 * alto), 0.3, 1.0)
+        juntas[sel] = 0
+        pesos[sel] = 0.0
+        juntas[sel, 0], pesos[sel, 0] = hueso, w
+        juntas[sel, 1], pesos[sel, 1] = i["spine_03"], 1.0 - w
+        out.append((sel, hueso, np.column_stack([m[sel, 0], m[sel, 1] + caida[sel], m[sel, 2]]), caida[sel]))
+    return out
+
+
+def armar_persona(num, log=print):
+    """La persona #num: la malla de arte/fuentes/personajes en la pose de reposo de su clase (los brazos abajo, de frente a
+    +X y en metros), con el esqueleto del maniqui a su medida y sus pesos. Devuelve un dict con todo (escribir_glb lo
+    escribe; posar la mueve con los clips de su clase)."""
+    import humanoide as H
+    import trimesh
+    me = trimesh.load(os.path.join(FUENTES, "modelos", "p%02d.glb" % num), force="mesh")
+    if not me.is_winding_consistent:  # las 67 lo son; si una no, el orden se arregla sin cambiar sus triangulos
+        trimesh.repair.fix_winding(me)
+    v0, f = np.asarray(me.vertices, float), np.asarray(me.faces, np.int64)
+    esq = H.Esqueleto(ESQUELETO)
+    i = esq.idx
+    T, R = esq.pose_inicial("Idle_A")
+    P, _ = esq.mundo(T, R)
+    # 1. En las medidas del esqueleto: los pies en el suelo y el hombro de la malla en el del esqueleto. Lo de arriba de
+    #    la cabeza no cuenta: un gorro alto no achica a la persona.
+    lo, hi = v0.min(0), v0.max(0)
+    cx = 0.5 * (lo[0] + hi[0])
+    ancho = np.abs(v0[:, 0] - cx)
+    # El hombro, por el borde de arriba de los brazos abiertos: en las imagenes los brazos caen unos grados y de ellos
+    # cuelgan las mangas anchas o el manto (el medio del brazo queda muy abajo en una tunica), pero el borde de arriba
+    # sigue al brazo. Su recta (por tramos, sin la mano ni el hombro, que puede llevar una piel) se lee donde va el
+    # hombro: a un 21 % del ancho de los brazos abiertos, como en el cuerpo de la clase.
+    tramos = np.linspace(0.35, 0.85, 11) * ancho.max()
+    xs_b, ys_b = [], []
+    for a0, a1 in zip(tramos[:-1], tramos[1:]):
+        sel = (ancho >= a0) & (ancho < a1) & (v0[:, 1] > lo[1] + 0.5 * (hi[1] - lo[1]))
+        if sel.sum() >= 6:
+            xs_b.append(0.5 * (a0 + a1))
+            ys_b.append(v0[sel, 1].max())
+    y_brazos = float(np.polyval(np.polyfit(xs_b, ys_b, 1), 0.21 * ancho.max()))
+    suelo = P[i["root"]][1]
+    alto = P[i["head_leaf"]][1] - suelo
+    hombro = 0.5 * (P[i["upperarm_l"]][1] + P[i["upperarm_r"]][1]) - suelo + HOMBRO_GROSOR * alto
+    k = hombro / (y_brazos - lo[1])
+    alto_t = y_brazos - lo[1]
+    torso = v0[(v0[:, 1] > lo[1] + 0.5 * alto_t) & (v0[:, 1] < lo[1] + 0.9 * alto_t) & (ancho < 0.15 * alto_t)]
+    pel = P[i["pelvis"]].copy()
+    centro = np.array([torso[:, 0].mean(), lo[1], torso[:, 2].mean()])
+    m = (v0 - centro) * k + np.array([pel[0], suelo, pel[2]])
+    # 2. La pose T: los brazos hasta las munecas de la malla y las piernas hasta sus tobillos (como humanoide.armar).
+    for lado, sg in (("l", 1.0), ("r", -1.0)):
+        tip = m[:, 0].max() if sg > 0 else m[:, 0].min()
+        brazo = m[sg * (m[:, 0] - pel[0]) > 0.75 * abs(tip - pel[0])]
+        muneca = np.array([tip - sg * 0.11 * alto, brazo[:, 1].mean(), brazo[:, 2].mean()])
+        P, _ = esq.mundo(T, R)
+        h = P[i["upperarm_" + lado]]
+        largo = np.linalg.norm(P[i["lowerarm_" + lado]] - h) + np.linalg.norm(P[i["hand_" + lado]] - P[i["lowerarm_" + lado]])
+        # Lo que cuelga mas alla de la mano (las patas de una piel, una manga larga) no alarga el brazo mas de un 30 %.
+        fb = float(np.clip(np.linalg.norm(muneca - h) / largo, 0.85, 1.3))
+        muneca = h + (muneca - h) / np.linalg.norm(muneca - h) * largo * fb
+        T[i["lowerarm_" + lado]] *= fb
+        T[i["hand_" + lado]] *= fb
+        for b, c in (("upperarm_", "lowerarm_"), ("lowerarm_", "hand_"), ("hand_", "middle_01_")):
+            H.apuntar(esq, T, R, b + lado, c + lado, muneca + (muneca - h) * (0.3 if b == "hand_" else 0.0))
+        pie = m[(m[:, 1] < suelo + 0.06 * alto) & (sg * (m[:, 0] - pel[0]) > 0.0)]
+        P, _ = esq.mundo(T, R)
+        cadera, tobillo = P[i["thigh_" + lado]], P[i["foot_" + lado]]
+        destino = np.array([pie[:, 0].mean() if len(pie) else cadera[0], tobillo[1], cadera[2]])
+        for b, c in (("thigh_", "calf_"), ("calf_", "foot_")):
+            H.apuntar(esq, T, R, b + lado, c + lado, destino)
+        P, _ = esq.mundo(T, R)
+        tob, bola = P[i["foot_" + lado]], P[i["ball_" + lado]]
+        H.apuntar(esq, T, R, "foot_" + lado, "ball_" + lado, np.array([tob[0], bola[1], tob[2] + 1.0]))
+        P, _ = esq.mundo(T, R)
+        H.apuntar(esq, T, R, "ball_" + lado, "ball_leaf_" + lado, P[i["ball_" + lado]] + np.array([0.0, 0.0, 1.0]))
+        log("  brazo %s: x%.2f; tobillo a %s" % (lado, fb, destino.round(3)))
+    PT, QT = esq.mundo(T, R)
+    juntas, pesos = pesos_por_partes(esq, PT, m, f, alto)
+    colgado = colgados(esq, PT, m, juntas, pesos, alto)
+    # 3. El reposo de su clase: la T con los brazos abajo y un poco abiertos, de frente a +X (un cuarto de vuelta en la
+    #    raiz) y en metros: el hombro, a la altura del de una persona de la estatura de su clase (estatura), con el
+    #    esqueleto entero a esa escala (el juego lleva los clips de la clase a su medida, como posar). Lo que lleve sobre
+    #    la cabeza la hace mas alta.
+    TI, RI = T.copy(), R.copy()
+    for lado, sg in (("l", 1.0), ("r", -1.0)):
+        P, _ = esq.mundo(TI, RI)
+        h = P[i["upperarm_" + lado]]
+        abajo = h + np.array([sg * 0.2, -1.0, 0.0])
+        for b, c in (("upperarm_", "lowerarm_"), ("lowerarm_", "hand_"), ("hand_", "middle_01_")):
+            H.apuntar(esq, TI, RI, b + lado, c + lado, abajo + (abajo - h) * (0.3 if b == "hand_" else 0.0))
+    raiz = i["root"]
+    yaw = np.array([0.0, np.sin(np.pi / 4), 0.0, np.cos(np.pi / 4)])
+    RI[raiz] = H.qmul(yaw, RI[raiz])
+    s = HOMBRO_ESTATURA * estatura(clase_de(num)) / hombro
+    TI = TI * s
+    PI, QI = esq.mundo(TI, RI)
+
+    def matriz(p, q):
+        M = np.eye(4)
+        M[:3, :3], M[:3, 3] = H.qmat(q), p
+        return M
+
+    MT = np.stack([matriz(PT[j], QT[j]) for j in range(len(PT))])
+    MT[:, :3, 3] *= s  # la pose T, tambien en metros (girada despues, con la malla)
+    MI = np.stack([matriz(PI[j], QI[j]) for j in range(len(PI))])
+    G = np.eye(4)
+    G[:3, :3] = H.qmat(yaw)
+    piel = MI @ np.linalg.inv(G @ MT)  # de la T (girada y en metros) al reposo
+    vT = (m * s) @ G[:3, :3].T
+    vh = np.column_stack([vT, np.ones(len(vT))])
+    vi = np.zeros_like(vT)
+    for kk in range(4):
+        vi += pesos[:, kk:kk + 1] * np.einsum("nij,nj->ni", piel[juntas[:, kk]], vh)[:, :3]
+    # Lo colgado de los brazos, descolgado: con los brazos abajo, cuelga derecho de donde toca el brazo, a lo sumo hasta
+    # la altura que tenia (al bajarlo con el brazo quedaba como un faldon a los costados de la cadera, o adentro del
+    # cuerpo). En el reposo los pesos no mueven nada: el juego lo mueve desde aca.
+    for sel, hueso, agarre, caida in colgado:
+        ah = np.column_stack([(agarre * s) @ G[:3, :3].T, np.ones(len(sel))])
+        arriba = np.einsum("nij,nj->ni", piel[hueso], ah)[:, :3]
+        vi[sel, 0], vi[sel, 2] = arriba[:, 0], arriba[:, 2]
+        vi[sel, 1] = np.maximum(arriba[:, 1] - caida * s, vT[sel, 1])
+    log("#%02d (%s): %d triangulos, de %.3f a %.3f m, %.2f m de ancho" % (num, clase_de(num), len(f), vi[:, 1].min(),
+        vi[:, 1].max(), np.ptp(vi[:, 2])))
+    return dict(num=num, v=vi, f=f, juntas=juntas, pesos=pesos, esq=esq, TI=TI, RI=RI, PI=PI, QI=QI, MI=MI, v0=v0,
+                lo=lo, hi=hi, clase=clase_de(num), k=k, s=s, centro=centro, pel=pel, suelo=suelo, PT=PT)
+
+
+# ------------------------------------------------------------------ la textura por partes
+# La textura sale de la imagen, pero se pinta por partes para que la persona se vea bien desde todos lados: cada region
+# del cuerpo (por el hueso que mas pesa: la cabeza, el torso, cada brazo y cada pierna) es una pieza; lo que se ve de
+# frente en la imagen se toma de ella y lo demas (los costados, la espalda, arriba) se pinta con lo que se ve de la misma
+# pieza a la misma altura, del lado mas cercano. Todo con un filtro de pintura (Kuwahara) y una paleta corta: pixelado
+# y con pinceladas. Cada texel lleva en el alfa su capa de color (CAPAS, como las de src/sim/gente.h): el juego tiñe la
+# ropa, el tocado, el pelo y la piel de cada persona.
+REGIONES = ("cabeza", "torso", "brazo_l", "brazo_r", "pierna_l", "pierna_r")
+CAPAS = ("piel", "pelo", "tocado", "ropa1", "ropa2", "cuero", "metal", "pieles")  # CAPA_* de src/sim/gente.h
+CABEZA_DENSIDAD = 1.6  # la cabeza lleva mas texeles por metro que el resto: la cara se reconoce
+FRENTE_DENSIDAD = 1.25  # y el frente, que trae el detalle de la imagen, mas que los lados pintados
+VISTA = 0.45  # un texel sale de la imagen si se ve en ella: su normal mira a +Z al menos este coseno, y nada lo tapa
+MARGEN = 1  # texeles alrededor de cada carta, con el color de su borde (el filtro al mas cercano no toma el fondo)
+COLORES = 40  # la paleta de cada persona
+
+
+def region_de(nombre):
+    """La region del cuerpo (REGIONES) de un hueso del maniqui."""
+    if nombre.startswith(("head", "neck")):
+        return 0
+    if nombre[-2:] in ("_l", "_r"):
+        lado = 0 if nombre.endswith("_l") else 1
+        if nombre.startswith(("upperarm", "lowerarm", "hand", "index", "middle", "ring", "pinky", "thumb")):
+            return 2 + lado
+        if nombre.startswith(("thigh", "calf", "foot", "ball")):
+            return 4 + lado
+    return 1
+
+
+def triangulos(p2, ancho, alto, estricto=False):
+    """Los pixeles de cada triangulo 2D (p2: (m, 3, 2), en pixeles; un pixel es suyo si su centro cae dentro). Por cada
+    triangulo con pixeles: (t, filas, columnas, l1, l2, l3), con las coordenadas baricentricas de cada centro."""
+    eps = 1e-6 if estricto else -1e-6
+    for t in range(len(p2)):
+        xs, ys = p2[t, :, 0], p2[t, :, 1]
+        x0, x1 = max(0, int(np.floor(xs.min()))), min(ancho - 1, int(np.ceil(xs.max())))
+        y0, y1 = max(0, int(np.floor(ys.min()))), min(alto - 1, int(np.ceil(ys.max())))
+        d = (ys[1] - ys[2]) * (xs[0] - xs[2]) + (xs[2] - xs[1]) * (ys[0] - ys[2])
+        if x1 < x0 or y1 < y0 or abs(d) < 1e-12:
+            continue
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        l1 = ((ys[1] - ys[2]) * (gx - xs[2]) + (xs[2] - xs[1]) * (gy - ys[2])) / d
+        l2 = ((ys[2] - ys[0]) * (gx - xs[2]) + (xs[0] - xs[2]) * (gy - ys[2])) / d
+        l3 = 1.0 - l1 - l2
+        ok = (l1 > eps) & (l2 > eps) & (l3 > eps)
+        if ok.any():
+            yield t, (gy[ok] - 0.5).astype(np.int64), (gx[ok] - 0.5).astype(np.int64), l1[ok], l2[ok], l3[ok]
+
+
+def atlas(v, f, reg, marcos, tam=TEX, margen=MARGEN):
+    """Las UV de la persona, en cartas, como se despliega a mano un personaje: cada region del cuerpo (marcos: el origen
+    y el eje de su hueso) es un cilindro alrededor de su eje, abierto en dos (el frente y la espalda, con la costura en
+    los costados) y con sus dos tapas (lo que mira a lo largo del eje: la coronilla, los hombros, las suelas). Si dentro
+    de una carta una cara tapa a otra (un faldon sobre el pantalon), la de adentro pasa a otra carta: ningun texel es de
+    dos caras. Las cartas, en estantes, a la mayor escala que cabe en tam x tam, con margen texeles alrededor; la
+    cabeza, CABEZA_DENSIDAD veces mas densa, y el frente, FRENTE_DENSIDAD.
+    Devuelve (orig, uv, fn, carta, cajas): el vertice original de cada vertice nuevo, su UV, las caras con los vertices
+    nuevos, la carta de cada cara y la caja de cada carta en texeles (x, y, ancho, alto)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    O = np.array([o for o, _ in marcos], float)
+    A = np.array([ax for _, ax in marcos], float)
+    E1 = np.array([0.0, 0.0, 1.0]) - A[:, 2:3] * A  # el frente, perpendicular al eje
+    E1 /= np.linalg.norm(E1, axis=1, keepdims=True)
+    E2 = np.cross(A, E1)
+
+    def local(p, r):
+        """(a lo largo del eje, hacia el frente, hacia el costado) de los puntos p de la region r."""
+        q = p - O[r]
+        return (q * A[r]).sum(-1), (q * E1[r]).sum(-1), (q * E2[r]).sum(-1)
+
+    def proyectar(p, r, t, R):
+        """La proyeccion (u, w) y la profundidad (lo de afuera, mas) de los puntos p en una carta del tipo t (0 el frente
+        del cilindro, 1 su espalda, 2 la tapa del final del eje, 3 la del principio) de radio R."""
+        s, x1, x2 = local(p, r)
+        if t < 2:
+            th = np.arctan2(x2, x1)
+            if t == 1:
+                th = np.where(th < 0.0, th + 2.0 * np.pi, th)
+            return np.stack([th * R, -s], -1), np.hypot(x1, x2)
+        return np.stack([x2 if t == 2 else -x2, x1], -1), (s if t == 2 else -s)
+
+    tri = v[f]
+    nf = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    nf /= np.maximum(np.linalg.norm(nf, axis=1, keepdims=True), 1e-12)
+    na = (nf * A[reg]).sum(1)
+    _, x1c, x2c = local(tri.mean(1), reg)
+    tipo = np.where(np.abs(na) < 0.7, np.where(np.abs(np.arctan2(x2c, x1c)) < np.pi / 2, 0, 1), np.where(na > 0, 2, 3))
+    e = np.sort(np.stack([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]], 1).reshape(-1, 2), axis=1)
+    clave = e[:, 0] * len(v) + e[:, 1]
+    orden = np.argsort(clave, kind="stable")
+    cs, cc = clave[orden], np.repeat(np.arange(len(f)), 3)[orden]
+    par = cs[1:] == cs[:-1]
+    a, b = cc[:-1][par], cc[1:][par]  # las caras que comparten una arista
+    # La malla tiene relieve fino: una cara suelta de otro tipo que sus vecinas pasa al de ellas (si su normal lo
+    # permite), y las cartas salen enteras en vez de en migas.
+    misma = (reg[a] == reg[b]).astype(float)
+    valido = np.stack([np.abs(na) < 0.92, np.abs(na) < 0.92, na > 0.3, na < -0.3], 1)
+    filas = np.arange(len(f))
+    for _ in range(8):
+        votos = np.zeros((len(f), 4))
+        np.add.at(votos, (a, tipo[b]), misma)
+        np.add.at(votos, (b, tipo[a]), misma)
+        votos[~valido] = -1.0
+        nuevo = np.argmax(votos, axis=1)
+        cambia = (votos[filas, nuevo] >= 2.0) & (votos[filas, nuevo] > votos[filas, tipo])
+        if not cambia.any():
+            break
+        tipo = np.where(cambia, nuevo, tipo)
+    grupo = tipo * len(REGIONES) + reg
+
+    def piezas(caras):
+        """Las caras, en piezas conexas (por sus aristas) del mismo tipo y la misma region."""
+        if not len(caras):
+            return []
+        dentro = np.zeros(len(f), bool)
+        dentro[caras] = True
+        ok = dentro[a] & dentro[b] & (grupo[a] == grupo[b])
+        g = coo_matrix((np.ones(int(ok.sum())), (a[ok], b[ok])), shape=(len(f), len(f)))
+        _, comp = connected_components(g, directed=False)
+        return [caras[comp[caras] == c] for c in np.unique(comp[caras])]
+
+    celda = np.ptp(v[:, 1]) / 700.0  # para ver que tapa a que: unos 3 mm
+    cartas = []
+    for pieza in piezas(np.arange(len(f))):
+        r, t = reg[pieza[0]], tipo[pieza[0]]
+        _, x1, x2 = local(v[np.unique(f[pieza])], r)
+        R = float(np.median(np.hypot(x1, x2))) if t < 2 else 1.0
+        q, prof = proyectar(v[f[pieza]], r, t, R)
+        orden = np.argsort(-prof.mean(1), kind="stable")  # de afuera hacia adentro
+        pieza, q = pieza[orden], q[orden]
+        q = (q - q.reshape(-1, 2).min(0)) / celda
+        an, al = int(np.ceil(q[..., 0].max())) + 1, int(np.ceil(q[..., 1].max())) + 1
+        capas, de_capa = [], np.zeros(len(pieza), np.int64)
+        for k, fil, col, *_ in triangulos(q, an, al, estricto=True):
+            c, tolera = 0, max(2, int(0.3 * len(fil)))  # un pliegue chico no saca a la cara de su carta
+            while c < len(capas) and capas[c][fil, col].sum() > tolera:
+                c += 1
+            if c == len(capas):
+                capas.append(np.zeros((al, an), bool))
+            capas[c][fil, col] = True
+            de_capa[k] = c
+        for c in range(max(1, len(capas))):
+            cartas += [(r, t, R, p) for p in piezas(pieza[de_capa == c])]
+    # Las migas (cartas de pocas caras: pliegues, una cara de canto), a la carta vecina mas grande: se proyectan con ella.
+    for _ in range(3):
+        de = np.zeros(len(f), np.int64)
+        for j, (_, _, _, caras) in enumerate(cartas):
+            de[caras] = j
+        tam_c = np.array([len(c[3]) for c in cartas])
+        tipo_c = np.array([c[1] for c in cartas])
+        borde = de[a] != de[b]
+        vecinas = np.zeros((len(cartas), len(cartas)), np.int64)
+        np.add.at(vecinas, (de[a][borde], de[b][borde]), 1)
+        np.add.at(vecinas, (de[b][borde], de[a][borde]), 1)
+        vecinas[:, tam_c <= 6] = 0
+        vecinas[tipo_c[:, None] != tipo_c[None, :]] = 0  # una tapa no se proyecta como cilindro (cerca del eje se estira)
+        destino = {j: int(np.argmax(vecinas[j])) for j in np.where(tam_c <= 6)[0] if vecinas[j].max() > 0}
+        if not destino:
+            break
+        for j, k in destino.items():
+            r, t, R, caras = cartas[k]
+            cartas[k] = (r, t, R, np.concatenate([caras, cartas[j][3]]))
+        cartas = [c for j, c in enumerate(cartas) if j not in destino]
+    # El empaque: la huella de cada carta (sus texeles y el margen), de la mas grande a la mas chica, en el primer lugar
+    # libre (de arriba abajo y de izquierda a derecha) del atlas; las chicas caen en los huecos de las grandes. La escala,
+    # la mayor con la que caben todas.
+    from scipy.signal import fftconvolve
+    proy, area = [], 0.0
+    for r, t, R, caras in cartas:
+        vs = np.unique(f[caras])
+        uw, _ = proyectar(v[vs], r, t, R)
+        fa = (CABEZA_DENSIDAD if r == 0 else 1.0) * (FRENTE_DENSIDAD if t == 0 else 1.0)
+        lf = np.searchsorted(vs, f[caras])
+        uw = uw - uw.min(0)
+        q = uw[lf]
+        area += 0.5 * np.abs(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])).sum() * fa * fa
+        proy.append((vs, uw, lf, fa))
+
+    def huellas(esc):
+        out = []
+        for vs, uw, lf, fa in proy:
+            p = uw * esc * fa + margen
+            an, al = int(np.ceil(p[:, 0].max())) + margen + 1, int(np.ceil(p[:, 1].max())) + margen + 1
+            m = np.zeros((al, an), bool)
+            for _, fil, col, *_ in triangulos(p[lf], an, al):
+                m[fil, col] = True
+            m[np.clip(p[:, 1].astype(np.int64), 0, al - 1), np.clip(p[:, 0].astype(np.int64), 0, an - 1)] = True
+            out.append(ndimage.binary_dilation(m, structure=np.ones((3, 3), bool), iterations=margen))
+        return out
+
+    def colocar(hs):
+        G, pos = np.zeros((tam, tam)), [None] * len(hs)
+        for j in sorted(range(len(hs)), key=lambda j: -int(hs[j].sum())):
+            h = hs[j]
+            if h.shape[0] > tam or h.shape[1] > tam:
+                return None
+            libres = np.argwhere(fftconvolve(G, h[::-1, ::-1].astype(float), mode="valid") < 0.5)
+            if not len(libres):
+                return None
+            y, x = libres[0]
+            G[y:y + h.shape[0], x:x + h.shape[1]] += h
+            pos[j] = (int(x), int(y))
+        return pos
+
+    est = np.sqrt(tam * tam / max(area, 1e-12))
+    lo_e, hi_e, mejor = 0.3 * est, 1.0 * est, None
+    for _ in range(12):
+        mitad = 0.5 * (lo_e + hi_e)
+        hs = huellas(mitad)
+        pos = colocar(hs)
+        if pos:
+            lo_e, mejor = mitad, (hs, pos)
+        else:
+            hi_e = mitad
+    if mejor is None:
+        lo_e = 0.3 * est
+        hs = huellas(lo_e)
+        mejor = (hs, colocar(hs))
+    hs, pos = mejor
+    orig, uv, cajas = [], [], []
+    fn, carta, n = np.zeros_like(f), np.zeros(len(f), np.int64), 0
+    for j, ((r, t, R, caras), (vs, uw, lf, fa)) in enumerate(zip(cartas, proy)):
+        x0, y0 = pos[j]
+        cajas.append((x0, y0, hs[j]))
+        orig.append(vs)
+        uv.append((uw * lo_e * fa + margen + np.array([x0, y0])) / tam)
+        fn[caras] = lf + n
+        carta[caras] = j
+        n += len(vs)
+    return np.concatenate(orig), np.concatenate(uv), fn, carta, cajas
+
+
+def kuwahara(im, r=2):
+    """El filtro de Kuwahara: cada pixel, el color medio del cuadrante de (r+1) x (r+1) mas parejo de los cuatro que lo
+    tocan. Aplana lo fotografico en manchas de color con bordes netos, como pintado."""
+    a = im.astype(np.float64)
+    alto, ancho = a.shape[:2]
+    p = np.pad(a, ((r, r), (r, r), (0, 0)), mode="edge")
+    lum = p @ np.array([0.299, 0.587, 0.114])
+
+    def integral(x):
+        s = x.cumsum(0).cumsum(1)
+        return np.pad(s, ((1, 0), (1, 0)) + ((0, 0),) * (x.ndim - 2))
+
+    S, L, L2 = integral(p), integral(lum), integral(lum * lum)
+    n, s = float((r + 1) ** 2), r + 1
+    ys, xs = np.arange(alto)[:, None], np.arange(ancho)[None, :]
+    mejor, out = np.full((alto, ancho), np.inf), np.zeros_like(a)
+    for qy in (0, r):
+        for qx in (0, r):
+            y0, x0 = ys + qy, xs + qx
+
+            def suma(I):
+                return I[y0 + s, x0 + s] - I[y0, x0 + s] - I[y0 + s, x0] + I[y0, x0]
+
+            ml = suma(L) / n
+            var = suma(L2) / n - ml * ml
+            gana = var < mejor
+            mejor = np.where(gana, var, mejor)
+            out[gana] = (suma(S) / n)[gana]
+    return out
+
+
+def tono(c):
+    """Matiz (grados), saturacion y valor de colores RGB entre 0 y 1."""
+    mx, mn = c.max(-1), c.min(-1)
+    d = np.maximum(mx - mn, 1e-6)
+    r, g, b = c[..., 0], c[..., 1], c[..., 2]
+    h = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60.0
+    return h, np.where(mx > 1e-6, (mx - mn) / np.maximum(mx, 1e-6), 0.0), mx
+
+
+def paleta(c, k, rng, vueltas=12):
+    """k colores para los colores c (n, 3): k-medias desde k-medias++. Devuelve (centros, el de cada color)."""
+    n = len(c)
+    centros = [c[rng.integers(n)]]
+    d2 = ((c - centros[0]) ** 2).sum(1)
+    for _ in range(1, min(k, n)):
+        centros.append(c[rng.choice(n, p=d2 / d2.sum())] if d2.sum() > 0 else c[rng.integers(n)])
+        d2 = np.minimum(d2, ((c - centros[-1]) ** 2).sum(1))
+    C = np.array(centros, float)
+    for _ in range(vueltas):
+        lab = np.argmin(((c[:, None, :] - C[None]) ** 2).sum(-1), axis=1)
+        for j in range(len(C)):
+            if (lab == j).any():
+                C[j] = c[lab == j].mean(0)
+    return C, np.argmin(((c[:, None, :] - C[None]) ** 2).sum(-1), axis=1)
+
+
+def piel_de(im, mm):
+    """El color de la piel de la persona en su imagen: la mancha de piel mas grande de la cara (arriba y al centro) o,
+    con la cara tapada, la de las manos (las puntas de los brazos abiertos). None si no se le ve piel."""
+    c = im.astype(float) / 255.0
+    h, s, v = tono(c)
+    pielosa = mm & (c[..., 0] > c[..., 1]) & (c[..., 1] > c[..., 2]) & (h < 40) & (s > 0.15) & (s < 0.7) & (v > 0.3)
+    ys, xs = np.nonzero(mm)
+    y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
+    cx = 0.5 * (x0 + x1)
+    zonas = (((ys.min(), int(y0 + 0.22 * (y1 - y0))), (int(cx - 0.12 * (x1 - x0)), int(cx + 0.12 * (x1 - x0)))),
+             ((y0, y1), (x0, int(x0 + 0.06 * (x1 - x0)))), ((y0, y1), (int(x1 - 0.06 * (x1 - x0)), x1 + 1)))
+    for (a0, a1), (b0, b1) in zonas:
+        zona = np.zeros_like(mm)
+        zona[a0:a1, b0:b1] = True
+        lab, n = ndimage.label(pielosa & zona)
+        if n:
+            tam = np.bincount(lab.ravel())[1:]
+            if tam.max() >= 120:
+                return np.median(im[lab == 1 + int(np.argmax(tam))].astype(float), axis=0)
+    return None
+
+
+def textura(d, log=print):
+    """La textura de la persona (TEX x TEX, RGBA), pintada por partes, y la UV de cada vertice (los de los bordes de las
+    cartas, repetidos). Ver la nota de arriba (REGIONES). Devuelve (imagen, v, f, juntas, pesos, uv, base): base, el
+    color medio de cada capa (CAPAS; None si la persona no la lleva), sobre el que el juego tiñe."""
+    from scipy.spatial import cKDTree
+    num, v0, f = d["num"], d["v0"], d["f"]
+    rng = np.random.default_rng(num)
+    im = np.asarray(Image.open(os.path.join(FUENTES, "imagenes", "p%02d.jpg" % num)).convert("RGB"))
+    mm = np.asarray(Image.open(os.path.join(FUENTES, "imagenes", "p%02d_mascara.png" % num))) > 0
+    ys, xs = np.nonzero(mm)
+    bx0, bx1, by0, by1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    lo, hi = v0.min(0), v0.max(0)
+    metro = 1.0 / (d["s"] * d["k"])  # unidades de la malla por metro
+
+    def a_imagen(p):  # la malla salio de la imagen, de frente: la caja de su silueta es la de la mascara
+        return np.stack([bx0 + (p[..., 0] - lo[0]) / (hi[0] - lo[0]) * (bx1 - bx0),
+                         by0 + (hi[1] - p[..., 1]) / (hi[1] - lo[1]) * (by1 - by0)], -1)
+
+    # 1. Las regiones (la del hueso que mas pesa) con su eje (el de su hueso, en la pose T de la malla), y el atlas;
+    #    cada texel, con su punto y su normal en la malla.
+    esq, i, PT = d["esq"], d["esq"].idx, d["PT"]
+    reg_hueso = np.array([region_de(nm) for nm in esq.names])
+    r3 = reg_hueso[d["juntas"][np.arange(len(v0)), np.argmax(d["pesos"], axis=1)]][f]
+    reg = np.where(r3[:, 1] == r3[:, 2], r3[:, 1], r3[:, 0])
+
+    def J(nm):
+        return (PT[i[nm]] - np.array([d["pel"][0], d["suelo"], d["pel"][2]])) / d["k"] + d["centro"]
+
+    arriba = np.array([0.0, 1.0, 0.0])
+    marcos = [(J("head"), arriba), (0.5 * (J("pelvis") + J("spine_03")), arriba)]
+    for h0, h1 in (("upperarm_l", "hand_l"), ("upperarm_r", "hand_r"), ("thigh_l", "foot_l"), ("thigh_r", "foot_r")):
+        marcos.append((J(h0), (J(h1) - J(h0)) / np.linalg.norm(J(h1) - J(h0))))
+    orig, uv, fn, carta, cajas = atlas(v0, f, reg, marcos)
+    vn = normales(v0, f)
+    cara = np.full((TEX, TEX), -1, np.int64)
+    pos, nor = np.zeros((TEX, TEX, 3)), np.zeros((TEX, TEX, 3))
+    for t, fil, col, l1, l2, l3 in triangulos(uv[fn] * TEX, TEX, TEX):
+        ia = f[t]
+        cara[fil, col] = t
+        pos[fil, col] = l1[:, None] * v0[ia[0]] + l2[:, None] * v0[ia[1]] + l3[:, None] * v0[ia[2]]
+        nn = l1[:, None] * vn[ia[0]] + l2[:, None] * vn[ia[1]] + l3[:, None] * vn[ia[2]]
+        nor[fil, col] = nn / np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-12)
+    hay = cara >= 0
+    treg = np.where(hay, reg[np.maximum(cara, 0)], -1)
+    # 2. Lo que se ve en la imagen: lo de adelante en cada pixel, de frente. Su color, el de la imagen pintada (Kuwahara)
+    #    tres pixeles adentro de la silueta: el borde y el fondo no se cuelan aunque la malla no calce justo.
+    zb = np.full(mm.shape, -np.inf)
+    for t, fil, col, l1, l2, l3 in triangulos(a_imagen(v0[f]), mm.shape[1], mm.shape[0]):
+        z = v0[f[t], 2]
+        zb[fil, col] = np.maximum(zb[fil, col], l1 * z[0] + l2 * z[1] + l3 * z[2])
+    pi = a_imagen(pos)
+    ci = np.clip(pi[..., 0].astype(np.int64), 0, mm.shape[1] - 1)
+    ri = np.clip(pi[..., 1].astype(np.int64), 0, mm.shape[0] - 1)
+    visto = hay & (nor[..., 2] > VISTA) & (pos[..., 2] >= zb[ri, ci] - 0.02 * metro)
+    _, (iy, ix) = ndimage.distance_transform_edt(~ndimage.binary_erosion(mm, iterations=3), return_indices=True)
+    pint = kuwahara(im, 2)
+    lum = im.astype(float) @ np.array([0.299, 0.587, 0.114]) / 255.0
+    media = ndimage.uniform_filter(lum, 7)
+    relieve = np.sqrt(np.maximum(ndimage.uniform_filter(lum * lum, 7) - media * media, 0.0))  # lo rugoso: pieles, metal
+    color, rugoso = np.zeros((TEX, TEX, 3)), np.zeros((TEX, TEX))
+    py, px = iy[ri[visto], ci[visto]], ix[ri[visto], ci[visto]]
+    color[visto], rugoso[visto] = pint[py, px], relieve[py, px]
+    # La piel: del tono de la de su cara (o sus manos), y donde puede ir: la cabeza y las manos; en lo demas (un brazo
+    # desnudo, el pecho), solo si es lisa. Un cuero o una lana beige del mismo tono no es piel.
+    ref = piel_de(im, mm)
+    piel = np.zeros_like(visto)
+    if ref is not None:
+        hr, sr, vr = tono(ref / 255.0)
+        hp, sp, vp = tono(color / 255.0)
+        parece = visto & (np.linalg.norm(color - ref, axis=-1) < 60.0) & (np.abs((hp - hr + 180.0) % 360.0 - 180.0) < 10.0) & \
+            (np.abs(sp - sr) < 0.15) & (np.abs(vp - vr) < 0.3)
+        manos = np.zeros_like(visto)
+        for r_, (h0, h1) in ((2, ("upperarm_l", "hand_l")), (3, ("upperarm_r", "hand_r"))):
+            o, ax = marcos[r_]
+            manos |= (treg == r_) & ((pos - o) @ ax > 0.85 * np.linalg.norm(J(h1) - J(h0)))
+        piel = parece & ((treg == 0) | manos | (rugoso < 0.06))
+    # 3. Lo que no se ve: el color de lo visto de la misma region, a la misma altura (a lo largo de su hueso) y del lado
+    #    mas cercano alrededor de el, con un temblor de pincel. La espalda sigue a los costados (la faja da la vuelta, el
+    #    frente abierto de un abrigo no) y la nuca, al pelo o al tocado de los lados, no a la cara.
+    banda = np.sin(np.radians(3.0)) * 2.0 / (0.01 * metro)  # 1 cm de altura pesa como 3 grados alrededor
+
+    def cilindro(p, r_, temblor=False):
+        o, ax = marcos[r_]
+        q = p - o
+        s_ = q @ ax
+        e1 = np.array([0.0, 0.0, 1.0]) - ax[2] * ax
+        e1 /= np.linalg.norm(e1)
+        an = np.arctan2(q @ np.cross(ax, e1), q @ e1)
+        if temblor:
+            s_ = s_ + rng.normal(0.0, 0.003 * metro, len(s_))
+            an = an + rng.normal(0.0, np.radians(2.5), len(an))
+        return np.column_stack([s_ * banda, np.cos(an), np.sin(an)])
+
+    # La cara (de frente, entre el menton y las cejas, alrededor de la nariz: lo mas adelantado de la cabeza) no se
+    # repite en la nuca.
+    cab = treg == 0
+    nariz = pos[cab & visto][np.argmax(pos[cab & visto][:, 2])] if (cab & visto).any() else None
+    cara_zona = np.zeros_like(hay)
+    if nariz is not None:
+        emb = cilindro(pos[cab & visto], 0)
+        frontal = np.abs(np.arctan2(emb[:, 2], emb[:, 1])) < np.radians(45.0)
+        y_ = pos[cab & visto][:, 1]
+        cara_zona[cab & visto] = frontal & (y_ > nariz[1] - 0.08 * metro) & (y_ < nariz[1] + 0.06 * metro)
+        if ref is not None:  # en la cara, la piel en sombra o con rubor tambien es piel (la barba y los ojos, no)
+            hp, sp, vp = tono(color / 255.0)
+            hr, sr, vr = tono(ref / 255.0)
+            piel |= cara_zona & (np.abs((hp - hr + 180.0) % 360.0 - 180.0) < 20.0) & (np.abs(sp - sr) < 0.25) & \
+                (np.abs(vp - vr) < 0.45)
+    # Para la nuca, la piel en sentido amplio (las orejas y las sienes en sombra tambien): si queda pelo o tocado, de ahi.
+    hh, ss, vv = tono(color / 255.0)
+    pielosa = (hh < 40) & (ss > 0.15) & (ss < 0.7) & (vv > 0.35) & (color[..., 0] > color[..., 1])
+    if ref is not None:
+        pielosa |= np.linalg.norm(color - ref, axis=-1) < 70.0
+    de = np.full((TEX, TEX, 2), -1, np.int64)
+    de[visto] = np.argwhere(visto)
+    for r_ in range(len(REGIONES)):
+        dst = hay & ~visto & (treg == r_)
+        if not dst.any():
+            continue
+        src = visto & (treg == r_)
+        if r_ == 0:
+            for quita in (pielosa | cara_zona, piel | cara_zona, piel):
+                if (src & ~quita).sum() >= 40:
+                    src = src & ~quita
+                    break
+        if src.sum() < 8:
+            src = visto
+        k = min(2, int(src.sum()))
+        _, idx = cKDTree(cilindro(pos[src], r_)).query(cilindro(pos[dst], r_, True), k=k)
+        idx = idx.reshape(len(idx), -1)[np.arange(len(idx)), rng.integers(0, k, len(idx))]
+        de[dst] = np.argwhere(src)[idx]
+    sy, sx = de[hay][:, 0], de[hay][:, 1]
+    color[hay], rugoso[hay], piel[hay] = color[sy, sx], rugoso[sy, sx], piel[sy, sx]
+    # Lo pintado sin verse, sin motas: la mediana de sus vecinos de la misma carta (las cartas no se tocan).
+    sint = hay & ~visto
+    vec = np.full((TEX + 2, TEX + 2, 3), np.nan)
+    vec[1:-1, 1:-1][hay] = color[hay]
+    color[sint] = np.nanmedian(np.stack([vec[dy:dy + TEX, dx:dx + TEX][sint] for dy in range(3) for dx in range(3)]),
+                               axis=0)
+    # 4. La paleta corta: el pixelado.
+    C, lab = paleta(color[hay], COLORES, rng)
+    color[hay] = C[lab]
+    # 5. Las capas de color, de lo que se ve; lo pintado sin verse lleva la de su fuente.
+    h, s, v = tono(color / 255.0)
+    metal = (s < 0.16) & (rugoso > 0.085) & (v > 0.2)
+    pieles = ~metal & (rugoso > 0.07) & (s < 0.55) & ((h < 50) | (s < 0.2))
+    cuero = (h > 12) & (h < 45) & (s > 0.25) & (s < 0.8) & (v < 0.55) & (rugoso <= 0.07)
+    capa = np.full((TEX, TEX), CAPAS.index("ropa1"))
+    capa[cuero], capa[pieles], capa[metal] = CAPAS.index("cuero"), CAPAS.index("pieles"), CAPAS.index("metal")
+    if cab.any():
+        nariz = nariz if nariz is not None else pos[cab][0]
+        craneo = nariz + np.array([0.0, 0.02, -0.09]) * metro
+        lejos = np.linalg.norm(pos - craneo, axis=-1) > 0.13 * metro
+        arriba_cara = pos[..., 1] > nariz[1] - 0.03 * metro
+        capa[cab & ~metal] = CAPAS.index("pelo")
+        capa[cab & ~metal & lejos & arriba_cara] = CAPAS.index("tocado")
+    capa[piel] = CAPAS.index("piel")
+    ropa = hay & (capa == CAPAS.index("ropa1"))
+    if ropa.sum() > 60:  # dos ropas, si hay dos colores bien distintos
+        C2, l2 = paleta(color[ropa], 2, rng)
+        if np.linalg.norm(C2[0] - C2[1]) > 40.0:
+            menos = int(np.bincount(l2, minlength=2).argmin())
+            sub = capa[ropa]
+            sub[l2 == menos] = CAPAS.index("ropa2")
+            capa[ropa] = sub
+    cuenta = np.stack([ndimage.uniform_filter(((capa == c) & hay).astype(float), 5) for c in range(len(CAPAS))])
+    capa = np.where(hay, np.argmax(cuenta, axis=0), capa)  # sin motas sueltas
+    base = [np.median(color[hay & (capa == c)], axis=0).round().astype(int).tolist() if (hay & (capa == c)).sum() >= 30
+            else None for c in range(len(CAPAS))]
+    # 6. El margen de cada carta, con el color de su borde; afuera, el color medio.
+    rgba = np.zeros((TEX, TEX, 4), np.uint8)
+    rgba[..., :3] = np.median(color[hay], axis=0).astype(np.uint8)
+    rgba[..., 3] = 255
+    rgba[hay, :3] = np.clip(color[hay], 0, 255).astype(np.uint8)
+    rgba[hay, 3] = 254 - capa[hay]
+    for j, (x0, y0, huella) in enumerate(cajas):  # las huellas no se pisan: cada carta llena su margen con lo suyo
+        caja = (slice(y0, y0 + huella.shape[0]), slice(x0, x0 + huella.shape[1]))
+        propio = (cara[caja] >= 0) & (carta[np.maximum(cara[caja], 0)] == j)
+        llenar = huella & ~propio
+        if propio.any() and llenar.any():
+            _, (jy, jx) = ndimage.distance_transform_edt(~propio, return_indices=True)
+            sub = rgba[caja][jy, jx]
+            rgba[caja][llenar] = sub[llenar]
+    log("  textura %dx%d: %d cartas, %d%% del atlas, %d%% de frente; %d vertices; capas %s" % (
+        TEX, TEX, len(cajas), round(100 * hay.mean()), round(100 * visto.sum() / hay.sum()), len(orig),
+        " ".join("%s %d%%" % (CAPAS[c], round(100 * ((capa == c) & hay).sum() / hay.sum())) for c in range(len(CAPAS))
+                 if ((capa == c) & hay).any())))
+    return (Image.fromarray(rgba, "RGBA"), d["v"][orig], fn, d["juntas"][orig], d["pesos"][orig], uv, base)
+
+
+def normales(v, f):
+    n = np.zeros_like(v)
+    tri = v[f]
+    fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    for kk in range(3):
+        np.add.at(n, f[:, kk], fn)
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+
+def escribir_glb(d, tex, v, f, juntas, pesos, uv, nombre):
+    """El GLB de la persona: la malla con sus indices, su UV y su textura (con el filtro al mas cercano: pixelada), la
+    piel y el esqueleto del maniqui en el reposo de su clase. Sin clips: el juego le pone los de su clase."""
+    import io
+    import struct
+    esq = d["esq"]
+    buf = bytearray()
+    views, accs = [], []
+
+    def vista(b, target=None):
+        while len(buf) % 4:
+            buf.append(0)
+        views.append({"buffer": 0, "byteOffset": len(buf), "byteLength": len(b), **({"target": target} if target else {})})
+        buf.extend(b)
+        return len(views) - 1
+
+    def accesor(a, ctype, tipo, target=None, minmax=False):
+        a = np.ascontiguousarray(a)
+        dd = {"bufferView": vista(a.tobytes(), target), "componentType": ctype, "count": len(a), "type": tipo}
+        if minmax:
+            dd["min"], dd["max"] = a.min(axis=0).tolist(), a.max(axis=0).tolist()
+        accs.append(dd)
+        return len(accs) - 1
+
+    attrs = {"POSITION": accesor(v.astype(np.float32), 5126, "VEC3", 34962, minmax=True),
+             "NORMAL": accesor(normales(v, f).astype(np.float32), 5126, "VEC3", 34962),
+             "TEXCOORD_0": accesor(uv.astype(np.float32), 5126, "VEC2", 34962),
+             "JOINTS_0": accesor(juntas.astype(np.uint8), 5121, "VEC4", 34962),
+             "WEIGHTS_0": accesor(pesos.astype(np.float32), 5126, "VEC4", 34962)}
+    ind = accesor(f.reshape(-1, 1).astype(np.uint16), 5123, "SCALAR", 34963)
+    png = io.BytesIO()
+    tex.save(png, format="PNG", optimize=True)
+    img = vista(png.getvalue())
+    nodes = []
+    for j, nd0 in enumerate(esq.nodes):
+        nd = {"name": esq.names[j], "translation": [float(x) for x in d["TI"][j]], "rotation": [float(x) for x in d["RI"][j]]}
+        if nd0.get("children"):
+            nd["children"] = nd0["children"]
+        nodes.append(nd)
+    nodes.append({"name": nombre, "mesh": 0, "skin": 0})
+    ibm = np.stack([np.linalg.inv(M).T.reshape(-1) for M in d["MI"]]).astype(np.float32)
+    raiz = esq.idx["root"]
+    doc = {"asset": {"version": "2.0", "generator": "tools/modelos/personajes.py"},
+           "scene": 0, "scenes": [{"nodes": [raiz, len(nodes) - 1]}], "nodes": nodes,
+           "meshes": [{"name": nombre, "primitives": [{"attributes": attrs, "indices": ind, "material": 0, "mode": 4}]}],
+           "materials": [{"name": nombre, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0,
+                                                                   "roughnessFactor": 1.0}}],
+           "textures": [{"source": 0, "sampler": 0}], "samplers": [{"magFilter": 9728, "minFilter": 9728}],
+           "images": [{"bufferView": img, "mimeType": "image/png"}],
+           "skins": [{"joints": list(range(len(esq.nodes))), "skeleton": raiz,
+                      "inverseBindMatrices": accesor(ibm, 5126, "MAT4")}],
+           "accessors": accs, "bufferViews": views, "buffers": [{"byteLength": len(buf)}]}
+    js = json.dumps(doc, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    while len(buf) % 4:
+        buf.append(0)
+    total = 12 + 8 + len(js) + 8 + len(buf)
+    return struct.pack("<III", 0x46546C67, 2, total) + struct.pack("<II", len(js), 0x4E4F534A) + js + \
+        struct.pack("<II", len(buf), 0x004E4942) + bytes(buf)
+
+
+def posar(d, v, juntas, pesos, clase_rig, clip, t):
+    """La persona en el cuadro t (s) del clip de su clase, como la va a mover el juego: cada hueso gira lo que gira el de
+    la clase desde su reposo (en el mundo), y sus articulaciones siguen sus propios largos. La cadera se corre lo que la
+    de la clase, a la escala de su altura."""
+    import rigs
+    rc = clase_rig
+    c = rc.clips[clip]
+    q = min(int(round(t * rigs.FPS)), len(c["t"]) - 1)
+    W = rigs.fk(rigs.local_de(rc.bind, rc.padres), c["R"][q:q + 1], c["T"][q:q + 1], rc.padres, rc.cadera)[0]
+    dG = W[:, :3, :3] @ np.transpose(rc.bind[:, :3, :3], (0, 2, 1))  # el giro de cada hueso desde el reposo
+    PI = d["MI"][:, :3, 3]
+    p = np.zeros_like(PI)
+    cad = rc.cadera
+    escala = PI[cad][1] / rc.bind[cad][1, 3]
+    for b in range(len(PI)):  # los padres antes que los hijos (el orden de los huesos del maniqui)
+        a = rc.padres[b]
+        if a < 0:
+            p[b] = PI[b]
+        elif b == cad:
+            p[b] = PI[b] + (W[b][:3, 3] - rc.bind[b][:3, 3]) * escala
+        else:
+            p[b] = p[a] + dG[a] @ (PI[b] - PI[a])
+    out = np.zeros_like(v)
+    for kk in range(4):
+        jb = juntas[:, kk]
+        out += pesos[:, kk:kk + 1] * (p[jb] + np.einsum("nij,nj->ni", dG[jb], v - PI[jb]))
+    return out
+
+
+GENTE = os.path.join(ROOT, "assets", "models", "personaje", "gente")
+NOTA_GENTE = ("La persona #{n:02d} de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla "
+              "de Hunyuan3D tal cual ({tris} triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la "
+              "textura pintada por partes desde su imagen (lo de frente, de ella; los costados y la espalda, con lo que se "
+              "ve de cada region), con sus capas de color. Sin clips: el juego le pone los de personaje.base.{clase}.")
+BASES = os.path.join(ROOT, "src", "sim", "gente_capas.inc")
+SIN_CAPA = 0xFFFFFFFF
+
+
+def escribir_bases(bases):
+    """src/sim/gente_capas.inc: el color medio de cada capa de cada persona (bases: numero -> lista de CAPAS con
+    [r, g, b] o None), sobre el que el juego la tiñe. Las personas que no estan en bases quedan como estaban."""
+    tabla = {}
+    if os.path.exists(BASES):
+        for linea in open(BASES, encoding="utf-8"):
+            if linea.strip().startswith("/* "):
+                tabla[int(linea.split("/* ")[1][:2])] = linea.rstrip("\n")
+    for n, base in bases.items():
+        valores = ", ".join("0x%06xu" % ((c[0] << 16) | (c[1] << 8) | c[2]) if c else "GENTE_SIN_CAPA" for c in base)
+        tabla[n] = "    /* %02d */ { %s }," % (n, valores)
+    vacia = "{ " + ", ".join(["GENTE_SIN_CAPA"] * len(CAPAS)) + " },"
+    lineas = ["// Generado por tools/modelos/personajes.py armar: no editar a mano. El color medio de cada capa (CAPA_*) de",
+              "// la textura de cada persona, 0xRRGGBB, o GENTE_SIN_CAPA si no la lleva: el juego la tiñe sobre el.",
+              "static const unsigned GENTE_BASE[GENTE_MALLAS][GENTE_CAPAS] = {"]
+    lineas += [tabla.get(n, "    /* %02d */ %s" % (n, vacia)) for n in range(1, len(numeracion()) + 1)]
+    lineas.append("};")
+    open(BASES, "w", encoding="utf-8").write("\n".join(lineas) + "\n")
+
+
+def armar(nums, log=print):
+    """Las personas nums, a assets/models/personaje/gente/pNN.glb, con su fila en el inventario (personaje.gente.pNN) y
+    sus capas en src/sim/gente_capas.inc."""
+    sys.path.insert(0, os.path.join(HERE, "..", "assets"))
+    import inventario
+    filas = open(inventario.TSV, encoding="utf-8").read().split("\n")
+    os.makedirs(GENTE, exist_ok=True)
+    bases = {}
+    for n in nums:
+        d = armar_persona(n, log)
+        tex, v, f, juntas, pesos, uv, bases[n] = textura(d, log)
+        open(os.path.join(GENTE, "p%02d.glb" % n), "wb").write(escribir_glb(d, tex, v, f, juntas, pesos, uv, "p%02d" % n))
+        caja = v.max(0) - v.min(0)
+        fila = "\t".join(["personaje.gente.p%02d" % n, "Persona #%02d" % n, "rig:humanoide,clips:clase,talla:comun",
+                          "%gx%gx%g" % (round(caja[2], 2), round(caja[1], 2), round(caja[0], 2)), str(len(f)), "importado",
+                          NOTA_GENTE.format(n=n, tris=len(f), clase=d["clase"])])
+        ids = [x.split("\t")[0] for x in filas]
+        if fila.split("\t")[0] in ids:
+            filas[ids.index(fila.split("\t")[0])] = fila
+        else:  # despues de la ultima persona, o de lo ultimo de personaje
+            gente = [k for k, x in enumerate(ids) if x.startswith("personaje.gente.") and x < fila.split("\t")[0]]
+            todos = [k for k, x in enumerate(ids) if x.startswith("personaje.")]
+            filas.insert((gente or todos)[-1] + 1, fila)
+    open(inventario.TSV, "w", encoding="utf-8").write("\n".join(filas))
+    escribir_bases(bases)
+    log("Sigue: python3 tools/assets/inventario.py doc && python3 tools/assets/animaciones.py doc")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="orden", required=True)
@@ -308,7 +1179,12 @@ def main():
     t = sub.add_parser("traer", help="las mallas y las imagenes elegidas, a arte/fuentes/personajes")
     t.add_argument("base", help="la carpeta CHARACTERS (con IMAGES y MODELS)")
     t.add_argument("--eleccion", default="", help="las que no son la A, como 34=C,51=B (el 29/11: todas A)")
+    r = sub.add_parser("armar", help="las personas, a assets/models/personaje/gente con su fila en el inventario")
+    r.add_argument("numeros", nargs="+", type=int, help="los numeros de la ficha (1 a 67)")
     a = ap.parse_args()
+    if a.orden == "armar":
+        armar(a.numeros)
+        return 0
     if a.orden == "candidatas":
         candidatas(a.base, a.salida)
     elif a.orden == "traer":

@@ -65,8 +65,8 @@ def load_clips():
 
 def base_models(items, rig):
     """Modelos que llevan esqueleto propio de este rig (los que reciben clips '*')."""
-    if rig == "humanoide":
-        return [it for it in items if it["categoria"] == "personaje"]
+    if rig == "humanoide":  # las personas con clips:clase toman en el juego los del cuerpo de su clase
+        return [it for it in items if it["categoria"] == "personaje" and "clips:clase" not in it["tags"]]
     if rig in ("cuadrupedo", "ave"):
         return [it for it in items if it["categoria"] == "animal" and f"rig:{rig}" in it["tags"]]
     return []  # mecanismo: solo por filtro explicito
