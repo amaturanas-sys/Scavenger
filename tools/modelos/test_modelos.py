@@ -799,12 +799,42 @@ def test_jinete(tmp):
     assert 0.0 < en_silla[1] < float(caja.split("x")[1]) and abs(en_silla[0]) < 0.5 * largo, (en_silla, caja)
 
 
+def test_personajes_mascara(tmp):
+    """El croma menta (no solo el verde puro) queda afuera, con su degrade; la ropa verde dentro de la silueta, adentro."""
+    import personajes
+    a = np.zeros((160, 280, 3), np.uint8)
+    a[:] = (93, 239, 153)
+    a[:, :, 1] = 239 - np.arange(280)[None, :] // 20
+    a[20:150, 120:160] = (120, 80, 50)  # el cuerpo
+    a[40:50, 60:220] = (120, 80, 50)  # los brazos en T
+    a[70:100, 130:150] = (60, 140, 70)  # una faja verde
+    m = personajes.mascara(Image.fromarray(a))
+    assert m[75, 140], "la ropa verde dentro de la silueta es de la persona"
+    assert not m[5, 5] and not m[150, 30] and not m[100, 270], "el fondo menta no"
+    assert abs(int(m.sum()) - (130 * 40 + 10 * 160 - 10 * 40)) < 200, int(m.sum())
+
+
+def test_personajes_uno_a_uno(tmp):
+    """Cada imagen, de a lo sumo una malla: la que gana en dos mallas va a la que mejor calza, y la otra toma la que
+    sigue. Y la numeracion de la ficha: 67 personas, cada una con su archivo."""
+    import personajes
+    puntos = {(1, "x"): 0.90, (1, "y"): 0.80, (2, "x"): 0.95, (2, "y"): 0.70}
+    assert personajes.uno_a_uno(puntos, [1, 2], ["x", "y"]) == {1: "y", 2: "x"}
+    num = personajes.numeracion()
+    assert [n for n, _, _ in num] == list(range(1, 68))
+    assert len({(c, a) for _, c, a in num}) == 67
+    por_num = {n: (c, a) for n, c, a in num}
+    assert por_num[40] == ("27_11", "white_mesh.glb") and por_num[41] == ("28_11", "hy3d-model.glb")
+    assert por_num[63] == ("28_11", "hy3d-model(22).glb") and por_num[67] == ("282_11", "hy3d-model(3).glb")
+
+
 def main():
     tests = [test_convertir, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
              test_tapar_rendijas, test_sanear, test_girar_casco, test_cabeza_signo, test_abertura, test_forro, test_penetran,
              test_asoman, test_contacto, test_regla_casco, test_glb_mallas, test_medir_paso, test_rigs_cuaterniones,
-             test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete]
+             test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete,
+             test_personajes_mascara, test_personajes_uno_a_uno]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:
