@@ -203,6 +203,11 @@ Además, la lanza y el escudo dejaron de ser un conjunto. La empuñadura «lanza
 escudo. Es lo único que cambió en los resúmenes de las partidas de referencia (la línea `barra`: `[1 6 ]` pasó a
 `[2 0 arma.larga.lanza]`), y se rehicieron con `--rehacer-resumenes`.
 
+La v0.17.5 (la montura que anda, las ovejas y la liebre) no cambió ningún struct guardado. La especie nueva
+(`SPECIES_SHEEP`) va al final del enum `Species`: los números de las demás no se mueven y las partidas de antes cargan
+igual, sin ovejas (el rebaño sale en las partidas nuevas, `fg_init`). El pelaje de cada animal no se guarda: sale de su
+hueco en `ga->animals` y de la nieve (`src/sim/coats.h`), y la vuelta del salto de la liebre es solo del dibujo.
+
 ## El esquema congelado de las partidas planas
 
 `src/game/save_v1.inc` describe con números fijos los structs de las partidas planas (formato 1, hasta la v0.4.3). Se volcó una sola vez, con `sf_dump_c`, desde el esquema de la v0.4.4, que era idéntico al de la v0.4.3, y **no se regenera**: describe archivos viejos, no los structs de hoy.

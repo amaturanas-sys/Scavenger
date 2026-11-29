@@ -29,11 +29,19 @@ animales y los mecanismos esperan en `arte/modelos/para_riggear/` hasta tener es
 humano (`tools/modelos/humanoide.py`, con clips de la Universal Animation Library de Quaternius con `--ual`, y el cuerpo
 de mujer desde su maniquí femenino), los animales de `arte/fuentes/animales/modelos` (`tools/modelos/animales.py`), los
 cuadrúpedos de `para_riggear` (`animales.py --para-riggear`: el coyote, el jabalí, el lobo 2, el oso polar, el perro
-salvaje y el tigre, rehechos en vóxeles) y los 17 de *Better animals* (`tools/modelos/rigs.py`: los caballos, los
-burros, los camellos, el elefante, el buey, la vaca, el perro pastor, el lobo, el oso, la hiena, el zorro y la gacela,
-con el esqueleto y los clips del rig de referencia del caballo o de la hiena) ya los tienen; la malla de pocas caras de
-los de `para_riggear` queda ahí, como fuente. Las monturas llevan además el hueso `asiento` (sin pesos): ahí pone el juego la silla de montar
-y la pelvis del jinete (`tools/modelos/jinete.py`, desde la referencia del jinete).
+salvaje y el tigre, rehechos en vóxeles) y los 20 de *Better animals* (`tools/modelos/rigs.py`: los caballos, los
+burros, los camellos, el elefante, el buey, la vaca, el perro pastor, el lobo, el oso, la hiena, el zorro, la gacela,
+las dos ovejas y la liebre, con el esqueleto y los clips del rig de referencia del caballo o de la hiena) ya los tienen;
+la malla de pocas caras de los de `para_riggear` queda ahí, como fuente. Las monturas llevan además el hueso `asiento`
+(sin pesos): ahí pone el juego la silla de montar y la pelvis del jinete (`tools/modelos/jinete.py`, desde la
+referencia del jinete).
+
+Los que tienen pelajes (las ovejas y la liebre, v0.17.5) guardan en cada cara su capa (el vellón, la cara, las patas,
+los cuernos...) en el alfa del color de sus vértices: 254 menos la capa (255, ninguna). El color es el pelaje base de
+la especie (la primera fila de `src/sim/coats.c`), y el shader de los modelos lo cambia por el de cada animal; sin
+shader se ve el base. Esas mallas no se alisan (los mechones son sus caras). Los clips de la liebre no vienen de la
+hiena: salen de poses (`LIEBRE_POSES` y `LIEBRE_CLIPS` en `rigs.py`), con los pies que apoyan en el suelo en cada cuadro,
+y su salto lleva la misma ventana que el juego (`HOP_FROM` y `HOP_TO`, `src/sim/anim_index.h`).
 `python3 tools/modelos/modelos.py check` (también en el CI) revisa triángulos, medidas, base y texturas.
 
 ## Cómo importar un modelo

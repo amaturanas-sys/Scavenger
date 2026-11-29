@@ -58,6 +58,9 @@ El del patrón del usuario, en el cuerpo común (`assets/models/README.md`, «El
 | ![Jinetes](capturas/14_jinetes.png) | **Jinetes bandidos** (`--enemigos jinetes`): sentados en la silla de su caballo estepario (v0.17.3). |
 | ![Jinete](capturas/jinete.png) | **A caballo** (`--montado quieto --giro-camara 90`): el jugador sentado en la silla, con los pies en los estribos y las manos en las riendas (v0.17.3). |
 | ![Al galope](capturas/jinete_galope.png) | **Al galope tendido** (`--montado galope --giro-camara 90 --vista media`): la montura anda con el clip de su velocidad, acelerado para que los cascos no patinen, y el jinete sube y baja con el lomo (v0.17.5). |
+| ![El rebaño](capturas/rebano_ovejas.png) | **El rebaño de ovejas** (`--pos -12 17 --rumbo 319 --dron 7 --dia 10`): cada una con su pelaje, crema, crema clara, gris, parda o negra (`src/sim/coats.h`, v0.17.5). |
+| ![La liebre salta](capturas/liebre_saltos.png) | **La liebre a saltos** (`--liebre paso --vista media --dia 10`, ocho cuadros seguidos): sentada en cuclillas, salta, cae sobre las manos y se vuelve a sentar; quieta mientras está sentada (v0.17.5). |
+| ![La liebre huye](capturas/liebre_huida.png) | **La liebre huye** (`--liebre galope --vista media`, con nieve): blanca, al galope a saltos largos (v0.17.5). |
 | ![Botín](capturas/15_botin.png) | **Bolsas de botín** (`--botin`). |
 | ![Galería](capturas/16_galeria.png) | **Galería de modelos** (`--galeria`): todos los objetos del inventario a escala. |
 

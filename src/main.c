@@ -1076,6 +1076,7 @@ int main(int argc, char **argv) {
     const char *start_ride = NULL;    // --montado: lanza, pesada, parto, agotado (sin correr), trote (con sigilo), galope o quieto (src/game/combat_game.h); sigue derecho
     float start_cam_turn = 0.0f;      // --giro-camara grados: la camara girada respecto del jinete (--montado) o del jugador (90: de lado)
     bool start_breed = false;         // --cria: en el campamento inicial, una yegua por parir, un semental y un potro por crecer
+    const char *start_hare = NULL;    // --liebre paso|galope: una liebre que cruza de lado delante de la camara (fg_test_hare)
     bool start_forge = false;         // --forja: la forja movil, hierro, carbon y un sable fragil empuñado; pica la veta y hace puntas
     const char *start_migrate = NULL; // --migrar: marcha (levanta el campamento inicial y camina) o plantar (y lo planta a 170 m)
     bool start_diag = false;          // --diagnostico: el panel de Ctrl+D abierto
@@ -1208,6 +1209,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--montado") && i + 1 < argc) start_ride = argv[++i];
         else if (!strcmp(argv[i], "--giro-camara") && i + 1 < argc) start_cam_turn = (float)atof(argv[++i]);
         else if (!strcmp(argv[i], "--cria")) start_breed = true;
+        else if (!strcmp(argv[i], "--liebre") && i + 1 < argc) start_hare = argv[++i];
         else if (!strcmp(argv[i], "--forja")) start_forge = true; // con --ir veta, la pica
         else if (!strcmp(argv[i], "--migrar") && i + 1 < argc) start_migrate = argv[++i];
         else if (!strcmp(argv[i], "--hablar") && i + 1 < argc) {
@@ -1828,6 +1830,8 @@ int main(int argc, char **argv) {
             if (!gallery_mode && !cave)
                 fg_update(&g_actions, &g_combat, &player, &troop, &terrain, &g_memory, world_time, g_climate.temperature,
                           !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), dt, log, sizeof(log));
+            if (start_hare && !gallery_mode && !cave && frame >= 4) // prueba: la liebre que salta (o huye), de lado
+                fg_test_hare(&g_actions, player.pos.x, player.pos.z, rig.yaw, start_hare, dt);
             if (!gallery_mode && !cave)
                 dz_update(&g_dz, &g_climate, &camp, &g_actions, &g_props, &troop, &g_combat, &player, &terrain, world_time,
                           dt, log, sizeof(log));

@@ -3,6 +3,7 @@
 #include "sim/melee.h"
 #include "sim/riding.h"
 
+#include <math.h>
 #include <string.h>
 
 bool anim_loops(const char *clip) {
@@ -144,3 +145,20 @@ const char *anim_bird(const Animal *a) {
 }
 
 const char *anim_animal(const Animal *a) { return species_def(a->species)->flier ? anim_bird(a) : anim_quadruped(a); }
+
+bool anim_hops(Species s, const char *clip) { return s == SPECIES_HARE && clip && !strcmp(clip, "caminar"); }
+
+HopFrame anim_hop_frame(float cycle, float speed, float seconds) {
+    HopFrame f = { 0.0f, 0.0f };
+    if (speed <= 0.0f || seconds <= 0.0f) return f;
+    cycle -= floorf(cycle);
+    // La parte de la vuelta en el aire: el salto dura lo que dura en el clip; si a esa velocidad no le alcanza el
+    // tiempo, la vuelta entera (salta sin sentarse, y el salto va mas rapido).
+    float air = fminf(1.0f, (HOP_TO - HOP_FROM) * seconds * speed / HOP_STRIDE), sit = 1.0f - air;
+    float u = cycle < sit ? 0.0f : fminf(1.0f, (cycle - sit) / air);
+    float done = u * u * (3.0f - 2.0f * u); // lo que avanzo del salto: arranca y llega suave
+    f.clip = cycle < sit ? 0.0f : HOP_FROM + (HOP_TO - HOP_FROM) * u;
+    // En la vuelta, la simulacion avanzo HOP_STRIDE * cycle y el dibujo lo del salto; el medio de lo sentada, en su lugar.
+    f.ahead = HOP_STRIDE * (done - cycle + 0.5f * sit);
+    return f;
+}

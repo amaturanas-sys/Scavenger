@@ -4685,6 +4685,48 @@ static void test_coats(void) {
     }
 }
 
+// El dibujo de la liebre en una vuelta de su salto: lo que avanzo la simulacion (HOP_STRIDE * vuelta) mas lo corrido.
+static float hop_drawn(float cycle, float speed, float secs) { return HOP_STRIDE * cycle + anim_hop_frame(cycle, speed, secs).ahead; }
+
+static void test_hare_hops(void) {
+    // Solo la liebre al paso salta; las demas marchas y los demas animales van parejos.
+    CHECK(anim_hops(SPECIES_HARE, "caminar") && !anim_hops(SPECIES_HARE, "galopar") && !anim_hops(SPECIES_HARE, NULL));
+    CHECK(!anim_hops(SPECIES_WOLF, "caminar") && !anim_hops(SPECIES_SHEEP, "caminar"));
+    HopFrame none = anim_hop_frame(0.3f, 0.0f, 0.75f);
+    CHECK(none.clip == 0.0f && none.ahead == 0.0f);
+    none = anim_hop_frame(0.3f, 1.0f, 0.0f);
+    CHECK(none.clip == 0.0f && none.ahead == 0.0f);
+    const float secs = 0.75f; // lo que dura su caminar (tools/modelos/rigs.py, LIEBRE_CLIPS)
+    for (int k = 0; k < 3; k++) {
+        float speed = (float[]){ 0.3f, 0.8f, 1.4f }[k];
+        // Sentada, el primer cuadro y el cuerpo quieto aunque la simulacion avance.
+        CHECK(anim_hop_frame(0.05f, speed, secs).clip == 0.0f);
+        CHECK(fabsf(hop_drawn(0.05f, speed, secs) - hop_drawn(0.15f, speed, secs)) < 1e-4f);
+        // En la vuelta, el cuerpo avanza un salto entero, y sin saltos al pasar de una vuelta a la otra.
+        CHECK(fabsf(hop_drawn(0.99999f, speed, secs) - hop_drawn(0.0f, speed, secs) - HOP_STRIDE) < 1e-3f);
+        CHECK(fabsf(anim_hop_frame(0.99999f, speed, secs).ahead - anim_hop_frame(0.0f, speed, secs).ahead) < 1e-3f);
+        // El salto, del empuje (HOP_FROM) a la caida (HOP_TO), dura lo mismo a cualquier velocidad: despacio, se queda
+        // mas tiempo sentada. Y el dibujo nunca retrocede.
+        float start = -1.0f, last = hop_drawn(0.0f, speed, secs), mean = 0.0f;
+        bool forward = true;
+        for (int i = 0; i < 1000; i++) {
+            float c = (float)i / 1000.0f;
+            HopFrame f = anim_hop_frame(c, speed, secs);
+            if (start < 0.0f && f.clip > 0.0f) start = c;
+            CHECK(f.clip == 0.0f || (f.clip >= HOP_FROM - 1e-5f && f.clip <= HOP_TO + 1e-5f));
+            float d = hop_drawn(c, speed, secs);
+            forward &= d >= last - 1e-5f;
+            last = d, mean += f.ahead / 1000.0f;
+        }
+        CHECK(forward);
+        CHECK(start > 0.0f && fabsf((1.0f - start) * HOP_STRIDE / speed - (HOP_TO - HOP_FROM) * secs) < 0.01f);
+        // En promedio, el dibujo va donde la simulacion (los golpes la alcanzan donde se la ve).
+        CHECK(fabsf(mean) < 0.01f);
+    }
+    // Deprisa no le alcanza el tiempo para sentarse: salta sin parar.
+    CHECK(anim_hop_frame(0.0f, 3.0f, secs).clip == HOP_FROM);
+}
+
 static void test_mounted_archery_and_lance(void) {
     // Quieto y hacia delante, a caballo se tira como a pie (la punteria aparte).
     CHECK(fabsf(mounted_shot_spread(0.0f, 0.0f, 0.0f, 0.0f) - 1.0f) < 1e-5f);
@@ -7361,6 +7403,7 @@ int main(void) {
     RUN(test_daily_work_by_trade);
     RUN(test_riding_mount_follow);
     RUN(test_coats);
+    RUN(test_hare_hops);
     RUN(test_mounted_archery_and_lance);
     RUN(test_mount_stamina);
     RUN(test_horse_archer_harass);

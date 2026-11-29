@@ -1,6 +1,6 @@
 # Plan: las bibliotecas de animales y humanoides, y la montura que anda
 
-**Estado: la fase 1 está hecha (29/11, en la rama; sale con la v0.17.5); siguen la 2, la 3 y la 4.** Se ejecutan por
+**Estado: las fases 1 y 2 están hechas (29/11; salen con la v0.17.5); siguen la 3 y la 4.** Se ejecutan por
 fases y en este orden. Cada fase deja el juego compilando y la rama subida; la release, al cerrar cada bloque (ver «Orden
 y tamaño», al final).
 
@@ -114,6 +114,32 @@ Va primero porque es chica y no depende de las otras dos.
 con el jinete subiendo y bajando con el lomo.
 
 ## Fase 2. Los animales: la oveja y la liebre
+
+**Hecha el 29/11.** Lo que cambió respecto de lo planeado:
+- **La oveja no era una especie:** el inventario tenía su id, pero la simulación no. Es `SPECIES_SHEEP`, al final del
+  enum (los números de las partidas no se mueven): el rebaño del campamento, la lana al esquilarla, la leche y la carne.
+- **Los colores no van en texturas:** cada cara guarda su capa (el vellón, la cara, las mejillas, las patas, los
+  cuernos; en la liebre, el lomo, los costados, el vientre, las orejas y sus puntas, y la cara) en el alfa del color, y
+  el shader de los modelos pinta cada capa con el pelaje de cada animal (`src/sim/coats.h`: cinco de oveja, dos de
+  liebre). La gris se midió de nuevo sobre su borde con luz (`#b9aaa0`).
+- **El pelaje elegido por el hueco** se mezcla (el final de murmur3): con solo multiplicar, los huecos seguidos de un
+  rebaño repetían pelaje de a pares, y el rebaño inicial salía sin pardas ni negras.
+- **La liebre se pinta blanca con nieve** (`coat_snowy`: la nieve del llano o la cercanía de la línea de nieve), no por
+  la estación del calendario.
+- **Sus clips salen de poses** (`LIEBRE_POSES` y `LIEBRE_CLIPS` en `rigs.py`): el ángulo de cada tramo de las patas en
+  el mundo (así el pie plano es 0 aunque el lomo se incline) y los giros del cuello, la cabeza, las orejas y la cola
+  desde los de reposo (sus huesos, los de la hiena, no siguen el eje de la malla). En cada cuadro, los pies que apoyan
+  en las dos poses siguen en el suelo y ninguno lo atraviesa (los dedos, por la malla).
+- **El cuerpo avanza a saltos** (`anim_hop_frame`, `src/sim/anim_index.h`): la simulación la mueve pareja; el juego la
+  dibuja quieta mientras está sentada y el tramo entero en el aire. El salto dura lo mismo y mide 0,8 m (`HOP_STRIDE`):
+  despacio, se queda más tiempo sentada. En promedio, el dibujo va donde la simulación (los golpes la alcanzan donde se
+  la ve).
+- **Los dedos largos seguían al hombro:** quedaban fuera del radio de la pata en `partes`, tomaban los pesos del tronco
+  más cercano de la referencia (el brazo), y el pie se movía con el hombro. Ahora son de su pata. Pasaba también en el
+  perro pastor; y las piezas que la reducción separó de la malla (sus dedos, trozos de las patas de la vaca y del burro
+  2) toman los pesos del vértice más cercano de su misma pata (`pegar_sueltas`): sin eso, el alisado no las alcanzaba y
+  flotaban junto a la mano. Se rehicieron los siete de la v0.17.3 que cambiaban (el perro pastor, la vaca, el burro 2, la
+  gacela y tres caballos).
 
 El inventario ya tiene `animal.ganado.oveja` y `animal.salvaje.liebre`, pero sin modelo: hoy se dibujan con cápsulas.
 Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.

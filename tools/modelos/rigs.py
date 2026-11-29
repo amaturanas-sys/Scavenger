@@ -23,7 +23,9 @@ vuelve al principio ("trozo"), uno mas lento ("despacio"), en la hiena, el paso 
 sin lo agachado, el ciclo de las patas sobre la pose de reposo) y, en el caballo, pastar ("pastar"): el Eating de la
 referencia abre las patas de adelante de costado, como una jirafa que bebe (el burro tiene el cuello corto), asi que
 pastar es el cuerpo del Idle con la boca, las orejas y la cola del Eating, y el cuello bajado hasta que la boca toca el
-suelo (cabeza_al_suelo).
+suelo (cabeza_al_suelo). Los de la liebre ("liebre", clip) no vienen de la referencia: salen de poses (LIEBRE_POSES y
+LIEBRE_CLIPS) sobre su esqueleto, sentada en cuclillas y a saltos, con los pies que apoyan en el suelo en cada cuadro.
+Para mirarlos sin el juego: vista_clip (una tira de cuadros de lado, con la linea del suelo).
 """
 import json
 import os
@@ -251,18 +253,29 @@ def medida(v, f):
 
 
 def partes(v, f, m, e):
-    """La parte de cada vertice: 0 a 3, la pata (animales.PATAS: bajo el vientre, junto a su eje); 4, la cabeza con lo
-    que sale de ella (cuernos, orejas, trompa: animales.cerca_de_la_cabeza); 5, el tronco con el cuello y la cola."""
-    vb = m["vientre"]
+    """La parte de cada vertice: 0 a 3, la pata (animales.PATAS: bajo el vientre, junto a su eje, y los dedos que salen
+    adelante de el); 4, la cabeza con lo que sale de ella (cuernos, orejas, trompa: animales.cerca_de_la_cabeza); 5, el
+    tronco con el cuello y la cola."""
+    vb, r = m["vientre"], m["radio"]
     parte = np.full(len(v), 5)
     parte[animales.cerca_de_la_cabeza(v, f, e, m)] = 4
     bajo = v[:, 1] < 1.1 * vb
     dmin = np.full(len(v), np.inf)
+    dx, dz = {}, {}
     for k, n in enumerate(animales.PATAS):
         eje = m["ejes"][n]
-        dd = np.hypot(v[:, 0] - np.interp(v[:, 1], eje[:, 1], eje[:, 0]), v[:, 2] - np.interp(v[:, 1], eje[:, 1], eje[:, 2]))
-        mejor = bajo & (dd < dmin) & (dd < 1.2 * m["radio"])
+        dx[k] = v[:, 0] - np.interp(v[:, 1], eje[:, 1], eje[:, 0])
+        dz[k] = np.abs(v[:, 2] - np.interp(v[:, 1], eje[:, 1], eje[:, 2]))
+        dd = np.hypot(dx[k], dz[k])
+        mejor = bajo & (dd < dmin) & (dd < 1.2 * r)
         parte[mejor], dmin[mejor] = k, dd[mejor]
+    # Los dedos largos (la liebre) salen adelante del eje mas que el radio: abajo, sin pata y a su costado, son de la
+    # pata que tienen detras. Si no, tomaban los pesos del tronco mas cercano de la referencia (el brazo) y el pie
+    # seguia al hombro. La cola cuelga detras de las patas: no cambia.
+    tronco, dmin = parte == 5, np.full(len(v), np.inf)
+    for k in dx:
+        dedo = tronco & (v[:, 1] < 0.5 * vb) & (dx[k] > 0.0) & (dx[k] < 3.0 * r) & (dz[k] < 1.2 * r) & (dx[k] < dmin)
+        parte[dedo], dmin[dedo] = k, dx[k][dedo]
     return parte
 
 
@@ -385,7 +398,33 @@ def llevar(r, v, f, vr, fr, cuernos=False):
     parte = partes(vr, fr, med[1], med[2])
     juntas, pesos = pesos_de(r, w(r.v), vr, parte_ref, parte, plegables(r) if cuernos else ())
     juntas, pesos = suavizar_pesos(juntas, pesos, fr, len(r.nombres))
+    juntas, pesos = pegar_sueltas(vr, fr, juntas, pesos, parte)
     return B, juntas, pesos, float(r.bind[r.cadera, 1, 3]), float(B[r.cadera, 1, 3])
+
+
+def pegar_sueltas(v, f, juntas, pesos, parte, chica=0.05):
+    """Las piezas sueltas chicas (menos de chica de los vertices: los dedos del perro pastor o un trozo de la pata de la
+    vaca, que la reduccion separo), cada vertice con los pesos del mas cercano de la pieza grande en su misma parte
+    (partes: la misma pata). El alisado no las alcanza: con sus propios pesos, sin alisar, los dedos se separaban de la
+    mano; con los del mas cercano de cualquier parte, el trozo de la pata se estiraba hasta la otra."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+    a = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+    n, lab = connected_components(coo_matrix((np.ones(len(a)), (a[:, 0], a[:, 1])), shape=(len(v), len(v))), directed=False)
+    if n < 2:
+        return juntas, pesos
+    tam = np.bincount(lab, minlength=n)
+    grande = lab == np.argmax(tam)
+    juntas, pesos = juntas.copy(), pesos.copy()
+    for k in np.nonzero(tam < chica * len(v))[0]:
+        sel = np.nonzero(lab == k)[0]
+        cand = np.nonzero(grande & (parte == np.bincount(parte[sel]).argmax()))[0]
+        if not len(cand):
+            cand = np.nonzero(grande)[0]
+        idx = cand[cKDTree(v[cand]).query(v[sel])[1]]
+        juntas[sel], pesos[sel] = juntas[idx], pesos[idx]
+    return juntas, pesos
 
 
 # ------------------------------------------------------------------ los clips del juego
@@ -498,10 +537,232 @@ def cabeza_al_suelo(clip, B, nombres, padres, cadera, cabeza_mundo=-80.0, cuello
     return (t, posar(hi), T), hi
 
 
-def clips_de(r, mapa, suyos, h_ref, h_nueva, B):
+# ------------------------------------------------------------------ la liebre: sus clips, de poses (rig de la hiena)
+# La liebre no camina: se sienta en cuclillas y salta (docs/PLAN_BIBLIOTECAS_Y_MONTURA.md, fase 2). Cada pose dice, en el
+# plano del lomo (grados; +, hacia arriba y atras):
+# - cuerpo: la inclinacion del lomo (+, el pecho arriba; None, la que deja las cuatro patas en el suelo);
+# - cuello, cabeza, oreja y cola: su giro desde el de reposo, cada uno sobre el anterior (la cola, sobre el lomo): sus
+#   huesos no siguen el eje de la malla (la cola de la hiena cuelga; la de la liebre sale atras);
+# - del y tras: el angulo en el mundo (desde +X, el frente; -90, abajo) de cada tramo de las patas de adelante (brazo,
+#   antebrazo, mano, dedos) y de atras (muslo, pierna, pie desde el corvejon, dedos): asi un pie plano es 0 aunque el
+#   cuerpo se incline. adelanto: la de adelante izquierda, mas adelante que la derecha (no apoyan juntas);
+# - apoyo: lo que toca el suelo (las cuatro, "del" o "tras"); aire, si nada: lo que queda el pie mas bajo sobre el
+#   suelo, en altos de la cadera de reposo.
+LIEBRE_GIROS = {  # los huesos de cada giro y cuanto del suyo toma cada uno (el cuello se dobla en dos: al comer, baja)
+    "cuello": (("Spine_3", 0.5), ("Spine_4", 1.0)), "cabeza": (("Head", 1.0),), "oreja": (("Ear_L", 1.0), ("Ear_R", 1.0)),
+    "cola": (("Tail_Base", 1.0),),
+}
+LIEBRE_TRAMOS = {
+    "del": ("Front_Leg_Upper", "Front_Leg_Lower", "Front_Leg_Ankle", "Front_Leg_Foot"),
+    "tras": ("Back_Leg_Upper", "Back_Leg_Lower", "Back_Leg_Ankle", "Back_Leg_Foot"),
+}
+LIEBRE_PIES = {"del": ("Front_Leg_Ankle", "Front_Leg_Foot", "Front_Leg_Tip"),
+               "tras": ("Back_Leg_Ankle", "Back_Leg_Foot", "Back_Leg_Foot_1", "Back_Leg_Tip")}
+LIEBRE_POSES = {
+    # Sentada (la foto del usuario): las traseras en cuclillas (el muslo adelante, la pierna atras y el pie entero en el
+    # suelo, del talon a los dedos), las de adelante derechas bajo el pecho, el lomo apenas inclinado y las orejas paradas.
+    # El talon, bajo la grupa (el muslo adelante, a lo largo del vientre): si queda atras, la pierna asoma como un palo.
+    "sentada": dict(cuerpo=None, cuello=10, cabeza=-5, oreja=0, cola=0, del_=(-95, -90, -80, -5),
+                    tras=(0, -131, 0, 0), apoyo="ambas"),
+    # Alerta: sentada, mas erguida, con la cabeza alta.
+    "alerta": dict(cuerpo=None, cuello=25, cabeza=0, oreja=-8, cola=0, del_=(-95, -90, -80, -5),
+                   tras=(-10, -128, 0, 0), apoyo="ambas"),
+    # Comiendo: las traseras igual, las de adelante dobladas (el codo atras, el antebrazo adelante: el pecho baja) y la
+    # boca en el pasto (la cabeza a unos -70 grados).
+    "comiendo": dict(cuerpo=None, cuello=-68, cabeza=18, oreja=25, cola=0, del_=(-165, -20, -5, -5),
+                     tras=(0, -131, 0, 0), apoyo="ambas"),
+    # Mirando: agachada como al comer (las manos no se mueven), con la cabeza alta.
+    "mirando": dict(cuerpo=None, cuello=5, cabeza=-5, oreja=-5, cola=0, del_=(-165, -20, -5, -5),
+                    tras=(0, -131, 0, 0), apoyo="ambas"),
+    # El empuje: las traseras se estiran atras (los dedos, todavia en el suelo), el cuerpo se alarga y las de adelante
+    # van adelante.
+    "empuje": dict(cuerpo=6, cuello=-5, cabeza=0, oreja=25, cola=10, del_=(-35, -45, -55, -20),
+                   tras=(-110, -130, -145, -170), apoyo="tras"),
+    # En el aire, estirada: las de adelante buscan el suelo y las traseras quedan atras.
+    "vuelo": dict(cuerpo=-4, cuello=0, cabeza=0, oreja=35, cola=15, del_=(-55, -65, -70, -15),
+                  tras=(-140, -160, -165, -175), aire=0.12),
+    # Cae sobre las de adelante (una antes que la otra) y las traseras vienen por debajo.
+    "aterrizaje": dict(cuerpo=-6, cuello=12, cabeza=-5, oreja=30, cola=10, del_=(-110, -85, -75, -5),
+                       tras=(-65, -105, -80, -30), apoyo="del", adelanto=10),
+    # Al galope, recogida: las traseras caen delante de las de adelante (la huella de la liebre) y las de adelante se van
+    # atras, dobladas.
+    "recogida": dict(cuerpo=8, cuello=5, cabeza=-5, oreja=30, cola=10, del_=(-115, -150, -170, -175),
+                     tras=(-20, -115, -30, 0), apoyo="tras"),
+}
+# Los clips: lo que dura cada uno (s) y sus poses en orden, en la fraccion de la vuelta en que llega cada una (la ultima
+# vuelve a la primera). El salto (caminar): sentada, y en la ventana del salto (HOP_FROM a HOP_TO de src/sim/anim_index.h,
+# la misma con que el juego la avanza: anim_hop_frame) empuja, vuela, cae sobre las manos y se vuelve a sentar
+# (LIEBRE_SALTO, de 0 a 1 en la ventana). Al trote y al galope, saltos seguidos.
+LIEBRE_SALTO = [("empuje", 0.22), ("vuelo", 0.48), ("aterrizaje", 0.72)]
+LIEBRE_CLIPS = {
+    "sentada": (3.0, [("sentada", 0.0), ("sentada", 0.5), ("alerta", 0.6), ("alerta", 0.8), ("sentada", 0.9)]),
+    "comiendo": (2.4, [("comiendo", 0.0), ("comiendo", 0.35), ("mirando", 0.5), ("mirando", 0.7), ("comiendo", 0.85)]),
+    "salto": (0.75, None),
+    "saltos": (0.40, [("recogida", 0.0), ("empuje", 0.25), ("vuelo", 0.5), ("aterrizaje", 0.75)]),
+    "carrera": (0.30, [("recogida", 0.0), ("empuje", 0.25), ("vuelo", 0.5), ("aterrizaje", 0.75)]),
+}
+ANIM_INDEX_H = os.path.join(ROOT, "src", "sim", "anim_index.h")
+
+
+def ventana_del_salto():
+    """HOP_FROM y HOP_TO de src/sim/anim_index.h: la parte del clip caminar de la liebre en que salta."""
+    import re
+    texto = open(ANIM_INDEX_H, encoding="utf-8").read()
+    return tuple(float(re.search(rf"#define {n} ([0-9.]+)f", texto).group(1)) for n in ("HOP_FROM", "HOP_TO"))
+
+
+def liebre_claves(nombre):
+    """Las poses de un clip de LIEBRE_CLIPS con su tiempo (s), de la primera a la primera de vuelta."""
+    dura, claves = LIEBRE_CLIPS[nombre]
+    if claves is None:  # el salto, en su ventana
+        a, b = ventana_del_salto()
+        claves = [("sentada", 0.0), ("sentada", a)] + [(p, a + (b - a) * x) for p, x in LIEBRE_SALTO] + [("sentada", b)]
+    return [(p, x * dura) for p, x in claves] + [(claves[0][0], dura)]
+
+
+def _rz(grados):
+    a = np.radians(grados)
+    c, s = np.cos(a), np.sin(a)
+    return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+
+
+def liebre_pose(B, nombres, padres, cadera, pose, cuerpo=None):
+    """Una pose de LIEBRE_POSES en el esqueleto B: las rotaciones locales (huesos x 4) y la traslacion de la cadera."""
+    k_de = {n: k for k, n in enumerate(nombres)}
+    J = len(nombres)
+    P0 = B[:, :3, 3]
+    hijo = {}
+    for k, p in enumerate(padres):
+        hijo.setdefault(int(p), k)
+    L = local_de(B, padres)
+    phi = np.zeros(J)
+    fijo = np.zeros(J, bool)
+
+    def girar(n, grados):  # su giro en el mundo, desde el de reposo
+        k = k_de.get(n)
+        if k is not None:
+            phi[k], fijo[k] = grados, True
+
+    def tramo(n, theta):  # el tramo (de su cabeza a la de su hijo) a theta grados en el mundo
+        k = k_de.get(n)
+        if k is not None and k in hijo:
+            d = P0[hijo[k]] - P0[k]
+            girar(n, theta - np.degrees(np.arctan2(d[1], d[0])))
+
+    inclina = pose["cuerpo"] if cuerpo is None else cuerpo
+    giro = {"cuello": pose["cuello"], "cola": inclina + pose["cola"]}
+    giro["cabeza"] = giro["cuello"] + pose["cabeza"]
+    giro["oreja"] = giro["cabeza"] + pose["oreja"]
+    for n, g in giro.items():
+        for h, parte in LIEBRE_GIROS[n]:  # parte: del lomo (0) a su giro entero (1)
+            girar(h, inclina + parte * (g - inclina))
+    for lado, mas in (("_L", pose.get("adelanto", 0.0)), ("_R", 0.0)):
+        for h, a in zip(LIEBRE_TRAMOS["del"], pose["del_"]):
+            tramo(h + lado, a + mas)
+        for h, a in zip(LIEBRE_TRAMOS["tras"], pose["tras"]):
+            tramo(h + lado, a)
+    Rw = np.zeros((J, 3, 3))
+    P = np.zeros((J, 3))
+    for k in range(J):
+        p = padres[k]
+        if not fijo[k]:  # el lomo se inclina entero; lo demas sigue a su padre
+            phi[k] = inclina if (p >= 0 and padres[p] < 0) or k == cadera else (phi[p] if p >= 0 else 0.0)
+        Rw[k] = _rz(phi[k]) @ B[k, :3, :3]
+        P[k] = B[k, :3, 3] if p < 0 else P[p] + Rw[p] @ L[k, :3, 3]
+    R = np.array([m_a_q(Rw[k] if padres[k] < 0 else Rw[padres[k]].T @ Rw[k]) for k in range(J)])
+    return R, P
+
+
+def _pies(nombres, que):
+    return [k for k, n in enumerate(nombres) if any(n.startswith(h) for h in LIEBRE_PIES[que])]
+
+
+def _apoyo(nombres, pose):
+    """Los pies que apoyan en una pose: los cuatro, los de adelante, los de atras o, en el aire, ninguno."""
+    if "aire" in pose:
+        return []
+    return {"del": _pies(nombres, "del"), "tras": _pies(nombres, "tras")}.get(pose.get("apoyo"),
+                                                                            _pies(nombres, "del") + _pies(nombres, "tras"))
+
+
+def liebre_pose_al_suelo(B, nombres, padres, cadera, pose):
+    """La pose con sus apoyos en el suelo: la inclinacion que deja las dos patas abajo (cuerpo None) y la cadera a la
+    altura que pone lo mas bajo de los pies que apoyan donde estaban en reposo (en el aire, el pie mas bajo a aire altos
+    de la cadera de reposo sobre el). Devuelve las rotaciones, la traslacion de la cadera y donde queda cada hueso."""
+    del_, tras = _pies(nombres, "del"), _pies(nombres, "tras")
+    suelo = float(B[del_ + tras, 1, 3].min())
+    inclina = pose["cuerpo"]
+    if inclina is None:  # la que iguala lo mas bajo de las de adelante y de las de atras
+        lo, hi = -30.0, 70.0
+        for _ in range(30):
+            mid = 0.5 * (lo + hi)
+            _, P = liebre_pose(B, nombres, padres, cadera, pose, mid)
+            lo, hi = (mid, hi) if P[del_, 1].min() < P[tras, 1].min() else (lo, mid)
+        inclina = 0.5 * (lo + hi)
+    R, P = liebre_pose(B, nombres, padres, cadera, pose, inclina)
+    apoyo = _apoyo(nombres, pose) or del_ + tras
+    dy = suelo - float(P[apoyo, 1].min()) + pose.get("aire", 0.0) * float(B[cadera, 1, 3])
+    T = local_de(B, padres)[cadera][:3, 3].copy()
+    p = padres[cadera]
+    T += (np.linalg.inv(B[p, :3, :3]) if p >= 0 else np.eye(3)) @ np.array([0.0, dy, 0.0])
+    return R, T, P + [0.0, dy, 0.0]
+
+
+def _puntas(B, nombres, malla, por_hueso=40):
+    """Puntos de la malla de los pies (los vertices de cada hueso de LIEBRE_PIES, hasta por_hueso), en el marco de su
+    hueso: los dedos pasan el ultimo hueso y, al doblarse la muneca, bajan mas que las juntas."""
+    v, juntas, pesos = malla
+    dom = juntas[np.arange(len(v)), np.argmax(pesos, axis=1)]
+    ks, ps = [], []
+    for k in sorted(set(_pies(nombres, "del") + _pies(nombres, "tras"))):
+        sel = np.nonzero(dom == k)[0]
+        sel = sel[np.linspace(0, len(sel) - 1, min(len(sel), por_hueso)).astype(int)] if len(sel) else sel
+        loc = (np.linalg.inv(B[k]) @ np.column_stack([v[sel], np.ones(len(sel))]).T).T
+        ks += [k] * len(sel)
+        ps.append(loc)
+    return np.array(ks, np.int64), (np.concatenate(ps) if ps else np.zeros((0, 4)))
+
+
+def liebre_clip(B, nombres, padres, cadera, nombre, malla=None):
+    """Un clip de LIEBRE_CLIPS a FPS: de una pose a la siguiente con nlerp y un arranque y una llegada suaves. En cada
+    cuadro, los pies que apoyan en las dos poses siguen en el suelo y ninguno lo atraviesa (de una pose a otra, las
+    patas que se doblan o se estiran bajaban hasta 10 cm de mas); con la malla (v, juntas, pesos), tampoco los dedos
+    (hasta 1 cm: lo que ya baja la malla de un pie apoyado)."""
+    claves = liebre_claves(nombre)
+    pk, pp = _puntas(B, nombres, malla) if malla is not None else (np.zeros(0, np.int64), np.zeros((0, 4)))
+    poses = [liebre_pose_al_suelo(B, nombres, padres, cadera, LIEBRE_POSES[p]) for p, _ in claves]
+    apoyos = [set(_apoyo(nombres, LIEBRE_POSES[p])) for p, _ in claves]
+    pies = _pies(nombres, "del") + _pies(nombres, "tras")
+    patas = [k for k, n in enumerate(nombres) if "_Leg_" in n]  # con el codo o la rodilla doblados, tambien bajan
+    suelo = float(B[pies, 1, 3].min())
+    L = local_de(B, padres)
+    p = padres[cadera]
+    arriba = (np.linalg.inv(B[p, :3, :3]) if p >= 0 else np.eye(3)) @ np.array([0.0, 1.0, 0.0])
+    tk = np.array([s for _, s in claves])
+    t = np.arange(int(round(tk[-1] * FPS)) + 1) / FPS
+    R = np.zeros((len(t), len(nombres), 4))
+    T = np.zeros((len(t), 3))
+    for i, s in enumerate(t):
+        j = min(int(np.searchsorted(tk, s, side="right")) - 1, len(tk) - 2)
+        u = float(np.clip((s - tk[j]) / max(tk[j + 1] - tk[j], 1e-9), 0.0, 1.0))
+        u = u * u * (3.0 - 2.0 * u)
+        R[i] = nlerp(poses[j][0], poses[j + 1][0], u)
+        T[i] = poses[j][1] * (1.0 - u) + poses[j + 1][1] * u
+        W = fk(L, R[i:i + 1], T[i:i + 1], padres, cadera)[0]
+        y = W[:, 1, 3]
+        comun = sorted(apoyos[j] & apoyos[j + 1])
+        dy = max(suelo - float(y[comun].min()) if comun else 0.0, suelo - float(y[patas].min()))
+        if len(pk):
+            dy = max(dy, -0.01 - float(np.einsum("nj,nj->n", W[pk, 1], pp).min()))
+        T[i] += dy * arriba
+    return t, R, T
+
+
+def clips_de(r, mapa, suyos, h_ref, h_nueva, B, malla=None):
     """Los clips del juego (los de suyos que la referencia tiene en su mapa): {nombre: (t, R, T)}, con la traslacion
     de la cadera a la escala de su altura, las marchas a su ritmo y, en los de receta "pastar", la cabeza al suelo
-    (cabeza_al_suelo). clips_de.cuellos: el giro del cuello de cada uno de esos (grados)."""
+    (cabeza_al_suelo); los de receta "liebre", de sus poses (liebre_clip, con la malla: v, juntas, pesos).
+    clips_de.cuellos: el giro del cuello de cada uno de los de pastar (grados)."""
     k = h_nueva / h_ref
     ritmo = float(np.sqrt(k))
     reposo_ref = local_de(r.bind, r.padres)[r.cadera][:3, 3]
@@ -510,12 +771,48 @@ def clips_de(r, mapa, suyos, h_ref, h_nueva, B):
     for nombre in sorted(suyos):
         if nombre not in mapa:
             continue
+        if isinstance(mapa[nombre], tuple) and mapa[nombre][0] == "liebre":  # de poses, ya en su esqueleto y su ritmo
+            out[nombre] = liebre_clip(B, r.nombres, r.padres, r.cadera, mapa[nombre][1], malla)
+            continue
         c = _clip(r, mapa[nombre])
         t = c["t"] * (ritmo if nombre in MARCHAS else 1.0)
         out[nombre] = (t, c["R"], cadera_reposo + k * (c["T"] - reposo_ref))
         if isinstance(mapa[nombre], tuple) and mapa[nombre][0] == "pastar":
             out[nombre], clips_de.cuellos[nombre] = cabeza_al_suelo(out[nombre], B, r.nombres, r.padres, r.cadera)
     return out
+
+
+def posar(B, padres, cadera, v, juntas, pesos, clip, t):
+    """Los vertices v (en bind, con sus cuatro huesos y pesos) en el cuadro de t segundos de un clip (t, R, T): para
+    mirar un clip sin el juego (vista_clip)."""
+    tc, R, T = clip
+    i = min(int(round(t * FPS)), len(tc) - 1)
+    W = fk(local_de(B, padres), R[i:i + 1], T[i:i + 1], padres, cadera)[0]
+    S = W @ np.linalg.inv(B)
+    vh = np.column_stack([v, np.ones(len(v))])
+    out = np.zeros((len(v), 3))
+    for c in range(juntas.shape[1]):
+        out += pesos[:, c, None] * np.einsum("nij,nj->ni", S[juntas[:, c]], vh)[:, :3]
+    return out
+
+
+def vista_clip(B, padres, cadera, v, f, juntas, pesos, caras, clip, ruta, cuadros=8, mira=(0.0, 0.0, -1.0)):
+    """Una tira de cuadros de un clip, de lado (patron.render), con la linea del suelo: para ver que las patas apoyan."""
+    from PIL import Image, ImageDraw
+    tc = clip[0]
+    poses = [posar(B, padres, cadera, v, juntas, pesos, clip, tc[-1] * k / cuadros) for k in range(cuadros)]
+    todos = np.concatenate(poses)
+    pad = 0.1 * float(np.ptp(todos[:, 0]))
+    caja = (todos[:, 0].min() - pad, todos[:, 0].max() + pad, -0.05, todos[:, 1].max() + pad)
+    tira = Image.new("RGB", (240 * cuadros, 240), (236, 236, 236))
+    for k, p in enumerate(poses):
+        im, _ = patron.render([(p, f, caras)], np.array(mira, float), 240, 240, caja=caja)
+        d = ImageDraw.Draw(im)
+        y0 = 240 / 2 - (0.0 - (caja[2] + caja[3]) / 2) * min(240 / (caja[1] - caja[0]), 240 / (caja[3] - caja[2])) * 0.88
+        d.line([(0, y0), (240, y0)], fill=(90, 140, 90))
+        d.text((4, 4), f"{tc[-1] * k / cuadros:.2f} s", fill=(0, 0, 0))
+        tira.paste(im, (240 * k, 0))
+    tira.save(ruta)
 
 
 # ------------------------------------------------------------------ el GLB
@@ -634,7 +931,7 @@ def armar(malla_t, it, rig, nombre_rig, cruz=None, cuernos=False, mapa=None, val
     filas, _ = animales.indice.load_clips()
     suyos = {c["clip"] for c in filas if c["rig"] == "cuadrupedo" and any(animales.indice.matches(it, x) for x in c["filtros"])}
     padres, nombres = rig.padres, list(rig.nombres)
-    clips = clips_de(rig, {**MAPAS[nombre_rig], **(mapa or {})}, suyos, h_ref, h_nueva, B)
+    clips = clips_de(rig, {**MAPAS[nombre_rig], **(mapa or {})}, suyos, h_ref, h_nueva, B, (vr, juntas, pesos))
     if "uso:montable" in it["tags"]:
         B, nombres, padres, clips = con_asiento(B, nombres, padres, clips, jinete.asiento_de(v, f, valle=valle))
     tri = vr[fr]
@@ -656,7 +953,7 @@ def armar(malla_t, it, rig, nombre_rig, cruz=None, cuernos=False, mapa=None, val
                      col, juntas[fr].reshape(-1, 4), pesos[fr].reshape(-1, 4), clips, it["id"])
     c = vr.max(0) - vr.min(0)
     armar.ultimo = dict(B=B, nombres=nombres, padres=padres, v=vr, f=fr, m=m, juntas=juntas, pesos=pesos,
-                        medidas=f"{c[2]:.2f}x{c[1]:.2f}x{c[0]:.2f}")
+                        medidas=f"{c[2]:.2f}x{c[1]:.2f}x{c[0]:.2f}", cadera=rig.cadera, caras=caras, clips=clips)
     faltan = sorted(suyos - set(clips))
     cuellos = ", ".join(f"{n} con el cuello a {g:.0f} grados" for n, g in sorted(clips_de.cuellos.items()))
     log(f"{it['id']}: {len(fr)} triangulos, {c[0]:.2f} x {c[1]:.2f} x {c[2]:.2f} m (largo x alto x ancho), "
@@ -699,7 +996,10 @@ MEJORES = {
     # Las del 27/11 (docs/PLAN_BIBLIOTECAS_Y_MONTURA.md, fase 2): con pelaje.
     "animal.ganado.oveja": ("27_11/hy3d-model", "caballo", 0.85, ("pelaje", "SHEEP"), {"cuernos": True}),
     "animal.ganado.oveja_2": ("27_11/white_mesh", "caballo", 0.85, ("pelaje", "SHEEP"), {}),
-    "animal.salvaje.liebre": ("27_11/hy3d-model(1)", "hiena", 0.40, ("pelaje", "HARE"), {}),
+    "animal.salvaje.liebre": ("27_11/hy3d-model(1)", "hiena", 0.40, ("pelaje", "HARE"),
+                              {"mapa": {"idle": ("liebre", "sentada"), "pastar": ("liebre", "comiendo"),
+                                        "caminar": ("liebre", "salto"), "trotar": ("liebre", "saltos"),
+                                        "galopar": ("liebre", "carrera")}}),
 }
 # Las variantes nuevas (id_2) que no estaban en el inventario: una fila como la de su especie.
 VARIANTES = {"animal.montura.burro_2": "animal.montura.burro", "animal.ganado.oveja_2": "animal.ganado.oveja"}

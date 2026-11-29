@@ -255,6 +255,12 @@ void props_draw_item_track(Props *p, const InvItem *item, Vector3 pos, float yaw
     props_draw_item(p, item, pos, yaw, 1.0f);
 }
 
+float props_clip_seconds(Props *p, const InvItem *item, const char *clip) {
+    Model *m;
+    const ModelAnimation *a = clip ? anim_clip(p, item, clip, &m) : NULL;
+    return a && !strcmp(a->name, clip) ? (float)a->frameCount / ANIM_FPS : 0.0f; // no el idle que lo reemplaza
+}
+
 void anim_track_rate(AnimTrack *track, const char *clip, float time, float rate) {
     if (!clip || rate <= 0.0f) return;
     if (!track->clip || strcmp(track->clip, clip) != 0) {

@@ -314,6 +314,8 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | El equipo del patrón puesto | `--ver personaje.base.cuerpo_comun --patron guardado` (o `empunado`; `--patron-atras`, de espaldas): el cuerpo con el equipo de `arte/fuentes/patron`, junto al de la galería. Con un animal (`--ver animal.salvaje.lobo --patron guardado`), una copia animada, con la luz del shader, al lado de la de la galería (`assets/models/README.md`, «El equipo de los humanoides») |
 | A caballo | `--montado quieto`: el jugador en la silla de su caballo, quieto, con los pies en los estribos. Con `lanza`, `pesada`, `parto` o `galope`, al galope tendido (17-20 m/s); con `agotado`, sin correr (galopa a 8-10 m/s); con `trote`, con sigilo (trota a unos 4 m/s). `--giro-camara 90` gira la cámara esos grados alrededor del jinete, que sigue derecho: con 90, de lado, se ven la silla, el asiento, las piernas y las patas del caballo (mejor con `--vista media`). La captura dice el clip y la velocidad de la montura (`Montura: galopar a 17.31 m/s`) |
 | Una animación, cuadro a cuadro | `--secuencia K [cada]` con `--screenshot foto.png --frames N`: además de la final, K fotos antes, una cada `cada` cuadros (`foto_00.png`...). Con `montage foto_0*.png -tile 4x2 ...` se ve si las patas cambian (`--montado galope --giro-camara 90 --vista media --frames 70 --secuencia 8 2`) |
+| La liebre a saltos | `--liebre paso` (o `galope`) con `--vista media`: una liebre cruza de lado entre la cámara y el jugador, a 1,2 m/s (se sienta y salta: `anim_hop_frame`) o a 8 m/s (huye). Con `--dia 10`, de verano (parda); sin él, con la nieve del arranque (blanca). Para verla saltar, `--frames 150 --secuencia 16 4` y los recortes de la franja de abajo (`montage "foto_[01][0-9].png[640x110+0+195]" ...`) |
+| El rebaño de ovejas | `--pos -12 17 --rumbo 319 --dron 7 --camara 0.55 --dia 10`: el rebaño del campamento desde arriba, cada oveja con su pelaje (`src/sim/coats.h`) |
 | El asedio | `--asedio puerta`, `fuego`, `salida`, `quemada`, `tomada`… |
 | Combate | `--enemigos bandidos`, `culto`, `lobos`, `arqueros` |
 | El sistema táctico | `--manos escudo` (`espada`, `nada`), `--rehen`, `--objetivo`, `--cubierto`, `--inventario` (la fila de la barra) |
@@ -504,13 +506,19 @@ traba.
   - los 17 animales de *Better animals* con los rigs de referencia del usuario, y la silla y el jinete sentado en ella,
     desde su referencia del jinete, también para los jinetes enemigos (v0.17.3);
   - los arreglos del combate: el odre que se llena con su casilla, la guardia que se cansa, la lanza aparte del escudo
-    que golpea de punta y se arroja con `J`, el último aliento y la muerte (v0.17.4).
+    que golpea de punta y se arroja con `J`, el último aliento y la muerte (v0.17.4);
+  - la montura que anda con el clip de su velocidad; las ovejas, especie nueva, con cinco pelajes; la liebre, parda o
+    blanca, sentada en cuclillas y a saltos (v0.17.5, las fases 1 y 2 de
+    [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md)).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
   - el campamento nodal: descartado por el usuario (duplicaba el campamento);
   - los cauces por estación: los rehizo la fase 2 del agua (v0.11.1).
 - **Lo que sigue:**
+  - **Las fases 3 y 4 de [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md):** las 67 personas de
+    `IMPORTED/CHARACTERS` para todos los NPC (espera que el usuario elija entre los candidatos de cada imagen); los props
+    como armas y armaduras, el cofre en los camellos y el pez en los cardúmenes.
   - **Lo que queda de las cuevas grandes** ([PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), la tabla de la
     sección 5): los cofres, las fuentes, las antorchas, las celdas, la puerta del calabozo, las escaleras talladas
     y la boca vista desde adentro; el reflejo del lago y su agua honda; las variantes de las rocas; el

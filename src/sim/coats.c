@@ -34,8 +34,10 @@ const Coat *coat_pick(int species, int slot, bool snowy) {
     for (int k = 0; k < COAT_COUNT; k++)
         if (COATS[k].species == species && (!seasonal || COATS[k].winter == snowy)) total += COATS[k].weight;
     if (total <= 0) return NULL;
-    // Un hash del hueco (no el de la variante del modelo, src/game/fauna_game.c: animal_item): independientes.
-    unsigned h = ((unsigned)slot * 2246822519u + 374761393u) >> 9;
+    // Un hash del hueco (no el de la variante del modelo, src/game/fauna_game.c: animal_item): independientes. Mezclado
+    // (el final de murmur3): con solo multiplicar, los huecos seguidos de un rebaño repetian pelaje de a pares.
+    unsigned h = (unsigned)slot * 2246822519u + 374761393u;
+    h ^= h >> 16, h *= 0x7feb352du, h ^= h >> 15, h *= 0x846ca68bu, h ^= h >> 16;
     int pick = (int)(h % (unsigned)total);
     for (int k = 0; k < COAT_COUNT; k++) {
         if (COATS[k].species != species || (seasonal && COATS[k].winter != snowy)) continue;

@@ -84,6 +84,8 @@ void props_draw_item_track(Props *p, const InvItem *item, Vector3 pos, float yaw
 // El ritmo de un clip que se repite (una marcha: mount_gait_rate), antes de props_draw_item_track: si el clip sigue, el
 // cuadro de ahora no salta (el arranque se corre); si cambia, empieza de cero a ese ritmo.
 void anim_track_rate(AnimTrack *track, const char *clip, float time, float rate);
+// Lo que dura (s) el clip de ese nombre en el modelo del id; 0 si el modelo no lo trae.
+float props_clip_seconds(Props *p, const InvItem *item, const char *clip);
 // El modelo del id con una transformacion cualquiera (un arma en la mano: src/game/actions_game.c). false si no
 // tiene modelo (el que llama dibuja su marcador).
 // El modelo con la piedra de la region biome (RegionKind: estepa, bosque, altiplano, fiordos, desierto) y lo que la
