@@ -5,6 +5,13 @@ el juego compilando y la rama subida; la release, al cerrar cada bloque (ver «O
 
 Lo pidió el usuario el 28/11: actualizar la biblioteca de animales y la de humanoides con lo que subió a la rama
 `cline/modelos-animales` (carpeta `IMPORTED`), y que la montura del jugador ande con su animación (hoy se desliza).
+Después decidió el detalle:
+- todos los NPC humanos, con estas mallas sin tocar y con variantes de color;
+- el equipo, solo para el jugador;
+- las paletas de las ovejas y las liebres, y la marcha de la liebre;
+- los props, el cofre y los peces.
+
+Está en las fases 2, 3 y 4.
 
 ## Lo que trae la rama `cline/modelos-animales`
 
@@ -87,119 +94,179 @@ con el jinete subiendo y bajando con el lomo.
 ## Fase 2. Los animales: la oveja y la liebre
 
 El inventario ya tiene `animal.ganado.oveja` y `animal.salvaje.liebre`, pero sin modelo: hoy se dibujan con cápsulas.
-Las tres mallas nuevas cubren justo eso.
+Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
 
 1. **Traerlas** a `arte/fuentes/animales/mejores/` con nombres cortos: `oveja.glb`, `oveja_2.glb` y `liebre.glb`.
-2. **El color:** la rama no trae imágenes de ellas (la única es la del pez).
-   - O una paleta por regiones con `tools/modelos/animales.py`:
-     - la oveja, lana crema con la cara y las patas oscuras;
-     - la liebre, parda grisácea con el vientre claro y las puntas de las orejas negras.
-   - O una imagen de cada una, si el usuario la genera.
+2. **El color, con variantes.** La referencia son las fotos que pasó el usuario el 28/11. No se suben al repo, porque
+   tienen derechos de autor; se guardan las paletas medidas.
+
+   | Oveja | Vellón | Cara | Patas |
+   |---|---|---|---|
+   | Crema | `#d6ac86` | `#d8b9a5` | `#b7845e` |
+   | Crema clara | `#d3baae` | `#e2ccbb` | `#a28c69` |
+   | Parda (*moorit*), con la cara blanca | `#9d572f` | blanca, `#a79690`, con los lados pardos (`#8b583a`) | `#38180a` |
+   | Negra | casi negro: `#1a1310` a `#030102` | `#2a2427` | `#060403` |
+   | Gris clara, con cuernos | a medir de nuevo: la muestra cayó en sombra | `#998f8e` | sin medir; los cuernos, `#d5a17b` |
+
+   Cada oveja del rebaño tiene siempre la misma, elegida por su hueco en `ga->animals`; hay más cremas que negras.
+
+   | Liebre | Lomo | Costados | Vientre y patas | Orejas | Cara |
+   |---|---|---|---|---|---|
+   | Verano | `#9a8362` | `#ebc5a0` | `#d8d7d1` | `#74614c`, con las puntas oscuras | `#77644c` |
+   | Invierno | `#dbdbdc` | blancos, como el lomo | `#b8b0a4` | blancas, con las puntas `#655550` | `#c5c3c4` |
+
+   - **El pelaje cambia con la estación,** como en la liebre ártica: blanca en invierno y con nieve, parda el resto del
+     año (`climate.c`).
+   - **Las texturas,** chicas y pixeladas, sin huecos ni negros (ver la fase 3).
 3. **El esqueleto y los clips,** con `tools/modelos/rigs.py` (marcas, warp de placas delgadas y pesos alisados), como los 17
-   animales de la v0.17.3.
-   - La oveja, con el rig del caballo (otro ungulado).
-   - La liebre, con el de la hiena, y un clip de salto para su carrera (o el galope acelerado).
-4. **Las medidas** y el `tris_max`, los del inventario. `oveja_2` es la variante de la mitad del rebaño (`animal_item`,
-   `fauna_game.c:943`).
+   animales de la v0.17.3. La malla no se toca: el warp solo ubica el esqueleto y pasa los pesos.
+   - **La oveja,** con el rig del caballo (otro ungulado) y sus clips.
+   - **La liebre, con clips propios,** sintetizados en la herramienta sobre el rig de la hiena (como `_guardia` o
+     `_estocada` en `humanoide.py`):
+     - quieta, sentada: las patas traseras en cuclillas (el muslo hacia adelante y el pie apoyado entero) y las
+       delanteras derechas;
+     - al moverse, la secuencia «sentada → salto o zancada hacia adelante → sentada»: las traseras empujan, el cuerpo
+       se estira, cae sobre las delanteras y las traseras vuelven a cuclillas;
+     - huyendo, los saltos más largos y seguidos.
+4. **Las medidas** y el `tris_max`, los del inventario, que deben admitir sus 5000 triángulos. `oveja_2` es la variante
+   de la mitad del rebaño (`animal_item`, `fauna_game.c:943`).
 5. **Validar:**
-   - `--ver animal.ganado.oveja` y `--ver animal.salvaje.liebre`;
-   - el rebaño pastando y la liebre huyendo;
+   - `--ver animal.ganado.oveja` y `--ver animal.salvaje.liebre`, también en invierno;
+   - el rebaño pastando, con sus colores, y la liebre saltando y huyendo;
    - `modelos.py check`, `animaciones.py check` e `inventario.py check`.
 
-## Fase 3. Los humanoides: 67 personas para los NPC
+## Fase 3. Los humanoides: 67 personas para todos los NPC
 
-### Cómo está hoy
-- **El inventario tiene 48 humanoides:** 13 cuerpos base, 5 personajes de la historia y 30 oficios (`personaje.npc.*`).
-- **Solo 4 tienen malla:** `cuerpo_comun`, `cuerpo_mujer`, `cuerpo_gigante` y `protagonista`. Cada una trae sus 75 clips
-  y pesa unos 1,7 MB.
-- **Todos los NPC usan esos tres cuerpos:**
-  - la tropa, el gigante, el común o el de mujer (`actions_game.c:1486`);
-  - los enemigos, el común (`combat_game.c:3184`).
+### Lo que decidió el usuario (28/11)
+- **Todos los humanos que no son el jugador** usan estas mallas: la tropa, los enemigos, la caravana, los ciudadanos, los
+  campesinos, los prisioneros y los demás.
+- **El jugador es el único con el equipo configurado:** el cuerpo del protagonista con las corazas, los cascos, las botas y
+  las armas de la v0.17.1 y la v0.17.2. Los NPC ya traen la ropa en su malla.
+- **Las mallas no se tocan:** conservan sus 5000 triángulos y su forma, para no perder detalles críticos. Nada de reducir
+  ni de deformar.
+- **Las texturas,** chicas y pixeladas, sin huecos ni negros.
+- **Variantes de color:** la ropa y el tono de piel cambian, para que el mundo parezca más variado con las mismas mallas.
+- **Personajes especiales:** el usuario marca en la ficha cuáles son. Esos no aparecen en cualquier lado, solo en su papel.
 
-  El oficio solo cambia el color.
-- **El equipo** (coraza, casco, botas y armas) se calza por cuerpo, con anclajes (`src/world/anclajes.inc` y
-  `GEAR_BODY_IDS` en `src/world/props.c:105`).
-- **Cada GLB carga sus propios clips** (`props.c:160`). 67 cuerpos con 75 clips cada uno serían unos 120 MB: no caben ni
-  en el repo ni en Android.
+### La ficha
+- **Las hojas:** `docs/plan_personajes/ficha_personas_1.png` (#01 a #35) y `ficha_personas_2.png` (#36 a #67). Cada
+  persona aparece de frente (+Z) y de espalda (-Z).
+- **La numeración** sigue la carpeta y el número de archivo (la tabla, al final). El usuario indica los roles especiales
+  con esos números.
+- **El emparejado de cada malla con su imagen** no salió solo: ni la silueta ni los bordes alcanzaron, porque las
+  siluetas en pose T se parecen demasiado (una misma imagen ganaba en 16 mallas).
+  - Para el color hace falta una ficha más: cada malla con sus 3 imágenes más parecidas.
+  - El usuario elige la letra de cada una, o «ninguna».
 
-### La idea
-Cada persona nueva es una piel sobre el esqueleto de su clase (hombre, mujer, gigante o niño). Se calza sobre ese
-esqueleto y usa los clips de la clase, que se cargan una sola vez.
+### Dónde se dibuja gente hoy
 
-### Pasos
-1. **Traer y ordenar** en `arte/fuentes/personajes/`, con nombres cortos y numerados.
-   - Cada malla se empareja con su imagen por la silueta: su vista de frente contra el recorte del verde, y gana la que
-     más coincide.
-   - Una ficha numerada muestra la malla, su imagen y el oficio propuesto.
-   - **El usuario confirma la ficha** antes de seguir.
-2. **La herramienta `tools/modelos/personajes.py`,** sobre `rigs.py` y `humanoide.py`:
-   - **normalizar:** el frente de +Z a +X (el del juego), los pies en el origen y la altura de su clase y su oficio;
-   - **calzarla sobre el esqueleto de su clase:**
-     - marcas automáticas en la pose T: la coronilla, las manos, los pies, la entrepierna y los hombros; los codos y las
-       rodillas, por proporción;
-     - un warp de placas delgadas lleva el cuerpo de la clase a la persona, y sus pesos pasan a la malla nueva (los del
-       punto más cercano, alisados);
-     - las articulaciones de la clase **no cambian**: la persona se ajusta a las proporciones de la clase, y así los
-       clips sirven sin deformarla;
-     - antes, verificar la pose del cuerpo de la clase (T o A) y llevar la persona a esa pose;
-   - **el color:**
-     - el frente, proyectado desde su imagen (el recorte del verde);
-     - la espalda, el color dominante de cada hueso, sin la cara en la nuca;
-     - en una textura chica (256×512) o por vértice, según lo que admita el shader de modelos;
-   - **normales a 40°,** como en `patron.py`, y el `tris_max` del inventario;
-   - **el GLB, sin clips:** solo la malla, la piel y el esqueleto.
-3. **El cuerpo del niño** (`personaje.base.cuerpo_nino`): una clase nueva con `humanoide.py`, el esqueleto común a la
-   escala y las proporciones de un niño, con sus clips.
+| Dónde | Qué | Con qué |
+|---|---|---|
+| `actions_game.c:1486-1523` | La tropa | `cuerpo_comun`, `cuerpo_mujer` o `cuerpo_gigante`; si falta, cápsulas (`body_draw`) |
+| `actions_game.c:1785-1814` | El jugador | `protagonista`, con el equipo (se queda así) |
+| `combat_game.c:3184` y `:3235` | Los enemigos: bandidos, el culto, el imperio y los jinetes | `cuerpo_comun`; si falta, cápsulas |
+| `combat_game.c:3149-3151` | Los dos del carro de guerra | Cápsulas |
+| `trade_game.c:691-720` | La caravana: los mercaderes y la escolta | Cápsulas (`draw_person`) |
+| `city_game.c:675` | Los guardias de las ciudades | Cápsulas |
+| `world_game.c:663-667` | La gente de las tribus, alrededor del fogón | Cápsulas |
+| `cave_props.c:127` | Los prisioneros de las cuevas | Cápsulas (`draw_prisoner`) |
+
+- **Todos pasan a las mallas nuevas,** según su oficio.
+- **La gente que hoy no se dibuja** (los ciudadanos en las calles, los campesinos en los campos) se agrega con el mismo
+  sistema.
+
+### Los pasos
+1. **Traer y ordenar** en `arte/fuentes/personajes/`, con los números de la ficha (`p01.glb` a `p67.glb`) y sus imágenes.
+2. **Emparejar cada malla con su imagen,** con la ficha de las 3 candidatas que confirma el usuario.
+3. **La herramienta `tools/modelos/personajes.py`:**
+   - **la orientación:** el frente pasa de +Z a +X (el del juego), los pies van al origen y la altura es la de su oficio.
+     Una escala uniforme es la única transformación;
+   - **el orden de los vértices:** los mantos y las capas tienen triángulos con el lado invertido (las manchas negras de
+     la ficha, de #22 a #32).
+     - Se corrige el orden, sin cambiar la cantidad de triángulos.
+     - Esas mallas se dibujan sin descartar las caras traseras;
+   - **un esqueleto propio para cada malla:**
+     - el de su clase (hombre, mujer, gigante o niño), llevado a la malla con marcas automáticas en la pose T y un warp de
+       placas delgadas;
+     - el warp solo ubica las articulaciones y pasa los pesos del cuerpo de la clase. La malla queda igual;
+   - **la textura:**
+     - UV propias, en una textura chica (de 128×256 a 256×256) con el filtro al más cercano: pixelada;
+     - el frente, proyectado desde su imagen;
+     - lo que no se ve de frente, del color de su región: la espalda sin la cara, y los costados, del color de los
+       vecinos;
+     - los bordes, rellenos: ni huecos ni negros;
+   - **las variantes de color:**
+     - la textura guarda la capa de cada píxel (piel, pelo, ropa 1, ropa 2, cuero, metal o pieles) y su luz;
+     - el shader de modelos pinta cada capa con la paleta de esa persona, elegida por su id: tonos de piel y tintes de la
+       época (lana cruda, rubia, índigo, ocre, gualda y negro);
+     - en GLSL 330 y ES 100, y si el shader falta, la textura tal cual;
+   - **el GLB:** la malla, la piel y el esqueleto, sin clips.
 4. **El motor:**
-   - **los clips prestados:** en `props.c`, un modelo puede tomar los clips de otro (`anim:<id de la clase>` en el
-     inventario), y se cargan una vez. Se comprueba que el esqueleto coincida (huesos, orden y nombres); si no, se avisa
-     y se usa el cuerpo de la clase;
-   - **el cuerpo de cada NPC según su oficio:** `personaje.npc.<oficio>` y sus variantes `_2`, `_3`…
-     - cada persona recibe siempre la misma (se elige por su id);
-     - si falta el modelo, va el cuerpo de la clase;
-     - vale para la tropa, los enemigos, la gente de los pueblos y los personajes de la historia;
-   - **el equipo:** los anclajes son los de su clase. La ropa y la armadura ya vienen en la malla.
-     - Con la marca `ropa:incluida` no se dibujan coraza, botas ni casco encima; sí las armas, el escudo y la aljaba.
-     - **Lo decide el usuario.**
-5. **El reparto propuesto,** a confirmar con la ficha:
-   - los guerreros con pieles de oso: `cuerpo_gigante` y variantes de `guerrero_nomada`;
-   - los encapuchados oscuros: `sacerdote_culto`, `fanatico` y `captor_culto`;
-   - la armadura laminar o la cota: `lancero`, `oficial`, `mercenario` y `jinete_arquero`;
-   - las túnicas blancas: `nomada_desierto` y `comerciante`;
-   - los ancianos y sabios con manto: `anciano`, `chaman`, `curandero` y `rey`;
-   - las mujeres: `cuerpo_mujer` y sus variantes, y `madre`;
-   - los niños: `nino`;
-   - el resto de los nómadas: `pastor`, `campesino`, `herrero`, `explorador`, `cazador_bosque`, `pescador_fiordo`,
-     `bandido`, `refugiado`, `prisionero` y `obrero`.
+   - **los clips compartidos, con retarget:**
+     - los 75 clips de cada clase se cargan una vez y se guardan como rotaciones locales;
+     - cada persona arma sus huesos con esas rotaciones y sus propias longitudes (`src/world/retarget.c`: arreglos fijos
+       y sin memoria por cuadro);
+     - así los cuerpos no se deforman y los clips no se repiten: 67 cuerpos con clips propios serían unos 120 MB;
+   - **el cuerpo de cada NPC según su oficio:**
+     - `personaje.npc.<oficio>` tiene su lista de mallas y variantes;
+     - cada persona recibe siempre la misma, elegida por su id;
+     - los especiales, solo en su papel;
+   - **sin equipo encima:** las armas, sí, en las manos de la malla; la coraza, el casco y las botas, solo en el jugador.
+5. **El reparto:**
+   - los especiales, los que indique el usuario en la ficha;
+   - el resto, por parecido, con todas las mallas en uso:
+     - las pieles de oso, para los grandes guerreros;
+     - los encapuchados, para el culto;
+     - las armaduras, para el imperio y los mercenarios;
+     - las túnicas, para el desierto y las caravanas;
+     - las mujeres y los niños, para las familias.
 6. **En tandas:**
-   - primero, de 8 a 10 personas: una por clase y los oficios que más se ven (bandido, guerrero nómada, mujer, niño y
-     sectario), para probar la herramienta y el motor;
+   - primero, de 8 a 10 personas (una por clase y los oficios que más se ven), para probar la herramienta, el retarget y
+     el shader;
    - después, el resto.
 7. **Validar:**
    - `--ver` de cada una con sus clips: caminar, atacar, montar y morir;
-   - una aldea y la tropa llenas;
-   - el rendimiento en el PC, y el tamaño del APK y la memoria en Android;
-   - las pruebas: `test_anim_index_*`, el emparejado de esqueletos y la elección del modelo por oficio.
+   - la caravana, una ciudad, una tribu, una cueva con prisioneros y una batalla;
+   - el rendimiento en el PC, y la memoria y el tamaño del APK en Android;
+   - las pruebas: el retarget, la paleta por id y la elección por oficio.
 
-## Fuera de lo pedido (opcional)
-- Los 6 props de `IMPORTED/Props`, con `equipo.py`: el sable, el hacha, el odre, la coraza de escamas, el casco con
-  almófar y la espada.
-- El cofre decorado (`CHARACTERS/MODELS/27_11/hy3d-model.glb`), para `utileria.objeto.cofre`.
-- El pez, si el usuario genera su malla.
+## Fase 4. Los props, el cofre y los peces
+
+El usuario decidió el 28/11 que todo entra al juego:
+
+- **El cofre** (`CHARACTERS/MODELS/27_11/hy3d-model.glb`):
+  - es `utileria.objeto.cofre`;
+  - es la carga de los camellos de las caravanas: en `draw_camel` (`trade_game.c:654`), hoy van un fardo a cada costado y
+    otro entre las jorobas.
+- **Las armas y las armaduras** de `IMPORTED/Props/Modelos/27_11`: el sable, el hacha, la espada recta, la coraza de
+  escamas, el casco con almófar y el odre.
+  - Entran con ids nuevos en el inventario, para que haya más variedad.
+  - Pasan por `equipo.py` y `patron.py`; las armaduras se calzan en el jugador.
+  - Conservan sus triángulos.
+- **Los peces:**
+  - la imagen del pez (`IMPORTED/Better animals/Modelos/CLEAN3~1.PNG`), recortada del fondo negro, es la textura de los
+    peces;
+  - los cardúmenes (`SWARM_FISH`, `fauna_game.c`) se dibujan con peces texturados que nadan juntos;
+  - como hoy, no se ven bajo el hielo.
 
 ## Lo que decide el usuario
-1. La ficha del reparto: qué malla va a qué oficio.
-2. La ropa de la malla, o el equipo del juego encima.
-3. El color de la oveja y la liebre: una paleta o imágenes de referencia.
-4. Si se quieren los props, el cofre y el pez.
+1. **Los personajes especiales,** con los números de la ficha. Para cada uno: su papel y dónde aparece.
+2. **La imagen de cada malla,** en la ficha de las 3 candidatas, al empezar la fase 3.
+
+Ya decidido (28/11):
+- la ropa viene en la malla y el equipo es solo para el jugador;
+- todas las mallas se usan, con variantes de color;
+- las paletas de las ovejas y las liebres salen de sus fotos;
+- los props, el cofre y el pez entran al juego.
 
 ## Orden y tamaño
 
 | Fase | Tamaño | Versión |
 |---|---|---|
 | 1. La montura que anda | Chica | v0.17.5, con la fase 2 |
-| 2. La oveja y la liebre | Chica | v0.17.5 |
-| 3. Los humanoides | Grande, en tres tandas: la herramienta y la primera tanda; el motor (clips prestados, cuerpo por oficio y equipo); el resto | v0.18.0 |
+| 2. La oveja y la liebre | Media: la liebre necesita clips propios | v0.17.5 |
+| 3. Los humanoides | Grande, en tres tandas: la herramienta y el shader de paletas con la primera tanda; el retarget y el cuerpo por oficio; el resto, en todos los lugares | v0.18.0 |
+| 4. Los props, el cofre y los peces | Media | v0.18.x |
 
 **Cada fase cierra igual:**
 - los chequeos: `sim_tests`, `guardas.py`, i18n, inventario, animaciones, íconos, esquema, modelos y las partidas de
@@ -208,3 +275,27 @@ esqueleto y usa los clips de la clase, que se cargan una sola vez.
 - los documentos: `README.md`, `docs/ROADMAP.md`, `docs/GUIA_IA.md` (sección 9), `docs/CAPTURAS.md` y
   `assets/models/README.md`;
 - el PR, el CI, la fusión y la release.
+
+## La numeración de la ficha
+
+Las mallas están en `IMPORTED/CHARACTERS/MODELS/` de la rama `cline/modelos-animales`.
+
+| Números | Archivos |
+|---|---|
+| #01 a #39 | `27_11/hy3d-model(1).glb` a `(39)`: el #N es el `(N)` |
+| #40 | `27_11/white_mesh.glb` |
+| #41 | `28_11/hy3d-model.glb` |
+| #42 a #63 | `28_11/hy3d-model(1).glb` a `(22)`: el #N es el `(N−41)` |
+| #64 | `282_11/hy3d-model.glb` |
+| #65 a #67 | `282_11/hy3d-model(1).glb` a `(3)`: el #N es el `(N−64)` |
+
+`27_11/hy3d-model.glb` es el cofre y queda fuera de la numeración.
+
+Lo que se ve en la ficha:
+- **Mujeres:** #37, #38 y #39.
+- **Con casco:** #48 a #51 y #55.
+- **Abrigo de piel:** #44.
+- **Capucha:** #41 y #43.
+- **Con mantos o capas largas:** de #22 a #33.
+- **Con pieles de oso:** de #60 a #67.
+- **Gorros de ala o de piel:** #05 a #08, #13 y #14.
