@@ -218,9 +218,9 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
 
    | Mallas | Quiénes | Regla |
    |---|---|---|
-   | #18 a #21 | Bandidos y asesinos | Exclusivas: nadie más las usa. La exclusión va en un solo sentido: los bandidos también pueden usar las generales |
+   | #18 a #21 | Bandidos y asesinos, fuera del desierto | Exclusivas: nadie más las usa. La exclusión va en un solo sentido: fuera del desierto, los bandidos también pueden usar las generales |
    | #22 a #25 | Los comerciantes de las caravanas | Exclusivas |
-   | #26 a #36 | La gente del desierto (`REGION_DESERT`), en todos sus oficios | Solo en el desierto. Los bandidos del desierto usan estas, con el turbante negro o rojo |
+   | #26 a #36 | La gente del desierto (`REGION_DESERT`), en todos sus oficios | Solo en el desierto. Los bandidos del desierto usan solo estas, con el turbante negro o rojo |
    | #41 a #44 | La gente de los glaciares del altiplano (`REGION_HIGHLAND`), en varios oficios | Solo allí |
    | #60 a #63 | Guerreros legendarios con piel de lobo | Especiales: hostiles, neutrales o amigos |
    | #64 a #67 | Guerreros legendarios con piel de oso | Especiales: hostiles, neutrales o amigos |
@@ -234,15 +234,27 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
      - Para un NPC del oficio R en la región G, las candidatas son las mallas no legendarias que cumplen dos cosas: no
        tienen `solo:` o lo tienen con R, y no tienen `region:` o la tienen con G.
      - La malla y la paleta se eligen por el id de la persona: siempre las mismas.
-   - **El turbante de los bandidos del desierto:** la capa del tocado (ver «las variantes de color») toma el negro o el
-     rojo en su paleta.
+   - **Los niños** (decidido el 29/11) usan las mallas generales a menor escala; en el desierto y en los glaciares, las
+     de su región.
+     - Nunca usan las de bandidos (#18 a #21) ni las de guerreros.
+     - Las de guerreros son las legendarias (#60 a #67) y las que tienen casco o armadura: en la ficha, #48 a #51 y
+       #55, con la marca `guerrero`. El usuario puede corregir esta lista.
+   - **Los bandidos del desierto** solo usan la ropa del desierto (#26 a #36), nunca #18 a #21 (decidido el 29/11). La
+     capa del tocado (ver «las variantes de color») toma el negro o el rojo en su paleta: el turbante.
    - **Los asesinos** no existen hoy como tipo de enemigo; los bandidos son `ENEMY_BANDIT`, `ENEMY_ARCHER`, `ENEMY_RIDER`
      y `ENEMY_HORSE_ARCHER` (`src/sim/combat.h`). Si se agregan, usan #18 a #21.
    - **Los guerreros legendarios** son encuentros raros en el mundo, decididos por la semilla y la celda (sin azar
      compartido). Su actitud sale en cada encuentro:
      - hostil: pelea, más fuerte que un guerrero común;
      - neutral: sigue su camino, y pelea si lo atacan;
-     - amigo: se puede hablar con él (`Enter`). Si se suma a la tropa, lo confirma el usuario.
+     - amigo: se puede hablar con él (`Enter`).
+
+     Cómo se suman a la tropa (decidido el 29/11):
+     - el amigo, hablando con él;
+     - el hostil o el neutral, si se lo vence en combate: abatido, no muerto, se le ofrece sumarse;
+     - el vencido puede aceptar o «preferir morir». Es una regla pura con su probabilidad, en `src/sim/gente.c` y con sus
+       pruebas;
+     - se reusan el abatido de los enemigos (`EN_DOWN`) y el ingreso a la tropa.
 6. **En tandas:**
    - primero, de 8 a 10 personas (una por clase y los oficios que más se ven), para probar la herramienta, el retarget y
      el shader;
@@ -274,12 +286,15 @@ El usuario decidió el 28/11 que todo entra al juego:
 
 ## Lo que decide el usuario
 1. **La imagen de cada malla,** en la ficha de las 3 candidatas, al empezar la fase 3.
-2. **Los niños:** en la ficha no se distingue ninguna malla de niño, porque vienen todas a la misma altura. Si hay alguna,
-   cuál; si no, si se usan mallas generales a menor escala.
-3. **Los guerreros legendarios amigos:** si se pueden sumar a la tropa.
-4. **Los bandidos del desierto:** si también pueden usar #18 a #21, o solo las del desierto con turbante.
+2. **La lista de mallas de guerreros** (#48 a #51 y #55, más las legendarias), que los niños no usan: el usuario puede
+   corregirla.
 
-Decidido el 29/11: los personajes especiales y los restringidos a una región (ver «El reparto», en la fase 3).
+Decidido el 29/11 (ver «El reparto», en la fase 3):
+- los personajes especiales y los restringidos a una región;
+- los niños, con mallas generales a menor escala, sin las de bandidos ni las de guerreros;
+- los legendarios se suman a la tropa: los amigos, hablando con ellos; los hostiles y los neutrales, si se los vence (y
+  pueden preferir morir);
+- los bandidos del desierto, solo con la ropa del desierto.
 
 Ya decidido (28/11):
 - la ropa viene en la malla y el equipo es solo para el jugador;
