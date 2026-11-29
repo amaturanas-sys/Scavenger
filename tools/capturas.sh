@@ -36,6 +36,22 @@ shot 15_botin 30 --botin
 shot 16_galeria 40 --galeria
 # A caballo (v0.17.3): el jugador en la silla de su caballo, quieto y de lado.
 shot jinete 40 --montado quieto --giro-camara 90 --vista cerca
+# Al galope tendido (v0.17.5): la montura anda con el clip de su velocidad, de lado.
+shot jinete_galope 70 --montado galope --giro-camara 90 --vista media
+# El rebaño de ovejas, cada una con su pelaje (v0.17.5: src/sim/coats.h), y la liebre, que cruza de lado delante de la
+# camara (--liebre: fg_test_hare): de verano, sentada, salta y se vuelve a sentar; de invierno, blanca, huye. Las tiras,
+# ocho cuadros seguidos recortados en la franja por donde pasa.
+shot rebano_ovejas 60 --pos -12 17 --rumbo 319 --dron 7 --camara 0.55 --dia 10 --minuto 7
+liebre() { # nombre marcha cada [opciones...]
+  local name="$1" how="$2" step="$3"
+  shift 3
+  xvfb-run -a -s "-screen 0 1280x720x24" ./estepa --vista media --liebre "$how" --frames 150 --secuencia 8 "$step" "$@" \
+      --screenshot "/tmp/estepa_liebre_$name.png" >/dev/null 2>&1 || true
+  montage "/tmp/estepa_liebre_${name}_0[0-7].png[640x110+0+195]" -tile 2x4 -geometry +0+0 -depth 8 "$OUT/liebre_$name.png" \
+      2>/dev/null && echo "  liebre_$name.png"
+}
+liebre saltos paso 6 --dia 10
+liebre huida galope 2
 # Las manos (docs/PLAN_TACTICO_Y_CUEVAS.md, A1): los cuatro botones con el escudo solo (la espada al cinto),
 # la espada sola (el escudo a la espalda), todo guardado y con un rehen.
 shot manos_escudo 40 --enemigos bandidos --manos escudo

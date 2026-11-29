@@ -17,5 +17,8 @@ bool model_light_ready(void);
 // color de sus vertices (los cuerpos y los animales: tools/modelos/humanoide.py y animales.py), se la quita una vez
 // (la pone el shader). Sin el shader, no hace nada.
 void model_light_apply(Model *m);
+// El pelaje de lo que se dibuje hasta model_light_coat(NULL, NULL): rgb, el color de cada capa (COAT_LAYERS, 0xRRGGBB:
+// src/sim/coats.h), y base, el del modelo. Sin el shader no hace nada: se ve el de base.
+void model_light_coat(const unsigned *rgb, const unsigned *base);
 
 #endif

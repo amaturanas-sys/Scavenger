@@ -53,6 +53,24 @@ bool mount_winded(float stamina, bool was_winded);
 // Cuanto corre la montura (multiplica su velocidad): lo heredado, y menos con hambre o sed.
 float mount_speed_scale(float pace, float hunger, float thirst);
 
+// ---------------------------------------------------------------- la montura bajo el jinete
+// Montada, la simulacion no la mueve (src/sim/animals.c): la lleva el jinete. mount_follow la pone en (to_x, to_z), la
+// gira hacia donde avanza (quieta, con el jinete: rider_yaw) y mide su velocidad (m/s, suavizada en MOUNT_SPEED_SMOOTH s)
+// para el clip de su marcha (anim_quadruped). *x, *z, *yaw y *speed son los del animal (Animal: src/sim/animals.h). Un
+// salto de mas de 5 m (cargar una partida, montar) no es un paso: no cambia la velocidad.
+// La marcha sale de esa velocidad: por encima de MOUNT_TROT, al trote, y por encima de RIDE_GALLOP, al galope. El jinete
+// va a su paso por el ride_speed de la montura (el caballo, x2,4): con sigilo, a unos 4 m/s (trote); con W, a 8-10
+// (galope), y corriendo, a 17-20 (galope tendido).
+#define MOUNT_SPEED_SMOOTH 0.12f
+#define MOUNT_TROT 2.8f // m/s
+void mount_follow(float *x, float *z, float *yaw, float *speed, float to_x, float to_z, bool moving, float rider_yaw, float dt);
+// El ritmo de un clip de marcha (caminar, trotar, galopar) para que los cascos no patinen: la velocidad del animal sobre
+// la natural del clip, que crece con su alto (height, m). Los clips del caballo de referencia, medidos por el avance de
+// sus cascos al pisar, van a 0,75, 1 y 2,4 altos por segundo. Acotado a [MOUNT_RATE_MIN, MOUNT_RATE_MAX]; otro clip, 1.
+#define MOUNT_RATE_MIN 0.6f
+#define MOUNT_RATE_MAX 2.0f
+float mount_gait_rate(const char *clip, float speed, float height);
+
 // ---------------------------------------------------------------- arqueros a caballo
 #define HA_ORBIT 24.0f // m: rodean al blanco a esta distancia
 #define HA_CLOSE 11.0f // si se les acercan a menos, se alejan

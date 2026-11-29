@@ -44,6 +44,7 @@ add_library(estepa_sim STATIC
   src/sim/actions.c
   src/sim/economy.c
   src/sim/animals.c
+  src/sim/coats.c
   src/sim/swarms.c
   src/sim/fire.c
   src/sim/melee.c

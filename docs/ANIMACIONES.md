@@ -3,7 +3,7 @@
 > Generado por `tools/assets/animaciones.py doc` a partir de [`assets/animaciones.tsv`](../assets/animaciones.tsv)
 > y del [inventario](INVENTARIO.md). No editar a mano.
 
-**113 clips** en 4 tipos de esqueleto · **109 modelos animados**.
+**113 clips** en 4 tipos de esqueleto · **110 modelos animados**.
 
 ## Cómo se nombran y se usan
 
@@ -209,6 +209,7 @@
 | `animal.montura.elefante_guerra` (Elefante de guerra) | cuadrupedo | 11 | 2 | idle, pastar, caminar, trotar, galopar, saltar, encabritarse, forcejear_lazo, montado_idle, atacar, echarse, recibir_golpe, morir |
 | `animal.montura.reno` (Reno de tiro) | cuadrupedo | 11 | 3 | idle, pastar, caminar, trotar, galopar, saltar, encabritarse, forcejear_lazo, montado_idle, tirar_carga, atacar, echarse, recibir_golpe, morir |
 | `animal.ganado.oveja` (Oveja) | cuadrupedo | 10 | 2 | idle, pastar, caminar, trotar, galopar, saltar, encabritarse, forcejear_lazo, atacar, echarse, recibir_golpe, morir |
+| `animal.ganado.oveja_2` (Oveja (variante 2)) | cuadrupedo | 10 | 2 | idle, pastar, caminar, trotar, galopar, saltar, encabritarse, forcejear_lazo, atacar, echarse, recibir_golpe, morir |
 | `animal.ganado.cabra` (Cabra) | cuadrupedo | 10 | 2 | idle, pastar, caminar, trotar, galopar, saltar, encabritarse, forcejear_lazo, atacar, echarse, recibir_golpe, morir |
 | `animal.ganado.yak` (Yak) | cuadrupedo | 10 | 3 | idle, pastar, caminar, trotar, galopar, saltar, encabritarse, forcejear_lazo, tirar_carga, atacar, echarse, recibir_golpe, morir |
 | `animal.ganado.buey` (Buey) | cuadrupedo | 10 | 3 | idle, pastar, caminar, trotar, galopar, saltar, encabritarse, forcejear_lazo, tirar_carga, atacar, echarse, recibir_golpe, morir |

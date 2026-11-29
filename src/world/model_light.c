@@ -4,6 +4,7 @@
 
 #include "raymath.h"
 #include "rlgl.h"
+#include "sim/coats.h"
 
 // La luz horneada de los cuerpos y los animales (tools/modelos/humanoide.py y animales.py): 0,72 + 0,38 por el coseno
 // de la cara con el sol, el de todo lo horneado (src/world/terrain.c, tools/modelos/lowres.py: SUN).
@@ -17,7 +18,8 @@ static const Vector3 GROUND = { 0.40f, 0.36f, 0.32f };
 static const Vector3 SUN_COLOR = { 0.50f, 0.48f, 0.42f };
 
 // Por vertice (el sombreado de Gouraud: barato en Android), con la normal de la pose de este cuadro (raylib la mueve
-// con la piel: UpdateModelAnimation).
+// con la piel: UpdateModelAnimation). El pelaje (src/sim/coats.h): la capa de la cara va en el alfa de su color (254 la
+// 0, 253 la 1...; 255 ninguna), y con uPalOn cada capa se multiplica por la suya de uPal (el pelaje sobre la base).
 #define LIGHT_GLSL_VS \
     "ATTR vec3 vertexPosition;\n" \
     "ATTR vec2 vertexTexCoord;\n" \
@@ -29,12 +31,21 @@ static const Vector3 SUN_COLOR = { 0.50f, 0.48f, 0.42f };
     "uniform vec3 uSky;\n" /* la luz de lo que mira arriba */ \
     "uniform vec3 uGround;\n" /* la de lo que mira abajo */ \
     "uniform vec3 uSunColor;\n" \
+    "uniform vec3 uPal[6];\n" /* COAT_LAYERS */ \
+    "uniform float uPalOn;\n" \
     "VARY vec2 fragTexCoord;\n" \
     "VARY vec4 fragColor;\n" \
     "void main() {\n" \
     "    vec3 n = normalize((matNormal * vec4(vertexNormal, 0.0)).xyz);\n" \
     "    vec3 light = mix(uGround, uSky, 0.5 + 0.5 * n.y) + uSunColor * max(dot(n, uSun), 0.0);\n" \
-    "    fragColor = vec4(vertexColor.rgb * light, vertexColor.a);\n" \
+    "    vec3 c = vertexColor.rgb;\n" \
+    "    float a = vertexColor.a;\n" \
+    "    float capa = floor((1.0 - a) * 255.0 + 0.5);\n" \
+    "    if (capa > 0.5 && capa < 6.5) {\n" \
+    "        a = 1.0;\n" \
+    "        if (uPalOn > 0.5) c *= uPal[int(capa) - 1];\n" \
+    "    }\n" \
+    "    fragColor = vec4(c * light, a);\n" \
     "    fragTexCoord = vertexTexCoord;\n" \
     "    gl_Position = mvp * vec4(vertexPosition, 1.0);\n" \
     "}\n"
@@ -55,6 +66,7 @@ static const char LIGHT_FS_100[] = "#version 100\n#ifdef GL_FRAGMENT_PRECISION_H
 
 static Shader g_shader;
 static bool g_ready;
+static int g_loc_pal = -1, g_loc_pal_on = -1;
 
 static Vector3 sun_dir(void) { return Vector3Normalize((Vector3){ -0.45f, 1.0f, -0.3f }); }
 
@@ -73,8 +85,27 @@ void model_light_init(void) {
     SetShaderValue(sh, GetShaderLocation(sh, "uSky"), &SKY, SHADER_UNIFORM_VEC3);
     SetShaderValue(sh, GetShaderLocation(sh, "uGround"), &GROUND, SHADER_UNIFORM_VEC3);
     SetShaderValue(sh, GetShaderLocation(sh, "uSunColor"), &SUN_COLOR, SHADER_UNIFORM_VEC3);
+    g_loc_pal = GetShaderLocation(sh, "uPal");
+    g_loc_pal_on = GetShaderLocation(sh, "uPalOn");
+    float off = 0.0f;
+    SetShaderValue(sh, g_loc_pal_on, &off, SHADER_UNIFORM_FLOAT);
     g_shader = sh;
     g_ready = true;
+}
+
+void model_light_coat(const unsigned *rgb, const unsigned *base) {
+    if (!g_ready || g_loc_pal_on < 0) return;
+    float on = rgb && base ? 1.0f : 0.0f;
+    if (on > 0.0f && g_loc_pal >= 0) {
+        float pal[COAT_LAYERS * 3];
+        for (int k = 0; k < COAT_LAYERS; k++)
+            for (int c = 0; c < 3; c++) { // cada canal, el del pelaje sobre el de la base (+1: el negro no divide por 0)
+                float want = (float)((rgb[k] >> (16 - 8 * c)) & 0xffu), had = (float)((base[k] >> (16 - 8 * c)) & 0xffu);
+                pal[k * 3 + c] = (want + 1.0f) / (had + 1.0f);
+            }
+        SetShaderValueV(g_shader, g_loc_pal, pal, SHADER_UNIFORM_VEC3, COAT_LAYERS);
+    }
+    SetShaderValue(g_shader, g_loc_pal_on, &on, SHADER_UNIFORM_FLOAT);
 }
 
 void model_light_unload(void) {

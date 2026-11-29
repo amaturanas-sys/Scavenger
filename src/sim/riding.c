@@ -1,6 +1,7 @@
 #include "sim/riding.h"
 
 #include <math.h>
+#include <string.h>
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
 static float wrap_angle(float a) { return atan2f(sinf(a), cosf(a)); }
@@ -22,6 +23,28 @@ float mounted_shot_spread(float speed, float rel_yaw, float riding, float archer
 }
 
 bool shot_is_parthian(float speed, float rel_yaw) { return speed >= RIDE_GALLOP && fabsf(wrap_angle(rel_yaw)) > PARTHIAN_ANGLE; }
+
+// ---------------------------------------------------------------- la montura bajo el jinete
+void mount_follow(float *x, float *z, float *yaw, float *speed, float to_x, float to_z, bool moving, float rider_yaw, float dt) {
+    float dx = to_x - *x, dz = to_z - *z, step2 = dx * dx + dz * dz;
+    bool step = step2 > 1e-4f && step2 < 25.0f;
+    // Mira hacia donde avanza; quieta, gira con el jinete (en marcha sin paso, conserva su rumbo).
+    float want = step ? atan2f(dx, dz) : moving ? *yaw : rider_yaw;
+    *yaw = wrap_angle(*yaw + wrap_angle(want - *yaw) * 0.35f);
+    if (dt > 0.0f && step2 < 25.0f) {
+        float v = step ? sqrtf(step2) / dt : 0.0f;
+        *speed += (v - *speed) * fminf(1.0f, dt / MOUNT_SPEED_SMOOTH);
+        if (*speed < 0.05f) *speed = 0.0f;
+    }
+    *x = to_x, *z = to_z;
+}
+
+float mount_gait_rate(const char *clip, float speed, float height) {
+    if (!clip || height <= 0.0f) return 1.0f;
+    float k = !strcmp(clip, "caminar") ? 0.75f : !strcmp(clip, "trotar") ? 1.0f : !strcmp(clip, "galopar") ? 2.4f : 0.0f;
+    if (k <= 0.0f) return 1.0f;
+    return clampf(speed / (k * height), MOUNT_RATE_MIN, MOUNT_RATE_MAX);
+}
 
 // ---------------------------------------------------------------- carga con lanza
 float lance_charge_damage(float base, float speed) {

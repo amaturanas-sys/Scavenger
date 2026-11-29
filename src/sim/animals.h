@@ -69,6 +69,7 @@ typedef enum {
     SPECIES_SPIDER,
     // Al final para no mover los numeros de las partidas guardadas.
     SPECIES_EAGLE, // rapaz grande: caza en picado y se lleva la presa
+    SPECIES_SHEEP, // ganado: el rebaño del campamento, con su pelaje (src/sim/coats.h)
     SPECIES_COUNT
 } Species;
 

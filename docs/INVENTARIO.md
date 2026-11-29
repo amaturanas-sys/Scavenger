@@ -3,7 +3,7 @@
 > Generado por `tools/assets/inventario.py doc` a partir de [`assets/inventario.tsv`](../assets/inventario.tsv).
 > No editar a mano: edita el TSV y regenera.
 
-**736 objetos** · 363 con modelo · 373 pendientes.
+**737 objetos** · 366 con modelo · 371 pendientes.
 
 Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego lo carga solo y, mientras falte, dibuja un marcador con sus medidas. Convenciones de importación: [assets/models/README.md](../assets/models/README.md).
 
@@ -14,7 +14,7 @@ Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego
 | [Mapa: terreno, vegetación, agua e hitos](#mapa) | 171 | 31 | 0 | 140 | 0 |
 | [Estructuras](#estructura) | 96 | 37 | 1 | 58 | 0 |
 | [Vehículos](#vehiculo) | 11 | 9 | 0 | 2 | 0 |
-| [Animales](#animal) | 55 | 20 | 0 | 35 | 0 |
+| [Animales](#animal) | 56 | 18 | 0 | 38 | 0 |
 | [Armas](#arma) | 44 | 36 | 0 | 8 | 0 |
 | [Proyectiles](#proyectil) | 6 | 6 | 0 | 0 | 0 |
 | [Escudos](#escudo) | 6 | 2 | 0 | 4 | 0 |
@@ -360,7 +360,8 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `animal.montura.dromedario` | Dromedario | 0.74x2.15x3.90 | 1000 | importado | `bioma:desierto` `uso:montable` `rig:cuadrupedo` | Medidas: 2 m a la cruz, la de los ejemplares más grandes de la especie (docs/TAMANOS.md); lo demás, de la malla. Malla de IMPORTED/Better animals/Modelos (24_11/hy3d-model(2).glb), con el esqueleto y los clips del rig de referencia del caballo (tools/modelos/rigs.py). |
 | `animal.montura.elefante_guerra` | Elefante de guerra | 1.84x3.27x6.73 | 1500 | importado | `uso:montable` `rig:cuadrupedo` `talla:gigante` | Fuerza y asedio. Medidas: 3.2 m a la cruz, la de los ejemplares más grandes de la especie (docs/TAMANOS.md); lo demás, de la malla. Malla de IMPORTED/Better animals/Modelos (25_11/hy3d-model(5).glb), con el esqueleto y los clips del rig de referencia del caballo (tools/modelos/rigs.py). |
 | `animal.montura.reno` | Reno de tiro | 0.6x1.3x2 | 800 | importado | `bioma:fiordo` `bioma:glaciar` `uso:montable` `rig:cuadrupedo` | Malla de IMPORTED/Animals/Models (n.º 16 de la ficha), con su esqueleto de cuadrúpedo y sus clips (tools/modelos/animales.py). |
-| `animal.ganado.oveja` | Oveja | 0.4x0.8x1.1 | 400 | pendiente | `faccion:nomada` `rig:cuadrupedo` |  |
+| `animal.ganado.oveja` | Oveja | 0.41x0.98x1.37 | 5000 | importado | `faccion:nomada` `rig:cuadrupedo` | El rebaño del campamento: lana, leche y carne. Medidas: 0.85 m a la cruz, la de los ejemplares más grandes de la especie (docs/TAMANOS.md); lo demás, de la malla. Malla de IMPORTED/Better animals/Modelos (27_11/hy3d-model.glb), con el esqueleto y los clips del rig de referencia del caballo (tools/modelos/rigs.py). Con pelajes: cada animal pinta sus capas con el suyo (src/sim/coats.h); la malla, sin alisar. |
+| `animal.ganado.oveja_2` | Oveja (variante 2) | 0.42x0.96x1.46 | 5000 | importado | `faccion:nomada` `rig:cuadrupedo` | El rebaño del campamento: lana, leche y carne. Medidas: 0.85 m a la cruz, la de los ejemplares más grandes de la especie (docs/TAMANOS.md); lo demás, de la malla. Malla de IMPORTED/Better animals/Modelos (27_11/white_mesh.glb), con el esqueleto y los clips del rig de referencia del caballo (tools/modelos/rigs.py). Con pelajes: cada animal pinta sus capas con el suyo (src/sim/coats.h); la malla, sin alisar. |
 | `animal.ganado.cabra` | Cabra | 0.4x0.8x1.1 | 400 | importado | `faccion:nomada` `rig:cuadrupedo` | Malla de IMPORTED/Animals/Models (n.º 10 de la ficha), con su esqueleto de cuadrúpedo y sus clips (tools/modelos/animales.py). |
 | `animal.ganado.yak` | Yak | 0.9x1.7x2.5 | 800 | importado | `bioma:glaciar` `rig:cuadrupedo` | Malla de IMPORTED/Animals/Models (n.º 9 de la ficha), con su esqueleto de cuadrúpedo y sus clips (tools/modelos/animales.py). |
 | `animal.ganado.buey` | Buey | 1.14x2.13x4.28 | 700 | importado | `rig:cuadrupedo` | Medidas: 1.88 m a la cruz, la de los ejemplares más grandes de la especie (docs/TAMANOS.md); lo demás, de la malla. Malla de IMPORTED/Better animals/Modelos (25_11/white_mesh(9).glb), con el esqueleto y los clips del rig de referencia del caballo (tools/modelos/rigs.py). |
@@ -392,7 +393,7 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `animal.salvaje.antilope` | Antílope saiga | 0.35x0.8x1.3 | 500 | pendiente | `faccion:salvaje` `bioma:estepa` `rig:cuadrupedo` | Presa: manadas. |
 | `animal.salvaje.reno` | Reno salvaje | 0.6x1.3x2 | 600 | importado | `faccion:salvaje` `bioma:glaciar` `rig:cuadrupedo` | Presa: manadas del frío. Malla de IMPORTED/Animals/Models (n.º 16 de la ficha), con su esqueleto de cuadrúpedo y sus clips (tools/modelos/animales.py). |
 | `animal.salvaje.gacela` | Gacela | 0.23x1.17x1.32 | 500 | importado | `faccion:salvaje` `bioma:desierto` `rig:cuadrupedo` | Presa: la más rápida. Medidas: 0.8 m a la cruz, la de los ejemplares más grandes de la especie (docs/TAMANOS.md); lo demás, de la malla. Malla de IMPORTED/Better animals/Modelos (25_11/hy3d-model(4).glb), con el esqueleto y los clips del rig de referencia del caballo (tools/modelos/rigs.py). |
-| `animal.salvaje.liebre` | Liebre | 0.15x0.3x0.5 | 200 | pendiente | `faccion:salvaje` `rig:cuadrupedo` | Presa solitaria; caza de halcón. |
+| `animal.salvaje.liebre` | Liebre | 0.14x0.58x0.77 | 5000 | importado | `faccion:salvaje` `rig:cuadrupedo` | Presa solitaria; caza de halcón. Medidas: 0.4 m a la cruz, la de los ejemplares más grandes de la especie (docs/TAMANOS.md); lo demás, de la malla. Malla de IMPORTED/Better animals/Modelos (27_11/hy3d-model(1).glb), con el esqueleto y los clips del rig de referencia de la hiena (tools/modelos/rigs.py). Con pelajes: cada animal pinta sus capas con el suyo (src/sim/coats.h); la malla, sin alisar. |
 | `animal.ave.cuervo` | Cuervo | 0.9x0.4x0.5 | 200 | pendiente | `faccion:salvaje` `rig:ave` `uso:equipable` | Domado, explora: revela el mapa. |
 | `animal.acuatico.cocodrilo` | Cocodrilo | 0.6x0.5x3.5 | 700 | pendiente | `faccion:salvaje` `rig:cuadrupedo` | Embosca desde el agua; no se aleja de su orilla. |
 | `animal.acuatico.tortuga_marina` | Tortuga marina | 0.9x0.4x1 | 400 | pendiente | `faccion:salvaje` `rig:cuadrupedo` | Presa lenta en tierra; huye al agua. |
@@ -731,7 +732,7 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `utileria.piel.hiena` | Piel de hiena | 0.6x0.1x1.0 | 40 | pendiente | `uso:recolectable` `uso:material` `material:cuero` | Del despiece. |
 | `utileria.piel.coyote` | Piel de coyote | 0.5x0.1x0.8 | 40 | pendiente | `uso:recolectable` `uso:material` `material:cuero` | Del despiece. |
 | `utileria.piel.reno` | Piel de reno | 0.8x0.15x1.2 | 40 | pendiente | `uso:recolectable` `uso:material` `material:cuero` | Del despiece: abrigos y botas. |
-| `utileria.piel.cabra` | Lana de cabra | 0.5x0.2x0.5 | 40 | pendiente | `uso:recolectable` `uso:material` `material:lana` | De las cabras (despiece y esquila de los pastores): fieltro, lana. |
+| `utileria.piel.cabra` | Lana | 0.5x0.2x0.5 | 40 | pendiente | `uso:recolectable` `uso:material` `material:lana` | De las cabras y las ovejas (despiece y esquila de los pastores): fieltro, lana. |
 | `utileria.material.seda` | Seda | 0.4x0.1x0.3 | 30 | pendiente | `uso:recolectable` `uso:material` `material:seda` | De las caravanas del imperio (botín). |
 | `utileria.consumible.agua_hervida` | Agua hervida | 0.2x0.15x0.2 | 40 | pendiente | `uso:recolectable` `uso:consumible` | Hervir el agua (L, junto a un fuego) echa a los espíritus malditos. |
 | `utileria.consumible.agua_vino` | Agua con vino | 0.2x0.15x0.2 | 40 | pendiente | `uso:recolectable` `uso:consumible` | El vino purifica el agua: segura y apenas achispa. |

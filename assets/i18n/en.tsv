@@ -370,7 +370,7 @@ Jinete arquero	Horse archer
 Kurgán (túmulo funerario)	Kurgan (burial mound)
 La madre	The mother
 Ladrillos de adobe	Adobe bricks
-Lana de cabra	Goat wool
+Lana	Wool
 Lanza de caballería de doble punta	Double-tipped cavalry lance
 Lanza ligera	Light lance
 Lapislázuli	Lapis lazuli
@@ -411,7 +411,7 @@ Odre de cuero	Leather waterskin
 Oficial imperial	Imperial officer
 Oro	Gold
 Oso polar	Polar bear
-Oveja	Sheep
+Oveja (variante 2)	Sheep (variant 2)
 Ovoo (túmulo de piedras chamánico)	Ovoo (shamanic cairn)
 Pala	Shovel
 Palacio imperial	Imperial palace
@@ -1732,7 +1732,7 @@ Sagaris: el de pico perfora la armadura, el de martillo aturde; los dos engancha
 Salir	Quit
 Salir al título	Back to title
 Salir del juego	Quit game
-Se fabrican a mano (Tab, Fabricar) con las pieles del despiece, la lana de las cabras (los pastores las esquilan) y la seda del botín.	Made by hand (Tab, Craft) from butchered pelts, goat wool (herders shear the goats) and looted silk.
+Se fabrican a mano (Tab, Fabricar) con las pieles del despiece, la lana de las cabras y las ovejas (los pastores las esquilan) y la seda del botín.	Made by hand (Tab, Craft) from butchered pelts, wool from goats and sheep (herders shear them) and looted silk.
 Serpientes, escorpiones, arañas y avispas envenenan: véndate (B).	Snakes, scorpions, spiders and wasps are venomous: bandage yourself (B).
 Si vuelves a caer antes de sanar, mueres: vuelves donde descansabas y tus huesos quedan donde caíste.	If you fall again before healing, you die: you return where you last rested and your bones stay where you fell.
 Sin soldados, sin grano o en revuelta, exígele la rendición (F en la puerta o en el palacio): te paga tributo y su fundición es tu taller.	Without soldiers, without grain or in revolt, demand its surrender (F at the gate or the palace): it pays you tribute and its foundry is your workshop.
@@ -2069,6 +2069,7 @@ Liebre	Hare
 Lobo	Wolf
 Mula	Mule
 Oso pardo	Brown bear
+Oveja	Sheep
 Perro asilvestrado	Feral dog
 Puma	Puma
 Reno salvaje	Wild reindeer

@@ -43,6 +43,8 @@ importante.
 | Elefante de guerra | 3.20 m | 6.00 m | elefante asiático macho (3.0–3.2 m) | en la simulación, el elefante |
 | Hiena | 0.90 m (est.) | 1.55 m | hiena manchada de Zambia | el color, de la imagen de la hiena rayada |
 | Gacela | 0.80 m (est.) | 1.12 m | gacela persa, machos | |
+| Oveja | 0.85 m | 1.30 m (est.) | hissar (gissar) de Asia central, carneros (0.80–0.85 m) | 140–190 kg, de cola grasa; dos modelos, con cuernos y sin ellos |
+| Liebre | 0.40 m (est.) | 0.70 m | liebre europea, las más grandes | 5–7 kg; parda en verano, blanca con nieve |
 
 Con id en el inventario, todavía sin especie en la simulación:
 
@@ -82,6 +84,7 @@ Las personas no siguen esta regla: el cuerpo común mide 1.70 m, el robusto 1.85
 | Gacela | 1.2 | 1.12 | gacela persa, machos |
 | Ciervo | 1.8 | 2.4 | ciervo del Caspio |
 | Liebre | 0.5 | 0.7 | liebre europea |
+| Oveja | — | 1.3 | hissar, carneros (est.; especie nueva de la v0.17.5) |
 | Íbice | 1.4 | 1.62 | íbice siberiano, machos |
 | Cabra | 1.1 | 1.3 | machos bóer (est.) |
 | Becerro | 1.4 | 1.8 | ternero de un año (est.) |

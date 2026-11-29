@@ -220,7 +220,7 @@ static const HelpPage PAGES[] = {
         N_("El desierto quema de día y hiela de noche. Con calor te sofocas: busca sombra (las yurtas) o el agua; con golpe de calor te desmayas."),
         N_("Las pieles de depredador (lobo, oso, tigre, puma, hiena) dan escarmiento: el enemigo se espanta o huye antes."),
         "",
-        N_("Se fabrican a mano (Tab, Fabricar) con las pieles del despiece, la lana de las cabras (los pastores las esquilan) y la seda del botín."),
+        N_("Se fabrican a mano (Tab, Fabricar) con las pieles del despiece, la lana de las cabras y las ovejas (los pastores las esquilan) y la seda del botín."),
         N_("La tribu se cambia sola según el tiempo con la ropa de su mochila y del acopio; sin ropa adecuada pasa frío o calor y baja la moral.") } },
     { N_("El mundo"), 0,
       { N_("Una gran tierra casi redonda con cinco regiones: la estepa en el centro, rodeada de ríos que serpentean; el bosque al noroeste, el desierto al noreste, el altiplano al sureste y los fiordos al suroeste."),

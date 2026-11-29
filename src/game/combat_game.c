@@ -3058,7 +3058,9 @@ static bool draw_enemy_mount(Props *props, const GameActions *ga, const Enemy *e
     if (!horse || !props_has_model(props, horse)) return false;
     const char *gait = e->speed > 0.2f ? anim_quadruped_fight(e->speed, false, false, false) : "montado_idle";
     float yaw = e->ride_yaw - PI / 2.0f, tt = time + (float)i * 0.53f; // el modelo mira a +X
-    AnimTrack *tr = &tracks[i % CB_MAX_ENEMIES], now = *tr;
+    AnimTrack *tr = &tracks[i % CB_MAX_ENEMIES];
+    if (e->speed > 0.2f) anim_track_rate(tr, gait, tt, mount_gait_rate(gait, e->speed, horse->h)); // los cascos no patinan
+    AnimTrack now = *tr;
     if (!now.clip || strcmp(now.clip, gait) != 0) now = (AnimTrack){ gait, tt, 1.0f, 0.0f }; // como props_draw_item_track
     if (!props_bone_point(props, horse, e->pos, yaw, &now, tt, "asiento", seat)) return false;
     props_draw_item_track(props, horse, e->pos, yaw, gait, tt, 0.0f, tr);

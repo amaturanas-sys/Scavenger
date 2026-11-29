@@ -7,6 +7,7 @@
 #include "../src/sim/actions.h"
 #include "../src/sim/anim_index.h"
 #include "../src/sim/animals.h"
+#include "../src/sim/coats.h"
 #include "../src/sim/voxel.h"
 #include "../src/sim/voxmat.h"
 #include "../src/sim/economy.h"
@@ -1421,6 +1422,8 @@ static void test_animals_classes(void) {
         CHECK(species_def(prey[i])->cls == CLASS_PREY && species_is_prey(prey[i]) && species_def(prey[i])->meat > 0);
     CHECK(species_def(SPECIES_GOAT)->cls == CLASS_LIVESTOCK && species_def(SPECIES_GOAT)->milk > 0);
     CHECK(species_def(SPECIES_CALF)->cls == CLASS_LIVESTOCK && species_def(SPECIES_CALF)->meat > 0);
+    CHECK(species_def(SPECIES_SHEEP)->cls == CLASS_LIVESTOCK && species_def(SPECIES_SHEEP)->milk > 0 &&
+          species_def(SPECIES_SHEEP)->social && species_find("oveja") == SPECIES_SHEEP);
     CHECK(species_def(SPECIES_FALCON)->flier && species_def(SPECIES_RAVEN)->flier && !species_def(SPECIES_WOLF)->flier);
     // Sociales y solitarios.
     CHECK(species_def(SPECIES_WOLF)->social && species_def(SPECIES_HYENA)->social && species_def(SPECIES_DEER)->social);
@@ -3160,6 +3163,7 @@ static void test_apparel_and_climate(void) {
     // Las pieles de los depredadores (y del reno y la cabra) tienen nombre; las demas, curtidas.
     CHECK(!strcmp(species_pelt(SPECIES_WOLF), "utileria.piel.lobo") && !strcmp(species_pelt(SPECIES_BEAR), "utileria.piel.oso"));
     CHECK(species_pelt(SPECIES_HARE) == NULL && species_pelt(SPECIES_GOAT) != NULL);
+    CHECK(species_pelt(SPECIES_SHEEP) && !strcmp(species_pelt(SPECIES_SHEEP), species_pelt(SPECIES_GOAT))); // la lana
     // El desierto quema de dia y hiela de noche.
     CHECK(local_temperature(25.0f, 1.0f, 1.0f) > local_temperature(25.0f, 1.0f, 0.0f) + 8.0f);
     CHECK(local_temperature(5.0f, -1.0f, 1.0f) < local_temperature(5.0f, -1.0f, 0.0f) - 5.0f);
@@ -4603,6 +4607,124 @@ static void test_crafts_chains_add_value(void) {
     }
     // Las botas y el gorro de fieltro, de fieltro (y el fieltro, de lana).
     CHECK(!strcmp(craft_def(CRAFT_FELT_BOOTS)->mats[0].id, "utileria.material.fieltro") && !strcmp(craft_def(CRAFT_FELT)->mats[0].id, "utileria.piel.cabra"));
+}
+
+// La montura bajo el jinete: va donde el, mira hacia donde avanza y mide su velocidad, que elige y acompasa el clip de
+// su marcha (antes quedaba en 0 y se deslizaba con el clip de quieta).
+static void test_riding_mount_follow(void) {
+    float x = 0.0f, z = 0.0f, yaw = 0.0f, speed = 0.0f, dt = 1.0f / 60.0f;
+    // Al trote (4 m/s hacia +X: el jinete con sigilo): en medio segundo mide su velocidad y mira hacia +X.
+    for (int i = 1; i <= 30; i++) mount_follow(&x, &z, &yaw, &speed, 4.0f * dt * (float)i, 0.0f, true, 0.0f, dt);
+    CHECK(fabsf(speed - 4.0f) < 0.1f && fabsf(x - 2.0f) < 1e-4f && fabsf(yaw - 1.5707963f) < 0.05f);
+    // Suavizada: un paso suelto mas largo no la dispara.
+    mount_follow(&x, &z, &yaw, &speed, x + 0.2f, z, true, 0.0f, dt);
+    CHECK(speed > 4.0f && speed < 6.5f);
+    // Quieta, en menos de un segundo llega a 0, y gira con el jinete.
+    for (int i = 0; i < 45; i++) mount_follow(&x, &z, &yaw, &speed, x, z, false, -1.5707963f, dt);
+    CHECK(speed == 0.0f && fabsf(yaw + 1.5707963f) < 0.05f);
+    // Un salto de mas de 5 m (montar, cargar una partida) no cuenta como paso; sin tiempo, tampoco.
+    speed = 3.0f;
+    float x0 = x;
+    mount_follow(&x, &z, &yaw, &speed, x0 + 40.0f, z, true, 0.0f, dt);
+    CHECK(speed == 3.0f && fabsf(x - (x0 + 40.0f)) < 1e-3f);
+    mount_follow(&x, &z, &yaw, &speed, x + 1.0f, z, true, 0.0f, 0.0f);
+    CHECK(speed == 3.0f);
+    // La marcha que elige: quieta, al paso, al trote (con sigilo) y al galope (con W, el caballo ya va a 8-10 m/s).
+    Animal a;
+    animal_init(&a, SPECIES_HORSE, 0.0f, 0.0f);
+    a.ridden = true;
+    const float vel[] = { 0.0f, 1.5f, 4.0f, 8.5f };
+    const char *clip[] = { "montado_idle", "caminar", "trotar", "galopar" };
+    for (int i = 0; i < 4; i++) {
+        a.speed = vel[i];
+        CHECK(!strcmp(anim_quadruped(&a), clip[i]));
+    }
+    // El ritmo del clip: la velocidad sobre la natural de la marcha, que crece con el alto; acotado; otro clip, 1.
+    CHECK(fabsf(mount_gait_rate("galopar", 4.56f, 1.9f) - 1.0f) < 1e-3f);
+    CHECK(mount_gait_rate("trotar", 4.0f, 1.9f) == MOUNT_RATE_MAX && mount_gait_rate("caminar", 0.4f, 1.9f) == MOUNT_RATE_MIN);
+    CHECK(mount_gait_rate("galopar", 8.5f, 3.5f) < mount_gait_rate("galopar", 8.5f, 1.9f)); // el elefante da trancos mas largos
+    CHECK(mount_gait_rate("montado_idle", 3.0f, 1.9f) == 1.0f && mount_gait_rate(NULL, 3.0f, 1.9f) == 1.0f &&
+          mount_gait_rate("galopar", 3.0f, 0.0f) == 1.0f);
+}
+
+// Los pelajes: la oveja con cinco colores (más cremas que negras), siempre el mismo para el mismo hueco; la liebre,
+// parda o blanca según la nieve; las demás especies, sin pelajes.
+static void test_coats(void) {
+    const Coat *base = coat_base(SPECIES_SHEEP);
+    CHECK(base && !strcmp(base->name, "crema") && base->species == SPECIES_SHEEP);
+    CHECK(coat_base(SPECIES_WOLF) == NULL && coat_pick(SPECIES_WOLF, 3, false) == NULL);
+    int crema = 0, negra = 0, otras = 0;
+    for (int i = 0; i < 1300; i++) {
+        const Coat *c = coat_pick(SPECIES_SHEEP, i, i % 2 == 0); // la nieve no cambia a la oveja
+        CHECK(c && c->species == SPECIES_SHEEP && c == coat_pick(SPECIES_SHEEP, i, false));
+        if (!c) continue;
+        if (!strcmp(c->name, "crema")) crema++;
+        else if (!strcmp(c->name, "negra")) negra++;
+        else otras++;
+    }
+    CHECK(crema > negra * 3 / 2 && negra > 0 && otras > crema);
+    // En un rebaño de 64 salen los cinco.
+    const char *vistos[5] = { NULL };
+    int n = 0;
+    for (int i = 0; i < 64; i++) {
+        const char *name = coat_pick(SPECIES_SHEEP, i, false)->name;
+        bool ya = false;
+        for (int k = 0; k < n; k++) ya |= !strcmp(vistos[k], name);
+        if (!ya && n < 5) vistos[n++] = name;
+    }
+    CHECK(n == 5);
+    // La liebre: parda sin nieve y blanca con nieve, siempre; la base es la de verano.
+    CHECK(!strcmp(coat_base(SPECIES_HARE)->name, "verano"));
+    for (int i = 0; i < 50; i++) CHECK(!coat_pick(SPECIES_HARE, i, false)->winter && coat_pick(SPECIES_HARE, i, true)->winter);
+    // La nieve: la del llano (desde 0,4) o la de las cumbres (a 30 m de la línea de nieve).
+    CHECK(coat_snowy(0.5f, 10.0f, 300.0f) && !coat_snowy(0.1f, 10.0f, 300.0f) && coat_snowy(0.0f, 290.0f, 300.0f));
+    // Cada capa, un RGB.
+    for (int s = 0; s < SPECIES_COUNT; s++) {
+        const Coat *c = coat_base(s);
+        for (int k = 0; c && k < COAT_LAYERS; k++) CHECK(c->rgb[k] <= 0xffffffu);
+    }
+}
+
+// El dibujo de la liebre en una vuelta de su salto: lo que avanzo la simulacion (HOP_STRIDE * vuelta) mas lo corrido.
+static float hop_drawn(float cycle, float speed, float secs) { return HOP_STRIDE * cycle + anim_hop_frame(cycle, speed, secs).ahead; }
+
+static void test_hare_hops(void) {
+    // Solo la liebre al paso salta; las demas marchas y los demas animales van parejos.
+    CHECK(anim_hops(SPECIES_HARE, "caminar") && !anim_hops(SPECIES_HARE, "galopar") && !anim_hops(SPECIES_HARE, NULL));
+    CHECK(!anim_hops(SPECIES_WOLF, "caminar") && !anim_hops(SPECIES_SHEEP, "caminar"));
+    HopFrame none = anim_hop_frame(0.3f, 0.0f, 0.75f);
+    CHECK(none.clip == 0.0f && none.ahead == 0.0f);
+    none = anim_hop_frame(0.3f, 1.0f, 0.0f);
+    CHECK(none.clip == 0.0f && none.ahead == 0.0f);
+    const float secs = 0.75f; // lo que dura su caminar (tools/modelos/rigs.py, LIEBRE_CLIPS)
+    for (int k = 0; k < 3; k++) {
+        float speed = (float[]){ 0.3f, 0.8f, 1.4f }[k];
+        // Sentada, el primer cuadro y el cuerpo quieto aunque la simulacion avance.
+        CHECK(anim_hop_frame(0.05f, speed, secs).clip == 0.0f);
+        CHECK(fabsf(hop_drawn(0.05f, speed, secs) - hop_drawn(0.15f, speed, secs)) < 1e-4f);
+        // En la vuelta, el cuerpo avanza un salto entero, y sin saltos al pasar de una vuelta a la otra.
+        CHECK(fabsf(hop_drawn(0.99999f, speed, secs) - hop_drawn(0.0f, speed, secs) - HOP_STRIDE) < 1e-3f);
+        CHECK(fabsf(anim_hop_frame(0.99999f, speed, secs).ahead - anim_hop_frame(0.0f, speed, secs).ahead) < 1e-3f);
+        // El salto, del empuje (HOP_FROM) a la caida (HOP_TO), dura lo mismo a cualquier velocidad: despacio, se queda
+        // mas tiempo sentada. Y el dibujo nunca retrocede.
+        float start = -1.0f, last = hop_drawn(0.0f, speed, secs), mean = 0.0f;
+        bool forward = true;
+        for (int i = 0; i < 1000; i++) {
+            float c = (float)i / 1000.0f;
+            HopFrame f = anim_hop_frame(c, speed, secs);
+            if (start < 0.0f && f.clip > 0.0f) start = c;
+            CHECK(f.clip == 0.0f || (f.clip >= HOP_FROM - 1e-5f && f.clip <= HOP_TO + 1e-5f));
+            float d = hop_drawn(c, speed, secs);
+            forward &= d >= last - 1e-5f;
+            last = d, mean += f.ahead / 1000.0f;
+        }
+        CHECK(forward);
+        CHECK(start > 0.0f && fabsf((1.0f - start) * HOP_STRIDE / speed - (HOP_TO - HOP_FROM) * secs) < 0.01f);
+        // En promedio, el dibujo va donde la simulacion (los golpes la alcanzan donde se la ve).
+        CHECK(fabsf(mean) < 0.01f);
+    }
+    // Deprisa no le alcanza el tiempo para sentarse: salta sin parar.
+    CHECK(anim_hop_frame(0.0f, 3.0f, secs).clip == HOP_FROM);
 }
 
 static void test_mounted_archery_and_lance(void) {
@@ -7279,6 +7401,9 @@ int main(void) {
     RUN(test_trade_markets_and_caravans);
     RUN(test_crafts_chains_add_value);
     RUN(test_daily_work_by_trade);
+    RUN(test_riding_mount_follow);
+    RUN(test_coats);
+    RUN(test_hare_hops);
     RUN(test_mounted_archery_and_lance);
     RUN(test_mount_stamina);
     RUN(test_horse_archer_harass);

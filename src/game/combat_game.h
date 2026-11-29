@@ -199,7 +199,8 @@ void cb_set_shelters(const Vector3 *pos, int n);
 // Prueba (--montado): a caballo, con lo que pide what. "lanza": la lanza en ristre y un bandido
 // delante; "pesada": la lanza pesada y tres bandidos en fila (rompe la formacion); "parto": el arco
 // compuesto reflejo tenso, un bandido detras elegido de objetivo y el tiro al rato (el disparo
-// parto, si va al galope); "agotado": la montura sin aguante. true si monto.
+// parto, si va al galope); "agotado": la montura sin aguante. Cualquier otro (main.c: "trote", con
+// sigilo, o "galope") solo monta. true si monto.
 bool cb_test_ride(Combat *cb, GameActions *ga, Player *p, const Terrain *t, const char *what, char *log, size_t len);
 // Prueba (--asalto): un asalto al campamento mas cercano al jugador.
 void cb_test_raid(Combat *cb, const GameActions *ga, const Player *p, const Terrain *t, char *log, size_t len);

@@ -1284,7 +1284,7 @@ bool ga_cover_blocks(const GameActions *ga, const Player *p, Vector3 observer) {
            stealth_cover_blocks(p->pos.x, p->pos.z, p->cover_pos.x, p->cover_pos.z, p->cover_radius, observer.x, observer.z);
 }
 
-void ga_after_player(GameActions *ga, Props *props, const Terrain *t, Player *p) {
+void ga_after_player(GameActions *ga, Props *props, const Terrain *t, Player *p, float dt) {
     // Trepar: subir por la cuerda, pasar por encima del muro y bajar del otro lado.
     if (ga->climbing) {
         const float up = 1.6f, over = 0.6f, down = 0.4f;
@@ -1302,14 +1302,10 @@ void ga_after_player(GameActions *ga, Props *props, const Terrain *t, Player *p)
     }
     // Montado: el animal va debajo del jugador y mira hacia donde va (su rumbo), aunque el jinete
     // se gire en la montura para apuntar (el disparo parto: src/sim/riding.h). Quieto, gira con el.
+    // Su velocidad, medida, elige y acompasa el clip de su marcha (antes quedaba en 0: se deslizaba quieto).
     if (ga->mounted >= 0) {
         Animal *a = &ga->animals[ga->mounted];
-        float dx = p->pos.x - a->x, dz = p->pos.z - a->z, step2 = dx * dx + dz * dz;
-        float want = step2 > 1e-4f && step2 < 25.0f ? atan2f(dx, dz) : p->moving ? a->yaw : p->yaw;
-        a->yaw += atan2f(sinf(want - a->yaw), cosf(want - a->yaw)) * 0.35f;
-        a->yaw = atan2f(sinf(a->yaw), cosf(a->yaw)); // en [-pi, pi]
-        a->x = p->pos.x;
-        a->z = p->pos.z;
+        mount_follow(&a->x, &a->z, &a->yaw, &a->speed, p->pos.x, p->pos.z, p->moving, p->yaw, dt);
     }
     // Esconderse: agachado junto a la hierba alta, una roca o una mata (o en sigilo dentro de la
     // hierba alta) no se hace ruido y cuesta mucho verlo (player_visibility).
@@ -1796,7 +1792,7 @@ bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector
         .knocked = ga->pl_knocked, .swapping = ga->swap_anim > 0.0f,
         .dead = ga->pl_dead, .guard_broken = ga->pl_guard_broken, .javelin = ga->pl_javelin,
     };
-    if (hs.mounted) hs.mount_speed = p->moving ? (p->stance == STANCE_RUN ? 8.5f : 4.0f) * ga_speed_scale(ga) : 0.0f;
+    if (hs.mounted) hs.mount_speed = ga->animals[ga->mounted].speed; // la de la montura (mount_follow): van juntos
     Vector3 pos = { p->pos.x, p->pos.y + p->draw_lift, p->pos.z };
     const char *clip = anim_humanoid(&hs);
     float my = p->yaw - PI / 2.0f;

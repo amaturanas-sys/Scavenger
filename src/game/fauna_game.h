@@ -28,6 +28,10 @@ int fg_spawn_group(GameActions *ga, Species s, float x, float z);
 int fg_spawn_one(GameActions *ga, Species s, float x, float z, float yaw);
 // Prueba: aparece un grupo por nombre ("lobos" o el final del id: "tigre", "jabali"...).
 bool fg_spawn_named(GameActions *ga, const char *what, const Player *p, float dist, char *log, size_t len);
+// Prueba (--liebre paso|galope): una liebre cruza de lado entre la camara (cam_yaw) y el jugador (px, pz), a 1,2 m/s
+// (salta y se sienta) o a 8 m/s (huye). Cada cuadro, despues de fg_update: la lleva derecho, pise lo que pise la
+// simulacion.
+void fg_test_hare(GameActions *ga, float px, float pz, float cam_yaw, const char *how, float dt);
 // temp: °C ahora (los insectos y mosquitos dependen del calor); la noche y el atardecer salen de now.
 void fg_update(GameActions *ga, Combat *cb, Player *p, Troop *troop, const Terrain *t, MemoryMap *mem, float now,
                float temp, bool input_ok, float dt, char *log, size_t len);

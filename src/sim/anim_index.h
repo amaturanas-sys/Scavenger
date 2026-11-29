@@ -64,4 +64,23 @@ const char *anim_quadruped_fight(float speed, bool attacking, bool hit, bool dea
 // Postura de reposo segun la empunadura.
 const char *anim_grip(Grip g, bool sheathed);
 
+// ---- La liebre anda a saltos
+// Su clip "caminar" (tools/modelos/rigs.py lo arma con esta ventana: LIEBRE_CLIPS): sentada, empuja, vuela, cae sobre las
+// manos y se vuelve a sentar. El salto, de HOP_FROM a HOP_TO del clip, dura siempre lo mismo y mide HOP_STRIDE m:
+// despacio, se queda mas tiempo sentada entre uno y otro. La simulacion la mueve pareja; el juego la dibuja corrida
+// (HopFrame.ahead) y con el cuadro del salto (HopFrame.clip).
+#define HOP_FROM 0.40f  // la fraccion del clip en que empuja
+#define HOP_TO 0.88f    // y en la que ya cayo y esta sentada
+#define HOP_STRIDE 0.8f // m de cada salto
+typedef struct {
+    float clip;  // la fraccion del clip [0, 1) que se dibuja
+    float ahead; // m: cuanto adelantar el dibujo de donde esta en la simulacion (+, hacia donde mira)
+} HopFrame;
+// ¿Ese animal anda a saltos con ese clip? (la liebre al paso)
+bool anim_hops(Species s, const char *clip);
+// El cuadro de un salto. cycle: la vuelta en curso (crece speed * dt / HOP_STRIDE: un salto por vuelta); seconds: lo
+// que dura el clip a su ritmo. Sentada, el primer cuadro y el cuerpo quieto; en el aire, el salto entero. El dibujo va
+// por delante y por detras de la simulacion por igual (en promedio, en el mismo lugar).
+HopFrame anim_hop_frame(float cycle, float speed, float seconds);
+
 #endif

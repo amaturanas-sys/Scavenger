@@ -19,7 +19,9 @@
 #include "sim/anim_index.h"
 #include "sim/apparel.h"
 #include "sim/clock.h"
+#include "sim/coats.h"
 #include "sim/hazards.h"
+#include "world/model_light.h"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "sim/lang.h"
@@ -132,6 +134,7 @@ void fg_init(GameActions *ga, const Terrain *t) {
         { SPECIES_GOAT, -20.0f, 12.0f },     { SPECIES_CALF, -24.0f, 6.0f },     { SPECIES_HORSE, 55.0f, 25.0f },
         { SPECIES_DEER, -55.0f, 40.0f },     { SPECIES_ANTELOPE, 75.0f, 70.0f }, { SPECIES_HARE, 28.0f, 34.0f },
         { SPECIES_DONKEY, -45.0f, -50.0f }, { SPECIES_WOLF, 70.0f, -85.0f },    { SPECIES_BOAR, -85.0f, -25.0f },
+        { SPECIES_SHEEP, -14.0f, 19.0f }, // al final: el azar de los de antes no cambia
     };
     for (size_t i = 0; i < sizeof(START) / sizeof(START[0]); i++) {
         if (deep_water(t, START[i].x, START[i].z) && !species_def(START[i].sp)->aquatic) continue;
@@ -216,6 +219,22 @@ bool fg_spawn_named(GameActions *ga, const char *what, const Player *p, float di
     fg_spawn_group(ga, (Species)s, p->pos.x + sinf(ang) * dist, p->pos.z + cosf(ang) * dist);
     snprintf(log, len, T("Aparecen cerca: %s."), T(species_def((Species)s)->name));
     return true;
+}
+
+void fg_test_hare(GameActions *ga, float px, float pz, float cam_yaw, const char *how, float dt) {
+    static int hare = -1;
+    static float done; // m recorridos (vuelve a empezar al cruzar)
+    bool run = how && !strcmp(how, "galope");
+    float v = run ? 8.0f : 1.2f, span = run ? 16.0f : 4.0f;
+    float fx = sinf(cam_yaw), fz = cosf(cam_yaw), sx = fz, sz = -fx; // hacia el jugador y de costado
+    float x0 = px - fx * 0.6f - sx * 0.5f * span, z0 = pz - fz * 0.6f - sz * 0.5f * span; // a los pies del jugador
+    if (hare < 0) hare = fg_spawn_one(ga, SPECIES_HARE, x0, z0, atan2f(sx, sz));
+    if (hare < 0) return;
+    done = fmodf(done + v * dt, span);
+    Animal *a = &ga->animals[hare];
+    a->x = x0 + sx * done, a->z = z0 + sz * done, a->yaw = atan2f(sx, sz);
+    a->tx = a->x + sx, a->tz = a->z + sz;
+    a->speed = v, a->fleeing = run, a->mode = run ? MODE_FLEE : MODE_GRAZE, a->alert = 0.0f;
 }
 
 // ------------------------------------------------------------------ combate
@@ -810,7 +829,7 @@ void fg_update(GameActions *ga, Combat *cb, Player *p, Troop *troop, const Terra
             }
         }
     }
-    // Cada dia los pastores esquilan las cabras de su campamento: lana para fieltro y abrigos.
+    // Cada dia los pastores esquilan las cabras y las ovejas de su campamento: lana para fieltro y abrigos.
     static int shear_day = -1;
     if (clock_day(now) != shear_day) {
         bool first = shear_day < 0;
@@ -822,7 +841,8 @@ void fg_update(GameActions *ga, Combat *cb, Player *p, Troop *troop, const Terra
                 herder |= troop->members[m].status == STATUS_ACTIVE && troop->members[m].camp == k && troop->members[m].role == ROLE_HERDER;
             for (int i = 0; herder && i < ga->animal_count; i++) {
                 const Animal *a = &ga->animals[i];
-                if (alive(a) && a->species == SPECIES_GOAT && a->state == ANIMAL_TAMED && adist(a, (Vector3){ c->x, 0, c->z }) < CAMP_RADIUS_M)
+                if (alive(a) && (a->species == SPECIES_GOAT || a->species == SPECIES_SHEEP) && a->state == ANIMAL_TAMED &&
+                    adist(a, (Vector3){ c->x, 0, c->z }) < CAMP_RADIUS_M)
                     stock_add(&c->stock, "utileria.piel.cabra", 1);
             }
         }
@@ -937,6 +957,11 @@ static void draw_swarm(const Swarm *s, Props *props, const InvItem *nest, const 
 
 // El clip de cada animal y desde cuando (props_draw_item_track): el ataque, entero; muerto, desde que murio.
 static AnimTrack g_animal_track[GA_MAX_ANIMALS];
+// La liebre al paso, a saltos (anim_hop_frame): si esta saltando, la vuelta de su salto y lo que su dibujo va corrido de
+// la simulacion; y el tiempo del cuadro anterior, para avanzarla.
+static bool g_hopping[GA_MAX_ANIMALS];
+static float g_hop_cycle[GA_MAX_ANIMALS], g_hop_ahead[GA_MAX_ANIMALS];
+static float g_hop_time = -1.0f;
 
 // El modelo de un animal: el de su especie o, si la especie tiene variante con modelo (id_2: el ibice, el camello
 // bactriano), la variante para la mitad de ellos (siempre los mismos: por su hueco en ga->animals).
@@ -970,6 +995,35 @@ static Vector3 animal_pos(const Animal *a, const SpeciesDef *d, const Terrain *t
     else if (!d->aquatic && !d->flier && depth > species_wade(d) && a->state != ANIMAL_DEAD)
         pos.y = terrain_water(t, a->x, a->z) - top * 0.62f;
     return pos;
+}
+
+// La liebre al paso salta (anim_hop_frame): el cuadro del salto en su clip y el dibujo corrido hacia donde mira, sobre
+// el suelo de alli. Al empezar, la vuelta arranca sentada donde el dibujo queda en su lugar; al dejar de saltar, lo
+// corrido vuelve de a poco.
+static void hop_draw(const Animal *a, int i, Props *props, const InvItem *it, const Terrain *t, const char *clip, float tt,
+                     float dt, AnimTrack *tr, Vector3 *at) {
+    if (a->state == ANIMAL_DEAD || a->ridden) { // quieta en su lugar (y el hueco, limpio para el proximo)
+        g_hopping[i] = false, g_hop_ahead[i] = 0.0f;
+        return;
+    }
+    float secs = anim_hops(a->species, clip) && a->speed > 0.0f ? props_clip_seconds(props, it, clip) : 0.0f;
+    if (secs > 0.0f) {
+        if (!g_hopping[i]) // sentada: ahead = (lo de la vuelta 0) - HOP_STRIDE * vuelta
+            g_hop_cycle[i] = fmaxf(0.0f, (anim_hop_frame(0.0f, a->speed, secs).ahead - g_hop_ahead[i]) / HOP_STRIDE);
+        g_hopping[i] = true;
+        g_hop_cycle[i] += a->speed * dt / HOP_STRIDE;
+        g_hop_cycle[i] -= floorf(g_hop_cycle[i]);
+        HopFrame f = anim_hop_frame(g_hop_cycle[i], a->speed, secs);
+        *tr = (AnimTrack){ clip, tt - f.clip * secs, 1.0f, 0.0f }; // ese cuadro (props_draw_item_track)
+        g_hop_ahead[i] = f.ahead;
+    } else {
+        g_hopping[i] = false;
+        g_hop_ahead[i] *= expf(-8.0f * dt);
+    }
+    if (fabsf(g_hop_ahead[i]) < 1e-3f) return;
+    float x = at->x + sinf(a->yaw) * g_hop_ahead[i], z = at->z + cosf(a->yaw) * g_hop_ahead[i];
+    if (fabsf(at->y - a->alt - terrain_height(t, a->x, a->z)) < 1e-3f) at->y = terrain_height(t, x, z) + a->alt; // en tierra
+    at->x = x, at->z = z;
 }
 
 // El asiento de un animal con el clip de este cuadro (el hueso asiento de las monturas: tools/modelos/rigs.py), donde
@@ -1012,6 +1066,8 @@ void fg_draw_world(const GameActions *ga, Props *props, const Terrain *t, float 
         draw_swarm(s, props, nest ? inventory_find(ga->inv, nest) : NULL, t, time);
     }
     const InvItem *saddle = inventory_find(ga->inv, SADDLE_ID);
+    float hop_dt = g_hop_time >= 0.0f ? Clamp(time - g_hop_time, 0.0f, 0.1f) : 0.0f;
+    g_hop_time = time;
     for (int i = 0; i < ga->animal_count; i++) {
         const Animal *a = &ga->animals[i];
         if (!a->used) continue;
@@ -1027,8 +1083,15 @@ void fg_draw_world(const GameActions *ga, Props *props, const Terrain *t, float 
             float tt = time + (float)i * 0.37f;
             AnimTrack *tr = &g_animal_track[i];
             if (a->state == ANIMAL_DEAD) *tr = (AnimTrack){ clip, tt - a->corpse, 1.0f, 0.0f };
+            // Montado, la marcha va al ritmo de su velocidad (mount_follow la mide): los cascos no patinan.
+            else if (a->ridden) anim_track_rate(tr, clip, tt, mount_gait_rate(clip, a->speed, top));
             Vector3 at = { pos.x, pos.y + a->alt, pos.z };
+            hop_draw(a, i, props, it, t, clip, tt, hop_dt, tr, &at); // la liebre al paso, a saltos
+            // Su pelaje (src/sim/coats.h): el de su hueco; la liebre, blanca con nieve.
+            const Coat *coat = coat_pick(a->species, i, coat_snowy(t->look.snow_cover, pos.y, t->look.snowline));
+            if (coat) model_light_coat(coat->rgb, coat_base(a->species)->rgb);
             props_draw_item_track(props, it, at, a->yaw - PI / 2.0f, clip, tt, !strcmp(clip, "atacar") ? a->attack_anim : 0.0f, tr);
+            if (coat) model_light_coat(NULL, NULL);
             Vector3 seat;
             if (a->state == ANIMAL_SADDLED && animal_seat(props, it, a, at, tt, tr, &seat))
                 saddled = draw_saddle(props, saddle, seat, a->yaw - PI / 2.0f);

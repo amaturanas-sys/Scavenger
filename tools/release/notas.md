@@ -1,6 +1,13 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: los arreglos del combate
+## Novedades: la montura que anda, las ovejas y la liebre
+
+- **La montura anda:** antes se deslizaba por el terreno con la animación de quieta. Ahora camina, trota o galopa según su velocidad, y la animación se acelera con ella para que los cascos no patinen. Con sigilo trota, con `W` galopa y corriendo va al galope tendido. El jinete sube y baja con el lomo, y los bandidos a caballo, igual.
+- **Las ovejas:** el rebaño del campamento, junto a las cabras. Se esquilan (dan lana), se ordeñan y dan carne. Hay dos cuerpos, con cuernos y sin ellos.
+- **Cada animal, su pelaje:** en el rebaño hay ovejas crema, crema claras, grises, pardas y negras. La liebre es parda en verano y blanca cuando hay nieve.
+- **La liebre salta:** quieta, se sienta en cuclillas, con las patas traseras dobladas y el pie entero en el suelo. Para moverse empuja, vuela, cae sobre las manos y se vuelve a sentar; si va despacio, se queda más tiempo sentada entre un salto y otro. Al huir galopa a saltos largos.
+
+## De la v0.17.4: los arreglos del combate
 
 - **El odre:** con su casilla (la 3) bebes, y frente al agua, a un pozo o a un recipiente con agua a mano (el acopio, la carreta, las alforjas) lo llenas. `F` sobre un odre en el suelo lo guarda en la mochila; antes quedaba en la mano, para lanzarlo.
 - **La guardia (`K`):** mientras la mantienes, el personaje sostiene el escudo en alto delante del pecho y para los golpes de frente; sin escudo, para con el arma. Cansa: sostenerla gasta aguante, y cada golpe parado más, según su fuerza. Sin aguante el brazo cede y la guardia cae hasta que recobras el aliento.
@@ -144,7 +151,7 @@ Cada boca de cueva se puso junto a cuatro imágenes de referencia y se cambió l
 
 Sigue lo de la v0.14.4 (cada cueva por dentro como sus referencias), la v0.14.3 (las cuevas por dentro según su tipo), la v0.14.2 (los bordes del mundo), la v0.14.1 (los árboles de voxeles, más hierbas y pasto, los carros a escala) y la v0.14.0 (la cámara cerca con `N`, `F` para las cosas y `Enter` para la gente, los asentamientos antiguos, las estructuras de voxeles, las cuevas grandes y los controles de combate).
 
-Las partidas de antes cargan igual: lo que ya estaba en el mundo queda en su lugar, y la casilla de la lanza con escudo pasa a ser la de la lanza sola. El detalle, en el [README](https://github.com/amaturanas-sys/Scavenger/blob/v@VERSION@/README.md#controles) (en «Controles», los apartados de la v0.17.4, la v0.17.3 y la v0.17.2).
+Las partidas de antes cargan igual: lo que ya estaba en el mundo queda en su lugar, y la casilla de la lanza con escudo pasa a ser la de la lanza sola. El rebaño de ovejas aparece en las partidas nuevas. El detalle, en el [README](https://github.com/amaturanas-sys/Scavenger/blob/v@VERSION@/README.md#controles) (en «Controles», los apartados de la v0.17.5, la v0.17.4 y la v0.17.3).
 
 ## Android
 
