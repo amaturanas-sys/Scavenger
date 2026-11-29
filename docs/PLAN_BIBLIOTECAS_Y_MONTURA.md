@@ -288,10 +288,22 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
      - `solo:` con los oficios que la pueden usar; sin la marca, la usa cualquiera;
      - `region:` con dónde aparece;
      - `leyenda:lobo` o `leyenda:oso`.
-   - **La elección es una regla pura** (`src/sim/gente.c`, con sus pruebas).
+   - **La elección es una regla pura** (`src/sim/gente.c`, con sus pruebas; escrita el 29/11, `test_gente`).
      - Para un NPC del oficio R en la región G, las candidatas son las mallas no legendarias que cumplen dos cosas: no
        tienen `solo:` o lo tienen con R, y no tienen `region:` o la tienen con G.
      - La malla y la paleta se eligen por el id de la persona: siempre las mismas.
+     - **Lo que decidí yo, y el usuario puede cambiar:**
+       - donde hay mallas de la región (el desierto y los glaciares), la gente lleva esas, no las generales;
+       - las mallas propias de un papel (las de bandidos, las de comerciantes) salen la mitad de las veces, y las
+         generales la otra mitad: si no, con cuatro propias entre treinta y tantas generales, casi no se verían;
+       - si no hay malla del sexo de la persona en su región (en el desierto no hay mujeres), lleva una general de su
+         sexo. Los bandidos del desierto, en cambio, siempre la del desierto (lo pidió el usuario);
+       - los colores: la piel y el pelo según la región; la ropa y el tocado con los tintes de la época (los bandidos,
+         apagados: lana cruda, ocre y negro; el culto, negro y rubia). Uno de cada cuatro lleva los colores de su imagen;
+       - los legendarios: uno cada 17 celdas de 512 m, más o menos (6 %). Los de piel de lobo, en la estepa, el bosque,
+         el altiplano y los fiordos; los de piel de oso, en el bosque, el altiplano y los fiordos; ninguno en el desierto.
+         Hostiles el 40 %, neutrales el 35 % y amigos el 25 %;
+       - vencido, un legendario prefiere morir el 35 % de las veces.
    - **Los niños** (decidido el 29/11) usan las mallas generales a menor escala; en el desierto y en los glaciares, las
      de su región.
      - Nunca usan las de bandidos (#18 a #21) ni las de guerreros.

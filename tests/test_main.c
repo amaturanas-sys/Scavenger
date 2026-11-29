@@ -8,6 +8,7 @@
 #include "../src/sim/anim_index.h"
 #include "../src/sim/animals.h"
 #include "../src/sim/coats.h"
+#include "../src/sim/gente.h"
 #include "../src/sim/voxel.h"
 #include "../src/sim/voxmat.h"
 #include "../src/sim/economy.h"
@@ -4727,6 +4728,115 @@ static void test_hare_hops(void) {
     CHECK(anim_hop_frame(0.0f, 3.0f, secs).clip == HOP_FROM);
 }
 
+// La gente (src/sim/gente.c): el reparto de las 67 mallas que decidio el usuario el 29/11.
+static void test_gente(void) {
+    // Las marcas de la ficha.
+    CHECK(gente_malla(0).solo == 0 && gente_malla(68).leyenda == LEYENDA_NO && !gente_malla(68).mujer);
+    CHECK(gente_malla(18).solo == ((1u << GENTE_BANDIDO) | (1u << GENTE_ASESINO)));
+    CHECK(gente_malla(21).regiones && !(gente_malla(21).regiones & (1u << REGION_DESERT)));
+    CHECK(gente_malla(23).solo == (1u << GENTE_COMERCIANTE) && gente_malla(30).regiones == (1u << REGION_DESERT));
+    CHECK(gente_malla(42).regiones == (1u << REGION_HIGHLAND));
+    CHECK(gente_malla(61).leyenda == LEYENDA_LOBO && gente_malla(66).leyenda == LEYENDA_OSO);
+    CHECK(gente_malla(38).mujer && !gente_malla(1).mujer && gente_malla(49).guerrero && gente_malla(64).guerrero);
+    CHECK(!gente_malla(10).guerrero && !gente_malla(10).solo && !gente_malla(10).regiones);
+    int usadas[GENTE_MALLAS + 1] = { 0 };
+    int propias = 0, bandidos = 0;
+    for (uint32_t id = 1; id <= 600; id++) {
+        for (int r = 0; r < GENTE_ROL_COUNT; r++) {
+            for (int g = 0; g < REGION_COUNT; g++) {
+                for (int s = 0; s < 4; s++) {
+                    bool mujer = s & 1, nino = (s & 2) != 0;
+                    GenteCuerpo c = gente_cuerpo(id, (GenteRol)r, (Region)g, mujer, nino);
+                    GenteCuerpo otra = gente_cuerpo(id, (GenteRol)r, (Region)g, mujer, nino);
+                    CHECK(c.numero >= 1 && c.numero <= GENTE_MALLAS && c.numero == otra.numero);
+                    if (c.numero < 1 || c.numero > GENTE_MALLAS) continue;
+                    GenteMalla m = gente_malla(c.numero);
+                    usadas[c.numero]++;
+                    // Las legendarias, nunca; las de un papel, solo en el suyo; las de una region, solo en ella.
+                    CHECK(m.leyenda == LEYENDA_NO);
+                    CHECK(!m.solo || (m.solo & (1u << r)));
+                    CHECK(!m.regiones || (m.regiones & (1u << g)));
+                    // Donde hay ropa de la region, los hombres llevan esa (o la propia de su papel).
+                    if ((g == REGION_DESERT || g == REGION_HIGHLAND) && !mujer) CHECK(m.solo || m.regiones == (1u << g));
+                    // Los bandidos del desierto, solo la del desierto, sean hombres o mujeres.
+                    if (r == GENTE_BANDIDO && g == REGION_DESERT) CHECK(c.numero >= 26 && c.numero <= 36);
+                    // En la estepa, cada uno con las de su sexo.
+                    if (g == REGION_STEPPE) CHECK(m.mujer == mujer);
+                    // Los niños, mas chicos y sin las de guerreros ni las de bandidos; los demas, a su medida.
+                    CHECK(nino ? (c.escala == GENTE_NINO_ESCALA && !m.guerrero && !(c.numero >= 18 && c.numero <= 21))
+                               : c.escala == 1.0f);
+                    if (r == GENTE_BANDIDO && g == REGION_STEPPE && !mujer && !nino) {
+                        bandidos++;
+                        propias += c.numero >= 18 && c.numero <= 21;
+                    }
+                }
+            }
+        }
+    }
+    // Todas las mallas comunes salen alguna vez; las legendarias, nunca en el reparto.
+    for (int n = 1; n <= GENTE_MALLAS; n++) CHECK(n >= 60 ? usadas[n] == 0 : usadas[n] > 0);
+    // Los bandidos fuera del desierto llevan sus mallas propias la mitad de las veces, y las generales la otra mitad.
+    CHECK(bandidos == 600 && abs(propias - bandidos / 2) < bandidos / 10);
+    // Un papel o una region que no existen: ninguna malla.
+    CHECK(gente_cuerpo(5, GENTE_ROL_COUNT, REGION_STEPPE, false, false).numero == 0);
+    CHECK(gente_cuerpo(5, GENTE_TRIBU, REGION_COUNT, false, false).numero == 0);
+
+    // Los colores: siempre los mismos, un RGB por capa, dos ropas distintas; algunos con los de su imagen.
+    int originales = 0;
+    for (uint32_t id = 1; id <= 2000; id++) {
+        unsigned a[GENTE_CAPAS], b[GENTE_CAPAS];
+        bool pa = gente_colores(id, GENTE_CIUDADANO, REGION_STEPPE, a), pb = gente_colores(id, GENTE_CIUDADANO, REGION_STEPPE, b);
+        CHECK(pa == pb && !memcmp(a, b, sizeof a));
+        for (int k = 0; k < GENTE_CAPAS; k++) CHECK(a[k] <= 0xffffffu);
+        CHECK(a[CAPA_ROPA1] != a[CAPA_ROPA2]);
+        originales += !pa;
+        // El turbante de los bandidos del desierto: negro o rojo, y siempre pintado.
+        unsigned t[GENTE_CAPAS];
+        CHECK(gente_colores(id, GENTE_BANDIDO, REGION_DESERT, t));
+        CHECK(t[CAPA_TOCADO] == 0x1f1c1au || t[CAPA_TOCADO] == 0x8e1f16u);
+        // La ropa de los bandidos, apagada: lana cruda, ocre o negro.
+        gente_colores(id, GENTE_BANDIDO, REGION_STEPPE, t);
+        CHECK(t[CAPA_ROPA1] == 0xd8cbadu || t[CAPA_ROPA1] == 0xb27b2bu || t[CAPA_ROPA1] == 0x2b2723u);
+    }
+    CHECK(fabsf((float)originales / 2000.0f - GENTE_ORIGINAL) < 0.04f);
+
+    // Los legendarios: raros, por celda, siempre los mismos; ninguno en el desierto y los de oso, no en la estepa.
+    int hay = 0, lobos = 0, osos = 0, actitudes[3] = { 0 };
+    for (int cx = -100; cx < 100; cx++) {
+        for (int cz = -100; cz < 100; cz++) {
+            GenteLegendario l = gente_legendario(1234u, cx, cz, REGION_FOREST);
+            GenteLegendario l2 = gente_legendario(1234u, cx, cz, REGION_FOREST);
+            CHECK(l.hay == l2.hay && l.numero == l2.numero && l.id == l2.id && l.x == l2.x);
+            CHECK(!gente_legendario(1234u, cx, cz, REGION_DESERT).hay);
+            GenteLegendario e = gente_legendario(1234u, cx, cz, REGION_STEPPE);
+            CHECK(!e.hay || (e.numero >= 60 && e.numero <= 63));
+            if (!l.hay) continue;
+            hay++;
+            lobos += l.numero >= 60 && l.numero <= 63;
+            osos += l.numero >= 64 && l.numero <= 67;
+            actitudes[l.actitud]++;
+            float lado = GENTE_LEYENDA_CELDA;
+            CHECK(l.x >= ((float)cx + 0.25f) * lado - 0.01f && l.x <= ((float)cx + 0.75f) * lado + 0.01f);
+            CHECK(l.z >= ((float)cz + 0.25f) * lado - 0.01f && l.z <= ((float)cz + 0.75f) * lado + 0.01f);
+            CHECK(gente_malla(l.numero).leyenda != LEYENDA_NO);
+        }
+    }
+    CHECK(fabsf((float)hay / 40000.0f - GENTE_LEYENDA_CHANCE) < 0.01f);
+    CHECK(lobos > hay / 3 && osos > hay / 3 && lobos + osos == hay);
+    CHECK(actitudes[ACTITUD_HOSTIL] > 0 && actitudes[ACTITUD_NEUTRAL] > 0 && actitudes[ACTITUD_AMIGO] > 0);
+    // Otra semilla, otros legendarios.
+    int iguales = 0;
+    for (int cx = 0; cx < 200; cx++) iguales += gente_legendario(1234u, cx, 7, REGION_FOREST).hay == gente_legendario(99u, cx, 7, REGION_FOREST).hay;
+    CHECK(iguales < 200);
+    // Vencidos: algunos prefieren morir; siempre lo mismo para la misma persona.
+    int mueren = 0;
+    for (uint32_t id = 1; id <= 10000; id++) {
+        CHECK(gente_prefiere_morir(id) == gente_prefiere_morir(id));
+        mueren += gente_prefiere_morir(id);
+    }
+    CHECK(fabsf((float)mueren / 10000.0f - GENTE_PREFIERE_MORIR) < 0.03f);
+}
+
 static void test_mounted_archery_and_lance(void) {
     // Quieto y hacia delante, a caballo se tira como a pie (la punteria aparte).
     CHECK(fabsf(mounted_shot_spread(0.0f, 0.0f, 0.0f, 0.0f) - 1.0f) < 1e-5f);
@@ -7404,6 +7514,7 @@ int main(void) {
     RUN(test_riding_mount_follow);
     RUN(test_coats);
     RUN(test_hare_hops);
+    RUN(test_gente);
     RUN(test_mounted_archery_and_lance);
     RUN(test_mount_stamina);
     RUN(test_horse_archer_harass);
