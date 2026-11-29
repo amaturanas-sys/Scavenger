@@ -212,10 +212,10 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
   - **la ficha de las candidatas** (`docs/plan_personajes/ficha_candidatas_1.png` a `_4.png`): cada malla de frente,
     con luz para ver el relieve, y tres imágenes. La A es la propuesta. Las letras de cada número, con su imagen, están
     en `docs/plan_personajes/candidatas.json`;
-  - **el usuario elige la letra de cada una,** o «ninguna».
+  - **el usuario eligió el 29/11:** las 67 propuestas (A) son correctas.
 - **Lo que mostró la ficha:** además de #37 a #39, son mujeres #02 y #03 (trenzas y gorro en punta) y #15, #16 y #17
-  (coraza de láminas; la malla del #16 tiene las dos trenzas de su imagen). Si el usuario confirma sus imágenes, van a
-  los papeles de mujer.
+  (coraza de láminas; la malla del #16 tiene las dos trenzas de su imagen). Con la elección del usuario, van a los
+  papeles de mujer.
 
 ### Dónde se dibuja gente hoy
 
@@ -282,7 +282,7 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
    | #41 a #44 | La gente de los glaciares del altiplano (`REGION_HIGHLAND`), en varios oficios | Solo allí |
    | #60 a #63 | Guerreros legendarios con piel de lobo | Especiales: hostiles, neutrales o amigos |
    | #64 a #67 | Guerreros legendarios con piel de oso | Especiales: hostiles, neutrales o amigos |
-   | #01 a #17, #37 a #40 y #45 a #59 | El resto de los oficios, en todo el mundo | Generales. Las mujeres (#37 a #39 y, si el usuario confirma sus imágenes, #02, #03 y #15 a #17) van a los papeles de mujer |
+   | #01 a #17, #37 a #40 y #45 a #59 | El resto de los oficios, en todo el mundo | Generales. Las mujeres (#02, #03, #15 a #17 y #37 a #39) van a los papeles de mujer |
 
    - **En el inventario,** cada malla lleva sus marcas:
      - `solo:` con los oficios que la pueden usar; sin la marca, la usa cualquiera;
@@ -355,7 +355,8 @@ El usuario decidió el 28/11 que todo entra al juego:
   - como hoy, no se ven bajo el hielo.
 
 ## Lo que decide el usuario
-1. **La imagen de cada malla,** en la ficha de las 3 candidatas (enviada el 29/11: `docs/plan_personajes/ficha_candidatas_*.png`).
+1. **La imagen de cada malla:** decidida el 29/11, todas las A de la ficha de las candidatas
+   (`docs/plan_personajes/ficha_candidatas_*.png`).
 2. **La lista de mallas de guerreros** (#48 a #51 y #55, más las legendarias), que los niños no usan: el usuario puede
    corregirla.
 
@@ -405,7 +406,7 @@ Las mallas están en `IMPORTED/CHARACTERS/MODELS/` de la rama `cline/modelos-ani
 `27_11/hy3d-model.glb` es el cofre y queda fuera de la numeración.
 
 Lo que se ve en la ficha:
-- **Mujeres:** #37, #38 y #39; por sus imágenes, también #02, #03, #15, #16 y #17 (ver «La ficha»).
+- **Mujeres:** #37, #38 y #39; por sus imágenes, que eligió el usuario, también #02, #03, #15, #16 y #17.
 - **Con casco:** #48 a #51 y #55.
 - **Abrigo de piel:** #44.
 - **Capucha:** #41 y #43.

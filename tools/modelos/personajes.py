@@ -19,11 +19,19 @@ sobre un croma verde o menta), pero los nombres no dicen cual es cual. El primer
    la asignacion; la B y la C, las que siguen por la silueta. Las letras de cada numero quedan en candidatas.json, para
    leer la respuesta del usuario.
 Las siluetas en pose T se parecen mucho, asi que decide el usuario, mirando el relieve: gorros, cinturones y mantos.
+El usuario eligio el 29/11 todas las A. Despues:
+
+  python3 tools/modelos/personajes.py traer <carpeta CHARACTERS>
+
+lleva cada malla y su imagen a arte/fuentes/personajes, con el numero de la ficha: modelos/pNN.glb (la malla tal cual)
+e imagenes/pNN.jpg (la persona recortada, a media resolucion, con el fondo del color de su borde: el verde del croma no
+se cuela) con su mascara (pNN_mascara.png). personas.json dice de donde salio cada una.
 """
 import argparse
 import glob
 import json
 import os
+import shutil
 import sys
 
 import numpy as np
@@ -33,6 +41,7 @@ from scipy import ndimage, optimize
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 FICHAS = os.path.join(ROOT, "docs", "plan_personajes")
+FUENTES = os.path.join(ROOT, "arte", "fuentes", "personajes")
 ESCALA = 4  # las imagenes, de 2720x1536 a 680x384 para las mascaras
 ALTO, ANCHO = 256, 384  # el lienzo donde se comparan las siluetas
 FONDO = (64, 64, 64)  # el gris de la ficha
@@ -64,6 +73,10 @@ def mascara(im):
     tocan = np.setdiff1d(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])), [0])
     m = ndimage.binary_opening(~np.isin(lab, tocan), iterations=1)
     m = ndimage.binary_fill_holes(m)
+    # El croma encerrado por la silueta (entre las trenzas y el cuello, bajo un manto): casi el color del fondo, aunque
+    # no toque el borde. La ropa verde queda: no es el verde del croma.
+    m &= ~(d < 45.0)
+    m = ndimage.binary_opening(m, iterations=1)
     lab, n = ndimage.label(m)
     if n > 1:  # lo suelto y chico (manchas del croma) no es la persona
         tam = ndimage.sum(m, lab, range(1, n + 1))
@@ -241,15 +254,66 @@ def candidatas(base, salida=FICHAS, log=print):
     return letras
 
 
+def recorte_persona(im, pad=8):
+    """(colores, mascara, caja) de la persona de una imagen: el recorte con un margen, y el fondo (y el borde de un pixel,
+    que mezcla el croma) del color de la persona mas cercana."""
+    m = mascara(im)
+    ys, xs = np.nonzero(m)
+    y0, y1 = max(0, ys.min() - pad), min(m.shape[0], ys.max() + 1 + pad)
+    x0, x1 = max(0, xs.min() - pad), min(m.shape[1], xs.max() + 1 + pad)
+    a = np.asarray(im.convert("RGB"))[y0:y1, x0:x1].copy()
+    mm = m[y0:y1, x0:x1]
+    # El reflejo del croma en el borde (4 pixeles): el verde, a lo sumo como el mayor de los otros dos. Adentro no se
+    # toca: la ropa verde es verde.
+    borde = mm & ~ndimage.binary_erosion(mm, iterations=4)
+    g, tope = a[..., 1].astype(np.int32), np.maximum(a[..., 0], a[..., 2]).astype(np.int32)
+    a[..., 1] = np.where(borde & (g > tope), tope, g).astype(np.uint8)
+    adentro = ndimage.binary_erosion(mm, iterations=1)
+    _, (iy, ix) = ndimage.distance_transform_edt(~adentro, return_indices=True)
+    return a[iy, ix], mm, (int(x0), int(y0), int(x1), int(y1))
+
+
+def traer(base, eleccion=None, destino=FUENTES, log=print):
+    """Las mallas y sus imagenes elegidas (eleccion: {numero: letra}; las demas, la A) a destino, con los numeros de la
+    ficha."""
+    letras = json.load(open(os.path.join(FICHAS, "candidatas.json")))
+    eleccion = eleccion or {}
+    for sub in ("modelos", "imagenes"):
+        os.makedirs(os.path.join(destino, sub), exist_ok=True)
+    personas = {}
+    for num, carpeta, archivo in numeracion():
+        clave = "%02d" % num
+        letra = eleccion.get(num, "A")
+        rel = letras[clave][letra]["imagen"]
+        shutil.copyfile(os.path.join(base, "MODELS", carpeta, archivo), os.path.join(destino, "modelos", "p%s.glb" % clave))
+        im = Image.open(os.path.join(base, "IMAGES", rel)).convert("RGB")
+        im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+        colores, m, caja = recorte_persona(im)
+        Image.fromarray(colores).save(os.path.join(destino, "imagenes", "p%s.jpg" % clave), quality=95, subsampling=0)
+        Image.fromarray((m * 255).astype(np.uint8)).convert("1").save(os.path.join(destino, "imagenes", "p%s_mascara.png" % clave),
+                                                                      optimize=True)
+        personas[clave] = {"malla": carpeta + "/" + archivo, "imagen": rel, "letra": letra,
+                           "recorte": [2 * c for c in caja], "escala_imagen": 0.5}
+        log("#%s: %s y %s" % (clave, personas[clave]["malla"], rel))
+    json.dump(personas, open(os.path.join(destino, "personas.json"), "w"), indent=1)
+    return personas
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="orden", required=True)
     c = sub.add_parser("candidatas", help="la ficha de las 3 imagenes candidatas de cada malla")
     c.add_argument("base", help="la carpeta CHARACTERS (con IMAGES y MODELS)")
     c.add_argument("--salida", default=FICHAS)
+    t = sub.add_parser("traer", help="las mallas y las imagenes elegidas, a arte/fuentes/personajes")
+    t.add_argument("base", help="la carpeta CHARACTERS (con IMAGES y MODELS)")
+    t.add_argument("--eleccion", default="", help="las que no son la A, como 34=C,51=B (el 29/11: todas A)")
     a = ap.parse_args()
     if a.orden == "candidatas":
         candidatas(a.base, a.salida)
+    elif a.orden == "traer":
+        eleccion = {int(k): v.strip().upper() for k, v in (p.split("=") for p in a.eleccion.split(",") if p.strip())}
+        traer(a.base, eleccion)
 
 
 if __name__ == "__main__":
