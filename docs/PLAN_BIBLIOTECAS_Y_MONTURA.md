@@ -272,7 +272,8 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
      - `personaje.npc.<oficio>` tiene su lista de mallas y variantes;
      - cada persona recibe siempre la misma, elegida por su id;
      - los especiales, solo en su papel;
-   - **sin equipo encima:** las armas, sí, en las manos de la malla; la coraza, el casco y las botas, solo en el jugador.
+   - **sin equipo encima:** las armas, sí, en las manos de la malla; la coraza, el casco, las botas y la aljaba, solo en
+     el jugador.
 5. **El reparto,** que decidió el usuario el 29/11: grupos de mallas con sus reglas de aparición.
 
    | Mallas | Quiénes | Regla |
@@ -361,8 +362,41 @@ fila en el inventario y sus capas en `src/sim/gente_capas.inc` (generado: no se 
     - las cartas se empaquetan por su forma en 256×256: la cabeza, 1,6 veces más densa, y el frente, 1,25;
   - **lo que se ve de frente,** de la imagen pintada (Kuwahara), tres píxeles adentro de la silueta: ni el fondo ni el
     borde se cuelan;
-  - **lo que no se ve** (los costados, la espalda, arriba): el color de lo visto de la misma región, a la misma altura a
-    lo largo de su hueso y del lado más cercano alrededor de él, con un temblor de pincel.
+  - **lo que se ve de espaldas** (desde el 1/12), de las espaldas que pasó el usuario:
+    - son dos hojas de 8 × 5 celdas, hechas con ChatGPT desde las imágenes de frente
+      (`arte/fuentes/personajes/espaldas/hoja_1.png` y `hoja_2.png`). No son exactas: la pose y las medidas cambian un
+      poco, y los rótulos están mal copiados;
+    - las celdas siguen el orden de las imágenes de IMAGES (por carpeta y nombre: 27_11, 282_11, 28_11). La primera hoja
+      trae las 40 primeras; la segunda, las otras 38 y dos de relleno. Se comprobó persona por persona contra su frente;
+    - `python3 tools/modelos/personajes.py espaldas <carpeta CHARACTERS> <hoja 1> <hoja 2>` recorta la de cada persona
+      en `imagenes/pNN_espalda.png`, con su máscara: el naranja del fondo afuera, también el encerrado entre un manto y
+      el cuerpo. `personas.json` anota la hoja y la celda;
+    - **cómo se proyecta:**
+      - la malla, vista de atrás y espejada, se deforma por tramos hasta la silueta de la hoja: la coronilla, el borde
+        de los brazos, los costados del torso y los pies; en los brazos, también el borde de arriba, columna por
+        columna. Se queda la deformación que mejor calza (en la primera tanda, de 0,76 a 0,91 de intersección sobre
+        unión);
+      - lo que mira hacia atrás y nada tapa toma el color pintado de la hoja, ampliada cuatro veces, si cae sobre la
+        persona de la hoja (a lo sumo a dos píxeles). Donde la malla lleva tela y la hoja muestra fondo (el hueco junto
+        a un manto), se pinta como lo que no se ve: el borde no se estira;
+      - **sus colores**, corridos hasta la mediana de la ropa vista de frente en la misma región, y con el matiz y la
+        saturación acercados un 70 % a los del más parecido de su paleta de 12; su luz queda, así que los pliegues y las
+        sombras siguen siendo sombras. En la cabeza, sin correr la mediana: de frente mezcla el turbante, el pelo y la
+        barba, y de atrás suele ser una sola cosa (el turbante de #24 salía marrón). La espalda conserva su dibujo (la
+        franja del caftán, la faja, el manto, la capucha), con los colores de la imagen:
+        - ChatGPT aclara u oscurece: la piel de lobo de #61 salía casi del color de la piel;
+        - y tiñe de naranja, con el reflejo del fondo, las telas claras y el cuero: el manto blanco de #30 salía rosado
+          y una bota, roja;
+        - el contraste no se iguala: la faja oscura del frente de #30, que la espalda no tiene, volvía manchas los
+          pliegues del manto;
+      - la piel de atrás (las manos, un brazo desnudo) queda como en la hoja, si tiene el tono de la cara;
+      - lo rugoso (pieles, metal) y la capa de color, de lo visto de frente de su mismo color: la hoja es chica para
+        medirlo;
+    - **la nuca:** si la de la hoja no se parece al pelo ni al tocado de frente, sobre la boca, es que ChatGPT le puso
+      una capucha que la malla no tiene (#16). Entonces la cabeza se pinta desde los lados;
+  - **lo que no se ve** (los costados, arriba, y la espalda de quien no tiene hoja): el color de lo visto de la misma
+    región, de frente o de espaldas, a la misma altura a lo largo de su hueso y del lado más cercano alrededor de él, con
+    un temblor de pincel.
     - La faja da la vuelta; el frente abierto de un abrigo, no.
     - La nuca toma el pelo o el tocado de los costados, nunca la cara.
   - **el estilo:** una paleta de 40 colores por persona y el filtro al más cercano: pixelado.
@@ -380,8 +414,15 @@ fila en el inventario y sus capas en `src/sim/gente_capas.inc` (generado: no se 
     - cada hueso gira lo que gira el de la clase desde su reposo, y sus articulaciones siguen sus propios largos;
     - la cadera se corre a la escala de su altura, como `posar` de `personajes.py`;
   - la pose va en un clip de un cuadro, en arreglos fijos, sin memoria por cuadro;
-  - `props_bone_point` (el jinete en la silla) y los anclajes (el arma en la mano, el escudo, el arco y la aljaba)
-    siguen sus huesos. Lo puesto (coraza, casco, botas) no va sobre la gente: es del jugador;
+  - `props_bone_point` (el jinete en la silla) y los anclajes (el arma en la mano, el escudo y el arco) siguen sus
+    huesos;
+  - **nada encima de ninguna NPC** (lo pidió el usuario el 1/12: los cascos solo van en el jugador, que se viste por
+    partes):
+    - ni coraza, ni casco, ni botas, ni aljaba, ni lo enfundado o colgado a la espalda;
+    - solo lo que empuña, y solo en pelea: el arma en la mano, el escudo embrazado, el arco al tirar
+      (`ga_draw_wielded`);
+    - vale para la gente, para los cuerpos de clase que todavía la reemplazan (los gigantes, o si falta el modelo) y
+      para las cápsulas. Su armadura sigue contando en la pelea, pero no se dibuja;
   - `ga_person` elige la persona de cada uno con `gente_cuerpo`. Mientras falten personas por armar, otra elección
     válida que tenga modelo; si ninguna, el cuerpo de la clase, como antes;
   - **la tropa:** cada integrante, por su id, su oficio y su sexo; es gente de la estepa;

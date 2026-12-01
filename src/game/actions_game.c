@@ -1510,11 +1510,8 @@ void ga_draw_world(GameActions *ga, Props *props, const Terrain *t, const Troop 
                                   anim_is_stroke(clip) ? (hs.move > 1 ? n->move_anim : n->fight_anim) : 0.0f, &g_troop_track[i]);
             props_set_colors(NULL);
             props_set_tint(light);
-            // Su armadura, con su pose (el maniqui, del color de su oficio; lo que lleva puesto, del suyo). La gente lleva
-            // la ropa de su malla.
-            if (!person)
-                ga_draw_gear(props, ga->inv, body, n->pos, n->yaw - PI / 2.0f, &g_troop_track[i], time + (float)i, &m->armor,
-                             NULL, false, NULL, false, light);
+            // Nada puesto encima: la gente lleva la ropa de su malla, y el maniqui, el color de su oficio. Su armadura
+            // cuenta en la pelea, pero el equipo por partes es solo del jugador.
             continue;
         }
         // Sin modelo: cuerpo articulado (src/sim/body.h), del color de su funcion y con su armadura.
@@ -1529,7 +1526,7 @@ void ga_draw_world(GameActions *ga, Props *props, const Terrain *t, const Troop 
         body_pose(&pose, &bp);
         BodyColors bc = { { 200, 160, 120, 255 }, role_color(m->role), { 84, 64, 46, 255 } };
         if (n->hurt_anim > 0.0f) bc.cloth = (Color){ 236, 226, 214, 255 };
-        body_draw(&pose, base, n->yaw, bc, &m->armor);
+        body_draw(&pose, base, n->yaw, bc, NULL); // sin armadura encima, como con modelo
         body_draw_outfit(&pose, base, n->yaw, &m->outfit);
         if (m->health.down) continue;
         if (m->champion >= 0) DrawSphere((Vector3){ base.x, base.y + 1.85f * s, base.z }, 0.08f, UI_GOLD);
@@ -1643,6 +1640,15 @@ void ga_draw_gear(Props *props, const Inventory *inv, const InvItem *body, Vecto
     }
 }
 
+void ga_draw_wielded(Props *props, const InvItem *body, Vector3 pos, float yaw, const AnimTrack *track, float time,
+                     const InvItem *right, const InvItem *left, Color light) {
+    const InvItem *hand[2] = { right, left };
+    for (int k = 0; k < 2; k++)
+        if (hand[k])
+            held_item(props, hand[k], props_socket_matrix(props, body, pos, yaw, track, time, wielded_socket(hand[k], k == 1)),
+                      light);
+}
+
 static const Armor *g_player_armor;
 void ga_set_player_armor(const Armor *armor) { g_player_armor = armor; }
 
@@ -1691,10 +1697,15 @@ void ga_draw_patron_demo(Props *props, const Inventory *inv, const char *body_id
     }
     const InvItem *sable = inventory_find(inv, "arma.corta.sable"), *escudo = inventory_find(inv, "escudo.mano.cuero");
     const InvItem *arco = inventory_find(inv, "arma.distancia.arco_simple"), *daga = inventory_find(inv, "arma.corta.daga");
+    bool npc = strncmp(body->id, "personaje.gente.", 16) == 0; // una persona de la gente: nada puesto ni guardado encima
     for (int k = 0; k < 2; k++) { // a la izquierda de la camara, guardado; a la derecha, empunado
         bool out = k == 1;
         Vector3 p = { pos.x, pos.y, pos.z + (out ? 0.95f : -0.95f) };
         props_draw_item_track(props, body, p, 0.0f, out ? "empunar_escudo" : "idle", time, 0.0f, &tracks[k]);
+        if (npc) {
+            ga_draw_wielded(props, body, p, 0.0f, &tracks[k], time, out ? sable : NULL, out ? escudo : NULL, WHITE);
+            continue;
+        }
         ga_draw_gear(props, inv, body, p, 0.0f, &tracks[k], time, &armor, sable, out, escudo, out, WHITE);
         props_draw_socket(props, arco, body, p, 0.0f, &tracks[k], time, GEAR_BACK_LONG); // el arco, la aljaba y la daga
         props_draw_socket(props, inventory_find(inv, "utileria.objeto.aljaba"), body, p, 0.0f, &tracks[k], time, GEAR_BACK_QUIVER);

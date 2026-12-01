@@ -3148,9 +3148,9 @@ static void draw_chariot(const Enemy *e, int i, float time) {
     BodyPose b;
     BodyPoseParams pp = { .scale = 1.0f };
     body_pose(&b, &pp);
-    body_draw(&b, (Vector3){ pos.x + f.x * 0.3f, pos.y + CHARIOT_LIFT, pos.z + f.z * 0.3f }, y, bc, &e->armor);
+    body_draw(&b, (Vector3){ pos.x + f.x * 0.3f, pos.y + CHARIOT_LIFT, pos.z + f.z * 0.3f }, y, bc, NULL); // sin armadura encima
     pose_enemy(&b, e, time, i);
-    body_draw(&b, (Vector3){ pos.x - f.x * 0.3f, pos.y + CHARIOT_LIFT, pos.z - f.z * 0.3f }, e->yaw, bc, &e->armor);
+    body_draw(&b, (Vector3){ pos.x - f.x * 0.3f, pos.y + CHARIOT_LIFT, pos.z - f.z * 0.3f }, e->yaw, bc, NULL);
 }
 
 void cb_draw_player_body(const Combat *cb, const GameActions *ga, Props *props, const Player *p, float time, Color light) {
@@ -3232,22 +3232,23 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             props_draw_item_track(props, own ? it : base, at, e->yaw - PI / 2.0f, clip, tt, fit, &tracks[i % CB_MAX_ENEMIES]);
             props_set_colors(NULL);
             props_set_tint(light);
-            // Lo que lleva (src/sim/combat.c: su armadura, su arma, su escudo, su arco): en pelea, en la mano y el escudo
-            // embrazado; si no, guardado. Muerto o abatido, solo lo puesto (lo de las manos lo solto: su botin).
+            // Lo que tiene en las manos (src/sim/combat.c: su arma, su escudo, su arco), solo en pelea: el arma en la mano,
+            // el escudo embrazado, el arco al tirar. Nada puesto ni guardado encima (ga_draw_wielded): su armadura cuenta en
+            // la pelea, pero no se dibuja. Muerto o abatido, nada (lo solto: su botin).
             bool fighting = e->state == EN_CHASE || e->attack_anim > 0.0f || e->windup > 0.0f || e->blocking;
             bool hands = !dead && !downed && e->state != EN_HOSTAGE;
             const InvItem *weapon = hands && e->armed && def->weapon ? inventory_find(ga->inv, def->weapon) : NULL;
             const InvItem *shield = hands && e->shield && def->shield ? inventory_find(ga->inv, def->shield) : NULL;
             const InvItem *bow = hands && !shield && def->ranged ? inventory_find(ga->inv, def->ranged) : NULL;
-            ga_draw_gear(props, ga->inv, own ? it : base, at, e->yaw - PI / 2.0f, &tracks[i % CB_MAX_ENEMIES], tt,
-                         person ? NULL : &e->armor, weapon, fighting && !hs.ranged, shield ? shield : bow,
-                         shield ? fighting : hs.ranged != 0, light);
+            ga_draw_wielded(props, own ? it : base, at, e->yaw - PI / 2.0f, &tracks[i % CB_MAX_ENEMIES], tt,
+                            fighting && !hs.ranged ? weapon : NULL, shield ? (fighting ? shield : NULL) : (hs.ranged ? bow : NULL),
+                            light);
             continue;
         }
-        // Sin modelo: cuerpo articulado con su armadura (y su escudo).
+        // Sin modelo: cuerpo articulado con su escudo (sin armadura encima, como con modelo).
         BodyPose b;
         pose_enemy(&b, e, time, i);
-        body_draw(&b, at, e->yaw, enemy_colors(e->kind, e->hit_anim > 0.0f), &e->armor);
+        body_draw(&b, at, e->yaw, enemy_colors(e->kind, e->hit_anim > 0.0f), NULL);
         if (e->shield && !dead && !downed && def->shield && strstr(def->shield, "paves")) draw_pavise_on(at, e->yaw, e->blocking);
         else if (e->shield && !dead) draw_shield_on(&b, at, e->yaw, (Color){ 168, 134, 84, 255 });
     }

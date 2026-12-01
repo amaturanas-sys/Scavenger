@@ -25,7 +25,12 @@ El usuario eligio el 29/11 todas las A. Despues:
 
 lleva cada malla y su imagen a arte/fuentes/personajes, con el numero de la ficha: modelos/pNN.glb (la malla tal cual)
 e imagenes/pNN.jpg (la persona recortada, a media resolucion, con el fondo del color de su borde: el verde del croma no
-se cuela) con su mascara (pNN_mascara.png). personas.json dice de donde salio cada una. Y al final:
+se cuela) con su mascara (pNN_mascara.png). personas.json dice de donde salio cada una. El 1/12 el usuario paso las
+espaldas de todas las imagenes (dos hojas hechas con ChatGPT; ver espaldas, abajo):
+
+  python3 tools/modelos/personajes.py espaldas <carpeta CHARACTERS> <hoja 1> <hoja 2>
+
+recorta la de cada persona en imagenes/pNN_espalda.png, con su mascara. Y al final:
 
   python3 tools/modelos/personajes.py armar 5 10 16 ...
 
@@ -305,6 +310,94 @@ def traer(base, eleccion=None, destino=FUENTES, log=print):
     return personas
 
 
+# ------------------------------------------------------------------ las espaldas
+# El usuario paso el 1/12 las espaldas de todas las imagenes de IMAGES, hechas con ChatGPT desde las de frente: no son
+# exactas (la pose y las medidas cambian un poco, y los rotulos estan mal copiados), pero dicen como es cada persona de
+# atras. Son dos hojas de 8 x 5 celdas, cada una con su rotulo y la persona en pose T sobre naranja, en el orden de las
+# imagenes (por carpeta y nombre: 27_11, 282_11, 28_11, como las lista candidatas). La primera hoja trae las 40
+# primeras; la segunda, las otras 38 y dos celdas de relleno.
+ESPALDAS = os.path.join(FUENTES, "espaldas")
+POR_HOJA = 40
+
+
+def tramos(b):
+    """[(principio, fin)] de cada tramo verdadero de un arreglo booleano."""
+    d = np.diff(np.concatenate([[0], b.astype(np.int8), [0]]))
+    return list(zip(np.nonzero(d == 1)[0].tolist(), np.nonzero(d == -1)[0].tolist()))
+
+
+def celdas(a):
+    """Las celdas de una hoja de espaldas (a: RGB), de izquierda a derecha y de arriba abajo: la caja (x0, y0, x1, y1)
+    de la parte naranja de cada una (entre las celdas y en los rotulos no hay naranja), dos pixeles adentro."""
+    a = a.astype(np.int32)
+    naranja = (a[..., 0] > 150) & (a[..., 0] - a[..., 2] > 90) & (a[..., 0] - a[..., 1] > 60)
+    filas = [t for t in tramos(naranja.mean(1) > 0.02) if t[1] - t[0] > 50]
+    cols = [t for t in tramos(naranja.mean(0) > 0.02) if t[1] - t[0] > 50]
+    return [(x0 + 2, y0 + 2, x1 - 2, y1 - 2) for y0, y1 in filas for x0, x1 in cols]
+
+
+def mascara_espalda(a):
+    """La persona de una celda de espaldas (RGB): lo que no es el naranja del fondo (el color mediano del borde de la
+    celda; la sombra a los pies, tambien) conectado con el borde, sin agujeros ni motas sueltas."""
+    c = a.astype(np.float32)
+    borde = np.concatenate([c[:2].reshape(-1, 3), c[-2:].reshape(-1, 3), c[:, :2].reshape(-1, 3), c[:, -2:].reshape(-1, 3)])
+    fondo = np.median(borde, axis=0)
+    d = np.linalg.norm(c - fondo, axis=2)
+    lab, _ = ndimage.label(d < 70.0)
+    tocan = np.setdiff1d(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])), [0])
+    m = ndimage.binary_fill_holes(ndimage.binary_opening(~np.isin(lab, tocan), iterations=1))
+    # El naranja encerrado por la silueta (entre un manto y el cuerpo), casi el color del fondo aunque no toque el borde,
+    # y el fondo en sombra junto a un ruedo: el matiz del fondo, muy saturado y claro. El carmin de un caftan (menos de
+    # 5 grados) y el ocre o el dorado (mas de 20) quedan.
+    h, s, v = tono(c / 255.0)
+    naranja = (h > 8.0) & (h < 20.0) & (s > 0.6) & (v > 0.55)
+    m = ndimage.binary_opening(m & ~(d < 45.0) & ~naranja, iterations=1)
+    lab, n = ndimage.label(m)
+    if n > 1:  # lo suelto y chico no es la persona
+        tam = ndimage.sum(m, lab, range(1, n + 1))
+        m = np.isin(lab, [i + 1 for i, t in enumerate(tam) if t >= 0.02 * tam.max()])
+    return m
+
+
+def espaldas(base, hojas, log=print):
+    """Las espaldas de las personas: copia las hojas (hojas: la primera y la segunda) a arte/fuentes/personajes/espaldas,
+    y de cada persona recorta su celda (la de su imagen, en el orden de base/IMAGES) a imagenes/pNN_espalda.png con su
+    mascara (el fondo y el borde de un pixel, que mezcla el naranja, del color de la persona mas cercana). personas.json
+    anota la hoja y la celda de cada una."""
+    os.makedirs(ESPALDAS, exist_ok=True)
+    imagenes = os.path.join(base, "IMAGES")
+    rels = sorted(os.path.relpath(f, imagenes) for f in glob.glob(os.path.join(imagenes, "*", "*.PNG")))
+    a, cajas = [], []
+    for k, ruta in enumerate(hojas):
+        destino = os.path.join(ESPALDAS, "hoja_%d.png" % (k + 1))
+        if os.path.abspath(ruta) != os.path.abspath(destino):
+            shutil.copyfile(ruta, destino)
+        a.append(np.asarray(Image.open(destino).convert("RGB")))
+        cajas.append(celdas(a[-1]))
+        if len(cajas[-1]) != POR_HOJA:
+            raise SystemExit("%s: %d celdas, no %d" % (ruta, len(cajas[-1]), POR_HOJA))
+    if len(rels) > POR_HOJA * len(hojas):
+        raise SystemExit("%d imagenes en %s y solo %d celdas" % (len(rels), imagenes, POR_HOJA * len(hojas)))
+    ruta_json = os.path.join(FUENTES, "personas.json")
+    personas = json.load(open(ruta_json))
+    for clave in sorted(personas):
+        hoja, celda = divmod(rels.index(personas[clave]["imagen"]), POR_HOJA)
+        x0, y0, x1, y1 = cajas[hoja][celda]
+        sub = a[hoja][y0:y1, x0:x1]
+        m = mascara_espalda(sub)
+        ys, xs = np.nonzero(m)
+        y0, y1, x0, x1 = max(0, ys.min() - 2), min(m.shape[0], ys.max() + 3), max(0, xs.min() - 2), min(m.shape[1], xs.max() + 3)
+        sub, m = sub[y0:y1, x0:x1], m[y0:y1, x0:x1]
+        _, (iy, ix) = ndimage.distance_transform_edt(~ndimage.binary_erosion(m, iterations=1), return_indices=True)
+        Image.fromarray(sub[iy, ix]).save(os.path.join(FUENTES, "imagenes", "p%s_espalda.png" % clave), optimize=True)
+        Image.fromarray((m * 255).astype(np.uint8)).convert("1").save(
+            os.path.join(FUENTES, "imagenes", "p%s_espalda_mascara.png" % clave), optimize=True)
+        personas[clave]["espalda"] = {"hoja": hoja + 1, "celda": celda}
+        log("#%s: %s, hoja %d, celda %d (%dx%d)" % (clave, personas[clave]["imagen"], hoja + 1, celda, m.shape[1], m.shape[0]))
+    json.dump(personas, open(ruta_json, "w"), indent=1)
+    return personas
+
+
 # ------------------------------------------------------------------ armar una persona
 ESQUELETO = os.path.join(ROOT, "arte", "fuentes", "humanoide", "exported-model.glb")
 CUERPOS = os.path.join(ROOT, "assets", "models", "personaje", "base")
@@ -515,9 +608,9 @@ def armar_persona(num, log=print):
 # ------------------------------------------------------------------ la textura por partes
 # La textura sale de la imagen, pero se pinta por partes para que la persona se vea bien desde todos lados: cada region
 # del cuerpo (por el hueso que mas pesa: la cabeza, el torso, cada brazo y cada pierna) es una pieza; lo que se ve de
-# frente en la imagen se toma de ella y lo demas (los costados, la espalda, arriba) se pinta con lo que se ve de la misma
-# pieza a la misma altura, del lado mas cercano. Todo con un filtro de pintura (Kuwahara) y una paleta corta: pixelado
-# y con pinceladas. Cada texel lleva en el alfa su capa de color (CAPAS, como las de src/sim/gente.h): el juego tiñe la
+# frente en la imagen se toma de ella, lo que se ve de atras, de su espalda (la hoja del usuario, con los tonos de la
+# imagen), y lo demas (los costados, arriba) se pinta con lo que se ve de la misma pieza a la misma altura, del lado mas
+# cercano. Todo con un filtro de pintura (Kuwahara) y una paleta corta: pixelado y con pinceladas. Cada texel lleva en el alfa su capa de color (CAPAS, como las de src/sim/gente.h): el juego tiñe la
 # ropa, el tocado, el pelo y la piel de cada persona.
 REGIONES = ("cabeza", "torso", "brazo_l", "brazo_r", "pierna_l", "pierna_r")
 CAPAS = ("piel", "pelo", "tocado", "ropa1", "ropa2", "cuero", "metal", "pieles")  # CAPA_* de src/sim/gente.h
@@ -824,6 +917,64 @@ def piel_de(im, mm):
     return None
 
 
+ESPALDA_AUMENTO = 4  # la espalda de la hoja (unos 135 pixeles de alto), ampliada para pintarla como la imagen de frente
+NUCA_AJENA = 45.0  # si la nuca de la hoja dista esto del pelo y el tocado de frente (RGB), es de otra cabeza
+
+
+def hitos(m):
+    """Los hitos de una silueta en pose T (m), en pixeles, para deformar una en otra por tramos: (filas, columnas,
+    brazo). Las filas: la coronilla, el borde de arriba de los brazos, el de abajo (con lo que cuelga de ellos) y los
+    pies. Las columnas: la punta de cada brazo, los costados del torso (un poco debajo de los brazos) y el eje (el medio
+    de las piernas). brazo: el borde de arriba en cada columna fuera del torso (NaN en las demas). None si no es una
+    pose T."""
+    ys, xs = np.nonzero(m)
+    y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
+    cx = int(np.median(xs[ys > y0 + 0.6 * (y1 - y0)]))
+    media = max(cx - x0, x1 - cx)
+    arriba, abajo = [], []
+    for c in range(x0, x1 + 1):
+        if 0.4 * media <= abs(c - cx) <= 0.7 * media and m[:, c].any():
+            t = tramos(m[:, c])[0]
+            arriba.append(t[0])
+            abajo.append(t[1])
+    if len(arriba) < 4:
+        return None
+    ya, yb = float(np.median(arriba)), float(np.median(abajo))
+    torso = [t for t in tramos(m[int(min(y1, yb + 0.04 * (y1 - y0)))]) if t[0] <= cx < t[1]]
+    if not torso:
+        return None
+    tl, tr = torso[0]
+    brazo = np.full(m.shape[1], np.nan)
+    for c in range(x0, x1 + 1):
+        if (c < tl or c >= tr) and m[:, c].any():
+            brazo[c] = tramos(m[:, c])[0][0]
+    filas = np.array([y0, ya, yb, y1 + 1], float)
+    cols = np.array([x0, tl, cx, tr, x1 + 1], float)
+    if (np.diff(filas) <= 0).any() or (np.diff(cols) <= 0).any():
+        return None
+    return filas, cols, brazo
+
+
+def igualar(c, ref):
+    """Los colores c (n, 3) corridos hasta la mediana de los colores ref, canal por canal: el dibujo de c queda, con el
+    tono de ref. El contraste no se toca: lo que lleva ref y c no (una faja oscura de frente) lo exageraria."""
+    return np.clip(c - np.median(c, 0) + np.median(ref, 0), 0.0, 255.0)
+
+
+ACERCAR = 0.7  # cuanto se acerca el matiz de cada color de la espalda al del mas parecido de la paleta del frente
+GRIS = np.array([0.299, 0.587, 0.114])  # la luz de un color RGB
+
+
+def acercar(c, ref, rng, k=12, peso=ACERCAR):
+    """Los colores c (n, 3) con el matiz y la saturacion acercados (peso) a los del mas parecido de la paleta de k colores
+    de ref; su luz queda. La espalda, con los colores del frente (el reflejo naranja de la hoja en las telas claras y el
+    cuero, fuera), y sus pliegues y sombras siguen siendo sombras: no pasan a ser otra tela."""
+    from scipy.spatial import cKDTree
+    P, _ = paleta(ref, k, rng)
+    p = P[cKDTree(P).query(c)[1]]
+    return np.clip(c + peso * ((p - (p @ GRIS)[:, None]) - (c - (c @ GRIS)[:, None])), 0.0, 255.0)
+
+
 def textura(d, log=print):
     """La textura de la persona (TEX x TEX, RGBA), pintada por partes, y la UV de cada vertice (los de los bordes de las
     cartas, repetidos). Ver la nota de arriba (REGIONES). Devuelve (imagen, v, f, juntas, pesos, uv, base): base, el
@@ -890,15 +1041,15 @@ def textura(d, log=print):
     # desnudo, el pecho), solo si es lisa. Un cuero o una lana beige del mismo tono no es piel.
     ref = piel_de(im, mm)
     piel = np.zeros_like(visto)
+    manos = np.zeros_like(visto)
+    for r_, (h0, h1) in ((2, ("upperarm_l", "hand_l")), (3, ("upperarm_r", "hand_r"))):
+        o, ax = marcos[r_]
+        manos |= (treg == r_) & ((pos - o) @ ax > 0.85 * np.linalg.norm(J(h1) - J(h0)))
     if ref is not None:
         hr, sr, vr = tono(ref / 255.0)
         hp, sp, vp = tono(color / 255.0)
         parece = visto & (np.linalg.norm(color - ref, axis=-1) < 60.0) & (np.abs((hp - hr + 180.0) % 360.0 - 180.0) < 10.0) & \
             (np.abs(sp - sr) < 0.15) & (np.abs(vp - vr) < 0.3)
-        manos = np.zeros_like(visto)
-        for r_, (h0, h1) in ((2, ("upperarm_l", "hand_l")), (3, ("upperarm_r", "hand_r"))):
-            o, ax = marcos[r_]
-            manos |= (treg == r_) & ((pos - o) @ ax > 0.85 * np.linalg.norm(J(h1) - J(h0)))
         piel = parece & ((treg == 0) | manos | (rugoso < 0.06))
     # 3. Lo que no se ve: el color de lo visto de la misma region, a la misma altura (a lo largo de su hueso) y del lado
     #    mas cercano alrededor de el, con un temblor de pincel. La espalda sigue a los costados (la faja da la vuelta, el
@@ -937,20 +1088,113 @@ def textura(d, log=print):
     pielosa = (hh < 40) & (ss > 0.15) & (ss < 0.7) & (vv > 0.35) & (color[..., 0] > color[..., 1])
     if ref is not None:
         pielosa |= np.linalg.norm(color - ref, axis=-1) < 70.0
+    # 2b. Lo que se ve de espaldas, en la hoja del usuario (espaldas: hecha con ChatGPT, no es exacta). La malla, de
+    #     atras y espejada (la derecha de la imagen es -X), se deforma por tramos hasta la silueta de la hoja (hitos: sus
+    #     filas y columnas, y en los brazos su borde de arriba, columna a columna). Lo de atras en cada pixel, si mira
+    #     hacia atras, toma el color pintado de la hoja, y lo rugoso (pieles, metal), de lo visto de frente de su mismo
+    #     color: la hoja es chica para medirlo. Si la nuca de la hoja no se parece al pelo ni al tocado de frente
+    #     (ChatGPT le puso capucha a quien no la tiene), la cabeza se pinta desde los lados, como sin hoja.
+    visto_e = np.zeros_like(visto)
+    calce, nuca = None, None
+    ruta_e = os.path.join(FUENTES, "imagenes", "p%02d_espalda.png" % num)
+    if os.path.exists(ruta_e):
+        e0 = Image.open(ruta_e).convert("RGB")
+        tam = (e0.width * ESPALDA_AUMENTO, e0.height * ESPALDA_AUMENTO)
+        ie = np.asarray(e0.resize(tam, Image.BICUBIC))
+        me = np.asarray(Image.open(ruta_e[:-4] + "_mascara.png").convert("L").resize(tam, Image.BILINEAR)) >= 128
+        ys, xs = np.nonzero(me)
+        ex0, ex1, ey0, ey1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+
+        def caja_e(p):
+            return np.stack([ex0 + (hi[0] - p[..., 0]) / (hi[0] - lo[0]) * (ex1 - ex0),
+                             ey0 + (hi[1] - p[..., 1]) / (hi[1] - lo[1]) * (ey1 - ey0)], -1)
+
+        def de_atras(p2):  # en cada pixel de la hoja, lo de mas atras de la malla (z menor); inf, nada
+            zz = np.full(me.shape, np.inf)
+            for t, fil, col, l1, l2, l3 in triangulos(p2[f], me.shape[1], me.shape[0]):
+                z = v0[f[t], 2]
+                zz[fil, col] = np.minimum(zz[fil, col], l1 * z[0] + l2 * z[1] + l3 * z[2])
+            return zz
+
+        zbe = de_atras(caja_e(v0))
+        s0 = np.isfinite(zbe)
+        hm, he = hitos(s0), hitos(me)
+
+        def a_espalda(p, brazo, por_hitos, por_brazos):
+            q = caja_e(p)
+            if not por_hitos or hm is None or he is None:
+                return q
+            c1, r1 = np.interp(q[..., 0], hm[1], he[1]), np.interp(q[..., 1], hm[0], he[0])
+            if not por_brazos:
+                return np.stack([c1, r1], -1)
+            c0i = np.clip(q[..., 0].astype(np.int64), 0, me.shape[1] - 1)
+            c1i = np.clip(c1.astype(np.int64), 0, me.shape[1] - 1)
+            dy = he[2][c1i] - np.interp(hm[2][c0i], hm[0], he[0])
+            return np.stack([c1, np.where(brazo & np.isfinite(dy), r1 + dy, r1)], -1)
+
+        # De las tres (la caja sola, los hitos, los hitos y el borde de los brazos), la que mejor calza con la hoja.
+        brazo_v = np.isin(reg_hueso[d["juntas"][np.arange(len(v0)), np.argmax(d["pesos"], axis=1)]], (2, 3))
+        calce, modo = (iou(s0, me), iou(s0, me)), (False, False)
+        for prueba in ((True, False), (True, True)):
+            zz = de_atras(a_espalda(v0, brazo_v, *prueba))
+            puntos = iou(np.isfinite(zz), me)
+            if puntos > calce[1] + 0.005:
+                calce, modo, zbe = (calce[0], puntos), prueba, zz
+        pe = a_espalda(pos, np.isin(treg, (2, 3)), *modo)
+        ce = np.clip(pe[..., 0].astype(np.int64), 0, me.shape[1] - 1)
+        re = np.clip(pe[..., 1].astype(np.int64), 0, me.shape[0] - 1)
+        # Lo que cae fuera de la persona de la hoja (la malla lleva tela donde la hoja muestra fondo: un hueco junto a un
+        # manto), a mas de dos pixeles de la hoja, se pinta como lo que no se ve: el borde no se estira.
+        fuera = ndimage.distance_transform_edt(~me)
+        visto_e = hay & ~visto & (nor[..., 2] < -VISTA) & (pos[..., 2] <= zbe[re, ce] + 0.02 * metro) & \
+            (fuera[re, ce] <= 2 * ESPALDA_AUMENTO)
+        _, (jy, jx) = ndimage.distance_transform_edt(~ndimage.binary_erosion(me, iterations=2), return_indices=True)
+        color[visto_e] = kuwahara(ie, 2)[jy[re[visto_e], ce[visto_e]], jx[re[visto_e], ce[visto_e]]]
+        # La nuca, comparada sobre la boca: el cuello de la ropa no cuenta como pelo.
+        pelo_f = visto & cab & ~pielosa & ~cara_zona
+        sobre_boca = pos[..., 1] > (nariz[1] if nariz is not None else hi[1]) - 0.05 * metro
+        if (visto_e & cab & sobre_boca).sum() >= 20 and (pelo_f & sobre_boca).sum() >= 20:
+            nuca = float(np.median(cKDTree(color[pelo_f & sobre_boca]).query(color[visto_e & cab & sobre_boca])[0]))
+            if nuca > NUCA_AJENA:
+                visto_e &= ~cab
+        # La piel de atras (las manos, un brazo desnudo; la nuca, no), del tono de la de la cara, queda como en la hoja.
+        piel_e = np.zeros_like(visto_e)
+        if ref is not None:
+            hp, sp, vp = tono(color / 255.0)
+            piel_e = visto_e & np.isin(treg, (2, 3)) & (np.linalg.norm(color - ref, axis=-1) < 60.0) & \
+                (np.abs((hp - hr + 180.0) % 360.0 - 180.0) < 10.0) & (np.abs(sp - sr) < 0.15) & (np.abs(vp - vr) < 0.3)
+        # Lo demas, con la mediana de la ropa vista de frente en la misma region y el matiz de sus colores (en la cabeza,
+        # los del pelo y el tocado, sin correr la mediana: de frente mezcla el turbante, el pelo y la barba, y de atras
+        # suele ser una sola cosa). ChatGPT aclara u oscurece y tiñe de naranja, pero el dibujo de la espalda queda.
+        for r_ in range(len(REGIONES)):
+            dst = visto_e & ~piel_e & (treg == r_)
+            src = pelo_f if r_ == 0 else visto & ~piel & (treg == r_)
+            if dst.sum() >= 8 and src.sum() >= 24:
+                color[dst] = acercar(color[dst] if r_ == 0 else igualar(color[dst], color[src]), color[src], rng)
+        for r_ in range(len(REGIONES)):
+            dst, src = visto_e & (treg == r_), visto & (treg == r_)
+            if not dst.any():
+                continue
+            if src.sum() < 8:
+                src = visto
+            _, k_ = cKDTree(color[src]).query(color[dst])
+            rugoso[dst] = rugoso[src][k_]
+        piel |= piel_e
+    vistos = visto | visto_e
     de = np.full((TEX, TEX, 2), -1, np.int64)
-    de[visto] = np.argwhere(visto)
+    de[vistos] = np.argwhere(vistos)
     for r_ in range(len(REGIONES)):
-        dst = hay & ~visto & (treg == r_)
+        dst = hay & ~vistos & (treg == r_)
         if not dst.any():
             continue
-        src = visto & (treg == r_)
-        if r_ == 0:
+        src = vistos & (treg == r_)
+        if r_ == 0:  # de frente, sin la cara ni la piel; lo visto de atras ya es nuca
             for quita in (pielosa | cara_zona, piel | cara_zona, piel):
-                if (src & ~quita).sum() >= 40:
-                    src = src & ~quita
+                if (src & ~(quita & visto)).sum() >= 40:
+                    src = src & ~(quita & visto)
                     break
         if src.sum() < 8:
-            src = visto
+            src = vistos
         k = min(2, int(src.sum()))
         _, idx = cKDTree(cilindro(pos[src], r_)).query(cilindro(pos[dst], r_, True), k=k)
         idx = idx.reshape(len(idx), -1)[np.arange(len(idx)), rng.integers(0, k, len(idx))]
@@ -958,7 +1202,7 @@ def textura(d, log=print):
     sy, sx = de[hay][:, 0], de[hay][:, 1]
     color[hay], rugoso[hay], piel[hay] = color[sy, sx], rugoso[sy, sx], piel[sy, sx]
     # Lo pintado sin verse, sin motas: la mediana de sus vecinos de la misma carta (las cartas no se tocan).
-    sint = hay & ~visto
+    sint = hay & ~vistos
     vec = np.full((TEX + 2, TEX + 2, 3), np.nan)
     vec[1:-1, 1:-1][hay] = color[hay]
     color[sint] = np.nanmedian(np.stack([vec[dy:dy + TEX, dx:dx + TEX][sint] for dy in range(3) for dx in range(3)]),
@@ -1007,8 +1251,11 @@ def textura(d, log=print):
             _, (jy, jx) = ndimage.distance_transform_edt(~propio, return_indices=True)
             sub = rgba[caja][jy, jx]
             rgba[caja][llenar] = sub[llenar]
-    log("  textura %dx%d: %d cartas, %d%% del atlas, %d%% de frente; %d vertices; capas %s" % (
-        TEX, TEX, len(cajas), round(100 * hay.mean()), round(100 * visto.sum() / hay.sum()), len(orig),
+    log("  textura %dx%d: %d cartas, %d%% del atlas, %d%% de frente, %d%% de espalda%s; %d vertices; capas %s" % (
+        TEX, TEX, len(cajas), round(100 * hay.mean()), round(100 * visto.sum() / hay.sum()),
+        round(100 * visto_e.sum() / hay.sum()), "" if not calce else " (calce %.2f a %.2f; nuca %s)" % (
+            calce + ("-" if nuca is None else "%.0f%s" % (nuca, ", de los lados" if nuca > NUCA_AJENA else ""),)),
+        len(orig),
         " ".join("%s %d%%" % (CAPAS[c], round(100 * ((capa == c) & hay).sum() / hay.sum())) for c in range(len(CAPAS))
                  if ((capa == c) & hay).any())))
     return (Image.fromarray(rgba, "RGBA"), d["v"][orig], fn, d["juntas"][orig], d["pesos"][orig], uv, base)
@@ -1116,8 +1363,9 @@ def posar(d, v, juntas, pesos, clase_rig, clip, t):
 GENTE = os.path.join(ROOT, "assets", "models", "personaje", "gente")
 NOTA_GENTE = ("La persona #{n:02d} de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla "
               "de Hunyuan3D tal cual ({tris} triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la "
-              "textura pintada por partes desde su imagen (lo de frente, de ella; los costados y la espalda, con lo que se "
-              "ve de cada region), con sus capas de color. Sin clips: el juego le pone los de personaje.base.{clase}.")
+              "textura pintada por partes desde su imagen y su espalda (lo de frente, de ella; lo de atras, de la hoja de "
+              "espaldas con sus tonos; los costados, con lo que se ve de cada region), con sus capas de color. Sin clips: "
+              "el juego le pone los de personaje.base.{clase}. Sin equipo encima: la ropa es la de su malla.")
 BASES = os.path.join(ROOT, "src", "sim", "gente_capas.inc")
 SIN_CAPA = 0xFFFFFFFF
 
@@ -1179,6 +1427,9 @@ def main():
     t = sub.add_parser("traer", help="las mallas y las imagenes elegidas, a arte/fuentes/personajes")
     t.add_argument("base", help="la carpeta CHARACTERS (con IMAGES y MODELS)")
     t.add_argument("--eleccion", default="", help="las que no son la A, como 34=C,51=B (el 29/11: todas A)")
+    e = sub.add_parser("espaldas", help="las espaldas de las dos hojas del usuario, recortadas para cada persona")
+    e.add_argument("base", help="la carpeta CHARACTERS (con IMAGES: el orden de las celdas)")
+    e.add_argument("hojas", nargs=2, help="la hoja que empieza en 27_11/CL0278 y la que empieza en 27_11/CLE600")
     r = sub.add_parser("armar", help="las personas, a assets/models/personaje/gente con su fila en el inventario")
     r.add_argument("numeros", nargs="+", type=int, help="los numeros de la ficha (1 a 67)")
     a = ap.parse_args()
@@ -1190,6 +1441,8 @@ def main():
     elif a.orden == "traer":
         eleccion = {int(k): v.strip().upper() for k, v in (p.split("=") for p in a.eleccion.split(",") if p.strip())}
         traer(a.base, eleccion)
+    elif a.orden == "espaldas":
+        espaldas(a.base, a.hojas)
 
 
 if __name__ == "__main__":

@@ -860,13 +860,70 @@ def test_personajes_atlas(tmp):
     assert len(cajas) <= 16, "pocas cartas: el cilindro de cada region, en frente y espalda, y sus tapas (%d)" % len(cajas)
 
 
+def test_personajes_espaldas(tmp):
+    """Las espaldas de la hoja del usuario (tools/modelos/personajes.py): las celdas de la hoja en orden, la persona sin
+    el naranja del fondo (tampoco el encerrado entre un manto y el cuerpo, ni su sombra) y con su caftan carmin, los
+    hitos de una silueta en pose T y los colores de la espalda con los tonos de los de frente."""
+    import personajes
+    naranja, oscuro, gris = (245, 78, 32), (24, 24, 28), (110, 104, 96)
+    # Una hoja de 2 x 3 celdas: el rotulo oscuro arriba y una persona gris sobre naranja.
+    hoja = np.zeros((2 * 90, 3 * 120, 3), np.uint8)
+    hoja[:] = oscuro
+    for f in range(2):
+        for c in range(3):
+            y0, x0 = f * 90 + 12, c * 120 + 4
+            hoja[y0:y0 + 74, x0:x0 + 112] = naranja
+            hoja[y0 + 20:y0 + 60, x0 + 50:x0 + 62] = gris
+    cajas = personajes.celdas(hoja)
+    assert len(cajas) == 6, cajas
+    assert cajas[1][0] > cajas[0][0] and cajas[3][1] > cajas[0][1], "de izquierda a derecha y de arriba abajo"
+    # Una persona en pose T con un caftan carmin y un manto que cuelga del brazo y se cierra con el cuerpo: el hueco entre
+    # los dos es fondo encerrado, con una sombra.
+    s = np.zeros((140, 160), bool)
+    s[10:30, 72:88] = s[30:90, 60:100] = s[34:44, 20:140] = s[90:135, 62:76] = s[90:135, 84:98] = True
+    celda = np.zeros((140, 160, 3), np.uint8)
+    celda[:] = naranja
+    celda[s] = gris
+    celda[30:90, 60:100] = (150, 32, 34)
+    celda[44:80, 40:46] = celda[78:82, 40:60] = gris
+    celda[60:66, 46:60] = (196, 76, 36)
+    m = personajes.mascara_espalda(celda)
+    assert m[60, 80] and m[20, 80] and m[38, 30] and m[120, 68], "la persona, con su caftan carmin"
+    assert not m[50, 52] and not m[63, 52] and not m[5, 5], "sin el naranja encerrado, ni su sombra, ni el fondo"
+    # Los hitos: la coronilla, el borde de arriba y de abajo de los brazos y los pies; las puntas, los costados del torso
+    # y el eje; el borde de arriba de los brazos, solo fuera del torso.
+    filas, cols, brazo = personajes.hitos(s)
+    assert filas.tolist() == [10, 34, 44, 135], filas
+    assert cols.tolist() == [20, 60, 79, 100, 140], cols
+    assert brazo[30] == 34 and brazo[120] == 34 and np.isnan(brazo[80])
+    # Los colores de la espalda, con la mediana de los de frente y su propio contraste.
+    rng = np.random.default_rng(1)
+    c, r = rng.normal(150.0, 10.0, (500, 3)), rng.normal(70.0, 20.0, (400, 3))
+    g = personajes.igualar(c, r)
+    assert np.allclose(np.median(g, 0), np.median(r, 0), atol=0.5)
+    assert np.allclose(g - g.mean(0), c - c.mean(0)), "el dibujo de la espalda queda"
+    # Y con el matiz de la paleta del frente: un blanco con el reflejo naranja de la hoja, hacia el blanco; un cuero
+    # rojizo, hacia el cuero. La luz de cada uno queda (un pliegue en sombra sigue en sombra).
+    ref = np.r_[np.full((200, 3), 230.0), np.tile([[120.0, 80.0, 50.0]], (200, 1))]
+    x = np.array([[240.0, 200.0, 170.0], [150.0, 70.0, 40.0]])
+    a = personajes.acercar(x, ref, np.random.default_rng(2), k=2)
+    gris = personajes.GRIS
+    assert np.allclose(a @ gris, x @ gris), "la luz queda"
+
+    def croma(y):
+        return y - (y @ gris)[:, None]
+
+    destino = np.array([[230.0, 230.0, 230.0], [120.0, 80.0, 50.0]])
+    assert np.allclose(croma(a), croma(x) + personajes.ACERCAR * (croma(destino) - croma(x))), a
+
+
 def main():
     tests = [test_convertir, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
              test_tapar_rendijas, test_sanear, test_girar_casco, test_cabeza_signo, test_abertura, test_forro, test_penetran,
              test_asoman, test_contacto, test_regla_casco, test_glb_mallas, test_medir_paso, test_rigs_cuaterniones,
              test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete,
-             test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas]
+             test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_espaldas]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:
