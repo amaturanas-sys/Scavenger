@@ -510,16 +510,19 @@ traba.
     que golpea de punta y se arroja con `J`, el último aliento y la muerte (v0.17.4);
   - la montura que anda con el clip de su velocidad; las ovejas, especie nueva, con cinco pelajes; la liebre, parda o
     blanca, sentada en cuclillas y a saltos (v0.17.5, las fases 1 y 2 de
-    [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md)).
+    [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md));
+  - las 67 personas de `IMPORTED/CHARACTERS` para la tropa y los enemigos, con sus mallas tal cual, armadas y pintadas
+    por partes con `tools/modelos/personajes.py`, elegidas por oficio, sexo y región (`src/sim/gente.c`) y sin nada
+    encima (v0.18.0, la fase 3).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
   - el campamento nodal: descartado por el usuario (duplicaba el campamento);
   - los cauces por estación: los rehizo la fase 2 del agua (v0.11.1).
 - **Lo que sigue:**
-  - **Las fases 3 y 4 de [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md):** las 67 personas de
-    `IMPORTED/CHARACTERS` para todos los NPC (espera que el usuario elija entre los candidatos de cada imagen); los props
-    como armas y armaduras, el cofre en los camellos y el pez en los cardúmenes.
+  - **Lo que falta de la fase 3 y la 4 de [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md):** las
+    personas en las caravanas, las ciudades, las tribus y las cuevas, los niños a su escala y los legendarios en el
+    mundo; los props como armas y armaduras, el cofre en los camellos y el pez en los cardúmenes.
   - **Lo que queda de las cuevas grandes** ([PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), la tabla de la
     sección 5): los cofres, las fuentes, las antorchas, las celdas, la puerta del calabozo, las escaleras talladas
     y la boca vista desde adentro; el reflejo del lago y su agua honda; las variantes de las rocas; el

@@ -52,6 +52,10 @@ liebre() { # nombre marcha cada [opciones...]
 }
 liebre saltos paso 6 --dia 10
 liebre huida galope 2
+# Las personas de la gente (v0.18.0: tools/modelos/personajes.py y src/sim/gente.c): una banda de bandidos, cada uno con
+# su persona y sus colores, y una persona sola, animada con los clips de su clase, de frente y de espaldas.
+shot gente_banda 110 --enemigos bandidos --vista cerca
+shot gente_persona 60 --ver personaje.gente.p24 --patron empunado
 # Las manos (docs/PLAN_TACTICO_Y_CUEVAS.md, A1): los cuatro botones con el escudo solo (la espada al cinto),
 # la espada sola (el escudo a la espalda), todo guardado y con un rehen.
 shot manos_escudo 40 --enemigos bandidos --manos escudo

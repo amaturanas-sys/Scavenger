@@ -1,8 +1,9 @@
 # Plan: las bibliotecas de animales y humanoides, y la montura que anda
 
-**Estado: las fases 1 y 2 están hechas y publicadas en la v0.17.5 (29/11). La 3 va por la primera tanda: 10 personas
-armadas, con la textura pintada por partes, y la tropa y los enemigos ya las llevan en el juego (ver «Lo hecho en la
-fase 3»). Faltan las otras 57 y los demás lugares donde se dibuja gente. Después sigue la 4.** Se ejecutan por
+**Estado: las fases 1 y 2 están hechas y publicadas en la v0.17.5 (29/11). De la 3, las 67 personas están armadas,
+con la textura pintada por partes y la espalda de las hojas del usuario, y la tropa y los enemigos ya las llevan en el
+juego (v0.18.0, 1/12; ver «Lo hecho en la fase 3»). Faltan los demás lugares donde se dibuja gente. Después sigue la
+4.** Se ejecutan por
 fases y en este orden. Cada fase deja el juego compilando y la rama subida; la release, al cerrar cada bloque (ver «Orden
 y tamaño», al final).
 
