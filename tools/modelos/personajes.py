@@ -1057,6 +1057,72 @@ def acercar(c, ref, rng, k=12, peso=ACERCAR):
     return np.clip(c + peso * ((p - (p @ GRIS)[:, None]) - (c - (c @ GRIS)[:, None])), 0.0, 255.0)
 
 
+# Las pintadas: la malla de cada persona pintada por Hunyuan3D-2 Paint desde su imagen de frente, con seis vistas
+# generadas sobre su propia geometria (tools/modelos/hunyuan_pintar.py, en Kaggle). Es la misma malla, centrada y
+# escalada: cada texel cae en su lugar (calce_pintada), y la textura toma de ahi lo que no se ve de frente (textura, 2c).
+PINTADAS = os.path.join(FUENTES, "pintadas")
+
+
+def leer_pintada(num, carpeta=PINTADAS):
+    """La persona pintada: (vertices, caras, uv de cada vertice, textura RGB (alto, ancho, 3)), o None si no esta."""
+    ruta = os.path.join(carpeta, "p%02d.glb" % num)
+    if not os.path.exists(ruta):
+        return None
+    import trimesh
+    me = trimesh.load(ruta, force="mesh")
+    mat = me.visual.material
+    img = getattr(mat, "baseColorTexture", None) or getattr(mat, "image", None)
+    return (np.asarray(me.vertices, float), np.asarray(me.faces, np.int64), np.asarray(me.visual.uv, float),
+            np.asarray(img.convert("RGB")))
+
+
+def calce_pintada(v, P):
+    """La transformacion que lleva los vertices v a los de la pintada P (la misma malla, centrada y escalada, quiza con
+    los ejes cambiados): de las 48 que llevan los ejes a los ejes, con la escala y el traslado de sus cajas, la que deja
+    los vertices mas cerca. Devuelve (R, escala, traslado, distancia media relativa a la diagonal de la caja)."""
+    from itertools import permutations, product
+    from scipy.spatial import cKDTree
+    arbol, diag = cKDTree(P), np.linalg.norm(P.max(0) - P.min(0))
+    muestra = v[::max(1, len(v) // 3000)]
+    mejor = None
+    for perm in permutations(range(3)):
+        for signos in product((1.0, -1.0), repeat=3):
+            R = np.zeros((3, 3))
+            R[np.arange(3), perm] = signos
+            q = v @ R.T
+            s = diag / max(np.linalg.norm(q.max(0) - q.min(0)), 1e-12)
+            t = 0.5 * (P.max(0) + P.min(0)) - s * 0.5 * (q.max(0) + q.min(0))
+            d = float(arbol.query((muestra @ R.T) * s + t)[0].mean() / diag)
+            if mejor is None or d < mejor[3]:
+                mejor = (R, s, t, d)
+    return mejor
+
+
+def color_pintado(P, F, UV, tex, p, k=6):
+    """El color de la textura de la pintada en los puntos p (en sus coordenadas, sobre su superficie): del triangulo mas
+    cercano entre los k de centro mas cercano, con sus baricentricas, la UV (con el origen abajo, como la da trimesh) y
+    el texel."""
+    from scipy.spatial import cKDTree
+    tri = P[F]
+    _, cand = cKDTree(tri.mean(1)).query(p, k=min(k, len(F)))
+    cand = cand.reshape(len(p), -1)
+    a = tri[cand, 0]
+    e1, e2, w = tri[cand, 1] - a, tri[cand, 2] - a, p[:, None] - a
+    d11, d12, d22 = (e1 * e1).sum(-1), (e1 * e2).sum(-1), (e2 * e2).sum(-1)
+    w1, w2 = (w * e1).sum(-1), (w * e2).sum(-1)
+    den = np.maximum(d11 * d22 - d12 * d12, 1e-20)
+    l2, l3 = (d22 * w1 - d12 * w2) / den, (d11 * w2 - d12 * w1) / den
+    lam = np.clip(np.stack([1.0 - l2 - l3, l2, l3], -1), 0.0, 1.0)
+    lam /= np.maximum(lam.sum(-1, keepdims=True), 1e-12)
+    j = np.argmin(np.linalg.norm((lam[..., None] * tri[cand]).sum(-2) - p[:, None], axis=-1), axis=1)
+    n = np.arange(len(p))
+    uv = (lam[n, j][..., None] * UV[F[cand[n, j]]]).sum(-2)
+    alto, ancho = tex.shape[:2]
+    col = np.clip(np.floor(uv[:, 0] * ancho).astype(np.int64), 0, ancho - 1)
+    fil = np.clip(np.floor((1.0 - uv[:, 1]) * alto).astype(np.int64), 0, alto - 1)
+    return tex[fil, col].astype(float)
+
+
 def textura(d, log=print):
     """La textura de la persona (TEX x TEX, RGBA), pintada por partes, y la UV de cada vertice (los de los bordes de las
     cartas, repetidos). Ver la nota de arriba (REGIONES). Devuelve (imagen, v, f, juntas, pesos, uv, base): base, el
@@ -1170,6 +1236,37 @@ def textura(d, log=print):
     pielosa = (hh < 40) & (ss > 0.15) & (ss < 0.7) & (vv > 0.35) & (color[..., 0] > color[..., 1])
     if ref is not None:
         pielosa |= np.linalg.norm(color - ref, axis=-1) < 70.0
+    # 2c. Lo pintado por Hunyuan3D-2 Paint (pintadas/pNN.glb; ver leer_pintada): la misma malla, con una textura hecha
+    #     desde la imagen de frente con seis vistas sobre su geometria. Lo que no se ve de frente sale de ahi, con los
+    #     colores llevados a los de la imagen por lo que se ve en las dos (por canal, su mediana y su rango
+    #     intercuartil); lo rugoso, de lo visto de frente de su mismo color, y la piel, como de frente (la nuca, no).
+    #     Con pintada, la hoja de espaldas (2b) no hace falta.
+    visto_p = np.zeros_like(visto)
+    pint, calce_p = leer_pintada(num), None
+    if pint is not None:
+        P, F, UV, tx = pint
+        R, s_, t_, calce_p = calce_pintada(v0, P)
+        cp = np.zeros((TEX, TEX, 3))
+        cp[hay] = color_pintado(P, F, UV, tx, (pos[hay] @ R.T) * s_ + t_)
+        par = visto & (nor[..., 2] > 0.7)
+        if par.sum() >= 50:
+            qp, qi = np.percentile(cp[par], (25, 75), axis=0), np.percentile(color[par], (25, 75), axis=0)
+            g_ = np.clip((qi[1] - qi[0]) / np.maximum(qp[1] - qp[0], 1.0), 0.7, 1.4)
+            cp = np.clip((cp - np.median(cp[par], 0)) * g_ + np.median(color[par], 0), 0.0, 255.0)
+        visto_p = hay & ~visto
+        color[visto_p] = cp[visto_p]
+        for r_ in range(len(REGIONES)):
+            dst, src = visto_p & (treg == r_), visto & (treg == r_)
+            if not dst.any():
+                continue
+            if src.sum() < 8:
+                src = visto
+            rugoso[dst] = rugoso[src][cKDTree(color[src]).query(color[dst])[1]]
+        if ref is not None:
+            hp, sp, vp = tono(color / 255.0)
+            piel |= visto_p & (np.linalg.norm(color - ref, axis=-1) < 60.0) & \
+                (np.abs((hp - hr + 180.0) % 360.0 - 180.0) < 10.0) & (np.abs(sp - sr) < 0.15) & \
+                (np.abs(vp - vr) < 0.3) & (((treg == 0) & (nor[..., 2] > -0.3)) | manos | ((treg != 0) & (rugoso < 0.06)))
     # 2b. Lo que se ve de espaldas, en la hoja del usuario (espaldas: hecha con ChatGPT, no es exacta). La malla, de
     #     atras y espejada (la derecha de la imagen es -X), se deforma por tramos hasta la silueta de la hoja (hitos: sus
     #     filas y columnas, y en los brazos su borde de arriba, columna a columna). Lo de atras en cada pixel, si mira
@@ -1179,7 +1276,7 @@ def textura(d, log=print):
     visto_e = np.zeros_like(visto)
     calce, nuca = None, None
     ruta_e = os.path.join(FUENTES, "imagenes", "p%02d_espalda.png" % num)
-    if os.path.exists(ruta_e):
+    if os.path.exists(ruta_e) and pint is None:
         e0 = Image.open(ruta_e).convert("RGB")
         tam = (e0.width * ESPALDA_AUMENTO, e0.height * ESPALDA_AUMENTO)
         ie = np.asarray(e0.resize(tam, Image.BICUBIC))
@@ -1262,7 +1359,7 @@ def textura(d, log=print):
             _, k_ = cKDTree(color[src]).query(color[dst])
             rugoso[dst] = rugoso[src][k_]
         piel |= piel_e
-    vistos = visto | visto_e
+    vistos = visto | visto_e | visto_p
     de = np.full((TEX, TEX, 2), -1, np.int64)
     de[vistos] = np.argwhere(vistos)
     for r_ in range(len(REGIONES)):
@@ -1333,13 +1430,15 @@ def textura(d, log=print):
             _, (jy, jx) = ndimage.distance_transform_edt(~propio, return_indices=True)
             sub = rgba[caja][jy, jx]
             rgba[caja][llenar] = sub[llenar]
-    log("  textura %dx%d: %d cartas, %d%% del atlas, %d%% de frente, %d%% de espalda%s; %d vertices; capas %s" % (
-        TEX, TEX, len(cajas), round(100 * hay.mean()), round(100 * visto.sum() / hay.sum()),
-        round(100 * visto_e.sum() / hay.sum()), "" if not calce else " (calce %.2f a %.2f; nuca %s)" % (
-            calce + ("-" if nuca is None else "%.0f%s" % (nuca, ", de los lados" if nuca > NUCA_AJENA else ""),)),
-        len(orig),
-        " ".join("%s %d%%" % (CAPAS[c], round(100 * ((capa == c) & hay).sum() / hay.sum())) for c in range(len(CAPAS))
-                 if ((capa == c) & hay).any())))
+    log("  textura %dx%d: %d cartas, %d%% del atlas, %d%% de frente, %d%% de espalda%s, %d%% pintado%s; %d vertices; "
+        "capas %s" % (
+            TEX, TEX, len(cajas), round(100 * hay.mean()), round(100 * visto.sum() / hay.sum()),
+            round(100 * visto_e.sum() / hay.sum()), "" if not calce else " (calce %.2f a %.2f; nuca %s)" % (
+                calce + ("-" if nuca is None else "%.0f%s" % (nuca, ", de los lados" if nuca > NUCA_AJENA else ""),)),
+            round(100 * visto_p.sum() / hay.sum()), "" if calce_p is None else " (calce %.1e)" % calce_p,
+            len(orig),
+            " ".join("%s %d%%" % (CAPAS[c], round(100 * ((capa == c) & hay).sum() / hay.sum()))
+                     for c in range(len(CAPAS)) if ((capa == c) & hay).any())))
     return (Image.fromarray(rgba, "RGBA"), d["v"][orig], fn, d["juntas"][orig], d["pesos"][orig], uv, base)
 
 

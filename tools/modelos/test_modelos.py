@@ -952,6 +952,38 @@ def test_personajes_espaldas(tmp):
     assert np.allclose(croma(a), croma(x) + personajes.ACERCAR * (croma(destino) - croma(x))), a
 
 
+def test_personajes_pintada(tmp):
+    """La pintada de Hunyuan3D-2 Paint (tools/modelos/personajes.py): la misma malla (dos cajas, sin simetrias), centrada,
+    escalada y con los ejes cambiados, con un color por cara en su textura, guardada en GLB y leida de vuelta. El calce
+    encuentra la transformacion, y un punto de cada cara toma el color de la suya."""
+    import personajes
+    me = trimesh.util.concatenate([trimesh.creation.box((0.4, 1.7, 0.25)), trimesh.creation.box(
+        (0.15, 0.3, 0.2), trimesh.transformations.translation_matrix((0.3, 0.5, 0.1)))])
+    me.unmerge_vertices()
+    v, f = np.asarray(me.vertices, float).copy(), np.asarray(me.faces)
+    lado = 8  # una celda de 8 x 8 texeles por cara, en una grilla de 8 x 8 celdas
+    tex = np.zeros((8 * lado, 8 * lado, 3), np.uint8)
+    colores = np.random.default_rng(3).integers(0, 256, (len(f), 3))
+    uv = np.zeros((len(v), 2))
+    for i, cara in enumerate(f):
+        cx, cy = i % 8, i // 8
+        tex[cy * lado:(cy + 1) * lado, cx * lado:(cx + 1) * lado] = colores[i]
+        u0, v0 = (cx + 0.2) / 8, 1.0 - (cy + 0.8) / 8  # la UV, con el origen abajo
+        uv[cara] = [[u0, v0], [u0 + 0.6 / 8, v0], [u0, v0 + 0.6 / 8]]
+    R = np.array([[0.0, 0.0, -1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+    P = (v @ R.T) * 0.6 + np.array([0.1, -0.2, 0.05])
+    carpeta = os.path.join(tmp, "pintadas")
+    os.makedirs(carpeta, exist_ok=True)
+    trimesh.Trimesh(P, f, process=False, visual=trimesh.visual.TextureVisuals(uv=uv, image=Image.fromarray(tex))).export(
+        os.path.join(carpeta, "p07.glb"))
+    assert personajes.leer_pintada(8, carpeta) is None
+    P2, F2, UV2, T2 = personajes.leer_pintada(7, carpeta)
+    R2, s, t, d = personajes.calce_pintada(v, P2)
+    assert np.allclose(R2, R) and abs(s - 0.6) < 1e-5 and d < 1e-5, (R2, s, d)
+    c = personajes.color_pintado(P2, F2, UV2, T2, (v[f].mean(1) @ R2.T) * s + t)
+    assert np.abs(c - colores).max() <= 1, np.abs(c - colores).max(axis=1)
+
+
 def main():
     tests = [test_convertir, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -959,7 +991,7 @@ def main():
              test_asoman, test_contacto, test_regla_casco, test_glb_mallas, test_medir_paso, test_rigs_cuaterniones,
              test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete,
              test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_membranas,
-             test_personajes_espaldas]
+             test_personajes_espaldas, test_personajes_pintada]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:
