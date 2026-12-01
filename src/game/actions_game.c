@@ -1670,7 +1670,8 @@ static const InvItem *gente_item(Props *props, const Inventory *inv, int n) {
 const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
                          unsigned capas[GENTE_CAPAS], bool *tinte) {
     *tinte = false;
-    // Mientras falten personas por armar (tools/modelos/personajes.py), otra eleccion del reparto con otra tirada.
+    // Las 67 estan armadas (tools/modelos/personajes.py); si a la que le toca le falta el modelo (un archivo que no
+    // esta), otra eleccion del reparto con otra tirada.
     for (uint32_t k = 0; k < 8; k++) {
         const InvItem *it = gente_item(props, inv, gente_cuerpo(id + k * 0x9e3779b9u, rol, region, mujer, false).numero);
         if (!it) continue;

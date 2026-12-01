@@ -4848,7 +4848,7 @@ static void test_gente(void) {
         armadas += capas > 0;
         if (capas) CHECK(capas >= 3); // una persona armada lleva al menos piel o pelo, y ropa
     }
-    CHECK(armadas >= 10); // la primera tanda (tools/modelos/personajes.py armar)
+    CHECK(armadas == GENTE_MALLAS); // las 67, armadas (tools/modelos/personajes.py armar)
     // Los papeles de la tropa y de los enemigos.
     CHECK(gente_rol_oficio(ROLE_GUARD) == GENTE_GUERRERO && gente_rol_oficio(ROLE_LIEUTENANT) == GENTE_GUERRERO);
     CHECK(gente_rol_oficio(ROLE_SOLDIER) == GENTE_GUERRERO && gente_rol_oficio(ROLE_COOK) == GENTE_TRIBU);

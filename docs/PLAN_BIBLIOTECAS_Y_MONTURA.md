@@ -337,20 +337,41 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
    - el rendimiento en el PC, y la memoria y el tamaño del APK en Android;
    - las pruebas: el retarget, la paleta por id y la elección por oficio.
 
-### Lo hecho en la fase 3 (primera tanda: #05, #10, #16, #19, #24, #30, #37, #42, #49 y #61)
+### Lo hecho en la fase 3 (las 67: la primera tanda el 30/11 y las otras 57 el 1/12)
 `python3 tools/modelos/personajes.py armar <números>` arma cada persona en `assets/models/personaje/gente/pNN.glb`, con su
-fila en el inventario y sus capas en `src/sim/gente_capas.inc` (generado: no se edita a mano).
+fila en el inventario y sus capas en `src/sim/gente_capas.inc` (generado: no se edita a mano). Cada una se anota al
+terminarla, con una traba de archivo, así que se pueden armar varias tandas en paralelo (las 67, en cuatro, unos 25
+minutos); si una falla, sigue con las demás y al final dice cuáles. El inventario y las capas se escriben de una vez (a
+un temporal y después se reemplazan) y se leen con la traba puesta: #05 falló una vez al leer el inventario mientras
+otra tanda lo reescribía.
 - **La medida:**
   - el hombro, por el borde de arriba de los brazos abiertos (las mangas anchas y los mantos cuelgan, pero el borde de
     arriba sigue al brazo);
   - el esqueleto entero, a la estatura de su clase: 1,70 m el hombre y 1,60 m la mujer (la del inventario). En las
     personas sin tocado, el borde del hombro queda al 83,5 % de la estatura;
-  - lo que llevan sobre la cabeza las hace más altas: la primera tanda mide de 1,60 a 1,77 m.
+  - una piel de oso sobre los hombros sube ese borde al 88-95 % de la altura de la malla (en una persona va del 80 al
+    85): #64, #65 y #67 salían achicadas (#67, 1,49 m). Sobre el 86 %, el borde se lee en los antebrazos;
+  - lo que llevan sobre la cabeza las hace más altas: las 67 miden de 1,59 a 1,82 m.
 - **El esqueleto y los pesos:** el del maniquí, llevado a la pose T de la malla (los brazos hasta sus muñecas y las piernas
   hasta sus tobillos), con los pesos por partes y suavizados. La malla, la de Hunyuan3D tal cual (5000 triángulos).
+  - **Las membranas:** algunas mallas traen triángulos largos y finos de la mano a la cadera, al ruedo del manto o al
+    otro brazo (en #22, #29, #32, #46, #56 y otras; en la imagen no hay nada). Se reconocen por ser seis veces más
+    largos que las caras de sus vértices, o agujas (de alto, menos de una décima de su largo) aunque alrededor las caras
+    sean grandes: la de la mano al muslo de #32, con el brazo arriba, era un hilo de metro y medio. Las que van de un
+    brazo al otro (tres en #60, de un metro), siempre. Siguen en la malla,
+    con la misma cantidad de triángulos, pero con tres vértices propios en el de su brazo: sin área, no se ven en
+    ninguna pose;
+  - **los pesos, solo de huesos cercanos:** el suavizado sobre la malla pasaba por esas membranas la pelvis, la nuca o
+    el otro brazo a la punta de los dedos, que con los brazos abajo salía como una espina (un metro de ancho). Cada
+    vértice se queda con los huesos que tiene a menos de 0,25 de la altura (o del doble de su hueso más cercano).
 - **Lo que cuelga de los brazos** en la pose T (las mangas anchas, un manto echado sobre ellos: #24 y #30):
-  - en el reposo, con los brazos abajo, cuelga derecho de donde toca el brazo, sin bajar de la altura que tenía;
-  - lleva el peso del brazo y el del torso, más del torso cuanto más abajo: no se balancea como una tabla;
+  - en el reposo, con los brazos abajo, cuelga derecho de donde toca el brazo, sin bajar de la altura que tenía ni
+    subir por encima de donde toca (lo de cerca de la muñeca quedaba flotando a la altura del hombro);
+  - lleva el peso del brazo, menos cuanto más abajo (nada a 0,4 de la altura), y el resto, el de los dos huesos del
+    cuerpo que le quedan más cerca en el reposo (la cadera, la espalda o la pierna, como el ruedo de una túnica). Con
+    el peso del pecho y al menos un 30 % del brazo, el ruedo de un manto que llega al suelo salía volando metro y medio
+    al lanzar la lanza, al derribar o al girar el torso (en 27 de las 67: los mantos de oso, los caftanes, las túnicas
+    del desierto); con los huesos de cerca, a lo sumo se estira lo que en cualquier falda entre las piernas;
   - antes giraba con el brazo y quedaba como un faldón a los costados de la cadera. #30 pasó de 0,86 a 0,71 m de ancho.
 - **La textura, por partes** (lo pidió el usuario el 30/11: identificar las partes por su volumen y pintarlas con la imagen
   de referencia, pixeladas y como pinceladas, para que se vean bien desde todos lados):
@@ -392,8 +413,11 @@ fila en el inventario y sus capas en `src/sim/gente_capas.inc` (generado: no se 
       - la piel de atrás (las manos, un brazo desnudo) queda como en la hoja, si tiene el tono de la cara;
       - lo rugoso (pieles, metal) y la capa de color, de lo visto de frente de su mismo color: la hoja es chica para
         medirlo;
-    - **la nuca:** si la de la hoja no se parece al pelo ni al tocado de frente, sobre la boca, es que ChatGPT le puso
-      una capucha que la malla no tiene (#16). Entonces la cabeza se pinta desde los lados;
+    - **la nuca:** si la de la hoja no se parece al pelo ni al tocado de frente, sobre la boca (a más de 60 en RGB), es
+      que ChatGPT le puso otra cabeza: una capucha o un casco que la malla no tiene (#33, #45, #46, #51). Entonces la
+      cabeza se pinta desde los lados. Con 45, el turbante de #29 y #31 o el gorro de piel de #43 vistos desde atrás
+      (entre 46 y 56, por la luz de la hoja) también se pintaban de los lados, y #31 quedaba con la nuca parda bajo un
+      turbante blanco;
   - **lo que no se ve** (los costados, arriba, y la espalda de quien no tiene hoja): el color de lo visto de la misma
     región, de frente o de espaldas, a la misma altura a lo largo de su hueso y del lado más cercano alrededor de él, con
     un temblor de pincel.
@@ -423,12 +447,11 @@ fila en el inventario y sus capas en `src/sim/gente_capas.inc` (generado: no se 
       (`ga_draw_wielded`);
     - vale para la gente, para los cuerpos de clase que todavía la reemplazan (los gigantes, o si falta el modelo) y
       para las cápsulas. Su armadura sigue contando en la pelea, pero no se dibuja;
-  - `ga_person` elige la persona de cada uno con `gente_cuerpo`. Mientras falten personas por armar, otra elección
-    válida que tenga modelo; si ninguna, el cuerpo de la clase, como antes;
+  - `ga_person` elige la persona de cada uno con `gente_cuerpo`. Las 67 están armadas; si a la que le toca le falta el
+    modelo (un archivo que no está), otra elección válida que lo tenga; si ninguna, el cuerpo de la clase, como antes;
   - **la tropa:** cada integrante, por su id, su oficio y su sexo; es gente de la estepa;
   - **los enemigos:** por su papel y la región de donde salieron. El id sale de su casa y su hueco: siempre el mismo.
 - **Lo que falta:**
-  - las otras 57 personas;
   - la gente de las caravanas, las ciudades, las tribus y las cuevas, cuando se dibuje con cuerpo;
   - los niños a su escala;
   - los legendarios en el mundo.

@@ -39,6 +39,7 @@ assets/models/personaje/gente/pNN.glb, su fila en el inventario y sus capas de c
 metodo, en docs/PLAN_BIBLIOTECAS_Y_MONTURA.md, «Lo hecho en la fase 3»).
 """
 import argparse
+import contextlib
 import glob
 import json
 import os
@@ -407,6 +408,7 @@ TEX = 256  # la textura, TEX x TEX: el frente en la mitad izquierda y la espalda
 # brazo con su ropa (HOMBRO_GROSOR, en altos del esqueleto hasta head_leaf). En las personas sin tocado (#10, #16 y #37)
 # ese borde queda al 83,5 % de la estatura (HOMBRO_ESTATURA): es el que se pone a la altura que le toca.
 HOMBRO_GROSOR = 0.035
+HOMBRO_TOPE = 0.86  # el borde de arriba de los brazos, a lo sumo a esta fraccion de la altura de la malla
 HOMBRO_ESTATURA = 0.835
 
 
@@ -420,7 +422,8 @@ def estatura(clase):
     personas de esa clase, sin lo que lleven sobre la cabeza."""
     sys.path.insert(0, os.path.join(HERE, "..", "assets"))
     import inventario
-    items, _ = inventario.load()
+    with trabado():  # otra tanda puede estar reescribiendo el inventario
+        items, _ = inventario.load()
     return float(next(it for it in items if it["id"] == "personaje.base." + clase)["medidas_m"].split("x")[1])
 
 
@@ -457,13 +460,53 @@ def pesos_por_partes(esq, PT, v, f, alto):
         for kk in range(2):
             juntas[sel, kk] = [i[huesos[o]] for o in orden[:, kk]]
             pesos[sel, kk] = w[:, kk]
-    return rigs.suavizar_pesos(juntas, pesos, f, len(esq.nodes), veces=4, k=0.5)
+    juntas, pesos = rigs.suavizar_pesos(juntas, pesos, f, len(esq.nodes), veces=4, k=0.5)
+    # Lo que el suavizado trae de lejos por la malla (por una membrana, de la cadera, la nuca o el otro brazo a la punta
+    # de los dedos, que con los brazos abajo salia como una espina) no cuenta: cada vertice, solo con los huesos que
+    # tiene cerca (a 0,25 de la altura, o al doble de su hueso mas cercano).
+    nombres = esq.names
+    a = PT[juntas]
+    b = PT[[[i[H.TIP[nombres[j]]] if nombres[j] in H.TIP else j for j in fila] for fila in juntas]]
+    ab = b - a
+    t = np.clip(np.einsum("nkj,nkj->nk", v[:, None] - a, ab) / np.maximum(np.einsum("nkj,nkj->nk", ab, ab), 1e-12), 0, 1)
+    d = np.linalg.norm(v[:, None] - (a + t[..., None] * ab), axis=2)
+    cerca = d <= np.maximum(0.25 * alto, 2.0 * np.where(pesos > 0.0, d, np.inf).min(1, keepdims=True))
+    pesos = np.where(cerca, pesos, 0.0)
+    return juntas, pesos / np.maximum(pesos.sum(1, keepdims=True), 1e-12)
+
+
+def membranas(m, f, PT, i, alto):
+    """Las membranas de Hunyuan3D (la malla en la pose T, m): triangulos largos y finos, de mas de 0,08 de la altura y
+    seis veces el lado de las caras de sus vertices (o agujas, de alto menos de una decima de su largo, aunque alrededor
+    las caras sean grandes: la de la mano al muslo del #32), que unen el brazo, mas alla del hombro, con otra parte del
+    cuerpo (la cadera, el ruedo del manto) o con el otro brazo (las de #60, de un metro). En la imagen no hay nada (ni
+    cuerda ni baston). Al suavizar los pesos sobre la malla le pasaban la pelvis a la punta de los dedos, que con los
+    brazos abajo salia disparada como una espina; y con el brazo arriba quedaban como un hilo de la mano a la pierna.
+    Devuelve, de cada una, (cara, su vertice del brazo)."""
+    t = m[f]
+    L = np.stack([np.linalg.norm(t[:, 1] - t[:, 0], axis=1), np.linalg.norm(t[:, 2] - t[:, 1], axis=1),
+                  np.linalg.norm(t[:, 0] - t[:, 2], axis=1)], 1).max(1)
+    aguja = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) < 0.1 * L * L  # su alto, < L / 10
+    vert, cara = f.ravel(), np.repeat(np.arange(len(f)), 3)
+    orden = np.lexsort((L[cara], vert))
+    vs, ls = vert[orden], L[cara][orden]
+    cortes = np.flatnonzero(np.diff(vs)) + 1
+    med = np.zeros(len(m))
+    for g, l in zip(np.split(vs, cortes), np.split(ls, cortes)):
+        med[g[0]] = l[len(l) // 2]  # la mediana del lado mas largo de las caras de cada vertice
+    pel = PT[i["pelvis"]]
+    afuera = np.abs(m[:, 0] - pel[0]) - np.abs(PT[i["upperarm_l"]][0] - pel[0]) - 0.08 * alto
+    brazo = afuera > 0.0
+    cruza = (brazo & (m[:, 0] > pel[0]))[f].any(1) & (brazo & (m[:, 0] < pel[0]))[f].any(1)  # de un brazo al otro
+    web = (L > 0.08 * alto) & ((((L > 6.0 * med[f].min(1)) | aguja) & brazo[f].any(1) & (~brazo[f]).any(1)) | cruza)
+    return [(c, int(f[c][np.argmax(afuera[f[c]])])) for c in np.flatnonzero(web)]
 
 
 def colgados(esq, PT, m, juntas, pesos, alto):
     """Lo que en la pose T cuelga de los brazos fuera del cuerpo (las mangas anchas, un manto echado sobre ellos): sus
-    vertices, del hueso del brazo de donde cuelgan (y del torso, cuanto mas abajo: no se balancea como una tabla).
-    Cambia juntas y pesos y devuelve [(vertices, hueso, agarre en la T, caida)] para descolgarlos en el reposo."""
+    vertices, del hueso del brazo de donde cuelgan, cada vez menos cuanto mas abajo (nada a 0,4 de la altura: no se
+    balancea como una tabla). Lo demas, por ahora del pecho: armar_persona lo pasa a los huesos del cuerpo que le quedan
+    cerca al descolgarlo. Cambia juntas y pesos y devuelve [(vertices, hueso, agarre en la T, caida)]."""
     i = esq.idx
     pel = PT[i["pelvis"]]
     out = []
@@ -478,7 +521,7 @@ def colgados(esq, PT, m, juntas, pesos, alto):
         if not len(sel):
             continue
         hueso = np.where(t[sel] < (c[0] - h[0]) / largo, i["upperarm_" + lado], i["lowerarm_" + lado])
-        w = np.clip(1.0 - caida[sel] / (0.4 * alto), 0.3, 1.0)
+        w = np.clip(1.0 - caida[sel] / (0.4 * alto), 0.0, 1.0)
         juntas[sel] = 0
         pesos[sel] = 0.0
         juntas[sel, 0], pesos[sel, 0] = hueso, w
@@ -510,14 +553,23 @@ def armar_persona(num, log=print):
     # cuelgan las mangas anchas o el manto (el medio del brazo queda muy abajo en una tunica), pero el borde de arriba
     # sigue al brazo. Su recta (por tramos, sin la mano ni el hombro, que puede llevar una piel) se lee donde va el
     # hombro: a un 21 % del ancho de los brazos abiertos, como en el cuerpo de la clase.
-    tramos = np.linspace(0.35, 0.85, 11) * ancho.max()
-    xs_b, ys_b = [], []
-    for a0, a1 in zip(tramos[:-1], tramos[1:]):
-        sel = (ancho >= a0) & (ancho < a1) & (v0[:, 1] > lo[1] + 0.5 * (hi[1] - lo[1]))
-        if sel.sum() >= 6:
-            xs_b.append(0.5 * (a0 + a1))
-            ys_b.append(v0[sel, 1].max())
-    y_brazos = float(np.polyval(np.polyfit(xs_b, ys_b, 1), 0.21 * ancho.max()))
+    def linea_brazos(desde):
+        tramos = np.linspace(desde, 0.85, 11) * ancho.max()
+        xs_b, ys_b = [], []
+        for a0, a1 in zip(tramos[:-1], tramos[1:]):
+            sel = (ancho >= a0) & (ancho < a1) & (v0[:, 1] > lo[1] + 0.5 * (hi[1] - lo[1]))
+            if sel.sum() >= 6:
+                xs_b.append(0.5 * (a0 + a1))
+                ys_b.append(v0[sel, 1].max())
+        return float(np.polyval(np.polyfit(xs_b, ys_b, 1), 0.21 * ancho.max()))
+
+    y_brazos = linea_brazos(0.35)
+    # Una piel de oso sobre los hombros sube ese borde (al 88-95 % de la altura, cuando en una persona va del 80 al 85):
+    # la persona salia achicada (#67, 1,49 m). Entonces, la recta de los antebrazos, si es creible; si no, el tope.
+    if (y_brazos - lo[1]) / (hi[1] - lo[1]) > HOMBRO_TOPE:
+        y_ante = linea_brazos(0.55)
+        creible = 0.74 <= (y_ante - lo[1]) / (hi[1] - lo[1]) <= HOMBRO_TOPE
+        y_brazos = y_ante if creible else lo[1] + HOMBRO_TOPE * (hi[1] - lo[1])
     suelo = P[i["root"]][1]
     alto = P[i["head_leaf"]][1] - suelo
     hombro = 0.5 * (P[i["upperarm_l"]][1] + P[i["upperarm_r"]][1]) - suelo + HOMBRO_GROSOR * alto
@@ -555,6 +607,15 @@ def armar_persona(num, log=print):
         H.apuntar(esq, T, R, "ball_" + lado, "ball_leaf_" + lado, P[i["ball_" + lado]] + np.array([0.0, 0.0, 1.0]))
         log("  brazo %s: x%.2f; tobillo a %s" % (lado, fb, destino.round(3)))
     PT, QT = esq.mundo(T, R)
+    # Las membranas (membranas): siguen en la malla, con la misma cantidad de triangulos, pero con tres vertices propios
+    # en el de su brazo. Sin area, no se ven en ninguna pose, y los pesos ya no pasan por ellas de la cadera a la mano.
+    web = membranas(m, f, PT, i, alto)
+    if web:
+        f = f.copy()
+        extra = np.repeat([b for _, b in web], 3)
+        f[[c for c, _ in web]] = len(v0) + np.arange(3 * len(web)).reshape(-1, 3)
+        v0, m = np.vstack([v0, v0[extra]]), np.vstack([m, m[extra]])
+        log("  %d membranas, sin area" % len(web))
     juntas, pesos = pesos_por_partes(esq, PT, m, f, alto)
     colgado = colgados(esq, PT, m, juntas, pesos, alto)
     # 3. El reposo de su clase: la T con los brazos abajo y un poco abiertos, de frente a +X (un cuarto de vuelta en la
@@ -593,12 +654,29 @@ def armar_persona(num, log=print):
         vi += pesos[:, kk:kk + 1] * np.einsum("nij,nj->ni", piel[juntas[:, kk]], vh)[:, :3]
     # Lo colgado de los brazos, descolgado: con los brazos abajo, cuelga derecho de donde toca el brazo, a lo sumo hasta
     # la altura que tenia (al bajarlo con el brazo quedaba como un faldon a los costados de la cadera, o adentro del
-    # cuerpo). En el reposo los pesos no mueven nada: el juego lo mueve desde aca.
+    # cuerpo), y nunca por encima de donde toca: lo que colgaba cerca de la muneca, con la mano en la cadera, quedaba
+    # flotando a la altura del hombro, unido a la mano por triangulos estirados como hilos (#22, #29, #32, #46, #56).
+    # En el reposo los pesos no mueven nada: el juego lo mueve desde aca.
     for sel, hueso, agarre, caida in colgado:
         ah = np.column_stack([(agarre * s) @ G[:3, :3].T, np.ones(len(sel))])
         arriba = np.einsum("nij,nj->ni", piel[hueso], ah)[:, :3]
         vi[sel, 0], vi[sel, 2] = arriba[:, 0], arriba[:, 2]
-        vi[sel, 1] = np.maximum(arriba[:, 1] - caida * s, vT[sel, 1])
+        vi[sel, 1] = np.maximum(arriba[:, 1] - caida * s, np.minimum(vT[sel, 1], arriba[:, 1]))
+    # Y lo que no es del brazo, de los dos huesos del cuerpo (la cadera, la espalda, las piernas) mas cercanos a donde
+    # quedo colgado en el reposo, como el ruedo de una tunica. Del pecho, el ruedo de un manto que llega al suelo salia
+    # volando, a metro y medio, al girar el torso o levantar el brazo (#65 al lanzar la lanza, #64 en el ataque pesado).
+    cuerpo = np.array([i[b] for b in ("pelvis", "spine_01", "spine_02", "spine_03", "thigh_l", "calf_l", "foot_l",
+                                      "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r")])
+    a = PI[cuerpo]
+    ab = PI[[i[H.TIP[esq.names[j]]] for j in cuerpo]] - a
+    for sel, _, _, _ in colgado:
+        p = vi[sel][:, None] - a
+        t = np.clip(np.einsum("nkj,kj->nk", p, ab) / np.maximum((ab * ab).sum(1), 1e-12), 0.0, 1.0)
+        d = np.linalg.norm(p - t[..., None] * ab, axis=2)
+        orden = np.argsort(d, axis=1)[:, :2]
+        w = 1.0 / (np.take_along_axis(d, orden, axis=1) + 0.02 * alto * s) ** 4
+        juntas[sel, 1:3], pesos[sel, 1:3] = cuerpo[orden], w * (1.0 - pesos[sel, :1]) / w.sum(axis=1, keepdims=True)
+        juntas[sel, 3], pesos[sel, 3] = 0, 0.0
     log("#%02d (%s): %d triangulos, de %.3f a %.3f m, %.2f m de ancho" % (num, clase_de(num), len(f), vi[:, 1].min(),
         vi[:, 1].max(), np.ptp(vi[:, 2])))
     return dict(num=num, v=vi, f=f, juntas=juntas, pesos=pesos, esq=esq, TI=TI, RI=RI, PI=PI, QI=QI, MI=MI, v0=v0,
@@ -781,7 +859,8 @@ def atlas(v, f, reg, marcos, tam=TEX, margen=MARGEN):
         lf = np.searchsorted(vs, f[caras])
         uw = uw - uw.min(0)
         q = uw[lf]
-        area += 0.5 * np.abs(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])).sum() * fa * fa
+        a_, b_ = q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]  # el area de cada triangulo 2D (cruz en el plano)
+        area += 0.5 * np.abs(a_[:, 0] * b_[:, 1] - a_[:, 1] * b_[:, 0]).sum() * fa * fa
         proy.append((vs, uw, lf, fa))
 
     def huellas(esc):
@@ -918,7 +997,10 @@ def piel_de(im, mm):
 
 
 ESPALDA_AUMENTO = 4  # la espalda de la hoja (unos 135 pixeles de alto), ampliada para pintarla como la imagen de frente
-NUCA_AJENA = 45.0  # si la nuca de la hoja dista esto del pelo y el tocado de frente (RGB), es de otra cabeza
+# Si la nuca de la hoja dista esto del pelo y el tocado de frente (RGB), es de otra cabeza. Entre 46 y 56 estaban el
+# turbante de #29 y #31, el gorro de piel de #43 o el lobo de #62 vistos desde atras, con la luz de ChatGPT (con 45
+# salian pintados de los costados, #31 con la nuca parda bajo un turbante blanco); de 68 para arriba, otra cabeza.
+NUCA_AJENA = 60.0
 
 
 def hitos(m):
@@ -1267,6 +1349,8 @@ def normales(v, f):
     fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     for kk in range(3):
         np.add.at(n, f[:, kk], fn)
+    largo = np.linalg.norm(n, axis=1, keepdims=True)
+    n[largo[:, 0] < 1e-12] = (0.0, 1.0, 0.0)  # los de una membrana sin area: una normal valida cualquiera
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
 
 
@@ -1387,34 +1471,77 @@ def escribir_bases(bases):
               "static const unsigned GENTE_BASE[GENTE_MALLAS][GENTE_CAPAS] = {"]
     lineas += [tabla.get(n, "    /* %02d */ %s" % (n, vacia)) for n in range(1, len(numeracion()) + 1)]
     lineas.append("};")
-    open(BASES, "w", encoding="utf-8").write("\n".join(lineas) + "\n")
+    escribir_entero(BASES, "\n".join(lineas) + "\n")
+
+
+def escribir_entero(ruta, texto):
+    """El archivo de una vez (a un temporal al lado y despues os.replace): quien lo lea a la par lo ve viejo o nuevo,
+    nunca a medio escribir."""
+    with open(ruta + ".tmp", "w", encoding="utf-8") as a:
+        a.write(texto)
+    os.replace(ruta + ".tmp", ruta)
+
+
+@contextlib.contextmanager
+def trabado():
+    """Una traba de archivo (en la carpeta temporal del sistema): varias tandas de armar en paralelo escriben el
+    inventario y las capas de a una. Sin fcntl (Windows), sin traba: una tanda por vez."""
+    try:
+        import fcntl
+    except ImportError:
+        yield
+        return
+    import tempfile
+    with open(os.path.join(tempfile.gettempdir(), "personajes_armar.traba"), "w") as t:
+        fcntl.flock(t, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(t, fcntl.LOCK_UN)
+
+
+def registrar(tsv, fila, n, base):
+    """La fila de la persona n en el inventario (en su lugar: despues de la ultima persona de numero menor, o de lo
+    ultimo de personaje) y sus capas, releyendo los dos archivos con la traba puesta."""
+    with trabado():
+        filas = open(tsv, encoding="utf-8").read().split("\n")
+        ids = [x.split("\t")[0] for x in filas]
+        clave = fila.split("\t")[0]
+        if clave in ids:
+            filas[ids.index(clave)] = fila
+        else:
+            gente = [k for k, x in enumerate(ids) if x.startswith("personaje.gente.") and x < clave]
+            todos = [k for k, x in enumerate(ids) if x.startswith("personaje.")]
+            filas.insert((gente or todos)[-1] + 1, fila)
+        escribir_entero(tsv, "\n".join(filas))
+        escribir_bases({n: base})
 
 
 def armar(nums, log=print):
     """Las personas nums, a assets/models/personaje/gente/pNN.glb, con su fila en el inventario (personaje.gente.pNN) y
-    sus capas en src/sim/gente_capas.inc."""
+    sus capas en src/sim/gente_capas.inc. Cada una se anota al terminarla, asi que se pueden armar varias tandas en
+    paralelo; si una falla, sigue con las demas y al final dice cuales."""
+    import traceback
     sys.path.insert(0, os.path.join(HERE, "..", "assets"))
     import inventario
-    filas = open(inventario.TSV, encoding="utf-8").read().split("\n")
     os.makedirs(GENTE, exist_ok=True)
-    bases = {}
+    fallas = []
     for n in nums:
-        d = armar_persona(n, log)
-        tex, v, f, juntas, pesos, uv, bases[n] = textura(d, log)
+        try:
+            d = armar_persona(n, log)
+            tex, v, f, juntas, pesos, uv, base = textura(d, log)
+        except Exception:
+            log("#%02d fallo:\n%s" % (n, traceback.format_exc()))
+            fallas.append(n)
+            continue
         open(os.path.join(GENTE, "p%02d.glb" % n), "wb").write(escribir_glb(d, tex, v, f, juntas, pesos, uv, "p%02d" % n))
         caja = v.max(0) - v.min(0)
         fila = "\t".join(["personaje.gente.p%02d" % n, "Persona #%02d" % n, "rig:humanoide,clips:clase,talla:comun",
                           "%gx%gx%g" % (round(caja[2], 2), round(caja[1], 2), round(caja[0], 2)), str(len(f)), "importado",
                           NOTA_GENTE.format(n=n, tris=len(f), clase=d["clase"])])
-        ids = [x.split("\t")[0] for x in filas]
-        if fila.split("\t")[0] in ids:
-            filas[ids.index(fila.split("\t")[0])] = fila
-        else:  # despues de la ultima persona, o de lo ultimo de personaje
-            gente = [k for k, x in enumerate(ids) if x.startswith("personaje.gente.") and x < fila.split("\t")[0]]
-            todos = [k for k, x in enumerate(ids) if x.startswith("personaje.")]
-            filas.insert((gente or todos)[-1] + 1, fila)
-    open(inventario.TSV, "w", encoding="utf-8").write("\n".join(filas))
-    escribir_bases(bases)
+        registrar(inventario.TSV, fila, n, base)
+    if fallas:
+        raise SystemExit("fallaron: " + " ".join("#%02d" % n for n in fallas))
     log("Sigue: python3 tools/assets/inventario.py doc && python3 tools/assets/animaciones.py doc")
 
 

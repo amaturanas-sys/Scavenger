@@ -860,6 +860,41 @@ def test_personajes_atlas(tmp):
     assert len(cajas) <= 16, "pocas cartas: el cilindro de cada region, en frente y espalda, y sus tapas (%d)" % len(cajas)
 
 
+def test_personajes_membranas(tmp):
+    """Las membranas de Hunyuan3D (tools/modelos/personajes.py): un triangulo largo y fino de la punta del brazo a la
+    cadera es una, y tambien una aguja entre caras grandes (la de la mano al muslo del #32) y una de un brazo al otro
+    (#60); las caras grandes y parejas de un manto o de la manga al manto, no."""
+    import personajes
+
+    def rejilla(x0, x1, y0, y1, nx, ny, base):
+        xs, ys = np.meshgrid(np.linspace(x0, x1, nx + 1), np.linspace(y0, y1, ny + 1))
+        v = np.column_stack([xs.ravel(), ys.ravel(), np.zeros(xs.size)])
+        q = (np.arange(ny)[:, None] * (nx + 1) + np.arange(nx)[None, :]).ravel()
+        f = np.r_[np.column_stack([q, q + 1, q + nx + 2]), np.column_stack([q, q + nx + 2, q + nx + 1])]
+        return v, f + base
+
+    vt, ft = rejilla(-0.15, 0.15, 0.9, 1.5, 6, 12, 0)  # el torso, de a 5 cm
+    va, fa = rejilla(0.2, 0.8, 1.37, 1.43, 12, 2, len(vt))  # el brazo
+    vm, fm = rejilla(-0.3, 0.3, 0.1, 0.9, 2, 2, len(vt) + len(va))  # un manto de caras grandes
+    v = np.vstack([vt, va, vm])
+    punta = len(vt) + 12  # la punta del brazo, abajo
+    cadera = 0  # la esquina de abajo del torso
+    f = np.vstack([ft, fa, fm, [[punta, punta + 13, cadera]]])
+    PT = np.array([[0.0, 0.9, 0.0], [0.2, 1.4, 0.0]])
+    web = personajes.membranas(v, f, PT, {"pelvis": 0, "upperarm_l": 1}, 1.7)
+    assert [c for c, _ in web] == [len(f) - 1], web
+    assert web[0][1] in (punta, punta + 13), "su vertice del brazo, el de la punta"
+    # La aguja: de la manga (un cuadro de 40 cm) a la esquina del manto y a un vertice a 7 mm de ella. Ninguno de los
+    # tres tiene caras chicas, asi que no es seis veces mas larga que las suyas; pero su alto es una decima de su largo.
+    vs, fs = rejilla(0.4, 0.8, 1.0, 1.4, 1, 1, len(v))
+    v2 = np.vstack([v, vs, [[0.3, 0.107, 0.0]], [[-0.7, 1.4, 0.0]]])
+    mano, esquina, roce, otro = len(v) + 1, len(vt) + len(va) + 2, len(v2) - 2, len(v2) - 1
+    # Y la de un brazo al otro (las de #60): todos sus vertices son de brazo, pero de los dos lados.
+    f2 = np.vstack([ft, fa, fm, fs, [[mano, esquina, roce]], [[len(v), mano, esquina]], [[punta, punta + 13, otro]]])
+    web = personajes.membranas(v2, f2, PT, {"pelvis": 0, "upperarm_l": 1}, 1.7)
+    assert [(c, b) for c, b in web] == [(len(f2) - 3, mano), (len(f2) - 1, punta)], web
+
+
 def test_personajes_espaldas(tmp):
     """Las espaldas de la hoja del usuario (tools/modelos/personajes.py): las celdas de la hoja en orden, la persona sin
     el naranja del fondo (tampoco el encerrado entre un manto y el cuerpo, ni su sombra) y con su caftan carmin, los
@@ -923,7 +958,8 @@ def main():
              test_tapar_rendijas, test_sanear, test_girar_casco, test_cabeza_signo, test_abertura, test_forro, test_penetran,
              test_asoman, test_contacto, test_regla_casco, test_glb_mallas, test_medir_paso, test_rigs_cuaterniones,
              test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete,
-             test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_espaldas]
+             test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_membranas,
+             test_personajes_espaldas]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:
