@@ -5,6 +5,7 @@
 #include "raymath.h"
 #include "rlgl.h"
 #include "sim/coats.h"
+#include "sim/gente.h"
 
 // La luz horneada de los cuerpos y los animales (tools/modelos/humanoide.py y animales.py): 0,72 + 0,38 por el coseno
 // de la cara con el sol, el de todo lo horneado (src/world/terrain.c, tools/modelos/lowres.py: SUN).
@@ -49,13 +50,34 @@ static const Vector3 SUN_COLOR = { 0.50f, 0.48f, 0.42f };
     "    fragTexCoord = vertexTexCoord;\n" \
     "    gl_Position = mvp * vec4(vertexPosition, 1.0);\n" \
     "}\n"
+// Las capas de la gente (src/sim/gente.h): la de cada texel va en el alfa de la textura (254 la 0, 253 la 1... 247 la
+// 7; 255 ninguna) y, con uCapaOn, se multiplica por la suya de uCapa (los colores de la persona sobre los de su
+// imagen). En GLSL ES 100 un arreglo se indexa con constantes: una cadena de si.
 #define LIGHT_GLSL_FS \
     "uniform sampler2D texture0;\n" \
     "uniform vec4 colDiffuse;\n" \
+    "uniform vec3 uCapa[8];\n" /* GENTE_CAPAS */ \
+    "uniform float uCapaOn;\n" \
     "VARY vec2 fragTexCoord;\n" \
     "VARY vec4 fragColor;\n" \
     "void main() {\n" \
-    "    FRAG = TEX(texture0, fragTexCoord) * colDiffuse * fragColor;\n" \
+    "    vec4 t = TEX(texture0, fragTexCoord);\n" \
+    "    float capa = floor((1.0 - t.a) * 255.0 + 0.5);\n" \
+    "    if (capa > 0.5 && capa < 8.5) {\n" \
+    "        t.a = 1.0;\n" \
+    "        if (uCapaOn > 0.5) {\n" \
+    "            vec3 k = uCapa[0];\n" \
+    "            if (capa > 1.5) k = uCapa[1];\n" \
+    "            if (capa > 2.5) k = uCapa[2];\n" \
+    "            if (capa > 3.5) k = uCapa[3];\n" \
+    "            if (capa > 4.5) k = uCapa[4];\n" \
+    "            if (capa > 5.5) k = uCapa[5];\n" \
+    "            if (capa > 6.5) k = uCapa[6];\n" \
+    "            if (capa > 7.5) k = uCapa[7];\n" \
+    "            t.rgb = min(t.rgb * k, vec3(1.0));\n" \
+    "        }\n" \
+    "    }\n" \
+    "    FRAG = t * colDiffuse * fragColor;\n" \
     "}\n"
 static const char LIGHT_VS_330[] = "#version 330\n#define ATTR in\n#define VARY out\n" LIGHT_GLSL_VS;
 static const char LIGHT_FS_330[] = "#version 330\n#define VARY in\n#define TEX texture\n#define FRAG finalColor\nout vec4 finalColor;\n" LIGHT_GLSL_FS;
@@ -66,7 +88,7 @@ static const char LIGHT_FS_100[] = "#version 100\n#ifdef GL_FRAGMENT_PRECISION_H
 
 static Shader g_shader;
 static bool g_ready;
-static int g_loc_pal = -1, g_loc_pal_on = -1;
+static int g_loc_pal = -1, g_loc_pal_on = -1, g_loc_capa = -1, g_loc_capa_on = -1;
 
 static Vector3 sun_dir(void) { return Vector3Normalize((Vector3){ -0.45f, 1.0f, -0.3f }); }
 
@@ -87,8 +109,11 @@ void model_light_init(void) {
     SetShaderValue(sh, GetShaderLocation(sh, "uSunColor"), &SUN_COLOR, SHADER_UNIFORM_VEC3);
     g_loc_pal = GetShaderLocation(sh, "uPal");
     g_loc_pal_on = GetShaderLocation(sh, "uPalOn");
+    g_loc_capa = GetShaderLocation(sh, "uCapa");
+    g_loc_capa_on = GetShaderLocation(sh, "uCapaOn");
     float off = 0.0f;
     SetShaderValue(sh, g_loc_pal_on, &off, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(sh, g_loc_capa_on, &off, SHADER_UNIFORM_FLOAT);
     g_shader = sh;
     g_ready = true;
 }
@@ -106,6 +131,22 @@ void model_light_coat(const unsigned *rgb, const unsigned *base) {
         SetShaderValueV(g_shader, g_loc_pal, pal, SHADER_UNIFORM_VEC3, COAT_LAYERS);
     }
     SetShaderValue(g_shader, g_loc_pal_on, &on, SHADER_UNIFORM_FLOAT);
+}
+
+void model_light_layers(const unsigned *want, const unsigned *base) {
+    if (!g_ready || g_loc_capa_on < 0) return;
+    float on = want && base ? 1.0f : 0.0f;
+    if (on > 0.0f && g_loc_capa >= 0) {
+        float k[GENTE_CAPAS * 3];
+        for (int c = 0; c < GENTE_CAPAS; c++)
+            for (int j = 0; j < 3; j++) { // la que no lleva (GENTE_SIN_CAPA), como esta
+                float w = (float)((want[c] >> (16 - 8 * j)) & 0xffu), b = (float)((base[c] >> (16 - 8 * j)) & 0xffu);
+                // Hasta 2,5 veces mas claro o mas oscuro: lo claro de una capa oscura no se quema en blanco.
+                k[c * 3 + j] = base[c] == GENTE_SIN_CAPA ? 1.0f : Clamp((w + 1.0f) / (b + 1.0f), 0.4f, 2.5f);
+            }
+        SetShaderValueV(g_shader, g_loc_capa, k, SHADER_UNIFORM_VEC3, GENTE_CAPAS);
+    }
+    SetShaderValue(g_shader, g_loc_capa_on, &on, SHADER_UNIFORM_FLOAT);
 }
 
 void model_light_unload(void) {

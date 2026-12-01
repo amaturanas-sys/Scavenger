@@ -1,6 +1,13 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: la montura que anda, las ovejas y la liebre
+## Novedades: las 67 personas de la estepa
+
+- **Cada uno, una persona:** la tropa y los enemigos ya no comparten un cuerpo de maniquí. Cada uno es una de 67 personas distintas, con su cara, su ropa y su tocado, elegida por su oficio, si es hombre o mujer y la región de donde sale: la gente del desierto lleva turbantes y velos, y la de los glaciares, pieles y gorros de piel. Los comerciantes quedan para las caravanas, y los legendarios con piel de oso o de lobo, para más adelante. Cada uno lleva siempre la misma, con sus colores.
+- **Pintadas por partes:** la ropa se ve de frente como en su imagen, pixelada y como pinceladas, y de espaldas como en las hojas de espaldas del usuario. Lo que no se ve en ninguna lleva el color de esa misma prenda.
+- **Nada encima:** las personas no llevan casco, coraza, botas ni aljaba; solo el arma y el escudo en las manos al pelear. El equipo por partes es del jugador.
+- **Lo que cuelga sigue al cuerpo:** los mantos, los caftanes y las túnicas se mueven con la cadera y las piernas al pelear, lanzar o derribar, sin hilos sueltos ni ruedos que salgan volando.
+
+## De la v0.17.5: la montura que anda, las ovejas y la liebre
 
 - **La montura anda:** antes se deslizaba por el terreno con la animación de quieta. Ahora camina, trota o galopa según su velocidad, y la animación se acelera con ella para que los cascos no patinen. Con sigilo trota, con `W` galopa y corriendo va al galope tendido. El jinete sube y baja con el lomo, y los bandidos a caballo, igual.
 - **Las ovejas:** el rebaño del campamento, junto a las cabras. Se esquilan (dan lana), se ordeñan y dan carne. Hay dos cuerpos, con cuernos y sin ellos.
@@ -151,7 +158,7 @@ Cada boca de cueva se puso junto a cuatro imágenes de referencia y se cambió l
 
 Sigue lo de la v0.14.4 (cada cueva por dentro como sus referencias), la v0.14.3 (las cuevas por dentro según su tipo), la v0.14.2 (los bordes del mundo), la v0.14.1 (los árboles de voxeles, más hierbas y pasto, los carros a escala) y la v0.14.0 (la cámara cerca con `N`, `F` para las cosas y `Enter` para la gente, los asentamientos antiguos, las estructuras de voxeles, las cuevas grandes y los controles de combate).
 
-Las partidas de antes cargan igual: lo que ya estaba en el mundo queda en su lugar, y la casilla de la lanza con escudo pasa a ser la de la lanza sola. El rebaño de ovejas aparece en las partidas nuevas. El detalle, en el [README](https://github.com/amaturanas-sys/Scavenger/blob/v@VERSION@/README.md#controles) (en «Controles», los apartados de la v0.17.5, la v0.17.4 y la v0.17.3).
+Las partidas de antes cargan igual: lo que ya estaba en el mundo queda en su lugar, y la casilla de la lanza con escudo pasa a ser la de la lanza sola. El rebaño de ovejas aparece en las partidas nuevas, y en las viejas cada integrante de la tropa toma su persona solo. El detalle, en el [README](https://github.com/amaturanas-sys/Scavenger/blob/v@VERSION@/README.md#controles) (en «Controles», los apartados de la v0.18.0, la v0.17.5 y la v0.17.4).
 
 ## Android
 

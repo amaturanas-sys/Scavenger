@@ -268,6 +268,25 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las 67 personas de la estepa (v0.18.0), la fase 3 de [docs/PLAN_BIBLIOTECAS_Y_MONTURA.md](docs/PLAN_BIBLIOTECAS_Y_MONTURA.md):
+- **Cada NPC, una persona:** la tropa y los enemigos ya no llevan el cuerpo de su clase, sino una de las 67 personas de
+  `IMPORTED/CHARACTERS` (en `arte/fuentes/personajes`). Se elige por el oficio, el sexo y la región de donde sale
+  (`gente_cuerpo`, `src/sim/gente.c`): la gente del desierto y la de los glaciares del altiplano tienen las suyas; los
+  comerciantes quedan para las caravanas y los legendarios, para más adelante. Cada uno lleva siempre la misma, con sus
+  colores (`src/sim/gente_capas.inc`).
+- **La malla, tal cual:** cada persona conserva los triángulos de su malla de Hunyuan3D. `tools/modelos/personajes.py`
+  le pone el esqueleto del maniquí a su medida y sus pesos, y el juego la mueve con los clips de su clase.
+- **La textura por partes:** la imagen de frente, pixelada y como pinceladas, y la espalda de las hojas que pasó el
+  usuario. Lo que no se ve en ninguna lleva el color de lo visto de la misma pieza a la misma altura.
+- **Nada encima:** las NPC no llevan casco, coraza, botas ni aljaba, solo lo que empuñan al pelear
+  (`ga_draw_wielded`). El equipo por partes queda para el jugador.
+- **Lo que cuelga sigue al cuerpo:** los mantos, los caftanes y las túnicas se mueven con la cadera y las piernas (el
+  ruedo salía volando al lanzar la lanza), y los triángulos sueltos de la mano a la cadera o al otro brazo quedan sin
+  área.
+
+Pruebas: `--ver personaje.gente.p05 --patron empunado` (o `guardado`): una persona animada con los clips de su clase, de
+frente y de espaldas. `--enemigos bandidos`: una banda delante del jugador, cada uno con su persona y sus colores.
+
 La montura que anda, las ovejas y la liebre (v0.17.5), con el plan en [docs/PLAN_BIBLIOTECAS_Y_MONTURA.md](docs/PLAN_BIBLIOTECAS_Y_MONTURA.md):
 - **La marcha de la montura:** antes se deslizaba con el clip de quieta, porque nadie le medía la velocidad. Ahora la
   mide al seguirte (`mount_follow`, `src/sim/riding.h`) y anda con el clip que le toca. El caballo multiplica tu paso

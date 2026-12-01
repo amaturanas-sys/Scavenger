@@ -799,12 +799,167 @@ def test_jinete(tmp):
     assert 0.0 < en_silla[1] < float(caja.split("x")[1]) and abs(en_silla[0]) < 0.5 * largo, (en_silla, caja)
 
 
+def test_personajes_mascara(tmp):
+    """El croma menta (no solo el verde puro) queda afuera, con su degrade; la ropa verde dentro de la silueta, adentro."""
+    import personajes
+    a = np.zeros((160, 280, 3), np.uint8)
+    a[:] = (93, 239, 153)
+    a[:, :, 1] = 239 - np.arange(280)[None, :] // 20
+    a[20:150, 120:160] = (120, 80, 50)  # el cuerpo
+    a[40:50, 60:220] = (120, 80, 50)  # los brazos en T
+    a[70:100, 130:150] = (60, 140, 70)  # una faja verde
+    m = personajes.mascara(Image.fromarray(a))
+    assert m[75, 140], "la ropa verde dentro de la silueta es de la persona"
+    assert not m[5, 5] and not m[150, 30] and not m[100, 270], "el fondo menta no"
+    assert abs(int(m.sum()) - (130 * 40 + 10 * 160 - 10 * 40)) < 200, int(m.sum())
+
+
+def test_personajes_uno_a_uno(tmp):
+    """Cada imagen, de a lo sumo una malla: la que gana en dos mallas va a la que mejor calza, y la otra toma la que
+    sigue. Y la numeracion de la ficha: 67 personas, cada una con su archivo."""
+    import personajes
+    puntos = {(1, "x"): 0.90, (1, "y"): 0.80, (2, "x"): 0.95, (2, "y"): 0.70}
+    assert personajes.uno_a_uno(puntos, [1, 2], ["x", "y"]) == {1: "y", 2: "x"}
+    num = personajes.numeracion()
+    assert [n for n, _, _ in num] == list(range(1, 68))
+    assert len({(c, a) for _, c, a in num}) == 67
+    por_num = {n: (c, a) for n, c, a in num}
+    assert por_num[40] == ("27_11", "white_mesh.glb") and por_num[41] == ("28_11", "hy3d-model.glb")
+    assert por_num[63] == ("28_11", "hy3d-model(22).glb") and por_num[67] == ("282_11", "hy3d-model(3).glb")
+
+
+def test_personajes_atlas(tmp):
+    """El atlas de la gente (tools/modelos/personajes.py): cada cara con su lugar en la textura, sin pisarse con otra ni
+    las cartas entre ellas, y el atlas aprovechado. Un torso (una capsula parada) y un brazo (un cilindro acostado)."""
+    import personajes
+    import trimesh
+    torso = trimesh.creation.capsule(height=0.8, radius=0.2, count=[24, 12])
+    torso.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
+    brazo = trimesh.creation.cylinder(radius=0.06, height=0.5, sections=14)
+    brazo.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
+    brazo.apply_translation([0.5, 0.3, 0.0])
+    v = np.vstack([torso.vertices, brazo.vertices])
+    f = np.vstack([torso.faces, brazo.faces + len(torso.vertices)]).astype(np.int64)
+    reg = np.r_[np.ones(len(torso.faces), np.int64), np.full(len(brazo.faces), 2, np.int64)]
+    arriba = np.array([0.0, 1.0, 0.0])
+    marcos = [(np.zeros(3), arriba), (np.zeros(3), arriba), (np.array([0.25, 0.3, 0.0]), np.array([1.0, 0.0, 0.0]))]
+    marcos += [(np.zeros(3), -arriba)] * 3
+    orig, uv, fn, carta, cajas = personajes.atlas(v, f, reg, marcos)
+    assert uv.min() >= 0.0 and uv.max() <= 1.0
+    assert np.array_equal(orig[fn], f), "cada vertice nuevo es el de su cara"
+    tam = personajes.TEX
+    cuenta = np.zeros((tam, tam), np.int64)
+    for _, fil, col, *_ in personajes.triangulos(uv[fn] * tam, tam, tam, estricto=True):
+        cuenta[fil, col] += 1
+    assert (cuenta > 1).sum() <= 0.005 * (cuenta > 0).sum(), "las caras no se pisan: %d" % (cuenta > 1).sum()
+    assert (cuenta > 0).mean() > 0.25, "el atlas aprovechado: %.2f" % (cuenta > 0).mean()
+    huellas = np.zeros((tam, tam), np.int64)
+    for x0, y0, h in cajas:
+        huellas[y0:y0 + h.shape[0], x0:x0 + h.shape[1]] += h
+    assert huellas.max() <= 1, "las cartas no se pisan"
+    assert len(cajas) <= 16, "pocas cartas: el cilindro de cada region, en frente y espalda, y sus tapas (%d)" % len(cajas)
+
+
+def test_personajes_membranas(tmp):
+    """Las membranas de Hunyuan3D (tools/modelos/personajes.py): un triangulo largo y fino de la punta del brazo a la
+    cadera es una, y tambien una aguja entre caras grandes (la de la mano al muslo del #32) y una de un brazo al otro
+    (#60); las caras grandes y parejas de un manto o de la manga al manto, no."""
+    import personajes
+
+    def rejilla(x0, x1, y0, y1, nx, ny, base):
+        xs, ys = np.meshgrid(np.linspace(x0, x1, nx + 1), np.linspace(y0, y1, ny + 1))
+        v = np.column_stack([xs.ravel(), ys.ravel(), np.zeros(xs.size)])
+        q = (np.arange(ny)[:, None] * (nx + 1) + np.arange(nx)[None, :]).ravel()
+        f = np.r_[np.column_stack([q, q + 1, q + nx + 2]), np.column_stack([q, q + nx + 2, q + nx + 1])]
+        return v, f + base
+
+    vt, ft = rejilla(-0.15, 0.15, 0.9, 1.5, 6, 12, 0)  # el torso, de a 5 cm
+    va, fa = rejilla(0.2, 0.8, 1.37, 1.43, 12, 2, len(vt))  # el brazo
+    vm, fm = rejilla(-0.3, 0.3, 0.1, 0.9, 2, 2, len(vt) + len(va))  # un manto de caras grandes
+    v = np.vstack([vt, va, vm])
+    punta = len(vt) + 12  # la punta del brazo, abajo
+    cadera = 0  # la esquina de abajo del torso
+    f = np.vstack([ft, fa, fm, [[punta, punta + 13, cadera]]])
+    PT = np.array([[0.0, 0.9, 0.0], [0.2, 1.4, 0.0]])
+    web = personajes.membranas(v, f, PT, {"pelvis": 0, "upperarm_l": 1}, 1.7)
+    assert [c for c, _ in web] == [len(f) - 1], web
+    assert web[0][1] in (punta, punta + 13), "su vertice del brazo, el de la punta"
+    # La aguja: de la manga (un cuadro de 40 cm) a la esquina del manto y a un vertice a 7 mm de ella. Ninguno de los
+    # tres tiene caras chicas, asi que no es seis veces mas larga que las suyas; pero su alto es una decima de su largo.
+    vs, fs = rejilla(0.4, 0.8, 1.0, 1.4, 1, 1, len(v))
+    v2 = np.vstack([v, vs, [[0.3, 0.107, 0.0]], [[-0.7, 1.4, 0.0]]])
+    mano, esquina, roce, otro = len(v) + 1, len(vt) + len(va) + 2, len(v2) - 2, len(v2) - 1
+    # Y la de un brazo al otro (las de #60): todos sus vertices son de brazo, pero de los dos lados.
+    f2 = np.vstack([ft, fa, fm, fs, [[mano, esquina, roce]], [[len(v), mano, esquina]], [[punta, punta + 13, otro]]])
+    web = personajes.membranas(v2, f2, PT, {"pelvis": 0, "upperarm_l": 1}, 1.7)
+    assert [(c, b) for c, b in web] == [(len(f2) - 3, mano), (len(f2) - 1, punta)], web
+
+
+def test_personajes_espaldas(tmp):
+    """Las espaldas de la hoja del usuario (tools/modelos/personajes.py): las celdas de la hoja en orden, la persona sin
+    el naranja del fondo (tampoco el encerrado entre un manto y el cuerpo, ni su sombra) y con su caftan carmin, los
+    hitos de una silueta en pose T y los colores de la espalda con los tonos de los de frente."""
+    import personajes
+    naranja, oscuro, gris = (245, 78, 32), (24, 24, 28), (110, 104, 96)
+    # Una hoja de 2 x 3 celdas: el rotulo oscuro arriba y una persona gris sobre naranja.
+    hoja = np.zeros((2 * 90, 3 * 120, 3), np.uint8)
+    hoja[:] = oscuro
+    for f in range(2):
+        for c in range(3):
+            y0, x0 = f * 90 + 12, c * 120 + 4
+            hoja[y0:y0 + 74, x0:x0 + 112] = naranja
+            hoja[y0 + 20:y0 + 60, x0 + 50:x0 + 62] = gris
+    cajas = personajes.celdas(hoja)
+    assert len(cajas) == 6, cajas
+    assert cajas[1][0] > cajas[0][0] and cajas[3][1] > cajas[0][1], "de izquierda a derecha y de arriba abajo"
+    # Una persona en pose T con un caftan carmin y un manto que cuelga del brazo y se cierra con el cuerpo: el hueco entre
+    # los dos es fondo encerrado, con una sombra.
+    s = np.zeros((140, 160), bool)
+    s[10:30, 72:88] = s[30:90, 60:100] = s[34:44, 20:140] = s[90:135, 62:76] = s[90:135, 84:98] = True
+    celda = np.zeros((140, 160, 3), np.uint8)
+    celda[:] = naranja
+    celda[s] = gris
+    celda[30:90, 60:100] = (150, 32, 34)
+    celda[44:80, 40:46] = celda[78:82, 40:60] = gris
+    celda[60:66, 46:60] = (196, 76, 36)
+    m = personajes.mascara_espalda(celda)
+    assert m[60, 80] and m[20, 80] and m[38, 30] and m[120, 68], "la persona, con su caftan carmin"
+    assert not m[50, 52] and not m[63, 52] and not m[5, 5], "sin el naranja encerrado, ni su sombra, ni el fondo"
+    # Los hitos: la coronilla, el borde de arriba y de abajo de los brazos y los pies; las puntas, los costados del torso
+    # y el eje; el borde de arriba de los brazos, solo fuera del torso.
+    filas, cols, brazo = personajes.hitos(s)
+    assert filas.tolist() == [10, 34, 44, 135], filas
+    assert cols.tolist() == [20, 60, 79, 100, 140], cols
+    assert brazo[30] == 34 and brazo[120] == 34 and np.isnan(brazo[80])
+    # Los colores de la espalda, con la mediana de los de frente y su propio contraste.
+    rng = np.random.default_rng(1)
+    c, r = rng.normal(150.0, 10.0, (500, 3)), rng.normal(70.0, 20.0, (400, 3))
+    g = personajes.igualar(c, r)
+    assert np.allclose(np.median(g, 0), np.median(r, 0), atol=0.5)
+    assert np.allclose(g - g.mean(0), c - c.mean(0)), "el dibujo de la espalda queda"
+    # Y con el matiz de la paleta del frente: un blanco con el reflejo naranja de la hoja, hacia el blanco; un cuero
+    # rojizo, hacia el cuero. La luz de cada uno queda (un pliegue en sombra sigue en sombra).
+    ref = np.r_[np.full((200, 3), 230.0), np.tile([[120.0, 80.0, 50.0]], (200, 1))]
+    x = np.array([[240.0, 200.0, 170.0], [150.0, 70.0, 40.0]])
+    a = personajes.acercar(x, ref, np.random.default_rng(2), k=2)
+    gris = personajes.GRIS
+    assert np.allclose(a @ gris, x @ gris), "la luz queda"
+
+    def croma(y):
+        return y - (y @ gris)[:, None]
+
+    destino = np.array([[230.0, 230.0, 230.0], [120.0, 80.0, 50.0]])
+    assert np.allclose(croma(a), croma(x) + personajes.ACERCAR * (croma(destino) - croma(x))), a
+
+
 def main():
     tests = [test_convertir, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
              test_tapar_rendijas, test_sanear, test_girar_casco, test_cabeza_signo, test_abertura, test_forro, test_penetran,
              test_asoman, test_contacto, test_regla_casco, test_glb_mallas, test_medir_paso, test_rigs_cuaterniones,
-             test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete]
+             test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete,
+             test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_membranas,
+             test_personajes_espaldas]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

@@ -56,6 +56,9 @@ TAGS = {
     "requiere": None,
     "motivo": None,
     "manos": {"una", "dos", "escudo"},
+    # clips:clase: el GLB no trae clips; el juego le pone los del cuerpo de su clase (las personas de
+    # tools/modelos/personajes.py, con el esqueleto del maniqui a su medida).
+    "clips": {"clase"},
 }
 ID_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+\.[a-z0-9_]+$")
 DIMS_RE = re.compile(r"^\d+(\.\d+)?x\d+(\.\d+)?x\d+(\.\d+)?$")

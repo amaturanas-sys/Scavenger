@@ -1,6 +1,9 @@
 # Plan: las bibliotecas de animales y humanoides, y la montura que anda
 
-**Estado: las fases 1 y 2 están hechas (29/11; salen con la v0.17.5); siguen la 3 y la 4.** Se ejecutan por
+**Estado: las fases 1 y 2 están hechas y publicadas en la v0.17.5 (29/11). De la 3, las 67 personas están armadas,
+con la textura pintada por partes y la espalda de las hojas del usuario, y la tropa y los enemigos ya las llevan en el
+juego (v0.18.0, 1/12; ver «Lo hecho en la fase 3»). Faltan los demás lugares donde se dibuja gente. Después sigue la
+4.** Se ejecutan por
 fases y en este orden. Cada fase deja el juego compilando y la rama subida; la release, al cerrar cada bloque (ver «Orden
 y tamaño», al final).
 
@@ -202,10 +205,19 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
   persona aparece de frente (+Z) y de espalda (-Z).
 - **La numeración** sigue la carpeta y el número de archivo (la tabla, al final). Con esos números, el usuario indicó el
   29/11 los personajes especiales y los restringidos a una región (ver «El reparto», en los pasos).
-- **El emparejado de cada malla con su imagen** no salió solo: ni la silueta ni los bordes alcanzaron, porque las
-  siluetas en pose T se parecen demasiado (una misma imagen ganaba en 16 mallas).
-  - Para el color hace falta una ficha más: cada malla con sus 3 imágenes más parecidas.
-  - El usuario elige la letra de cada una, o «ninguna».
+- **El emparejado de cada malla con su imagen** (`python3 tools/modelos/personajes.py candidatas <carpeta CHARACTERS>`):
+  - **el primer intento** (28/11) falló por las máscaras: en las imágenes con croma menta, no verde puro, el fondo
+    quedaba dentro de la silueta, y esas imágenes ganaban en muchas mallas (una, en 16);
+  - **ahora** (29/11) el fondo se estima en cada imagen. La silueta de cada malla, de frente, se compara con la de cada
+    imagen de su carpeta de fecha: la intersección sobre la unión da de 0,78 a 0,96 en la propuesta;
+  - **uno a uno:** cada imagen, de a lo sumo una malla. Sobran 11 imágenes, variantes de las mismas personas;
+  - **la ficha de las candidatas** (`docs/plan_personajes/ficha_candidatas_1.png` a `_4.png`): cada malla de frente,
+    con luz para ver el relieve, y tres imágenes. La A es la propuesta. Las letras de cada número, con su imagen, están
+    en `docs/plan_personajes/candidatas.json`;
+  - **el usuario eligió el 29/11:** las 67 propuestas (A) son correctas.
+- **Lo que mostró la ficha:** además de #37 a #39, son mujeres #02 y #03 (trenzas y gorro en punta) y #15, #16 y #17
+  (coraza de láminas; la malla del #16 tiene las dos trenzas de su imagen). Con la elección del usuario, van a los
+  papeles de mujer.
 
 ### Dónde se dibuja gente hoy
 
@@ -261,7 +273,8 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
      - `personaje.npc.<oficio>` tiene su lista de mallas y variantes;
      - cada persona recibe siempre la misma, elegida por su id;
      - los especiales, solo en su papel;
-   - **sin equipo encima:** las armas, sí, en las manos de la malla; la coraza, el casco y las botas, solo en el jugador.
+   - **sin equipo encima:** las armas, sí, en las manos de la malla; la coraza, el casco, las botas y la aljaba, solo en
+     el jugador.
 5. **El reparto,** que decidió el usuario el 29/11: grupos de mallas con sus reglas de aparición.
 
    | Mallas | Quiénes | Regla |
@@ -272,16 +285,28 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
    | #41 a #44 | La gente de los glaciares del altiplano (`REGION_HIGHLAND`), en varios oficios | Solo allí |
    | #60 a #63 | Guerreros legendarios con piel de lobo | Especiales: hostiles, neutrales o amigos |
    | #64 a #67 | Guerreros legendarios con piel de oso | Especiales: hostiles, neutrales o amigos |
-   | #01 a #17, #37 a #40 y #45 a #59 | El resto de los oficios, en todo el mundo | Generales. Las mujeres (#37 a #39) van a los papeles de mujer |
+   | #01 a #17, #37 a #40 y #45 a #59 | El resto de los oficios, en todo el mundo | Generales. Las mujeres (#02, #03, #15 a #17 y #37 a #39) van a los papeles de mujer |
 
    - **En el inventario,** cada malla lleva sus marcas:
      - `solo:` con los oficios que la pueden usar; sin la marca, la usa cualquiera;
      - `region:` con dónde aparece;
      - `leyenda:lobo` o `leyenda:oso`.
-   - **La elección es una regla pura** (`src/sim/gente.c`, con sus pruebas).
+   - **La elección es una regla pura** (`src/sim/gente.c`, con sus pruebas; escrita el 29/11, `test_gente`).
      - Para un NPC del oficio R en la región G, las candidatas son las mallas no legendarias que cumplen dos cosas: no
        tienen `solo:` o lo tienen con R, y no tienen `region:` o la tienen con G.
      - La malla y la paleta se eligen por el id de la persona: siempre las mismas.
+     - **Lo que decidí yo, y el usuario puede cambiar:**
+       - donde hay mallas de la región (el desierto y los glaciares), la gente lleva esas, no las generales;
+       - las mallas propias de un papel (las de bandidos, las de comerciantes) salen la mitad de las veces, y las
+         generales la otra mitad: si no, con cuatro propias entre treinta y tantas generales, casi no se verían;
+       - si no hay malla del sexo de la persona en su región (en el desierto no hay mujeres), lleva una general de su
+         sexo. Los bandidos del desierto, en cambio, siempre la del desierto (lo pidió el usuario);
+       - los colores: la piel y el pelo según la región; la ropa y el tocado con los tintes de la época (los bandidos,
+         apagados: lana cruda, ocre y negro; el culto, negro y rubia). Uno de cada cuatro lleva los colores de su imagen;
+       - los legendarios: uno cada 17 celdas de 512 m, más o menos (6 %). Los de piel de lobo, en la estepa, el bosque,
+         el altiplano y los fiordos; los de piel de oso, en el bosque, el altiplano y los fiordos; ninguno en el desierto.
+         Hostiles el 40 %, neutrales el 35 % y amigos el 25 %;
+       - vencido, un legendario prefiere morir el 35 % de las veces.
    - **Los niños** (decidido el 29/11) usan las mallas generales a menor escala; en el desierto y en los glaciares, las
      de su región.
      - Nunca usan las de bandidos (#18 a #21) ni las de guerreros.
@@ -313,6 +338,125 @@ Las tres mallas nuevas cubren justo eso, y conservan sus 5000 triángulos.
    - el rendimiento en el PC, y la memoria y el tamaño del APK en Android;
    - las pruebas: el retarget, la paleta por id y la elección por oficio.
 
+### Lo hecho en la fase 3 (las 67: la primera tanda el 30/11 y las otras 57 el 1/12)
+`python3 tools/modelos/personajes.py armar <números>` arma cada persona en `assets/models/personaje/gente/pNN.glb`, con su
+fila en el inventario y sus capas en `src/sim/gente_capas.inc` (generado: no se edita a mano). Cada una se anota al
+terminarla, con una traba de archivo, así que se pueden armar varias tandas en paralelo (las 67, en cuatro, unos 25
+minutos); si una falla, sigue con las demás y al final dice cuáles. El inventario y las capas se escriben de una vez (a
+un temporal y después se reemplazan) y se leen con la traba puesta: #05 falló una vez al leer el inventario mientras
+otra tanda lo reescribía.
+- **La medida:**
+  - el hombro, por el borde de arriba de los brazos abiertos (las mangas anchas y los mantos cuelgan, pero el borde de
+    arriba sigue al brazo);
+  - el esqueleto entero, a la estatura de su clase: 1,70 m el hombre y 1,60 m la mujer (la del inventario). En las
+    personas sin tocado, el borde del hombro queda al 83,5 % de la estatura;
+  - una piel de oso sobre los hombros sube ese borde al 88-95 % de la altura de la malla (en una persona va del 80 al
+    85): #64, #65 y #67 salían achicadas (#67, 1,49 m). Sobre el 86 %, el borde se lee en los antebrazos;
+  - lo que llevan sobre la cabeza las hace más altas: las 67 miden de 1,59 a 1,82 m.
+- **El esqueleto y los pesos:** el del maniquí, llevado a la pose T de la malla (los brazos hasta sus muñecas y las piernas
+  hasta sus tobillos), con los pesos por partes y suavizados. La malla, la de Hunyuan3D tal cual (5000 triángulos).
+  - **Las membranas:** algunas mallas traen triángulos largos y finos de la mano a la cadera, al ruedo del manto o al
+    otro brazo (en #22, #29, #32, #46, #56 y otras; en la imagen no hay nada). Se reconocen por ser seis veces más
+    largos que las caras de sus vértices, o agujas (de alto, menos de una décima de su largo) aunque alrededor las caras
+    sean grandes: la de la mano al muslo de #32, con el brazo arriba, era un hilo de metro y medio. Las que van de un
+    brazo al otro (tres en #60, de un metro), siempre. Siguen en la malla,
+    con la misma cantidad de triángulos, pero con tres vértices propios en el de su brazo: sin área, no se ven en
+    ninguna pose;
+  - **los pesos, solo de huesos cercanos:** el suavizado sobre la malla pasaba por esas membranas la pelvis, la nuca o
+    el otro brazo a la punta de los dedos, que con los brazos abajo salía como una espina (un metro de ancho). Cada
+    vértice se queda con los huesos que tiene a menos de 0,25 de la altura (o del doble de su hueso más cercano).
+- **Lo que cuelga de los brazos** en la pose T (las mangas anchas, un manto echado sobre ellos: #24 y #30):
+  - en el reposo, con los brazos abajo, cuelga derecho de donde toca el brazo, sin bajar de la altura que tenía ni
+    subir por encima de donde toca (lo de cerca de la muñeca quedaba flotando a la altura del hombro);
+  - lleva el peso del brazo, menos cuanto más abajo (nada a 0,4 de la altura), y el resto, el de los dos huesos del
+    cuerpo que le quedan más cerca en el reposo (la cadera, la espalda o la pierna, como el ruedo de una túnica). Con
+    el peso del pecho y al menos un 30 % del brazo, el ruedo de un manto que llega al suelo salía volando metro y medio
+    al lanzar la lanza, al derribar o al girar el torso (en 27 de las 67: los mantos de oso, los caftanes, las túnicas
+    del desierto); con los huesos de cerca, a lo sumo se estira lo que en cualquier falda entre las piernas;
+  - antes giraba con el brazo y quedaba como un faldón a los costados de la cadera. #30 pasó de 0,86 a 0,71 m de ancho.
+- **La textura, por partes** (lo pidió el usuario el 30/11: identificar las partes por su volumen y pintarlas con la imagen
+  de referencia, pixeladas y como pinceladas, para que se vean bien desde todos lados):
+  - **las partes:** cada región del cuerpo, por el hueso que más pesa: la cabeza, el torso, cada brazo y cada pierna;
+  - **las UV, a mano y sin bibliotecas:**
+    - cada región es un cilindro alrededor de su hueso, abierto en dos (el frente y la espalda, con la costura en los
+      costados), más sus tapas (la coronilla, los hombros, las suelas);
+    - lo que se tapa dentro de una carta (un faldón sobre el pantalón) va a otra;
+    - las cartas se empaquetan por su forma en 256×256: la cabeza, 1,6 veces más densa, y el frente, 1,25;
+  - **lo que se ve de frente,** de la imagen pintada (Kuwahara), tres píxeles adentro de la silueta: ni el fondo ni el
+    borde se cuelan;
+  - **lo que se ve de espaldas** (desde el 1/12), de las espaldas que pasó el usuario:
+    - son dos hojas de 8 × 5 celdas, hechas con ChatGPT desde las imágenes de frente
+      (`arte/fuentes/personajes/espaldas/hoja_1.png` y `hoja_2.png`). No son exactas: la pose y las medidas cambian un
+      poco, y los rótulos están mal copiados;
+    - las celdas siguen el orden de las imágenes de IMAGES (por carpeta y nombre: 27_11, 282_11, 28_11). La primera hoja
+      trae las 40 primeras; la segunda, las otras 38 y dos de relleno. Se comprobó persona por persona contra su frente;
+    - `python3 tools/modelos/personajes.py espaldas <carpeta CHARACTERS> <hoja 1> <hoja 2>` recorta la de cada persona
+      en `imagenes/pNN_espalda.png`, con su máscara: el naranja del fondo afuera, también el encerrado entre un manto y
+      el cuerpo. `personas.json` anota la hoja y la celda;
+    - **cómo se proyecta:**
+      - la malla, vista de atrás y espejada, se deforma por tramos hasta la silueta de la hoja: la coronilla, el borde
+        de los brazos, los costados del torso y los pies; en los brazos, también el borde de arriba, columna por
+        columna. Se queda la deformación que mejor calza (en la primera tanda, de 0,76 a 0,91 de intersección sobre
+        unión);
+      - lo que mira hacia atrás y nada tapa toma el color pintado de la hoja, ampliada cuatro veces, si cae sobre la
+        persona de la hoja (a lo sumo a dos píxeles). Donde la malla lleva tela y la hoja muestra fondo (el hueco junto
+        a un manto), se pinta como lo que no se ve: el borde no se estira;
+      - **sus colores**, corridos hasta la mediana de la ropa vista de frente en la misma región, y con el matiz y la
+        saturación acercados un 70 % a los del más parecido de su paleta de 12; su luz queda, así que los pliegues y las
+        sombras siguen siendo sombras. En la cabeza, sin correr la mediana: de frente mezcla el turbante, el pelo y la
+        barba, y de atrás suele ser una sola cosa (el turbante de #24 salía marrón). La espalda conserva su dibujo (la
+        franja del caftán, la faja, el manto, la capucha), con los colores de la imagen:
+        - ChatGPT aclara u oscurece: la piel de lobo de #61 salía casi del color de la piel;
+        - y tiñe de naranja, con el reflejo del fondo, las telas claras y el cuero: el manto blanco de #30 salía rosado
+          y una bota, roja;
+        - el contraste no se iguala: la faja oscura del frente de #30, que la espalda no tiene, volvía manchas los
+          pliegues del manto;
+      - la piel de atrás (las manos, un brazo desnudo) queda como en la hoja, si tiene el tono de la cara;
+      - lo rugoso (pieles, metal) y la capa de color, de lo visto de frente de su mismo color: la hoja es chica para
+        medirlo;
+    - **la nuca:** si la de la hoja no se parece al pelo ni al tocado de frente, sobre la boca (a más de 60 en RGB), es
+      que ChatGPT le puso otra cabeza: una capucha o un casco que la malla no tiene (#33, #45, #46, #51). Entonces la
+      cabeza se pinta desde los lados. Con 45, el turbante de #29 y #31 o el gorro de piel de #43 vistos desde atrás
+      (entre 46 y 56, por la luz de la hoja) también se pintaban de los lados, y #31 quedaba con la nuca parda bajo un
+      turbante blanco;
+  - **lo que no se ve** (los costados, arriba, y la espalda de quien no tiene hoja): el color de lo visto de la misma
+    región, de frente o de espaldas, a la misma altura a lo largo de su hueso y del lado más cercano alrededor de él, con
+    un temblor de pincel.
+    - La faja da la vuelta; el frente abierto de un abrigo, no.
+    - La nuca toma el pelo o el tocado de los costados, nunca la cara.
+  - **el estilo:** una paleta de 40 colores por persona y el filtro al más cercano: pixelado.
+- **Las capas de color:**
+  - el alfa de cada texel guarda su capa: 254 la piel, 253 el pelo… 247 las pieles; 255, ninguna. Las capas son piel,
+    pelo, tocado, ropa 1 y 2, cuero, metal y pieles;
+  - la piel, del tono de la cara (o de las manos, si la cara va tapada): el matiz, la saturación y el brillo cerca de
+    los suyos, y solo en la cabeza, las manos o donde es lisa (un cuero o una lana beige no es piel). En la cara, con
+    más margen: la frente iluminada y la mejilla en sombra también son piel; las cejas y la barba, pelo;
+  - el tocado, lo de la cabeza que se aleja del cráneo; el metal y las pieles, por lo rugoso de la imagen;
+  - el shader de modelos (`src/world/model_light.c`) multiplica cada capa por el color de la persona (`gente_colores`)
+    sobre el medio de su textura (`gente_base`). En GLSL ES 100, con una cadena de si; sin shader, los de su imagen.
+- **El motor** (`src/world/props.c`):
+  - una persona no trae clips: lleva los de su clase (el cuerpo común o el de la mujer) a su medida;
+    - cada hueso gira lo que gira el de la clase desde su reposo, y sus articulaciones siguen sus propios largos;
+    - la cadera se corre a la escala de su altura, como `posar` de `personajes.py`;
+  - la pose va en un clip de un cuadro, en arreglos fijos, sin memoria por cuadro;
+  - `props_bone_point` (el jinete en la silla) y los anclajes (el arma en la mano, el escudo y el arco) siguen sus
+    huesos;
+  - **nada encima de ninguna NPC** (lo pidió el usuario el 1/12: los cascos solo van en el jugador, que se viste por
+    partes):
+    - ni coraza, ni casco, ni botas, ni aljaba, ni lo enfundado o colgado a la espalda;
+    - solo lo que empuña, y solo en pelea: el arma en la mano, el escudo embrazado, el arco al tirar
+      (`ga_draw_wielded`);
+    - vale para la gente, para los cuerpos de clase que todavía la reemplazan (los gigantes, o si falta el modelo) y
+      para las cápsulas. Su armadura sigue contando en la pelea, pero no se dibuja;
+  - `ga_person` elige la persona de cada uno con `gente_cuerpo`. Las 67 están armadas; si a la que le toca le falta el
+    modelo (un archivo que no está), otra elección válida que lo tenga; si ninguna, el cuerpo de la clase, como antes;
+  - **la tropa:** cada integrante, por su id, su oficio y su sexo; es gente de la estepa;
+  - **los enemigos:** por su papel y la región de donde salieron. El id sale de su casa y su hueco: siempre el mismo.
+- **Lo que falta:**
+  - la gente de las caravanas, las ciudades, las tribus y las cuevas, cuando se dibuje con cuerpo;
+  - los niños a su escala;
+  - los legendarios en el mundo.
+
 ## Fase 4. Los props, el cofre y los peces
 
 El usuario decidió el 28/11 que todo entra al juego:
@@ -333,7 +477,8 @@ El usuario decidió el 28/11 que todo entra al juego:
   - como hoy, no se ven bajo el hielo.
 
 ## Lo que decide el usuario
-1. **La imagen de cada malla,** en la ficha de las 3 candidatas, al empezar la fase 3.
+1. **La imagen de cada malla:** decidida el 29/11, todas las A de la ficha de las candidatas
+   (`docs/plan_personajes/ficha_candidatas_*.png`).
 2. **La lista de mallas de guerreros** (#48 a #51 y #55, más las legendarias), que los niños no usan: el usuario puede
    corregirla.
 
@@ -383,7 +528,7 @@ Las mallas están en `IMPORTED/CHARACTERS/MODELS/` de la rama `cline/modelos-ani
 `27_11/hy3d-model.glb` es el cofre y queda fuera de la numeración.
 
 Lo que se ve en la ficha:
-- **Mujeres:** #37, #38 y #39.
+- **Mujeres:** #37, #38 y #39; por sus imágenes, que eligió el usuario, también #02, #03, #15, #16 y #17.
 - **Con casco:** #48 a #51 y #55.
 - **Abrigo de piel:** #44.
 - **Capucha:** #41 y #43.

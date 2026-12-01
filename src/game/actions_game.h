@@ -28,6 +28,7 @@
 #include "game/dialog.h"
 #include "sim/camps.h"
 #include "sim/city.h"
+#include "sim/gente.h"
 #include "sim/jewelry.h"
 #include "sim/loadout.h"
 #include "sim/talents.h"
@@ -271,14 +272,25 @@ void ga_draw_world(GameActions *ga, Props *props, const Terrain *t, const Troop 
 // Lo que el jugador tiene en las manos (las armas, el escudo, la antorcha encendida, lo que carga); ga_draw_world
 // lo dibuja, y adentro de una cueva src/game/cave_game.c, tenido con la luz del lugar (light; la llama, no).
 void ga_draw_held(const GameActions *ga, Props *props, const Player *p, float time, Color light);
-// Lo que lleva un humanoide con modelo (el jugador, la tropa, los enemigos), despues de dibujar su cuerpo con track
+// Lo que lleva el jugador con modelo (y el maniqui de --patron), despues de dibujar su cuerpo con track
 // (props_draw_item_track, con los mismos pos, yaw y time): las prendas con piel (coraza, botas) con su pose, el casco
 // en la cabeza y lo de cada mano en su anclaje (src/world/anclajes.inc): empunado (out) o guardado (lo de la derecha
 // enfundado al costado izquierdo, lo de la izquierda al derecho, el escudo y lo largo a la espalda; con el arco, la
-// aljaba). Lo que no tiene modelo, con su marcador.
+// aljaba). Lo que no tiene modelo, con su marcador. El equipo por partes es solo del jugador.
 void ga_draw_gear(Props *props, const Inventory *inv, const InvItem *body, Vector3 pos, float yaw, const AnimTrack *track,
                   float time, const Armor *armor, const InvItem *right, bool right_out, const InvItem *left, bool left_out,
                   Color light);
+// Lo que una NPC (la tropa, los enemigos, la gente) tiene en las manos, solo empunado: el arma en su mano, el escudo
+// embrazado, el arco en la izquierda (NULL: la mano vacia). Nada puesto ni guardado encima, ni casco, ni armadura, ni
+// aljaba, ni lo enfundado: su ropa es la de su malla.
+void ga_draw_wielded(Props *props, const InvItem *body, Vector3 pos, float yaw, const AnimTrack *track, float time,
+                     const InvItem *right, const InvItem *left, Color light);
+// La persona (src/sim/gente.h: personaje.gente.pNN) que le toca a alguien por su id, su papel, su region y su sexo, con
+// sus colores en capas (*tinte false: los de su imagen). Si esa todavia no tiene modelo, otra de las que le tocan que lo
+// tenga; si ninguna, NULL: se dibuja el cuerpo de su clase, como antes. Lo puesto no va sobre la gente (su ropa es la de
+// su malla); lo de las manos, si (ga_draw_wielded).
+const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
+                         unsigned capas[GENTE_CAPAS], bool *tinte);
 // La armadura del jugador (la de Combat), para dibujarla sobre el modelo del protagonista.
 void ga_set_player_armor(const Armor *armor);
 // --patron (prueba, con --ver <cuerpo>): el equipo del patron (arte/fuentes/patron) sobre ese cuerpo, a cada lado del

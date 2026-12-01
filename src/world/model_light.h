@@ -20,5 +20,9 @@ void model_light_apply(Model *m);
 // El pelaje de lo que se dibuje hasta model_light_coat(NULL, NULL): rgb, el color de cada capa (COAT_LAYERS, 0xRRGGBB:
 // src/sim/coats.h), y base, el del modelo. Sin el shader no hace nada: se ve el de base.
 void model_light_coat(const unsigned *rgb, const unsigned *base);
+// Las capas de la textura de una persona (src/sim/gente.h: la de cada texel, en su alfa) en lo que se dibuje hasta
+// model_light_layers(NULL, NULL): want, el color de cada capa (GENTE_CAPAS, 0xRRGGBB: gente_colores), y base, el de su
+// textura (gente_base; GENTE_SIN_CAPA: no la lleva, queda como esta). Sin el shader no hace nada: los de su imagen.
+void model_light_layers(const unsigned *want, const unsigned *base);
 
 #endif

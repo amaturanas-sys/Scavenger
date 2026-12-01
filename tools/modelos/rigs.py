@@ -165,7 +165,8 @@ def leer(ruta):
     r.bind = np.linalg.inv(ibm)
     pr = doc["meshes"][0]["primitives"][0]
     r.v = patron.acc(doc, b, pr["attributes"]["POSITION"]).astype(float)
-    r.f = patron.acc(doc, b, pr["indices"]).reshape(-1, 3).astype(np.int64)
+    # Sin indices (las mallas del juego van cara por cara), los vertices de a tres.
+    r.f = (patron.acc(doc, b, pr["indices"]) if "indices" in pr else np.arange(len(r.v))).reshape(-1, 3).astype(np.int64)
     r.juntas = patron.acc(doc, b, pr["attributes"]["JOINTS_0"]).astype(np.int64)
     r.pesos = patron.acc(doc, b, pr["attributes"]["WEIGHTS_0"]).astype(float)
     r.pesos /= np.maximum(r.pesos.sum(1, keepdims=True), 1e-9)

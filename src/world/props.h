@@ -79,8 +79,14 @@ typedef struct {
 } AnimTrack;
 // Como props_draw_item_anim, con el arranque del clip en track (si cambia de clip, empieza de cero). fit: los
 // segundos que le quedan al golpe en curso (anim_is_stroke), para que el clip quepa entero; 0, a su ritmo.
+// Una persona (personaje.gente.pNN, src/sim/gente.h) no trae clips: lleva los del cuerpo de su clase (el comun o el de
+// la mujer) a su medida, y lo mismo vale para props_bone_point, props_socket_matrix y props_clip_seconds. Lo puesto
+// (props_draw_worn) no: la gente lleva su ropa en su malla.
 void props_draw_item_track(Props *p, const InvItem *item, Vector3 pos, float yaw, const char *clip, float time, float fit,
                            AnimTrack *track);
+// Los colores de las capas (src/sim/gente.h: GENTE_CAPAS, de gente_colores) de las personas que se dibujen hasta
+// props_set_colors(NULL): sin ellos, los de su imagen.
+void props_set_colors(const unsigned *colors);
 // El ritmo de un clip que se repite (una marcha: mount_gait_rate), antes de props_draw_item_track: si el clip sigue, el
 // cuadro de ahora no salta (el arranque se corre); si cambia, empieza de cero a ese ritmo.
 void anim_track_rate(AnimTrack *track, const char *clip, float time, float rate);
