@@ -55,6 +55,14 @@ CPU = [  # (archivo, de, a): todas las veces
     ("hy3dgen/texgen/hunyuanpaint/pipeline.py", '.half().to("cuda")', ".to(torch.bfloat16)"),
     ("hy3dgen/texgen/hunyuanpaint/pipeline.py", "device='cuda'", "device='cpu'"),
     ("hy3dgen/texgen/hunyuanpaint/unet/modules.py", "position.half()", "position.to(torch.bfloat16)"),
+    # La UNet de las vistas (5,5 GB en fp32), armada ya en bfloat16 y con el checkpoint leido del disco (mmap): armada
+    # en fp32 con el checkpoint entero en memoria pasaba de los 15 GB.
+    ("hy3dgen/texgen/hunyuanpaint/unet/modules.py",
+     "        unet = UNet2DConditionModel(**config)\n        unet = UNet2p5DConditionModel(unet)\n"
+     "        unet_ckpt = torch.load(unet_ckpt_path, map_location='cpu', weights_only=True)\n",
+     "        _d = torch.get_default_dtype()\n        torch.set_default_dtype(torch_dtype)\n"
+     "        unet = UNet2p5DConditionModel(UNet2DConditionModel(**config))\n        torch.set_default_dtype(_d)\n"
+     "        unet_ckpt = torch.load(unet_ckpt_path, map_location='cpu', weights_only=True, mmap=True)\n"),
     ("hy3dgen/texgen/differentiable_renderer/mesh_render.py", "device='cuda'", "device='cpu'"),
 ]
 
