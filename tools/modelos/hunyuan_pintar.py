@@ -161,6 +161,10 @@ def preparar():
     m.rasterize, m.interpolate = rasterizar, interpolar
     sys.modules["custom_rasterizer"] = m
     sys.path.insert(0, CODIGO)
+    # La UNet de las vistas va armada (multiview_utils, arriba); diffusers comprueba su clase en el modulo «modules»,
+    # el del model_index.json de los pesos.
+    import importlib
+    sys.modules["modules"] = importlib.import_module("hy3dgen.texgen.hunyuanpaint.unet.modules")
 
 
 def guardar(p, ruta):
