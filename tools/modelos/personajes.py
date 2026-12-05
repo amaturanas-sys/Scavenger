@@ -30,7 +30,12 @@ espaldas de todas las imagenes (dos hojas hechas con ChatGPT; ver espaldas, abaj
 
   python3 tools/modelos/personajes.py espaldas <carpeta CHARACTERS> <hoja 1> <hoja 2>
 
-recorta la de cada persona en imagenes/pNN_espalda.png, con su mascara. Y al final:
+recorta la de cada persona en imagenes/pNN_espalda.png, con su mascara. El 5/12, cada malla se pinto desde su imagen
+de frente con Hunyuan3D-2 Paint, en la CPU de este entorno (el turntable: seis vistas sobre su geometria):
+
+  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py 5 10 16 ...
+
+deja pintadas/pNN.glb, de donde sale lo que no se ve de frente (si no esta, sale de la espalda). Y al final:
 
   python3 tools/modelos/personajes.py armar 5 10 16 ...
 
@@ -1058,7 +1063,7 @@ def acercar(c, ref, rng, k=12, peso=ACERCAR):
 
 
 # Las pintadas: la malla de cada persona pintada por Hunyuan3D-2 Paint desde su imagen de frente, con seis vistas
-# generadas sobre su propia geometria (tools/modelos/hunyuan_pintar.py, en Kaggle). Es la misma malla, centrada y
+# generadas sobre su propia geometria (tools/modelos/hunyuan_pintar.py, en la CPU). Es la misma malla, centrada y
 # escalada: cada texel cae en su lugar (calce_pintada), y la textura toma de ahi lo que no se ve de frente (textura, 2c).
 PINTADAS = os.path.join(FUENTES, "pintadas")
 
@@ -1557,9 +1562,12 @@ def posar(d, v, juntas, pesos, clase_rig, clip, t):
 GENTE = os.path.join(ROOT, "assets", "models", "personaje", "gente")
 NOTA_GENTE = ("La persona #{n:02d} de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla "
               "de Hunyuan3D tal cual ({tris} triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la "
-              "textura pintada por partes desde su imagen y su espalda (lo de frente, de ella; lo de atras, de la hoja de "
-              "espaldas con sus tonos; los costados, con lo que se ve de cada region), con sus capas de color. Sin clips: "
-              "el juego le pone los de personaje.base.{clase}. Sin equipo encima: la ropa es la de su malla.")
+              "textura pintada por partes desde su imagen y {de_atras}, con sus capas de color. Sin clips: el juego le pone "
+              "los de personaje.base.{clase}. Sin equipo encima: la ropa es la de su malla.")
+DE_ATRAS = {True: "su pintada (lo de frente, de ella; lo demas, de su malla pintada desde la misma imagen por Hunyuan3D-2 "
+                  "Paint, con los tonos de la imagen)",
+            False: "su espalda (lo de frente, de ella; lo de atras, de la hoja de espaldas con sus tonos; los costados, "
+                   "con lo que se ve de cada region)"}
 BASES = os.path.join(ROOT, "src", "sim", "gente_capas.inc")
 SIN_CAPA = 0xFFFFFFFF
 
@@ -1644,11 +1652,14 @@ def armar(nums, log=print):
             log("#%02d fallo:\n%s" % (n, traceback.format_exc()))
             fallas.append(n)
             continue
-        open(os.path.join(GENTE, "p%02d.glb" % n), "wb").write(escribir_glb(d, tex, v, f, juntas, pesos, uv, "p%02d" % n))
+        glb = os.path.join(GENTE, "p%02d.glb" % n)  # de una vez: si se corta, queda la de antes
+        open(glb + ".tmp", "wb").write(escribir_glb(d, tex, v, f, juntas, pesos, uv, "p%02d" % n))
+        os.replace(glb + ".tmp", glb)
         caja = v.max(0) - v.min(0)
+        pintada = os.path.exists(os.path.join(PINTADAS, "p%02d.glb" % n))
         fila = "\t".join(["personaje.gente.p%02d" % n, "Persona #%02d" % n, "rig:humanoide,clips:clase,talla:comun",
                           "%gx%gx%g" % (round(caja[2], 2), round(caja[1], 2), round(caja[0], 2)), str(len(f)), "importado",
-                          NOTA_GENTE.format(n=n, tris=len(f), clase=d["clase"])])
+                          NOTA_GENTE.format(n=n, tris=len(f), clase=d["clase"], de_atras=DE_ATRAS[pintada])])
         registrar(inventario.TSV, fila, n, base)
     if fallas:
         raise SystemExit("fallaron: " + " ".join("#%02d" % n for n in fallas))

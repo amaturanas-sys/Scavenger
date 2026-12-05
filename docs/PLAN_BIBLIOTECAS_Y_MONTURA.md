@@ -393,12 +393,15 @@ otra tanda lo reescribía.
     - `tools/modelos/hunyuan_pintar.py` lo corre en la CPU, en su entorno `.venv-pintar`
       (`tools/modelos/requirements-pintar.txt`). Baja el código en un commit fijo y lo adapta: sin CUDA, en bfloat16,
       con las vistas a 1024 y su rasterizador CUDA hecho en PyTorch, con las mismas cuentas. Cada persona tarda unos
-      dos minutos y medio;
+      dos minutos y cuarto (las 67, unas dos horas y media, en cuatro núcleos);
     - deja `arte/fuentes/personajes/pintadas/pNN.glb`: la misma malla, con su UV y la textura en JPEG de 1024. Al
       armar, cada texel cae en su lugar (la transformación se busca entre las 48 que llevan los ejes a los ejes, con la
       escala y el traslado de sus cajas). Sus colores se llevan a los de la imagen por lo que se ve en las dos, canal por
       canal, con la mediana y el rango intercuartil;
     - con pintada, la hoja de espaldas no se usa: queda para quien no la tenga;
+    - los animales de la ficha que salieron de una imagen (los diez de `FICHA` con imagen), igual:
+      `hunyuan_pintar.py --animales` deja `arte/fuentes/animales/pintadas/<su malla>.glb`, y `tools/modelos/animales.py`
+      toma de ahí el color de cada vértice, de todos lados, en vez de proyectar su imagen de costado;
   - **lo que se ve de espaldas** (desde el 1/12), de las espaldas que pasó el usuario:
     - son dos hojas de 8 × 5 celdas, hechas con ChatGPT desde las imágenes de frente
       (`arte/fuentes/personajes/espaldas/hoja_1.png` y `hoja_2.png`). No son exactas: la pose y las medidas cambian un
