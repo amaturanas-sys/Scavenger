@@ -1006,6 +1006,30 @@ def test_personajes_visto_pintada(tmp):
     assert personajes.visto_pintada(v, f, pos, nor, 1.0)[:, 0].tolist() == [False, True]
 
 
+def test_personajes_colores_pintados(tmp):
+    """El color de la pintada en cada vertice (personajes.colores_pintados, el de los animales): una caja dentro de otra,
+    la de afuera roja y la de adentro azul en la textura. Sin las caras, cada vertice toma el de su caja; con ellas, los
+    de adentro, que ninguna vista ve, toman el del vertice visto mas cercano: rojo."""
+    import personajes
+    afuera, adentro = trimesh.creation.box((1.0, 2.0, 1.0)), trimesh.creation.box((0.5, 1.0, 0.5))
+    me = trimesh.util.concatenate([afuera, adentro])
+    me.unmerge_vertices()
+    v, f = np.asarray(me.vertices, float).copy(), np.asarray(me.faces)
+    tex = np.zeros((8, 16, 3), np.uint8)
+    tex[:, :8], tex[:, 8:] = (200, 30, 30), (30, 30, 200)
+    uv = np.zeros((len(v), 2))
+    for i, cara in enumerate(f):
+        u0 = 0.1 if i < len(afuera.faces) else 0.6
+        uv[cara] = [[u0, 0.2], [u0 + 0.3, 0.2], [u0, 0.8]]
+    ruta = os.path.join(tmp, "cajas.glb")
+    trimesh.Trimesh(v, f, process=False, visual=trimesh.visual.TextureVisuals(uv=uv, image=Image.fromarray(tex))).export(
+        ruta)
+    de_adentro = np.abs(v[:, 0]) < 0.3
+    sin, con = personajes.colores_pintados(v, ruta), personajes.colores_pintados(v, ruta, f)
+    assert np.abs(sin[de_adentro] - (30, 30, 200)).max() <= 2 and np.abs(sin[~de_adentro] - (200, 30, 30)).max() <= 2
+    assert np.abs(con - (200, 30, 30)).max() <= 2, con[de_adentro][:4]
+
+
 def test_personajes_calibrar_pintada(tmp):
     """Los colores de la pintada llevados a los de la imagen (personajes.calibrar_pintada), por lo que se ve en las dos:
     un chaleco verde en la pintada y negro en la imagen, y una manga crema en las dos. Lo verde de la pintada (el chaleco
@@ -1057,7 +1081,7 @@ def main():
              test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete,
              test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_membranas,
              test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada,
-             test_personajes_calibrar_pintada, test_hunyuan_rasterizar]
+             test_personajes_colores_pintados, test_personajes_calibrar_pintada, test_hunyuan_rasterizar]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:
