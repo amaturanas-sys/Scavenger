@@ -1074,12 +1074,19 @@ def leer_pintada(num, carpeta=PINTADAS):
     return glb_pintado(ruta) if os.path.exists(ruta) else None
 
 
-def colores_pintados(v, ruta):
-    """El color de la malla pintada de ruta en cada punto v de la misma malla, quiza en otras coordenadas (los animales:
-    animales.py)."""
+def colores_pintados(v, ruta, f=None):
+    """El color de la malla pintada de ruta en cada vertice v de la misma malla, quiza en otras coordenadas (los
+    animales: animales.py). Con sus caras f, solo de lo que vio alguna de las vistas de la pintada (visto_pintada, con
+    la tolerancia de un animal de unos dos metros): cada vertice que ninguna vio toma el color del visto mas cercano."""
+    from scipy.spatial import cKDTree
     P, F, UV, tx = glb_pintado(ruta)
     R, s, t, _ = calce_pintada(v, P)
-    return color_pintado(P, F, UV, tx, (v @ R.T) * s + t)
+    col = color_pintado(P, F, UV, tx, (v @ R.T) * s + t)
+    if f is not None:
+        visto = visto_pintada(v, f, v, normales(v, f), float((v.max(0) - v.min(0)).max()) / 2.0)
+        if visto.any() and not visto.all():
+            col[~visto] = col[visto][cKDTree(v[visto]).query(v[~visto])[1]]
+    return col
 
 
 def glb_pintado(ruta):
@@ -1137,6 +1144,36 @@ def color_pintado(P, F, UV, tex, p, k=6):
     col = np.clip(np.floor(uv[:, 0] * ancho).astype(np.int64), 0, ancho - 1)
     fil = np.clip(np.floor((1.0 - uv[:, 1]) * alto).astype(np.int64), 0, alto - 1)
     return tex[fil, col].astype(float)
+
+
+# Las seis vistas de Hunyuan3D-2 Paint (candidate_camera_azims y _elevs en hy3dgen/texgen/pipelines.py): de frente, de
+# los dos costados, de atras, de arriba y de abajo, ortogonales: a lo largo de los ejes de la malla. Cada una hornea lo
+# que tiene de cara a menos de 75 grados (bake_angle_thres) y sin nada delante. Lo que ninguna ve (el cuerpo bajo un
+# manto, el forro, el fondo de los pliegues) su pipeline lo rellena con lo de al lado: manchas grises y pardas. Eso, la
+# textura lo pinta como lo que no se ve.
+COS_PINTADA = float(np.cos(np.radians(75.0)))
+
+
+def visto_pintada(v, f, pos, nor, metro, res=400):
+    """Si alguna de las seis vistas de la pintada ve cada punto pos (con su normal nor; (..., 3), sobre la malla v, f):
+    de cara a ella y adelante de todo en su pixel (a lo sumo 2 cm detras), con un pixel de res a lo largo de la malla."""
+    lo, hi = v.min(0), v.max(0)
+    paso = float((hi - lo).max()) / res
+    visto = np.zeros(pos.shape[:-1], bool)
+    for eje in range(3):
+        a, b = [k for k in range(3) if k != eje]
+        ancho, alto = int((hi[a] - lo[a]) / paso) + 1, int((hi[b] - lo[b]) / paso) + 1
+        p2 = np.stack([(v[:, a] - lo[a]) / paso, (v[:, b] - lo[b]) / paso], -1)[f]
+        col = np.clip(((pos[..., a] - lo[a]) / paso).astype(np.int64), 0, ancho - 1)
+        fil = np.clip(((pos[..., b] - lo[b]) / paso).astype(np.int64), 0, alto - 1)
+        for lado in (1.0, -1.0):
+            z = lado * v[:, eje]
+            zb = np.full((alto, ancho), -np.inf)
+            for t, fl, cl, l1, l2, l3 in triangulos(p2, ancho, alto):
+                zt = z[f[t]]
+                zb[fl, cl] = np.maximum(zb[fl, cl], l1 * zt[0] + l2 * zt[1] + l3 * zt[2])
+            visto |= (lado * nor[..., eje] > COS_PINTADA) & (lado * pos[..., eje] >= zb[fil, col] - 0.02 * metro)
+    return visto
 
 
 def textura(d, log=print):
@@ -1256,7 +1293,9 @@ def textura(d, log=print):
     #     desde la imagen de frente con seis vistas sobre su geometria. Lo que no se ve de frente sale de ahi, con los
     #     colores llevados a los de la imagen por lo que se ve en las dos (por canal, su mediana y su rango
     #     intercuartil); lo rugoso, de lo visto de frente de su mismo color, y la piel, como de frente (la nuca, no).
-    #     Con pintada, la hoja de espaldas (2b) no hace falta.
+    #     Solo lo que vio alguna de sus vistas (visto_pintada): lo demas lo relleno su pipeline a manchas, y se pinta
+    #     como lo que no se ve (3). Las manos tampoco: las pinta mas rosadas que la piel de la imagen, y salen de lo que
+    #     se ve de ellas de frente. Con pintada, la hoja de espaldas (2b) no hace falta.
     visto_p = np.zeros_like(visto)
     pint, calce_p = leer_pintada(num), None
     if pint is not None:
@@ -1269,7 +1308,7 @@ def textura(d, log=print):
             qp, qi = np.percentile(cp[par], (25, 75), axis=0), np.percentile(color[par], (25, 75), axis=0)
             g_ = np.clip((qi[1] - qi[0]) / np.maximum(qp[1] - qp[0], 1.0), 0.7, 1.4)
             cp = np.clip((cp - np.median(cp[par], 0)) * g_ + np.median(color[par], 0), 0.0, 255.0)
-        visto_p = hay & ~visto
+        visto_p = hay & ~visto & ~manos & visto_pintada(v0, f, pos, nor, metro)
         color[visto_p] = cp[visto_p]
         for r_ in range(len(REGIONES)):
             dst, src = visto_p & (treg == r_), visto & (treg == r_)

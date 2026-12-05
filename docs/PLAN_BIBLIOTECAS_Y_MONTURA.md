@@ -398,6 +398,11 @@ otra tanda lo reescribía.
       armar, cada texel cae en su lugar (la transformación se busca entre las 48 que llevan los ejes a los ejes, con la
       escala y el traslado de sus cajas). Sus colores se llevan a los de la imagen por lo que se ve en las dos, canal por
       canal, con la mediana y el rango intercuartil;
+    - de la pintada se toma solo lo que vio alguna de sus seis vistas (a lo largo de los ejes, de cara a menos de 75
+      grados y sin nada delante, como hornea Hunyuan3D-2: `visto_pintada`). Lo demás (el cuerpo bajo un manto, el
+      forro, el fondo de los pliegues) su pipeline lo rellena con lo de al lado, a manchas grises y pardas; acá se pinta
+      como lo que no se ve. Las manos tampoco: las pinta más rosadas que la piel de la imagen, y salen de lo que se ve
+      de ellas de frente;
     - con pintada, la hoja de espaldas no se usa: queda para quien no la tenga;
     - los animales de la ficha que salieron de una imagen (los diez de `FICHA` con imagen), igual:
       `hunyuan_pintar.py --animales` deja `arte/fuentes/animales/pintadas/<su malla>.glb`, y `tools/modelos/animales.py`

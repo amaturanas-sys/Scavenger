@@ -984,6 +984,28 @@ def test_personajes_pintada(tmp):
     assert np.abs(c - colores).max() <= 1, np.abs(c - colores).max(axis=1)
 
 
+def test_personajes_visto_pintada(tmp):
+    """Lo que ven las seis vistas de la pintada (personajes.visto_pintada, las de Hunyuan3D-2 Paint: a lo largo de los
+    ejes): una caja dentro de otra (el cuerpo bajo un manto) no se ve desde ningun lado, y la de afuera, toda; la de
+    afuera con la normal hacia adentro, no. Un punto se ve si mira a la vista a menos de 75 grados: el del medio de la
+    tapa de adelante, con la normal casi de costado (a 76 grados de la de adelante), no; casi de frente (a 76 de la del
+    costado), si."""
+    import personajes
+    afuera, adentro = trimesh.creation.box((1.0, 2.0, 1.0)), trimesh.creation.box((0.5, 1.0, 0.5))
+    me = trimesh.util.concatenate([afuera, adentro])
+    v, f = np.asarray(me.vertices, float), np.asarray(me.faces)
+    pa, na = afuera.triangles_center, afuera.face_normals
+    pd, nd = adentro.triangles_center, adentro.face_normals
+    pos = np.concatenate([pa, pd, pa])[:, None]
+    nor = np.concatenate([na, nd, -na])[:, None]
+    visto = personajes.visto_pintada(v, f, pos, nor, 1.0)[:, 0]
+    assert visto[:len(pa)].all() and not visto[len(pa):].any(), visto
+    a = np.radians(76.0)
+    pos = np.array([[[0.0, 0.0, 0.49]], [[0.0, 0.0, 0.49]]])  # un centimetro adentro: no en el borde del pixel
+    nor = np.array([[[np.sin(a), 0.0, np.cos(a)]], [[np.cos(a), 0.0, np.sin(a)]]])
+    assert personajes.visto_pintada(v, f, pos, nor, 1.0)[:, 0].tolist() == [False, True]
+
+
 def test_hunyuan_rasterizar(tmp):
     """El rasterizador de Hunyuan3D-2 hecho en PyTorch (tools/modelos/hunyuan_pintar.py): un triangulo cercano tapa al
     lejano donde se cruzan (y el lejano queda entero donde no), las baricentricas suman uno y van corregidas por la
@@ -1020,7 +1042,7 @@ def main():
              test_asoman, test_contacto, test_regla_casco, test_glb_mallas, test_medir_paso, test_rigs_cuaterniones,
              test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete,
              test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_membranas,
-             test_personajes_espaldas, test_personajes_pintada, test_hunyuan_rasterizar]
+             test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada, test_hunyuan_rasterizar]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:
