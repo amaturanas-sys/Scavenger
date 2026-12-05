@@ -51,25 +51,24 @@ CPU = [  # (archivo, de, a): todas las veces
     ("hy3dgen/texgen/utils/dehighlight_utils.py", "torch.float16", "torch.bfloat16"),
     ("hy3dgen/texgen/utils/dehighlight_utils.py", "num_inference_steps=50", "num_inference_steps=%d" % PASOS_LUZ),
     ("hy3dgen/texgen/utils/multiview_utils.py", "torch.float16", "torch.bfloat16"),
-    # La UNet de las vistas, con el modules.py de aca (abajo: sin pasar de 15 GB al cargarla), no con el de los pesos.
-    ("hy3dgen/texgen/utils/multiview_utils.py",
-     "            multiview_ckpt_path,\n            custom_pipeline=custom_pipeline_path, torch_dtype=torch.bfloat16)",
-     "            multiview_ckpt_path, unet=__import__('hy3dgen.texgen.hunyuanpaint.unet.modules', fromlist=['m'])"
-     ".UNet2p5DConditionModel.from_pretrained(\n                os.path.join(multiview_ckpt_path, 'unet'), "
-     "torch_dtype=torch.bfloat16),\n            custom_pipeline=custom_pipeline_path, torch_dtype=torch.bfloat16)"),
     ("hy3dgen/texgen/hunyuanpaint/pipeline.py", ").to('cuda')", ").to('cpu')"),
     ("hy3dgen/texgen/hunyuanpaint/pipeline.py", '.half().to("cuda")', ".to(torch.bfloat16)"),
     ("hy3dgen/texgen/hunyuanpaint/pipeline.py", "device='cuda'", "device='cpu'"),
     ("hy3dgen/texgen/hunyuanpaint/unet/modules.py", "position.half()", "position.to(torch.bfloat16)"),
-    # La UNet de las vistas (5,5 GB en fp32), armada ya en bfloat16 y con el checkpoint leido del disco (mmap): armada
-    # en fp32 con el checkpoint entero en memoria pasaba de los 15 GB.
-    ("hy3dgen/texgen/hunyuanpaint/unet/modules.py",
-     "        unet = UNet2DConditionModel(**config)\n        unet = UNet2p5DConditionModel(unet)\n"
+    ("hy3dgen/texgen/differentiable_renderer/mesh_render.py", "device='cuda'", "device='cpu'"),
+]
+REPO_HF = "tencent/Hunyuan3D-2"
+SUBCARPETAS = ("hunyuan3d-delight-v2-0", "hunyuan3d-paint-v2-0-turbo")  # la imagen sin luz y las vistas
+PESOS = os.path.join(ROOT, "build", "hunyuan3d-2-pesos")
+UNET = [  # (de, a) en el unet/modules.py de los pesos de las vistas: diffusers arma la UNet con el de su carpeta
+    ("position.half()", "position.to(torch.bfloat16)"),
+    # Armada ya en bfloat16 y con el checkpoint (5,5 GB en fp32) leido del disco (mmap): armada en fp32, con el
+    # checkpoint entero en memoria, pasaba de los 15 GB.
+    ("        unet = UNet2DConditionModel(**config)\n        unet = UNet2p5DConditionModel(unet)\n"
      "        unet_ckpt = torch.load(unet_ckpt_path, map_location='cpu', weights_only=True)\n",
      "        _d = torch.get_default_dtype()\n        torch.set_default_dtype(torch_dtype)\n"
      "        unet = UNet2p5DConditionModel(UNet2DConditionModel(**config))\n        torch.set_default_dtype(_d)\n"
      "        unet_ckpt = torch.load(unet_ckpt_path, map_location='cpu', weights_only=True, mmap=True)\n"),
-    ("hy3dgen/texgen/differentiable_renderer/mesh_render.py", "device='cuda'", "device='cpu'"),
 ]
 
 
@@ -161,10 +160,33 @@ def preparar():
     m.rasterize, m.interpolate = rasterizar, interpolar
     sys.modules["custom_rasterizer"] = m
     sys.path.insert(0, CODIGO)
-    # La UNet de las vistas va armada (multiview_utils, arriba); diffusers comprueba su clase en el modulo «modules»,
-    # el del model_index.json de los pesos.
-    import importlib
-    sys.modules["modules"] = importlib.import_module("hy3dgen.texgen.hunyuanpaint.unet.modules")
+
+
+def vista_pesos():
+    """Los pesos de Hugging Face (REPO_HF, SUBCARPETAS), vistos desde PESOS con enlaces, salvo el unet/modules.py de
+    las vistas: una copia adaptada a la CPU (UNET). Devuelve PESOS."""
+    import shutil
+    from huggingface_hub import snapshot_download
+    for sub in SUBCARPETAS:
+        hf = os.path.join(snapshot_download(REPO_HF, allow_patterns=[sub + "/*"]), sub)
+        dst = os.path.join(PESOS, sub)
+        if os.path.isdir(dst):
+            shutil.rmtree(dst)  # solo los enlaces y la copia
+        for raiz, _, archivos in os.walk(hf):
+            os.makedirs(os.path.join(dst, os.path.relpath(raiz, hf)), exist_ok=True)
+            for a in archivos:
+                o, d = os.path.realpath(os.path.join(raiz, a)), os.path.join(dst, os.path.relpath(raiz, hf), a)
+                shutil.copyfile(o, d) if a == "modules.py" else os.symlink(o, d)
+    mod = os.path.join(PESOS, SUBCARPETAS[1], "unet", "modules.py")
+    with open(mod, encoding="utf-8") as f:
+        txt = f.read()
+    for de, a in UNET:
+        if de not in txt:
+            raise RuntimeError("%s: no esta %r" % (mod, de))
+        txt = txt.replace(de, a)
+    with open(mod, "w", encoding="utf-8") as f:
+        f.write(txt)
+    return PESOS
 
 
 def guardar(p, ruta):
@@ -220,7 +242,7 @@ def pintar(trabajos, log=print):
     from hy3dgen.texgen import Hunyuan3DPaintPipeline
     torch.set_num_threads(os.cpu_count() or 4)
     t0 = time.time()
-    pipe = Hunyuan3DPaintPipeline.from_pretrained("tencent/Hunyuan3D-2")
+    pipe = Hunyuan3DPaintPipeline.from_pretrained(vista_pesos())
     log("Hunyuan3D-2 Paint, cargado en %.0f s" % (time.time() - t0))
     for malla, imagen, mascara, salida in trabajos:
         t0 = time.time()
