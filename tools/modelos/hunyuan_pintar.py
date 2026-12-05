@@ -51,6 +51,12 @@ CPU = [  # (archivo, de, a): todas las veces
     ("hy3dgen/texgen/utils/dehighlight_utils.py", "torch.float16", "torch.bfloat16"),
     ("hy3dgen/texgen/utils/dehighlight_utils.py", "num_inference_steps=50", "num_inference_steps=%d" % PASOS_LUZ),
     ("hy3dgen/texgen/utils/multiview_utils.py", "torch.float16", "torch.bfloat16"),
+    # La UNet de las vistas, con el modules.py de aca (abajo: sin pasar de 15 GB al cargarla), no con el de los pesos.
+    ("hy3dgen/texgen/utils/multiview_utils.py",
+     "            multiview_ckpt_path,\n            custom_pipeline=custom_pipeline_path, torch_dtype=torch.bfloat16)",
+     "            multiview_ckpt_path, unet=__import__('hy3dgen.texgen.hunyuanpaint.unet.modules', fromlist=['m'])"
+     ".UNet2p5DConditionModel.from_pretrained(\n                os.path.join(multiview_ckpt_path, 'unet'), "
+     "torch_dtype=torch.bfloat16),\n            custom_pipeline=custom_pipeline_path, torch_dtype=torch.bfloat16)"),
     ("hy3dgen/texgen/hunyuanpaint/pipeline.py", ").to('cuda')", ").to('cpu')"),
     ("hy3dgen/texgen/hunyuanpaint/pipeline.py", '.half().to("cuda")', ".to(torch.bfloat16)"),
     ("hy3dgen/texgen/hunyuanpaint/pipeline.py", "device='cuda'", "device='cpu'"),
