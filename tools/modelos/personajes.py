@@ -1066,8 +1066,19 @@ PINTADAS = os.path.join(FUENTES, "pintadas")
 def leer_pintada(num, carpeta=PINTADAS):
     """La persona pintada: (vertices, caras, uv de cada vertice, textura RGB (alto, ancho, 3)), o None si no esta."""
     ruta = os.path.join(carpeta, "p%02d.glb" % num)
-    if not os.path.exists(ruta):
-        return None
+    return glb_pintado(ruta) if os.path.exists(ruta) else None
+
+
+def colores_pintados(v, ruta):
+    """El color de la malla pintada de ruta en cada punto v de la misma malla, quiza en otras coordenadas (los animales:
+    animales.py)."""
+    P, F, UV, tx = glb_pintado(ruta)
+    R, s, t, _ = calce_pintada(v, P)
+    return color_pintado(P, F, UV, tx, (v @ R.T) * s + t)
+
+
+def glb_pintado(ruta):
+    """Una malla pintada (GLB con textura): (vertices, caras, uv de cada vertice, textura RGB (alto, ancho, 3))."""
     import trimesh
     me = trimesh.load(ruta, force="mesh")
     mat = me.visual.material

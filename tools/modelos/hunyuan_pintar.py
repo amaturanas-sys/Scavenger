@@ -1,157 +1,243 @@
 #!/usr/bin/env python3
-"""Las personas de la estepa pintadas con Hunyuan3D-2 Paint (https://github.com/Tencent-Hunyuan/Hunyuan3D-2, con la
-Tencent Hunyuan 3D 2.0 Community License, como sus mallas), en un cuaderno de Kaggle con la GPU gratis (T4).
+"""El turntable de las personas de la estepa: Hunyuan3D-2 Paint (https://github.com/Tencent-Hunyuan/Hunyuan3D-2, con la
+Tencent Hunyuan 3D 2.0 Community License, como sus mallas), en la CPU de este entorno, sin servicios de afuera.
 
-Cada malla de arte/fuentes/personajes/modelos (la de Hunyuan3D, tal cual: sus triangulos no cambian) se pinta desde su
-imagen de frente (imagenes/pNN.jpg con su mascara). Hunyuan3D-2 Paint genera seis vistas sobre la geometria de la misma
-malla (frente, costados, espalda, arriba y abajo) y las hornea en una textura. De cada persona queda pintadas/pNN.glb:
-la malla con su UV y la textura en JPEG de TAM x TAM. personajes.py toma de ahi lo que no se ve de frente (textura, 2c).
+Desde la imagen de frente de cada persona (arte/fuentes/personajes/imagenes/pNN.jpg con su mascara), Hunyuan3D-2 Paint
+genera las vistas de alrededor (frente, derecha, espalda, izquierda, arriba y abajo) sobre la geometria de su misma
+malla (modelos/pNN.glb, tal cual: sus triangulos no cambian) y las hornea en una textura. De cada persona queda
+pintadas/pNN.glb: la malla con su UV y la textura en JPEG de TAM x TAM. personajes.py toma de ahi lo que no se ve de
+frente (textura, 2c).
 
-Sin token ni computador: en un cuaderno de Kaggle (la cuenta, con el telefono verificado; en Settings, GPU T4 e
-Internet), una sola celda
+Una vez, el entorno (PyTorch de PyPI; los pesos, de Hugging Face, unos 7 GB en su cache):
 
-  !wget -q https://raw.githubusercontent.com/amaturanas-sys/Scavenger/<rama>/tools/modelos/hunyuan_pintar.py \\
-      -O pintar.py && python pintar.py --aviso <tema> [numeros]
+  python3 -m venv .venv-pintar
+  .venv-pintar/bin/pip install -r tools/modelos/requirements-pintar.txt
 
-y Save Version (Save & Run All) la corre en segundo plano. Baja las mallas y las imagenes de la rama main del repo,
-avisa al tema de ntfy.sh (el comienzo, los errores) y sube lo pintado cada LOTE personas a litterbox, con su enlace en
-el tema. Despues, cada zip abierto en una carpeta:
+Y despues:
 
-  python3 tools/modelos/hunyuan_pintar.py traer <carpeta>   # a arte/fuentes/personajes/pintadas
+  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py [numeros]           # las personas (todas: 1 a 67)
+  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --animales          # a arte/fuentes/animales/pintadas
+  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --malla M.glb --imagen I.png [--mascara K.png] --salida S.glb
+
+Los animales (los de la ficha de animales.py que salieron de una imagen de costado) se pintan desde esa imagen, con
+su silueta sobre el fondo liso; animales.py toma de su pintada el color de cada vertice.
+
+El codigo de Hunyuan3D-2 se baja de GitHub en su commit HY3D (a build/hunyuan3d-2) y se adapta a la CPU (CPU): sin
+CUDA, en bfloat16 (las AMX del procesador), con la imagen sin luz en PASOS_LUZ pasos, a RENDER pixeles en vez de 2048
+y con su rasterizador CUDA hecho en PyTorch (rasterizar, con sus mismas cuentas).
 """
+import argparse
 import io
-import json
 import os
-import shutil
 import subprocess
 import sys
 import time
+import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
-CRUDO = "https://raw.githubusercontent.com/amaturanas-sys/Scavenger/main/arte/fuentes/personajes/"
-HUNYUAN = "https://github.com/Tencent-Hunyuan/Hunyuan3D-2"
-PINTADAS = os.path.join(ROOT, "arte", "fuentes", "personajes", "pintadas")
-TAM = 1024  # el lado de la textura que se guarda (Hunyuan3D-2 Paint la hornea de 2048)
+FUENTES = os.path.join(ROOT, "arte", "fuentes", "personajes")
+PINTADAS = os.path.join(FUENTES, "pintadas")
+HY3D_URL = "https://github.com/Tencent-Hunyuan/Hunyuan3D-2"
+HY3D = "f8db63096c8282cb27354314d896feba5ba6ff8a"
+CODIGO = os.path.join(ROOT, "build", "hunyuan3d-2")
+TAM = 1024  # el lado de la textura que se guarda
+RENDER = 1024  # el de las vistas y la textura horneada (Hunyuan3D-2 usa 2048)
+PASOS_LUZ = 30  # los de la imagen sin luz (Hunyuan3D-2 usa 50)
+CPU = [  # (archivo, de, a): todas las veces
+    ("hy3dgen/texgen/pipelines.py", "self.device = 'cuda'", "self.device = 'cpu'"),
+    ("hy3dgen/texgen/pipelines.py", "self.render_size = 2048", "self.render_size = %d" % RENDER),
+    ("hy3dgen/texgen/pipelines.py", "self.texture_size = 2048", "self.texture_size = %d" % RENDER),
+    ("hy3dgen/texgen/utils/dehighlight_utils.py", "torch.float16", "torch.bfloat16"),
+    ("hy3dgen/texgen/utils/dehighlight_utils.py", "num_inference_steps=50", "num_inference_steps=%d" % PASOS_LUZ),
+    ("hy3dgen/texgen/utils/multiview_utils.py", "torch.float16", "torch.bfloat16"),
+    ("hy3dgen/texgen/hunyuanpaint/pipeline.py", ").to('cuda')", ").to('cpu')"),
+    ("hy3dgen/texgen/hunyuanpaint/pipeline.py", '.half().to("cuda")', ".to(torch.bfloat16)"),
+    ("hy3dgen/texgen/hunyuanpaint/pipeline.py", "device='cuda'", "device='cpu'"),
+    ("hy3dgen/texgen/hunyuanpaint/unet/modules.py", "position.half()", "position.to(torch.bfloat16)"),
+    ("hy3dgen/texgen/differentiable_renderer/mesh_render.py", "device='cuda'", "device='cpu'"),
+]
 
 
-NTFY = "https://ntfy.sh/"
-LITTERBOX = "https://litterbox.catbox.moe/resources/internals/api.php"
-LOTE = 10  # cada cuantas personas se sube lo pintado
+def baricentricas(t, x, y):
+    """Las baricentricas de los puntos (x, y) en los triangulos 2D t (..., 3, 2), con las cuentas del kernel de
+    custom_rasterizer (rasterizer.h); -1 en los triangulos sin area."""
+    import torch
+    ax, ay, bx, by, cx, cy = t[..., 0, 0], t[..., 0, 1], t[..., 1, 0], t[..., 1, 1], t[..., 2, 0], t[..., 2, 1]
+    area = (cx - ax) * (by - ay) - (bx - ax) * (cy - ay)
+    inv = 1.0 / torch.where(area == 0, torch.ones_like(area), area)
+    beta = ((cx - ax) * (y - ay) - (x - ax) * (cy - ay)) * inv
+    gamma = ((x - ax) * (by - ay) - (bx - ax) * (y - ay)) * inv
+    l = torch.stack(torch.broadcast_tensors(1.0 - beta - gamma, beta, gamma), -1)
+    return torch.where((area == 0)[..., None], torch.full_like(l, -1.0), l)
 
 
-def sh(c):
-    print("+", c, flush=True)
-    r = subprocess.run(c, shell=True, capture_output=True, text=True)
-    print(r.stdout[-3000:], r.stderr[-3000:], flush=True)
-    if r.returncode:
-        raise RuntimeError("%s -> %d: %s" % (c, r.returncode, (r.stdout + r.stderr)[-1500:]))
-    return r.stdout.strip()
+def rasterizar(pos, tri, resolution, clamp_depth=None, use_depth_prior=0):
+    """custom_rasterizer.rasterize de Hunyuan3D-2 en PyTorch (el suyo es un kernel CUDA), con sus mismas cuentas: de
+    cada pixel, 1 + la cara mas cercana (0: ninguna) y sus baricentricas con perspectiva. pos: (1, n, 4), en el espacio
+    de recorte. Los triangulos van por tandas del mismo tamano de caja, y la profundidad, como en el kernel: el minimo
+    de (profundidad cuantizada, cara)."""
+    import torch
+    V, F = pos[0].float(), tri.long()
+    alto, ancho = int(resolution[0]), int(resolution[1])
+    w = V[:, 3]
+    S = torch.stack([(V[:, 0] / w * 0.5 + 0.5) * (ancho - 1) + 0.5, (0.5 + 0.5 * V[:, 1] / w) * (alto - 1) + 0.5,
+                     V[:, 2] / w * 0.49999 + 0.5], 1)
+    T, m = S[F], len(F)
+    vacio = torch.iinfo(torch.int64).max
+    z = torch.full((alto * ancho,), vacio, dtype=torch.int64)
+    x0, y0 = torch.floor(T[..., 0].min(1).values).long(), torch.floor(T[..., 1].min(1).values).long()
+    x1, y1 = torch.ceil(T[..., 0].max(1).values).long(), torch.ceil(T[..., 1].max(1).values).long()
+    lado = torch.maximum(x1 - x0, y1 - y0) + 1
+    cubeta = torch.pow(2.0, torch.ceil(torch.log2(lado.float().clamp(min=1.0)))).long()
+    dentro = (x1 >= 0) & (y1 >= 0) & (x0 < ancho) & (y0 < alto) & (lado <= 2 * max(alto, ancho))
+    previa = None
+    if use_depth_prior and clamp_depth is not None and clamp_depth.numel():
+        previa = clamp_depth.reshape(-1).float() * 0.49999 + 0.5 + 1e-6
+    for b in torch.unique(cubeta[dentro]).tolist():
+        idx = torch.nonzero(dentro & (cubeta == b)).squeeze(1)
+        oy, ox = torch.meshgrid(torch.arange(b), torch.arange(b), indexing="ij")
+        tanda = max(1, (1 << 22) // (b * b))
+        for i in range(0, len(idx), tanda):
+            I = idx[i:i + tanda]
+            px, py = x0[I, None, None] + ox, y0[I, None, None] + oy
+            l = baricentricas(T[I, None, None, :, :2], px.float() + 0.5, py.float() + 0.5)
+            ok = (l >= 0).all(-1) & (l <= 1).all(-1) & (px >= 0) & (px < ancho) & (py >= 0) & (py < alto)
+            prof = (l * T[I, None, None, :, 2]).sum(-1)
+            pix = (py * ancho + px).clamp(0, alto * ancho - 1)
+            if previa is not None:
+                ok &= prof >= previa[pix]
+            tok = (prof * 262144).long() * (m + 1) + (I[:, None, None] + 1)
+            z.scatter_reduce_(0, pix[ok], tok[ok], reduce="amin")
+    hay = z != vacio
+    cara = torch.where(hay, torch.remainder(z, m + 1), torch.zeros_like(z))
+    bar = torch.zeros(alto * ancho, 3)
+    pix = torch.nonzero(hay).squeeze(1)
+    fi = cara[pix] - 1
+    l = baricentricas(T[fi, :, :2], (pix % ancho).float() + 0.5, torch.div(pix, ancho, rounding_mode="floor").float()
+                      + 0.5) / w[F[fi]]
+    bar[pix] = l / l.sum(1, keepdim=True)
+    return cara.view(alto, ancho).int(), bar.view(alto, ancho, 3)
 
 
-def avisar(tema, texto):
-    """Un aviso al tema de ntfy.sh, si hay: Claude lo lee desde su sesion, sin cuenta ni token."""
-    print("aviso:", texto, flush=True)
-    if tema:
-        subprocess.run(["curl", "-sS", "-m", "60", "--data-binary", texto[:3900], NTFY + tema], check=False)
+def interpolar(col, findices, barycentric, tri):
+    """custom_rasterizer.interpolate de Hunyuan3D-2, tal cual."""
+    import torch
+    f = findices - 1 + (findices == 0)
+    vcol = col[0, tri.long()[f.long()]]
+    return torch.sum(barycentric.view(*barycentric.shape, 1) * vcol, axis=-2).unsqueeze(0)
 
 
-def entregar(tema, nombre, archivos):
-    """Los archivos en un zip, a litterbox (catbox.moe: se borra a las 72 horas), y su enlace, al tema."""
-    import zipfile
-    ruta = os.path.join("/tmp", nombre)
-    with zipfile.ZipFile(ruta, "w") as z:
-        for a in archivos:
-            z.write(a, os.path.basename(a))
-    r = subprocess.run(["curl", "-sS", "-m", "900", "-F", "reqtype=fileupload", "-F", "time=72h",
-                        "-F", "fileToUpload=@" + ruta, LITTERBOX], capture_output=True, text=True)
-    avisar(tema, "%s %s" % (nombre, (r.stdout or r.stderr).strip()))
+def preparar():
+    """El codigo de Hunyuan3D-2 en su commit, adaptado a la CPU (CPU), y el rasterizador en PyTorch en lugar de su
+    extension CUDA."""
+    if not os.path.isdir(os.path.join(CODIGO, ".git")):
+        subprocess.run(["git", "init", "-q", CODIGO], check=True)
+        subprocess.run(["git", "-C", CODIGO, "fetch", "-q", "--depth", "1", HY3D_URL, HY3D], check=True)
+    subprocess.run(["git", "-C", CODIGO, "checkout", "-q", "-f", HY3D], check=True)
+    for ruta, de, a in CPU:
+        p = os.path.join(CODIGO, ruta)
+        with open(p, encoding="utf-8") as f:
+            txt = f.read()
+        if de not in txt:
+            raise RuntimeError("%s: no esta %r" % (ruta, de))
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(txt.replace(de, a))
+    m = types.ModuleType("custom_rasterizer")
+    m.rasterize, m.interpolate = rasterizar, interpolar
+    sys.modules["custom_rasterizer"] = m
+    sys.path.insert(0, CODIGO)
 
 
-def bajar(url):
-    import urllib.request
-    with urllib.request.urlopen(url, timeout=120) as r:
-        return r.read()
+def guardar(p, ruta):
+    """La malla pintada, con la textura en TAM x TAM y en JPEG tambien dentro del GLB."""
+    from PIL import Image
+    mat = p.visual.material
+    campo = "baseColorTexture" if getattr(mat, "baseColorTexture", None) is not None else "image"
+    b = io.BytesIO()
+    getattr(mat, campo).convert("RGB").resize((TAM, TAM), Image.LANCZOS).save(b, "JPEG", quality=90)
+    setattr(mat, campo, Image.open(io.BytesIO(b.getvalue())))
+    p.export(ruta + ".tmp.glb")
+    os.replace(ruta + ".tmp.glb", ruta)
 
 
-def pintar(numeros, tema=None, salida="/kaggle/working"):
-    """En Kaggle: instala Hunyuan3D-2 Paint y pinta cada persona a salida/pNN.glb. salida/pintar.json dice cuanto tardo
-    cada una o su error: una que falla no para las demas. La primera (para mirarla pronto) y despues cada LOTE, lo nuevo
-    y pintar.json van en un zip a litterbox, con su enlace en el tema de ntfy.sh."""
-    try:
-        os.chdir("/tmp")
-        gpu = sh("nvidia-smi --query-gpu=name --format=csv,noheader")
-        avisar(tema, "inicio: %d personas en %s" % (len(numeros), gpu))
-        sh("rm -rf hy3d && git clone --depth 1 %s hy3d" % HUNYUAN)
-        # diffusers de cuando salio Hunyuan3D-2 (enero de 2025): su pipeline de vistas es codigo propio sobre diffusers.
-        sh("pip install -q diffusers==0.32.2 xatlas pygltflib pybind11 ninja omegaconf einops trimesh")
-        os.environ.setdefault("TORCH_CUDA_ARCH_LIST", "6.0;7.5")
-        sh("cd hy3d/hy3dgen/texgen/custom_rasterizer && pip install -q --no-build-isolation .")
-        sh("cd hy3d/hy3dgen/texgen/differentiable_renderer && pip install -q --no-build-isolation .")
-        sys.path.insert(0, "/tmp/hy3d")
-        import trimesh
-        from PIL import Image
-        from hy3dgen.texgen import Hunyuan3DPaintPipeline
-        pipe = Hunyuan3DPaintPipeline.from_pretrained("tencent/Hunyuan3D-2")
-        if hasattr(pipe, "enable_model_cpu_offload"):  # la T4 tiene 15 GB
-            pipe.enable_model_cpu_offload()
-    except Exception as e:
-        avisar(tema, "error al preparar: %s: %s" % (type(e).__name__, e))
-        raise
-    log, nuevas, desde = {}, [], numeros[0]
-    for i, n in enumerate(numeros):
+def mascara_fondo(imagen, salida):
+    """La silueta de una imagen de referencia sobre un fondo liso (el color de su borde), como en animales.py: lo que
+    se aparta de el, la parte mas grande y sin agujeros."""
+    import numpy as np
+    from PIL import Image
+    from scipy import ndimage
+    img = np.asarray(Image.open(imagen).convert("RGB"), float)
+    borde = np.concatenate([img[:4].reshape(-1, 3), img[-4:].reshape(-1, 3), img[:, :4].reshape(-1, 3),
+                            img[:, -4:].reshape(-1, 3)])
+    sil = ndimage.binary_opening(np.linalg.norm(img - np.median(borde, 0), axis=2) > 40, iterations=2)
+    lab, n = ndimage.label(sil)
+    if n:
+        sil = ndimage.binary_fill_holes(lab == (np.argmax(np.bincount(lab.ravel())[1:]) + 1))
+    os.makedirs(os.path.dirname(salida), exist_ok=True)
+    Image.fromarray((sil * 255).astype(np.uint8)).save(salida)
+
+
+def trabajos_animales():
+    """Los animales de la ficha de animales.py que salieron de una imagen (Hunyuan3D): su malla y esa imagen, a
+    arte/fuentes/animales/pintadas, con el nombre de la malla."""
+    import animales
+    base = os.path.join(ROOT, "arte", "fuentes", "animales")
+    out = []
+    for archivo, _, color in (animales.FICHA[n] for n in sorted(animales.FICHA)):
+        if isinstance(color, tuple) and isinstance(color[0], str):
+            img = animales.imagen_de(os.path.join(base, "imagenes"), *color)
+            masc = os.path.join(ROOT, "build", "pintar", os.path.splitext(archivo)[0] + "_mascara.png")
+            mascara_fondo(img, masc)
+            out.append((os.path.join(base, "modelos", archivo), img, masc, os.path.join(base, "pintadas", archivo)))
+    return out
+
+
+def pintar(trabajos, log=print):
+    """Cada (malla, imagen, mascara, salida), pintada. Una que falla no para las demas."""
+    preparar()
+    import torch
+    import trimesh
+    from PIL import Image
+    from hy3dgen.texgen import Hunyuan3DPaintPipeline
+    torch.set_num_threads(os.cpu_count() or 4)
+    t0 = time.time()
+    pipe = Hunyuan3DPaintPipeline.from_pretrained("tencent/Hunyuan3D-2")
+    log("Hunyuan3D-2 Paint, cargado en %.0f s" % (time.time() - t0))
+    for malla, imagen, mascara, salida in trabajos:
         t0 = time.time()
         try:
-            malla = trimesh.load(io.BytesIO(bajar(CRUDO + "modelos/p%02d.glb" % n)), file_type="glb", force="mesh")
-            im = Image.open(io.BytesIO(bajar(CRUDO + "imagenes/p%02d.jpg" % n))).convert("RGB")
-            im.putalpha(Image.open(io.BytesIO(bajar(CRUDO + "imagenes/p%02d_mascara.png" % n))).convert("L"))
-            p = pipe(malla, image=im)
-            mat = p.visual.material
-            campo = "baseColorTexture" if getattr(mat, "baseColorTexture", None) is not None else "image"
-            b = io.BytesIO()
-            getattr(mat, campo).convert("RGB").resize((TAM, TAM), Image.LANCZOS).save(b, "JPEG", quality=90)
-            setattr(mat, campo, Image.open(io.BytesIO(b.getvalue())))  # en JPEG tambien dentro del GLB
-            ruta = os.path.join(salida, "p%02d.glb" % n)
-            p.export(ruta)
-            log[n] = round(time.time() - t0, 1)
-            nuevas.append(ruta)
+            im = Image.open(imagen)
+            if mascara:
+                im = im.convert("RGB")
+                im.putalpha(Image.open(mascara).convert("L"))
+            os.makedirs(os.path.dirname(salida), exist_ok=True)
+            guardar(pipe(trimesh.load(malla, force="mesh"), image=im), salida)
+            log("%s: %.0f s" % (os.path.basename(salida), time.time() - t0))
         except Exception as e:
-            log[n] = "%s: %s" % (type(e).__name__, e)
-        print("p%02d" % n, log[n], flush=True)
-        with open(os.path.join(salida, "pintar.json"), "w", encoding="utf-8") as a:
-            json.dump(log, a, indent=1)
-        if i == 0 or (i + 1) % LOTE == 0 or i == len(numeros) - 1:
-            entregar(tema, "pintadas_p%02d-p%02d.zip" % (desde, n), nuevas + [os.path.join(salida, "pintar.json")])
-            nuevas, desde = [], numeros[min(i + 1, len(numeros) - 1)]
-    avisar(tema, "fin: %d de %d pintadas" % (sum(isinstance(r, float) for r in log.values()), len(numeros)))
-
-
-def traer(salida, destino=PINTADAS):
-    """Las personas pintadas (salida: la carpeta con los zips abiertos; su pintar.json, el del ultimo), a destino."""
-    os.makedirs(destino, exist_ok=True)
-    with open(os.path.join(salida, "pintar.json"), encoding="utf-8") as a:
-        log = json.load(a)
-    for n, r in sorted(log.items(), key=lambda x: int(x[0])):
-        ruta = os.path.join(salida, "p%02d.glb" % int(n))
-        if isinstance(r, (int, float)) and os.path.exists(ruta):
-            shutil.copyfile(ruta, os.path.join(destino, "p%02d.glb" % int(n)))
-        print("p%02d" % int(n), r)
+            log("%s: %s: %s" % (os.path.basename(salida), type(e).__name__, e))
 
 
 def main():
-    args = sys.argv[1:]
-    if os.environ.get("KAGGLE_KERNEL_RUN_TYPE"):  # corriendo en Kaggle
-        i = args.index("--aviso") + 1 if "--aviso" in args else len(args)
-        pintar([int(x) for x in args if x.isdigit()] or list(range(1, 68)), args[i] if i < len(args) else None)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("numeros", nargs="*", type=int, help="las personas (1 a 67; ninguna: todas)")
+    ap.add_argument("--animales", action="store_true", help="los animales de la ficha de animales.py, con su imagen")
+    ap.add_argument("--malla")
+    ap.add_argument("--imagen")
+    ap.add_argument("--mascara")
+    ap.add_argument("--salida")
+    a = ap.parse_args()
+    if a.malla:
+        pintar([(a.malla, a.imagen, a.mascara, a.salida)])
         return 0
-    if len(args) == 2 and args[0] == "traer":
-        traer(args[1])
+    if a.animales:
+        pintar(trabajos_animales())
         return 0
-    print(__doc__)
-    return 2
+    pintar([(os.path.join(FUENTES, "modelos", "p%02d.glb" % n), os.path.join(FUENTES, "imagenes", "p%02d.jpg" % n),
+             os.path.join(FUENTES, "imagenes", "p%02d_mascara.png" % n), os.path.join(PINTADAS, "p%02d.glb" % n))
+            for n in (a.numeros or range(1, 68))])
+    return 0
 
 
 if __name__ == "__main__":
-    codigo = main()
-    if codigo:  # en un cuaderno, sys.exit(0) se ve como un error
-        sys.exit(codigo)
+    sys.exit(main())

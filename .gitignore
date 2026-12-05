@@ -35,3 +35,4 @@ build/modelos/
 
 # El entorno de Python del Codespace (.devcontainer/setup.sh)
 .venv/
+.venv-pintar
