@@ -396,8 +396,11 @@ otra tanda lo reescribía.
       dos minutos y cuarto (las 67, unas dos horas y media, en cuatro núcleos);
     - deja `arte/fuentes/personajes/pintadas/pNN.glb`: la misma malla, con su UV y la textura en JPEG de 1024. Al
       armar, cada texel cae en su lugar (la transformación se busca entre las 48 que llevan los ejes a los ejes, con la
-      escala y el traslado de sus cajas). Sus colores se llevan a los de la imagen por lo que se ve en las dos, canal por
-      canal, con la mediana y el rango intercuartil;
+      escala y el traslado de sus cajas). Sus colores se llevan a los de la imagen por lo que se ve en las dos
+      (`calibrar_pintada`): el brillo, a la mediana de la imagen y con el contraste de su brillo, el mismo en los tres
+      canales (por canal, un color lejos de la mediana cambiaba de matiz: las mangas crema de #10 salían verdes); y cada
+      color, por grupos: los de la pintada vistos de frente, en diez grupos, cada uno corrido hasta lo que muestra la
+      imagen en esos mismos texels (el chaleco que la pintada hizo verde y la imagen negro, #54);
     - de la pintada se toma solo lo que vio alguna de sus seis vistas (a lo largo de los ejes, de cara a menos de 75
       grados y sin nada delante, como hornea Hunyuan3D-2: `visto_pintada`). Lo demás (el cuerpo bajo un manto, el
       forro, el fondo de los pliegues) su pipeline lo rellena con lo de al lado, a manchas grises y pardas; acá se pinta

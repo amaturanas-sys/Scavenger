@@ -1146,6 +1146,31 @@ def color_pintado(P, F, UV, tex, p, k=6):
     return tex[fil, col].astype(float)
 
 
+RACIMOS = 10  # los grupos de color de la pintada que se llevan, cada uno, a lo que muestra la imagen (calibrar_pintada)
+RACIMO_SIGMA = 30.0  # el ancho de cada grupo, en niveles de 255
+
+
+def calibrar_pintada(c, cpar, ipar, rng):
+    """Los colores c de la pintada, llevados a los de la imagen por lo que se ve en las dos (cpar, de la pintada, e ipar,
+    de la imagen, en los mismos texels; al menos 50):
+    - el brillo: a la mediana de la imagen (por canal) y con el contraste de su brillo (el rango intercuartil, de 0,7 a
+      1,4 veces), el mismo en los tres canales: por canal, un color lejos de la mediana cambiaba de matiz (las mangas
+      crema de #10 salian verdes);
+    - cada color: lo visto en las dos, en RACIMOS grupos de la pintada; cada grupo, corrido hasta la mediana de lo que
+      muestra la imagen en sus texels, si son al menos 40 (el chaleco que la pintada hizo verde y la imagen, negro). Cada
+      color se corre como los grupos cercanos (una gaussiana de RACIMO_SIGMA), y menos cuanto mas lejos de todos (a tres
+      RACIMO_SIGMA del mas cercano, la mitad)."""
+    qp, qi = np.percentile(cpar @ GRIS, (25, 75)), np.percentile(ipar @ GRIS, (25, 75))
+    g = float(np.clip((qi[1] - qi[0]) / max(qp[1] - qp[0], 1.0), 0.7, 1.4))
+    mp, mi = np.median(cpar, 0), np.median(ipar, 0)
+    c, cpar = np.clip((c - mp) * g + mi, 0.0, 255.0), np.clip((cpar - mp) * g + mi, 0.0, 255.0)
+    C, lab = paleta(cpar, RACIMOS, rng)
+    ok = np.flatnonzero(np.bincount(lab, minlength=len(C)) >= 40)  # los grupos chicos no cuentan
+    d = np.array([np.median(ipar[lab == j], 0) - np.median(cpar[lab == j], 0) for j in ok]).reshape(-1, 3)
+    w = np.exp(-((c[:, None] - C[ok][None]) ** 2).sum(-1) / (2.0 * RACIMO_SIGMA ** 2))
+    return np.clip(c + (w @ d) / (w.sum(1, keepdims=True) + np.exp(-4.5)), 0.0, 255.0)
+
+
 # Las seis vistas de Hunyuan3D-2 Paint (candidate_camera_azims y _elevs en hy3dgen/texgen/pipelines.py): de frente, de
 # los dos costados, de atras, de arriba y de abajo, ortogonales: a lo largo de los ejes de la malla. Cada una hornea lo
 # que tiene de cara a menos de 75 grados (bake_angle_thres) y sin nada delante. Lo que ninguna ve (el cuerpo bajo un
@@ -1291,8 +1316,8 @@ def textura(d, log=print):
         pielosa |= np.linalg.norm(color - ref, axis=-1) < 70.0
     # 2c. Lo pintado por Hunyuan3D-2 Paint (pintadas/pNN.glb; ver leer_pintada): la misma malla, con una textura hecha
     #     desde la imagen de frente con seis vistas sobre su geometria. Lo que no se ve de frente sale de ahi, con los
-    #     colores llevados a los de la imagen por lo que se ve en las dos (por canal, su mediana y su rango
-    #     intercuartil); lo rugoso, de lo visto de frente de su mismo color, y la piel, como de frente (la nuca, no).
+    #     colores llevados a los de la imagen por lo que se ve en las dos (calibrar_pintada: el brillo y cada grupo de
+    #     color); lo rugoso, de lo visto de frente de su mismo color, y la piel, como de frente (la nuca, no).
     #     Solo lo que vio alguna de sus vistas (visto_pintada): lo demas lo relleno su pipeline a manchas, y se pinta
     #     como lo que no se ve (3). Las manos tampoco: las pinta mas rosadas que la piel de la imagen, y salen de lo que
     #     se ve de ellas de frente. Con pintada, la hoja de espaldas (2b) no hace falta.
@@ -1305,9 +1330,7 @@ def textura(d, log=print):
         cp[hay] = color_pintado(P, F, UV, tx, (pos[hay] @ R.T) * s_ + t_)
         par = visto & (nor[..., 2] > 0.7)
         if par.sum() >= 50:
-            qp, qi = np.percentile(cp[par], (25, 75), axis=0), np.percentile(color[par], (25, 75), axis=0)
-            g_ = np.clip((qi[1] - qi[0]) / np.maximum(qp[1] - qp[0], 1.0), 0.7, 1.4)
-            cp = np.clip((cp - np.median(cp[par], 0)) * g_ + np.median(color[par], 0), 0.0, 255.0)
+            cp[hay] = calibrar_pintada(cp[hay], cp[par], color[par], rng)
         visto_p = hay & ~visto & ~manos & visto_pintada(v0, f, pos, nor, metro)
         color[visto_p] = cp[visto_p]
         for r_ in range(len(REGIONES)):

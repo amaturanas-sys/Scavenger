@@ -1006,6 +1006,20 @@ def test_personajes_visto_pintada(tmp):
     assert personajes.visto_pintada(v, f, pos, nor, 1.0)[:, 0].tolist() == [False, True]
 
 
+def test_personajes_calibrar_pintada(tmp):
+    """Los colores de la pintada llevados a los de la imagen (personajes.calibrar_pintada), por lo que se ve en las dos:
+    un chaleco verde en la pintada y negro en la imagen, y una manga crema en las dos. Lo verde de la pintada (el chaleco
+    por detras) sale negro, y lo crema, crema: sin el matiz que le cambia llevar la mediana del verde al negro con el
+    contraste de la imagen."""
+    import personajes
+    rng = np.random.default_rng(0)
+    verde, negro, crema = np.array([60.0, 110.0, 50.0]), np.array([30.0, 30.0, 32.0]), np.array([225.0, 215.0, 190.0])
+    cpar = np.concatenate([verde + rng.normal(0.0, 4.0, (240, 3)), crema + rng.normal(0.0, 4.0, (160, 3))])
+    ipar = np.concatenate([negro + rng.normal(0.0, 4.0, (240, 3)), crema + rng.normal(0.0, 4.0, (160, 3))])
+    out = personajes.calibrar_pintada(np.array([verde, crema]), cpar, ipar, np.random.default_rng(1))
+    assert np.linalg.norm(out[0] - negro) < 12 and np.linalg.norm(out[1] - crema) < 12, out
+
+
 def test_hunyuan_rasterizar(tmp):
     """El rasterizador de Hunyuan3D-2 hecho en PyTorch (tools/modelos/hunyuan_pintar.py): un triangulo cercano tapa al
     lejano donde se cruzan (y el lejano queda entero donde no), las baricentricas suman uno y van corregidas por la
@@ -1042,7 +1056,8 @@ def main():
              test_asoman, test_contacto, test_regla_casco, test_glb_mallas, test_medir_paso, test_rigs_cuaterniones,
              test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete,
              test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_membranas,
-             test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada, test_hunyuan_rasterizar]
+             test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada,
+             test_personajes_calibrar_pintada, test_hunyuan_rasterizar]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:
