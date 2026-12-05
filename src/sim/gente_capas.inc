@@ -1,7 +1,7 @@
 // Generado por tools/modelos/personajes.py armar: no editar a mano. El color medio de cada capa (CAPA_*) de
 // la textura de cada persona, 0xRRGGBB, o GENTE_SIN_CAPA si no la lleva: el juego la tiñe sobre el.
 static const unsigned GENTE_BASE[GENTE_MALLAS][GENTE_CAPAS] = {
-    /* 01 */ { 0x9d633du, 0x57381bu, 0x6f4121u, 0x372714u, 0xc78f65u, 0x503920u, 0xa5a398u, 0x634a36u },
+    /* 01 */ { 0x975f37u, 0x452b18u, 0x160000u, 0x533721u, 0x7d4821u, 0x533d24u, GENTE_SIN_CAPA, 0x53412bu },
     /* 02 */ { 0x9b6f44u, 0x754c2cu, 0xb7a17cu, 0xa76f1fu, 0x643c1au, 0x593624u, GENTE_SIN_CAPA, 0x9b8458u },
     /* 03 */ { 0xc8925eu, 0x1c1309u, 0x1c1309u, 0x57351du, 0x916026u, 0x4e2616u, 0xb0a7aau, 0x7e5e3eu },
     /* 04 */ { 0xa87252u, 0x492f1eu, 0x261f17u, 0x463e33u, GENTE_SIN_CAPA, 0x553c24u, 0x494542u, 0x463c2du },

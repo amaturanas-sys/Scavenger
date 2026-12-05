@@ -984,6 +984,35 @@ def test_personajes_pintada(tmp):
     assert np.abs(c - colores).max() <= 1, np.abs(c - colores).max(axis=1)
 
 
+def test_hunyuan_rasterizar(tmp):
+    """El rasterizador de Hunyuan3D-2 hecho en PyTorch (tools/modelos/hunyuan_pintar.py): un triangulo cercano tapa al
+    lejano donde se cruzan (y el lejano queda entero donde no), las baricentricas suman uno y van corregidas por la
+    perspectiva, y la interpolacion da el color de la cara de adelante. Sin torch (el CI), no corre."""
+    try:
+        import torch
+    except ImportError:
+        return
+    import hunyuan_pintar as h
+    pos = torch.tensor([[[-0.8, -0.8, 0.5, 1], [0.8, -0.8, 0.5, 1], [0, 0.8, 0.5, 1],
+                         [-0.3, -0.3, -0.5, 1], [0.3, -0.3, -0.5, 1], [0, 0.3, -0.5, 1]]])
+    tri = torch.tensor([[0, 1, 2], [3, 4, 5]], dtype=torch.int32)
+    solo, _ = h.rasterizar(pos[:, :3], tri[:1], (64, 64))
+    cara, bar = h.rasterizar(pos, tri, (64, 64))
+    assert int((cara == 1).sum() + (cara == 2).sum()) == int((solo == 1).sum()) > 0, "el cercano tapa, no agrega"
+    assert int(cara[32, 32]) == 2 and int((cara == 2).sum()) > 100
+    assert torch.allclose(bar[cara > 0].sum(-1), torch.ones(int((cara > 0).sum())), atol=1e-5)
+    col = torch.tensor([[[1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0], [1.0, 1, 1], [1.0, 1, 1], [1.0, 1, 1]]])
+    assert torch.allclose(h.interpolar(col, cara, bar, tri)[0, 32, 32], torch.ones(3))
+    # La perspectiva: con w distinto en cada vertice, la baricentrica de pantalla se divide por w y se normaliza.
+    pw = torch.tensor([[[-0.8, -0.8, 0.0, 1.0], [1.6, -1.6, 0.0, 2.0], [0.0, 2.4, 0.0, 3.0]]])
+    cw, bw = h.rasterizar(pw, tri[:1], (32, 32))
+    fil, col_ = [int(x) for x in torch.nonzero(cw == 1)[len(torch.nonzero(cw == 1)) // 2]]
+    S = torch.stack([(pw[0, :, 0] / pw[0, :, 3] * 0.5 + 0.5) * 31 + 0.5, (0.5 + 0.5 * pw[0, :, 1] / pw[0, :, 3]) * 31
+                     + 0.5], 1)
+    l = h.baricentricas(S[None], torch.tensor([col_ + 0.5]), torch.tensor([fil + 0.5]))[0] / pw[0, :, 3]
+    assert torch.allclose(bw[fil, col_], l / l.sum(), atol=1e-5), (bw[fil, col_], l / l.sum())
+
+
 def main():
     tests = [test_convertir, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -991,7 +1020,7 @@ def main():
              test_asoman, test_contacto, test_regla_casco, test_glb_mallas, test_medir_paso, test_rigs_cuaterniones,
              test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete,
              test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_membranas,
-             test_personajes_espaldas, test_personajes_pintada]
+             test_personajes_espaldas, test_personajes_pintada, test_hunyuan_rasterizar]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:
