@@ -417,6 +417,19 @@ otra tanda lo reescribía.
       (`sin_verde`): la cola de la hiena salía verde por debajo. El 5 y el 6/12, los veinte, en unos 50 minutos: el yak
       sin la franja blanca de la espalda, el ciervo y el reno con su mancha clara de atrás, el elefante con los colmillos
       blancos, el zorro con la cola naranja y la punta blanca, los burros con la borla oscura de la cola;
+    - los cuatro caballos y el lobo de `MEJORES`, que no tienen imagen propia (tomaban el color de su malla de
+      `arte/modelos/para_riggear`, llevado por su caja), se pintan desde la vista de costado de la hoja de tres vistas
+      de esa malla (`arte/referencias/<id>`, la de vista «lado» en `referencias.json`: `lado_de`), que mira a la
+      izquierda como las imágenes de Hunyuan3D. Con su pintada, `rigs.py` toma el color de ahí. El 6/12, en unos 12
+      minutos: las colas negras u oscuras (salían claras), la crin negra y las patas oscuras, y el lobo con el lomo más
+      oscuro y la punta de la cola negra;
+    - las mallas de bajo polígono de `arte/modelos/para_riggear` (las de `animales.PARA_RIGGEAR`, rehechas en vóxeles):
+      cada vértice de la malla en vóxeles toma el color de su textura en el punto más cercano de la original (antes, el
+      medio de la cara original más cercana: con unas 500 caras, un pardo parejo), o el de su pintada si la tiene. La
+      pintada se hace sobre esa misma malla desde la vista de costado de su hoja, espejada: esas mallas miran a +X y
+      Hunyuan3D-2 Paint las ve con la cabeza a la derecha. El 6/12, el lobo_2: el lomo oscuro, el pecho y la garganta
+      claros y las patas claras. Las otras cinco (el coyote, el jabalí, el oso polar, el perro salvaje y el tigre) siguen
+      como estaban: `hunyuan_pintar.py --animales` las pinta y `animales.py --para-riggear` las rearma;
   - **lo que se ve de espaldas** (desde el 1/12), de las espaldas que pasó el usuario:
     - son dos hojas de 8 × 5 celdas, hechas con ChatGPT desde las imágenes de frente
       (`arte/fuentes/personajes/espaldas/hoja_1.png` y `hoja_2.png`). No son exactas: la pose y las medidas cambian un

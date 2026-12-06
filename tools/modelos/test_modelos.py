@@ -1028,6 +1028,13 @@ def test_personajes_colores_pintados(tmp):
     sin, con = personajes.colores_pintados(v, ruta), personajes.colores_pintados(v, ruta, f)
     assert np.abs(sin[de_adentro] - (30, 30, 200)).max() <= 2 and np.abs(sin[~de_adentro] - (200, 30, 30)).max() <= 2
     assert np.abs(con - (200, 30, 30)).max() <= 2, con[de_adentro][:4]
+    # En otros puntos con sus normales (los de una malla rehecha en voxeles): el medio de cada cara de las dos cajas.
+    p = np.concatenate([afuera.triangles_center, adentro.triangles_center])
+    n = np.concatenate([afuera.face_normals, adentro.face_normals])
+    sin, con = personajes.colores_pintados(v, ruta, None, p, n), personajes.colores_pintados(v, ruta, f, p, n)
+    k = len(afuera.faces)
+    assert np.abs(sin[k:] - (30, 30, 200)).max() <= 2 and np.abs(sin[:k] - (200, 30, 30)).max() <= 2
+    assert np.abs(con - (200, 30, 30)).max() <= 2, con[k:][:4]
 
 
 def test_personajes_calibrar_pintada(tmp):
@@ -1060,6 +1067,24 @@ def test_hunyuan_sin_verde(tmp):
     img[:] = 255
     Image.fromarray(img).save(ruta)
     assert hunyuan_pintar.sin_verde(ruta, os.path.join(tmp, "otra.png")) == ruta
+
+
+def test_hunyuan_lado_de(tmp):
+    """La vista de costado de los que no tienen imagen propia (hunyuan_pintar.lado_de, de arte/referencias): la del lobo y
+    la de cada caballo de MEJORES con color de para_riggear existen y miran a la izquierda (lo oscuro de la cabeza y el
+    pecho, en la mitad izquierda de la silueta, mas alto que la cola); un id sin referencias, ninguna."""
+    import hunyuan_pintar
+    import rigs
+    sin_imagen = [mid for mid, m in rigs.MEJORES.items() if m[3] == "pintada"]
+    assert "animal.salvaje.lobo" in sin_imagen and len(sin_imagen) == 5, sin_imagen
+    for mid in sin_imagen:
+        ruta = hunyuan_pintar.lado_de(mid)
+        assert ruta and os.path.isfile(ruta), (mid, ruta)
+        a = np.asarray(Image.open(ruta).convert("L"), float)
+        ys, xs = np.nonzero(a < 200)
+        medio = 0.5 * (xs.min() + xs.max())
+        assert ys[xs < medio].min() < ys[xs > medio].min(), mid  # la cabeza, arriba y a la izquierda
+    assert hunyuan_pintar.lado_de("animal.no.existe") is None
 
 
 def test_hunyuan_rasterizar(tmp):
@@ -1100,7 +1125,7 @@ def main():
              test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_membranas,
              test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada,
              test_personajes_colores_pintados, test_personajes_calibrar_pintada, test_hunyuan_sin_verde,
-             test_hunyuan_rasterizar]
+             test_hunyuan_lado_de, test_hunyuan_rasterizar]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

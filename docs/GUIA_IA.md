@@ -424,10 +424,9 @@ traba.
 
 *(Lo actualiza Claude al publicar cada versión: la versión, lo último y lo que sigue.)*
 
-- **Versión:** 0.18.1. Las personas y los animales, pintados de todos lados: el turntable de sus imágenes de frente
-  con Hunyuan3D-2 Paint, en la CPU (`tools/modelos/hunyuan_pintar.py`); las 67 personas toman de su pintada lo que no
-  se ve de frente, y los veinte animales que salieron de una imagen, el color de todos lados. De la 0.15.1 a la 0.18.0,
-  en «Hecho». La 0.15.0: el decorado, las cuencas, los puentes y las colisiones: los 41 modelos de OpenGameArt
+- **Versión:** 0.18.2. Los caballos y los lobos, pintados de todos lados como las personas y los animales de la 0.18.1:
+  los cuatro caballos y los dos lobos, sin imagen propia, desde la vista de costado de la hoja de tres vistas de su
+  malla de `para_riggear` (`tools/modelos/hunyuan_pintar.py`). De la 0.15.1 a la 0.18.1, en «Hecho». La 0.15.0: el decorado, las cuencas, los puentes y las colisiones: los 41 modelos de OpenGameArt
   elegidos, adaptados (`tools/modelos/adaptar_oga.py`) y sembrados con normas (`src/sim/decor.c`); las cuencas de los
   lagos con su cresta y el lecho de los ríos (los lugares se ponen con la orilla de antes: `World.shore_v14`); los
   puentes de orilla alta a orilla alta (`decor_bridge`), que se caminan; las colisiones del jugador, sin física
@@ -518,7 +517,8 @@ traba.
     por partes con `tools/modelos/personajes.py`, elegidas por oficio, sexo y región (`src/sim/gente.c`) y sin nada
     encima (v0.18.0, la fase 3);
   - las personas y los animales, pintados de todos lados con Hunyuan3D-2 Paint en la CPU: las 67 personas (lo que no
-    se ve de frente) y los veinte animales que salieron de una imagen (v0.18.1).
+    se ve de frente) y los veinte animales que salieron de una imagen (v0.18.1);
+  - los cuatro caballos y los dos lobos, pintados desde la vista de costado de su hoja de tres vistas (v0.18.2).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
