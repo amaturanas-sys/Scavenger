@@ -1486,20 +1486,84 @@ static void draw_shafts(const Cave *c, float world_time, float time) {
 }
 
 // ---------------------------------------------------------------- dibujar
-// La boca vista desde adentro: la luz de afuera (de dia, clara; de noche, azul oscuro).
+// La boca vista desde adentro (C14, la referencia 11). Detras de la abertura del vestibulo, la roca de la boca en sombra y
+// el hueco con la forma de un arco natural, de borde desparejo: de dia, encandilado (casi blanco, mas calido abajo y en
+// los bordes); de noche, el azul oscuro del cielo. La luz que entra, en draw_mouth_light.
+#define MOUTH_PTS 22
+static void mouth_outline(Vector2 *p) { // del pie izquierdo al derecho: el lado, el arco y el otro lado
+    p[0] = (Vector2){ -1.95f, -0.4f };
+    for (int k = 0; k <= MOUTH_PTS - 3; k++) {
+        float th = PI - (float)k * PI / (float)(MOUTH_PTS - 3), n = k > 0 && k < MOUTH_PTS - 3 ? 1.0f + 0.08f * (hash01(k, 31) - 0.5f) : 1.0f;
+        p[1 + k] = (Vector2){ 1.95f * cosf(th) * n, 1.35f + 1.45f * sinf(th) * n };
+    }
+    p[MOUTH_PTS - 1] = (Vector2){ 1.95f, -0.4f };
+}
+
 static void draw_mouth(float world_time) {
     float day = clock_light(world_time);
-    Color sky = { (unsigned char)(24.0f + 196.0f * day), (unsigned char)(30.0f + 192.0f * day), (unsigned char)(48.0f + 186.0f * day), 255 };
-    Color low = { (unsigned char)(16.0f + 120.0f * day), (unsigned char)(20.0f + 130.0f * day), (unsigned char)(26.0f + 110.0f * day), 255 };
+    Color rock = mixc((Color){ 8, 8, 11, 255 }, (Color){ 44, 37, 33, 255 }, day), rock_top = mixc(rock, (Color){ 7, 6, 6, 255 }, 0.6f);
+    Color core = mixc((Color){ 30, 40, 72, 255 }, (Color){ 254, 249, 243, 255 }, day), edge = mixc((Color){ 14, 20, 40, 255 }, (Color){ 236, 194, 155, 255 }, day);
+    Color low = mixc((Color){ 12, 14, 22, 255 }, (Color){ 228, 190, 148, 255 }, day); // abajo, el suelo de afuera
     rlBegin(RL_TRIANGLES);
-    Vector3 a = { -2.4f, -0.4f, -0.95f }, b = { 2.4f, -0.4f, -0.95f }, cc = { 2.4f, 3.0f, -0.95f }, d = { -2.4f, 3.0f, -0.95f };
-    rlColor4ub(low.r, low.g, low.b, 255), rlVertex3f(a.x, a.y, a.z);
-    rlColor4ub(low.r, low.g, low.b, 255), rlVertex3f(b.x, b.y, b.z);
-    rlColor4ub(sky.r, sky.g, sky.b, 255), rlVertex3f(cc.x, cc.y, cc.z);
-    rlColor4ub(low.r, low.g, low.b, 255), rlVertex3f(a.x, a.y, a.z);
-    rlColor4ub(sky.r, sky.g, sky.b, 255), rlVertex3f(cc.x, cc.y, cc.z);
-    rlColor4ub(sky.r, sky.g, sky.b, 255), rlVertex3f(d.x, d.y, d.z);
+    Vector3 a = { -2.8f, -0.4f, -0.97f }, b = { 2.8f, -0.4f, -0.97f }, cc = { 2.8f, 3.4f, -0.97f }, d = { -2.8f, 3.4f, -0.97f };
+    vtx(a, rock), vtx(b, rock), vtx(cc, rock_top);
+    vtx(a, rock), vtx(cc, rock_top), vtx(d, rock_top);
+    Vector2 p[MOUTH_PTS];
+    mouth_outline(p);
+    Vector3 ctr = { 0.0f, 1.1f, -0.95f };
+    for (int k = 0; k < MOUTH_PTS; k++) { // el abanico, cerrado por abajo (del pie derecho al izquierdo)
+        int k1 = (k + 1) % MOUTH_PTS;
+        Vector3 p0 = { p[k].x, p[k].y, -0.95f }, p1 = { p[k1].x, p[k1].y, -0.95f };
+        vtx(ctr, core), vtx(p0, p[k].y < 0.4f ? low : edge), vtx(p1, p[k1].y < 0.4f ? low : edge);
+    }
     rlEnd();
+}
+
+// La luz que entra por la boca (C14), sumada a lo dibujado y sin escribir la profundidad (el jugador, que se dibuja
+// despues, queda delante): el resplandor que se come los bordes de la abertura, unos rayos que bajan hasta el suelo del
+// vestibulo, el charco de luz y, de dia, el polvo que flota en ella. De noche, la luna: apenas un azul.
+static void draw_mouth_light(float world_time, float time) {
+    if (Vector3Distance(g_eye, (Vector3){ 0.0f, 1.2f, 0.5f }) > CS_VIEW) return;
+    float day = clock_light(world_time);
+    Color tint = mixc((Color){ 110, 140, 255, 255 }, (Color){ 255, 232, 196, 255 }, day);
+    float glow = 16.0f + 120.0f * day, ray = 8.0f + 52.0f * day;
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    BeginBlendMode(BLEND_ADDITIVE);
+    rlBegin(RL_TRIANGLES);
+    // El resplandor: un abanico delante de la abertura, que se apaga hacia afuera.
+    Vector3 gc = { 0.0f, 1.25f, 0.7f };
+    Color gi = { tint.r, tint.g, tint.b, (unsigned char)glow }, go = { tint.r, tint.g, tint.b, 0 };
+    for (int k = 0; k < 20; k++) {
+        float a0 = (float)k * 2.0f * PI / 20.0f, a1 = (float)(k + 1) * 2.0f * PI / 20.0f;
+        Vector3 e0 = { gc.x + cosf(a0) * 2.7f, gc.y + sinf(a0) * 2.1f, gc.z }, e1 = { gc.x + cosf(a1) * 2.7f, gc.y + sinf(a1) * 2.1f, gc.z };
+        vtx(gc, gi), vtx(e0, go), vtx(e1, go);
+    }
+    // Los rayos: del alto de la abertura hacia adentro y abajo, mas anchos al bajar; claros en su eje, sin cantos.
+    for (int r = 0; r < 5; r++) {
+        float x0 = -1.25f + 0.62f * (float)r + 0.2f * (hash01(r, 5) - 0.5f), w0 = 0.16f + 0.14f * hash01(r, 6), w1 = 0.5f + 0.4f * hash01(r, 7);
+        float x1 = x0 * 1.3f + 0.3f * (hash01(r, 8) - 0.5f), z1 = 3.2f + 0.9f * hash01(r, 9), y0 = 2.3f + 0.4f * hash01(r, 10);
+        float al = ray * (0.65f + 0.35f * sinf(time * 0.37f + (float)r * 1.9f)); // el aire que se mueve
+        Color ct = { tint.r, tint.g, tint.b, (unsigned char)al }, cb = { tint.r, tint.g, tint.b, (unsigned char)(al * 0.25f) }, ce = go;
+        Vector3 tc = { x0, y0, -0.5f }, t0 = { x0 - w0, y0, -0.5f }, t1 = { x0 + w0, y0, -0.5f };
+        Vector3 bc = { x1, 0.04f, z1 }, b0 = { x1 - w1, 0.04f, z1 }, b1 = { x1 + w1, 0.04f, z1 };
+        vtx(t0, ce), vtx(b0, ce), vtx(bc, cb);
+        vtx(t0, ce), vtx(bc, cb), vtx(tc, ct);
+        vtx(tc, ct), vtx(bc, cb), vtx(b1, ce);
+        vtx(tc, ct), vtx(b1, ce), vtx(t1, ce);
+    }
+    rlEnd();
+    // El charco de luz en el suelo del vestibulo, delante de la boca.
+    cs_blob((Vector3){ 0.0f, 0.035f, 1.4f }, 2.0f, 77, (Color){ tint.r, tint.g, tint.b, (unsigned char)(ray * 1.4f) }, go, false);
+    for (int k = 0; k < 28 && day > 0.05f; k++) { // el polvo, que flota despacio y brilla al cruzar la luz
+        float u = fmodf(hash01(k, 40) + time * (0.008f + 0.008f * hash01(k, 41)), 1.0f);
+        Vector3 p = { -1.6f + 3.2f * hash01(k, 42) + 0.15f * sinf(time * 0.3f + (float)k), 0.3f + 2.2f * (1.0f - u), -0.2f + 3.0f * hash01(k, 43) };
+        float tw = 0.5f + 0.5f * sinf(time * 1.3f + (float)k * 2.1f);
+        DrawCube(p, 0.02f, 0.02f, 0.02f, (Color){ 255, 240, 210, (unsigned char)(110.0f * day * tw) });
+    }
+    EndBlendMode();
+    rlDrawRenderBatchActive();
+    rlEnableDepthMask();
 }
 
 void cs_draw(const Cave *c, Vector3 eye, float world_time) {
@@ -1550,5 +1614,6 @@ void cs_draw(const Cave *c, Vector3 eye, float world_time) {
     }
     rlDrawRenderBatchActive();
     draw_shafts(c, world_time, time);
+    draw_mouth_light(world_time, time);
     rlEnableBackfaceCulling();
 }
