@@ -260,14 +260,16 @@ def espejada(imagen, salida):
     return salida
 
 
-def trabajos_animales(repintar=False, solo=()):
+def trabajos_animales(repintar=False, solo=(), carpeta=None):
     """Los animales que salieron de una imagen (Hunyuan3D), con esa imagen: los de la ficha de animales.py (su malla, en
     arte/fuentes/animales/modelos) y los de MEJORES de rigs.py (en mejores/; los de pelaje, no: su color lo pone el
     juego). Los de MEJORES sin imagen propia (los caballos y el lobo, que tomaban el color de su malla de para_riggear),
     desde la vista de costado de su hoja de tres vistas (lado_de). Y las mallas de para_riggear (animales.PARA_RIGGEAR),
-    tambien desde la suya, espejada: esas miran a +X, y la vista de frente de Hunyuan3D-2 Paint (desde +Z) las ve con la
-    cabeza a la derecha. A arte/fuentes/animales/pintadas, con el nombre de la malla (animales.pintada_de); las que ya
-    estan, no, salvo repintar. Con solo (nombres de malla, sin .glb), solo esas, aunque ya esten."""
+    tambien desde la suya (o desde la imagen del usuario, si su hoja es la de otro animal: animales.IMAGEN_PROPIA),
+    espejada: esas miran a +X, y la vista de frente de Hunyuan3D-2 Paint (desde +Z) las ve con la cabeza a la derecha.
+    A arte/fuentes/animales/pintadas, con el nombre de la malla (animales.pintada_de); las que ya
+    estan, no, salvo repintar. Con solo (nombres de malla, sin .glb), solo esas, aunque ya esten. Las imagenes que arma
+    (espejadas, sin verde, las mascaras), en carpeta (build/pintar)."""
     import animales
     import rigs
     base = os.path.join(ROOT, "arte", "fuentes", "animales")
@@ -282,9 +284,10 @@ def trabajos_animales(repintar=False, solo=()):
         salida = animales.pintada_de(malla)
         if (solo and nombre not in solo) or (os.path.exists(salida) and not (repintar or solo)):
             continue
-        nombre = os.path.join(ROOT, "build", "pintar", nombre)
+        nombre = os.path.join(carpeta or os.path.join(ROOT, "build", "pintar"), nombre)
         if color in ("pintada", "espejada") and mid:
-            img = lado_de(mid)
+            img = (animales.imagen_de(os.path.join(base, "imagenes"), *animales.IMAGEN_PROPIA[mid])
+                   if mid in animales.IMAGEN_PROPIA else lado_de(mid))
             if img and color == "espejada":
                 img = espejada(img, nombre + "_espejada.png")
         elif isinstance(color, tuple) and isinstance(color[0], str) and color[0] != "pelaje":
