@@ -676,6 +676,7 @@ abrigo (D6 y D7) y al final lo que se juega con riesgo (D8 a D10).
 
 | Tarea | Estado |
 |---|---|
-| D1 a D10 | pendientes |
+| D1 Las gotas | hecha: de la punta de los racimos y de las estalactitas sueltas (de todas en las naturales, de una de cada tres en las de los forajidos y de la tribu), cada una con su ritmo, sin estado: el trazo que cae, más largo con la velocidad, y al llegar el anillo (en el agua, más grande y doble) o la salpicadura; con la luz de donde están |
+| D2 a D10 | pendientes |
 | D11 | espera los sonidos (las gotas se pueden sintetizar) |
 | D12 | pendiente |

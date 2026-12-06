@@ -549,6 +549,51 @@ static VoxCaveKind decor_model(int kind) {
     }
 }
 
+// ---------------------------------------------------------------- las gotas (D1)
+// De la punta de algunas estalactitas (los racimos del decorado y las sueltas) cae una gota cada tanto, y al llegar abre
+// un anillo en el suelo mojado o en el agua. Sin estado: cada una gotea con su periodo y su fase, y el reloj dice donde va
+// su gota. En las naturales, de todas; en las de los forajidos y de la tribu, de una de cada tres; en el imperio, ninguna.
+#define DRIPS_MAX 64
+#define DRIPS_DRAWN 32 // las que se dibujan a la vez (las mas cercanas a la lista)
+typedef struct {
+    Vector3 tip;   // de donde cae
+    float floor_y; // donde llega
+    float period, phase;
+    bool water;    // cae en agua (un charco, una poza, el lago): el anillo es mas grande, y doble
+} Drip;
+static Drip g_drips[DRIPS_MAX];
+static int g_ndrips;
+
+static void add_drip(const Cave *c, int room, float x, float tip_y, float z, float floor_y, int seed) {
+    if (g_ndrips >= DRIPS_MAX || tip_y - floor_y < 1.0f) return;
+    bool water = false;
+    for (int i = 0; i < g_ndecor && !water; i++) // en el agua de una poza o del lago
+        water = g_decor[i].kind == CDEC_POOL && g_decor[i].room == room && hypotf(g_decor[i].x - x, g_decor[i].z - z) < g_decor[i].size * 0.5f;
+    for (int o = 0; o < c->object_count && !water && c->kind <= CAVE_ABANDONED; o++) // o en un charco
+        water = c->objects[o].kind == COBJ_PUDDLE && c->objects[o].room == room && hypotf(c->objects[o].x - x, c->objects[o].z - z) < 0.7f;
+    float period = 2.2f + 4.5f * hash01(seed, 1);
+    g_drips[g_ndrips++] = (Drip){ { x, tip_y, z }, floor_y, period, period * hash01(seed, 2), water };
+}
+
+static void drips_build(const Cave *c) {
+    g_ndrips = 0;
+    if (c->kind == CAVE_EMPIRE) return;
+    int every = c->kind <= CAVE_ABANDONED ? 1 : 3;
+    for (int i = 0; i < g_ndecor; i++) { // los racimos: de la mas larga, la del medio
+        const CaveDecor *d = &g_decor[i];
+        if (d->kind != CDEC_STALACTITES || i % every) continue;
+        float top = cave_rock_above(c, d->x, d->z, d->room, d->y) + 0.3f;
+        add_drip(c, d->room, d->x, top - d->size * 0.92f, d->z, d->y, i);
+    }
+    for (int o = 0; o < c->object_count; o++) { // las sueltas (como stalactite_len, en cave_props.c)
+        const CaveObject *ob = &c->objects[o];
+        if (ob->kind != COBJ_STALACTITE || o % every) continue;
+        float x, y, z;
+        cave_object_at(c, o, &x, &y, &z, NULL);
+        add_drip(c, ob->room, x, y - (1.2f + 1.4f * ob->size), z, c->rooms[ob->room].floor_y, 1000 + o);
+    }
+}
+
 bool cs_load(const Cave *c, int cave) {
     cs_unload();
     double t0 = GetTime();
@@ -574,6 +619,7 @@ bool cs_load(const Cave *c, int cave) {
         cs_unload();
         return false;
     }
+    drips_build(c);
     g_loaded = cave;
     g_stats.chunks = g_nchunks, g_stats.decor = g_ndecor;
     g_stats.load_ms = (float)((GetTime() - t0) * 1000.0);
@@ -591,7 +637,7 @@ void cs_unload(void) {
         free_chunk_cpu(&g_chunks[i]);
     }
     memset(g_chunks, 0, sizeof(g_chunks));
-    g_nchunks = 0, g_ndecor = 0, g_loaded = -1;
+    g_nchunks = 0, g_ndecor = 0, g_ndrips = 0, g_loaded = -1;
     vc_unload();
     cl_unload();
 }
@@ -607,7 +653,7 @@ void cs_forget_gpu(void) {
         MemFree(m->vboId);
     }
     memset(g_chunks, 0, sizeof(g_chunks));
-    g_nchunks = 0, g_ndecor = 0, g_loaded = -1, g_mat_ok = false;
+    g_nchunks = 0, g_ndecor = 0, g_ndrips = 0, g_loaded = -1, g_mat_ok = false;
     vc_forget_gpu();
     cl_forget_gpu();
 }
@@ -1566,6 +1612,47 @@ static void draw_mouth_light(float world_time, float time) {
     rlEnableDepthMask();
 }
 
+// Las gotas (D1): la que cae, un trazo corto que se alarga con la velocidad; al llegar, el anillo que se abre (en el agua,
+// mas grande, con otro detras) y, en el suelo, la salpicadura. Con la luz de donde estan: con la antorcha cerca, brillan;
+// a oscuras, apenas. Se suman a lo dibujado, sin escribir la profundidad.
+static void draw_drips(float time) {
+    if (!g_ndrips) return;
+    const float G = 9.8f, RING = 0.7f;
+    int drawn = 0;
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    BeginBlendMode(BLEND_ADDITIVE);
+    for (int i = 0; i < g_ndrips && drawn < DRIPS_DRAWN; i++) {
+        const Drip *dp = &g_drips[i];
+        if (Vector3Distance(g_eye, (Vector3){ dp->tip.x, dp->floor_y, dp->tip.z }) > 24.0f) continue;
+        float fall = sqrtf(2.0f * (dp->tip.y - dp->floor_y) / G), tau = fmodf(time + dp->phase, dp->period);
+        if (tau < fall) { // cayendo
+            float y = dp->tip.y - 0.5f * G * tau * tau, len = fminf(0.05f + G * tau * 0.03f, 0.4f);
+            Vector3 p = { dp->tip.x, y, dp->tip.z };
+            Color cl = cs_shade((Color){ 190, 220, 250, 255 }, p);
+            DrawLine3D(p, (Vector3){ p.x, p.y + len, p.z }, (Color){ cl.r, cl.g, cl.b, 230 });
+            drawn++;
+        } else if (tau < fall + RING) { // el anillo
+            float u = (tau - fall) / RING, a = 1.0f - u;
+            Vector3 g = { dp->tip.x, dp->floor_y + (dp->water ? 0.05f : 0.03f), dp->tip.z };
+            Color cl = cs_shade((Color){ 170, 205, 240, 255 }, g);
+            Color rc = { cl.r, cl.g, cl.b, (unsigned char)(220.0f * a) };
+            DrawCircle3D(g, 0.03f + (dp->water ? 0.5f : 0.2f) * u, (Vector3){ 1.0f, 0.0f, 0.0f }, 90.0f, rc);
+            if (dp->water && u > 0.25f) DrawCircle3D(g, 0.03f + 0.5f * (u - 0.25f), (Vector3){ 1.0f, 0.0f, 0.0f }, 90.0f, (Color){ rc.r, rc.g, rc.b, (unsigned char)(150.0f * a) });
+            if (!dp->water && u < 0.35f) // la salpicadura: tres gotitas que saltan
+                for (int k = 0; k < 3; k++) {
+                    float ang = (float)k * 2.1f + (float)i, r = 0.12f * u / 0.35f, hy = 0.09f * sinf(u / 0.35f * PI);
+                    Vector3 s = { g.x + sinf(ang) * r, g.y + hy, g.z + cosf(ang) * r };
+                    DrawLine3D(s, (Vector3){ s.x, s.y + 0.03f, s.z }, rc);
+                }
+            drawn++;
+        }
+    }
+    EndBlendMode();
+    rlDrawRenderBatchActive();
+    rlEnableDepthMask();
+}
+
 void cs_draw(const Cave *c, Vector3 eye, float world_time) {
     if (g_loaded < 0) return;
     float time = (float)GetTime();
@@ -1616,5 +1703,6 @@ void cs_draw(const Cave *c, Vector3 eye, float world_time) {
     rlDrawRenderBatchActive();
     draw_shafts(c, world_time, time);
     draw_mouth_light(world_time, time);
+    draw_drips(time);
     rlEnableBackfaceCulling();
 }
