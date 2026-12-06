@@ -268,6 +268,23 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las personas y los animales, pintados de todos lados (v0.18.1), con el método en [docs/PLAN_BIBLIOTECAS_Y_MONTURA.md](docs/PLAN_BIBLIOTECAS_Y_MONTURA.md) (fase 3, «La textura, por partes»):
+- **El turntable, sin servicios de afuera:** [Hunyuan3D-2 Paint](https://github.com/Tencent-Hunyuan/Hunyuan3D-2)
+  genera, desde la imagen de frente, las vistas de alrededor (el frente, los costados, la espalda, arriba y abajo) sobre
+  la geometría de cada malla, y las hornea en una textura. `tools/modelos/hunyuan_pintar.py` lo corre en la CPU, sin
+  CUDA, en unos dos minutos y cuarto por malla. Las pintadas quedan en `arte/fuentes/personajes/pintadas` y
+  `arte/fuentes/animales/pintadas`.
+- **Las 67 personas:** lo que se ve de frente sigue saliendo de su imagen; lo demás (los costados, la espalda, la
+  cabeza por detrás), de su pintada, en vez de la hoja de espaldas. Sus colores se llevan a los de la imagen por el
+  brillo y por grupos de color. Lo que ninguna vista vio (bajo un manto, el forro) se pinta como antes, y las manos
+  también, porque la pintada las deja rosadas.
+- **Veinte animales:** los que salieron de una imagen (los diez de la ficha de `animales.py` y los diez de `rigs.py`:
+  burros, camellos, elefante, buey, vaca, hiena, zorro y gacela) toman de su pintada el color de todos lados, en vez de
+  proyectar la imagen de costado. El yak perdió la franja blanca del lomo, el elefante tiene los colmillos blancos y el
+  zorro, la cola naranja con la punta blanca.
+
+Pruebas: `--ver personaje.gente.p10` (las mangas crema, de frente y de espaldas) y `--ver animal.salvaje.zorro`.
+
 Las 67 personas de la estepa (v0.18.0), la fase 3 de [docs/PLAN_BIBLIOTECAS_Y_MONTURA.md](docs/PLAN_BIBLIOTECAS_Y_MONTURA.md):
 - **Cada NPC, una persona:** la tropa y los enemigos ya no llevan el cuerpo de su clase, sino una de las 67 personas de
   `IMPORTED/CHARACTERS` (en `arte/fuentes/personajes`). Se elige por el oficio, el sexo y la región de donde sale

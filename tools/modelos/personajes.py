@@ -30,7 +30,12 @@ espaldas de todas las imagenes (dos hojas hechas con ChatGPT; ver espaldas, abaj
 
   python3 tools/modelos/personajes.py espaldas <carpeta CHARACTERS> <hoja 1> <hoja 2>
 
-recorta la de cada persona en imagenes/pNN_espalda.png, con su mascara. Y al final:
+recorta la de cada persona en imagenes/pNN_espalda.png, con su mascara. El 5/12, cada malla se pinto desde su imagen
+de frente con Hunyuan3D-2 Paint, en la CPU de este entorno (el turntable: seis vistas sobre su geometria):
+
+  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py 5 10 16 ...
+
+deja pintadas/pNN.glb, de donde sale lo que no se ve de frente (si no esta, sale de la espalda). Y al final:
 
   python3 tools/modelos/personajes.py armar 5 10 16 ...
 
@@ -1057,6 +1062,145 @@ def acercar(c, ref, rng, k=12, peso=ACERCAR):
     return np.clip(c + peso * ((p - (p @ GRIS)[:, None]) - (c - (c @ GRIS)[:, None])), 0.0, 255.0)
 
 
+# Las pintadas: la malla de cada persona pintada por Hunyuan3D-2 Paint desde su imagen de frente, con seis vistas
+# generadas sobre su propia geometria (tools/modelos/hunyuan_pintar.py, en la CPU). Es la misma malla, centrada y
+# escalada: cada texel cae en su lugar (calce_pintada), y la textura toma de ahi lo que no se ve de frente (textura, 2c).
+PINTADAS = os.path.join(FUENTES, "pintadas")
+
+
+def leer_pintada(num, carpeta=PINTADAS):
+    """La persona pintada: (vertices, caras, uv de cada vertice, textura RGB (alto, ancho, 3)), o None si no esta."""
+    ruta = os.path.join(carpeta, "p%02d.glb" % num)
+    return glb_pintado(ruta) if os.path.exists(ruta) else None
+
+
+def colores_pintados(v, ruta, f=None):
+    """El color de la malla pintada de ruta en cada vertice v de la misma malla, quiza en otras coordenadas (los
+    animales: animales.py). Con sus caras f, solo de lo que vio alguna de las vistas de la pintada (visto_pintada, con
+    la tolerancia de un animal de unos dos metros): cada vertice que ninguna vio toma el color del visto mas cercano."""
+    from scipy.spatial import cKDTree
+    P, F, UV, tx = glb_pintado(ruta)
+    R, s, t, _ = calce_pintada(v, P)
+    col = color_pintado(P, F, UV, tx, (v @ R.T) * s + t)
+    if f is not None:
+        visto = visto_pintada(v, f, v, normales(v, f), float((v.max(0) - v.min(0)).max()) / 2.0)
+        if visto.any() and not visto.all():
+            col[~visto] = col[visto][cKDTree(v[visto]).query(v[~visto])[1]]
+    return col
+
+
+def glb_pintado(ruta):
+    """Una malla pintada (GLB con textura): (vertices, caras, uv de cada vertice, textura RGB (alto, ancho, 3))."""
+    import trimesh
+    me = trimesh.load(ruta, force="mesh")
+    mat = me.visual.material
+    img = getattr(mat, "baseColorTexture", None) or getattr(mat, "image", None)
+    return (np.asarray(me.vertices, float), np.asarray(me.faces, np.int64), np.asarray(me.visual.uv, float),
+            np.asarray(img.convert("RGB")))
+
+
+def calce_pintada(v, P):
+    """La transformacion que lleva los vertices v a los de la pintada P (la misma malla, centrada y escalada, quiza con
+    los ejes cambiados): de las 48 que llevan los ejes a los ejes, con la escala y el traslado de sus cajas, la que deja
+    los vertices mas cerca. Devuelve (R, escala, traslado, distancia media relativa a la diagonal de la caja)."""
+    from itertools import permutations, product
+    from scipy.spatial import cKDTree
+    arbol, diag = cKDTree(P), np.linalg.norm(P.max(0) - P.min(0))
+    muestra = v[::max(1, len(v) // 3000)]
+    mejor = None
+    for perm in permutations(range(3)):
+        for signos in product((1.0, -1.0), repeat=3):
+            R = np.zeros((3, 3))
+            R[np.arange(3), perm] = signos
+            q = v @ R.T
+            s = diag / max(np.linalg.norm(q.max(0) - q.min(0)), 1e-12)
+            t = 0.5 * (P.max(0) + P.min(0)) - s * 0.5 * (q.max(0) + q.min(0))
+            d = float(arbol.query((muestra @ R.T) * s + t)[0].mean() / diag)
+            if mejor is None or d < mejor[3]:
+                mejor = (R, s, t, d)
+    return mejor
+
+
+def color_pintado(P, F, UV, tex, p, k=6):
+    """El color de la textura de la pintada en los puntos p (en sus coordenadas, sobre su superficie): del triangulo mas
+    cercano entre los k de centro mas cercano, con sus baricentricas, la UV (con el origen abajo, como la da trimesh) y
+    el texel."""
+    from scipy.spatial import cKDTree
+    tri = P[F]
+    _, cand = cKDTree(tri.mean(1)).query(p, k=min(k, len(F)))
+    cand = cand.reshape(len(p), -1)
+    a = tri[cand, 0]
+    e1, e2, w = tri[cand, 1] - a, tri[cand, 2] - a, p[:, None] - a
+    d11, d12, d22 = (e1 * e1).sum(-1), (e1 * e2).sum(-1), (e2 * e2).sum(-1)
+    w1, w2 = (w * e1).sum(-1), (w * e2).sum(-1)
+    den = np.maximum(d11 * d22 - d12 * d12, 1e-20)
+    l2, l3 = (d22 * w1 - d12 * w2) / den, (d11 * w2 - d12 * w1) / den
+    lam = np.clip(np.stack([1.0 - l2 - l3, l2, l3], -1), 0.0, 1.0)
+    lam /= np.maximum(lam.sum(-1, keepdims=True), 1e-12)
+    j = np.argmin(np.linalg.norm((lam[..., None] * tri[cand]).sum(-2) - p[:, None], axis=-1), axis=1)
+    n = np.arange(len(p))
+    uv = (lam[n, j][..., None] * UV[F[cand[n, j]]]).sum(-2)
+    alto, ancho = tex.shape[:2]
+    col = np.clip(np.floor(uv[:, 0] * ancho).astype(np.int64), 0, ancho - 1)
+    fil = np.clip(np.floor((1.0 - uv[:, 1]) * alto).astype(np.int64), 0, alto - 1)
+    return tex[fil, col].astype(float)
+
+
+RACIMOS = 10  # los grupos de color de la pintada que se llevan, cada uno, a lo que muestra la imagen (calibrar_pintada)
+RACIMO_SIGMA = 30.0  # el ancho de cada grupo, en niveles de 255
+
+
+def calibrar_pintada(c, cpar, ipar, rng):
+    """Los colores c de la pintada, llevados a los de la imagen por lo que se ve en las dos (cpar, de la pintada, e ipar,
+    de la imagen, en los mismos texels; al menos 50):
+    - el brillo: a la mediana de la imagen (por canal) y con el contraste de su brillo (el rango intercuartil, de 0,7 a
+      1,4 veces), el mismo en los tres canales: por canal, un color lejos de la mediana cambiaba de matiz (las mangas
+      crema de #10 salian verdes);
+    - cada color: lo visto en las dos, en RACIMOS grupos de la pintada; cada grupo, corrido hasta la mediana de lo que
+      muestra la imagen en sus texels, si son al menos 40 (el chaleco que la pintada hizo verde y la imagen, negro). Cada
+      color se corre como los grupos cercanos (una gaussiana de RACIMO_SIGMA), y menos cuanto mas lejos de todos (a tres
+      RACIMO_SIGMA del mas cercano, la mitad)."""
+    qp, qi = np.percentile(cpar @ GRIS, (25, 75)), np.percentile(ipar @ GRIS, (25, 75))
+    g = float(np.clip((qi[1] - qi[0]) / max(qp[1] - qp[0], 1.0), 0.7, 1.4))
+    mp, mi = np.median(cpar, 0), np.median(ipar, 0)
+    c, cpar = np.clip((c - mp) * g + mi, 0.0, 255.0), np.clip((cpar - mp) * g + mi, 0.0, 255.0)
+    C, lab = paleta(cpar, RACIMOS, rng)
+    ok = np.flatnonzero(np.bincount(lab, minlength=len(C)) >= 40)  # los grupos chicos no cuentan
+    d = np.array([np.median(ipar[lab == j], 0) - np.median(cpar[lab == j], 0) for j in ok]).reshape(-1, 3)
+    w = np.exp(-((c[:, None] - C[ok][None]) ** 2).sum(-1) / (2.0 * RACIMO_SIGMA ** 2))
+    return np.clip(c + (w @ d) / (w.sum(1, keepdims=True) + np.exp(-4.5)), 0.0, 255.0)
+
+
+# Las seis vistas de Hunyuan3D-2 Paint (candidate_camera_azims y _elevs en hy3dgen/texgen/pipelines.py): de frente, de
+# los dos costados, de atras, de arriba y de abajo, ortogonales: a lo largo de los ejes de la malla. Cada una hornea lo
+# que tiene de cara a menos de 75 grados (bake_angle_thres) y sin nada delante. Lo que ninguna ve (el cuerpo bajo un
+# manto, el forro, el fondo de los pliegues) su pipeline lo rellena con lo de al lado: manchas grises y pardas. Eso, la
+# textura lo pinta como lo que no se ve.
+COS_PINTADA = float(np.cos(np.radians(75.0)))
+
+
+def visto_pintada(v, f, pos, nor, metro, res=400):
+    """Si alguna de las seis vistas de la pintada ve cada punto pos (con su normal nor; (..., 3), sobre la malla v, f):
+    de cara a ella y adelante de todo en su pixel (a lo sumo 2 cm detras), con un pixel de res a lo largo de la malla."""
+    lo, hi = v.min(0), v.max(0)
+    paso = float((hi - lo).max()) / res
+    visto = np.zeros(pos.shape[:-1], bool)
+    for eje in range(3):
+        a, b = [k for k in range(3) if k != eje]
+        ancho, alto = int((hi[a] - lo[a]) / paso) + 1, int((hi[b] - lo[b]) / paso) + 1
+        p2 = np.stack([(v[:, a] - lo[a]) / paso, (v[:, b] - lo[b]) / paso], -1)[f]
+        col = np.clip(((pos[..., a] - lo[a]) / paso).astype(np.int64), 0, ancho - 1)
+        fil = np.clip(((pos[..., b] - lo[b]) / paso).astype(np.int64), 0, alto - 1)
+        for lado in (1.0, -1.0):
+            z = lado * v[:, eje]
+            zb = np.full((alto, ancho), -np.inf)
+            for t, fl, cl, l1, l2, l3 in triangulos(p2, ancho, alto):
+                zt = z[f[t]]
+                zb[fl, cl] = np.maximum(zb[fl, cl], l1 * zt[0] + l2 * zt[1] + l3 * zt[2])
+            visto |= (lado * nor[..., eje] > COS_PINTADA) & (lado * pos[..., eje] >= zb[fil, col] - 0.02 * metro)
+    return visto
+
+
 def textura(d, log=print):
     """La textura de la persona (TEX x TEX, RGBA), pintada por partes, y la UV de cada vertice (los de los bordes de las
     cartas, repetidos). Ver la nota de arriba (REGIONES). Devuelve (imagen, v, f, juntas, pesos, uv, base): base, el
@@ -1170,6 +1314,37 @@ def textura(d, log=print):
     pielosa = (hh < 40) & (ss > 0.15) & (ss < 0.7) & (vv > 0.35) & (color[..., 0] > color[..., 1])
     if ref is not None:
         pielosa |= np.linalg.norm(color - ref, axis=-1) < 70.0
+    # 2c. Lo pintado por Hunyuan3D-2 Paint (pintadas/pNN.glb; ver leer_pintada): la misma malla, con una textura hecha
+    #     desde la imagen de frente con seis vistas sobre su geometria. Lo que no se ve de frente sale de ahi, con los
+    #     colores llevados a los de la imagen por lo que se ve en las dos (calibrar_pintada: el brillo y cada grupo de
+    #     color); lo rugoso, de lo visto de frente de su mismo color, y la piel, como de frente (la nuca, no).
+    #     Solo lo que vio alguna de sus vistas (visto_pintada): lo demas lo relleno su pipeline a manchas, y se pinta
+    #     como lo que no se ve (3). Las manos tampoco: las pinta mas rosadas que la piel de la imagen, y salen de lo que
+    #     se ve de ellas de frente. Con pintada, la hoja de espaldas (2b) no hace falta.
+    visto_p = np.zeros_like(visto)
+    pint, calce_p = leer_pintada(num), None
+    if pint is not None:
+        P, F, UV, tx = pint
+        R, s_, t_, calce_p = calce_pintada(v0, P)
+        cp = np.zeros((TEX, TEX, 3))
+        cp[hay] = color_pintado(P, F, UV, tx, (pos[hay] @ R.T) * s_ + t_)
+        par = visto & (nor[..., 2] > 0.7)
+        if par.sum() >= 50:
+            cp[hay] = calibrar_pintada(cp[hay], cp[par], color[par], rng)
+        visto_p = hay & ~visto & ~manos & visto_pintada(v0, f, pos, nor, metro)
+        color[visto_p] = cp[visto_p]
+        for r_ in range(len(REGIONES)):
+            dst, src = visto_p & (treg == r_), visto & (treg == r_)
+            if not dst.any():
+                continue
+            if src.sum() < 8:
+                src = visto
+            rugoso[dst] = rugoso[src][cKDTree(color[src]).query(color[dst])[1]]
+        if ref is not None:
+            hp, sp, vp = tono(color / 255.0)
+            piel |= visto_p & (np.linalg.norm(color - ref, axis=-1) < 60.0) & \
+                (np.abs((hp - hr + 180.0) % 360.0 - 180.0) < 10.0) & (np.abs(sp - sr) < 0.15) & \
+                (np.abs(vp - vr) < 0.3) & (((treg == 0) & (nor[..., 2] > -0.3)) | manos | ((treg != 0) & (rugoso < 0.06)))
     # 2b. Lo que se ve de espaldas, en la hoja del usuario (espaldas: hecha con ChatGPT, no es exacta). La malla, de
     #     atras y espejada (la derecha de la imagen es -X), se deforma por tramos hasta la silueta de la hoja (hitos: sus
     #     filas y columnas, y en los brazos su borde de arriba, columna a columna). Lo de atras en cada pixel, si mira
@@ -1179,7 +1354,7 @@ def textura(d, log=print):
     visto_e = np.zeros_like(visto)
     calce, nuca = None, None
     ruta_e = os.path.join(FUENTES, "imagenes", "p%02d_espalda.png" % num)
-    if os.path.exists(ruta_e):
+    if os.path.exists(ruta_e) and pint is None:
         e0 = Image.open(ruta_e).convert("RGB")
         tam = (e0.width * ESPALDA_AUMENTO, e0.height * ESPALDA_AUMENTO)
         ie = np.asarray(e0.resize(tam, Image.BICUBIC))
@@ -1262,7 +1437,7 @@ def textura(d, log=print):
             _, k_ = cKDTree(color[src]).query(color[dst])
             rugoso[dst] = rugoso[src][k_]
         piel |= piel_e
-    vistos = visto | visto_e
+    vistos = visto | visto_e | visto_p
     de = np.full((TEX, TEX, 2), -1, np.int64)
     de[vistos] = np.argwhere(vistos)
     for r_ in range(len(REGIONES)):
@@ -1333,13 +1508,15 @@ def textura(d, log=print):
             _, (jy, jx) = ndimage.distance_transform_edt(~propio, return_indices=True)
             sub = rgba[caja][jy, jx]
             rgba[caja][llenar] = sub[llenar]
-    log("  textura %dx%d: %d cartas, %d%% del atlas, %d%% de frente, %d%% de espalda%s; %d vertices; capas %s" % (
-        TEX, TEX, len(cajas), round(100 * hay.mean()), round(100 * visto.sum() / hay.sum()),
-        round(100 * visto_e.sum() / hay.sum()), "" if not calce else " (calce %.2f a %.2f; nuca %s)" % (
-            calce + ("-" if nuca is None else "%.0f%s" % (nuca, ", de los lados" if nuca > NUCA_AJENA else ""),)),
-        len(orig),
-        " ".join("%s %d%%" % (CAPAS[c], round(100 * ((capa == c) & hay).sum() / hay.sum())) for c in range(len(CAPAS))
-                 if ((capa == c) & hay).any())))
+    log("  textura %dx%d: %d cartas, %d%% del atlas, %d%% de frente, %d%% de espalda%s, %d%% pintado%s; %d vertices; "
+        "capas %s" % (
+            TEX, TEX, len(cajas), round(100 * hay.mean()), round(100 * visto.sum() / hay.sum()),
+            round(100 * visto_e.sum() / hay.sum()), "" if not calce else " (calce %.2f a %.2f; nuca %s)" % (
+                calce + ("-" if nuca is None else "%.0f%s" % (nuca, ", de los lados" if nuca > NUCA_AJENA else ""),)),
+            round(100 * visto_p.sum() / hay.sum()), "" if calce_p is None else " (calce %.1e)" % calce_p,
+            len(orig),
+            " ".join("%s %d%%" % (CAPAS[c], round(100 * ((capa == c) & hay).sum() / hay.sum()))
+                     for c in range(len(CAPAS)) if ((capa == c) & hay).any())))
     return (Image.fromarray(rgba, "RGBA"), d["v"][orig], fn, d["juntas"][orig], d["pesos"][orig], uv, base)
 
 
@@ -1447,9 +1624,12 @@ def posar(d, v, juntas, pesos, clase_rig, clip, t):
 GENTE = os.path.join(ROOT, "assets", "models", "personaje", "gente")
 NOTA_GENTE = ("La persona #{n:02d} de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla "
               "de Hunyuan3D tal cual ({tris} triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la "
-              "textura pintada por partes desde su imagen y su espalda (lo de frente, de ella; lo de atras, de la hoja de "
-              "espaldas con sus tonos; los costados, con lo que se ve de cada region), con sus capas de color. Sin clips: "
-              "el juego le pone los de personaje.base.{clase}. Sin equipo encima: la ropa es la de su malla.")
+              "textura pintada por partes desde su imagen y {de_atras}, con sus capas de color. Sin clips: el juego le pone "
+              "los de personaje.base.{clase}. Sin equipo encima: la ropa es la de su malla.")
+DE_ATRAS = {True: "su pintada (lo de frente, de ella; lo demas, de su malla pintada desde la misma imagen por Hunyuan3D-2 "
+                  "Paint, con los tonos de la imagen)",
+            False: "su espalda (lo de frente, de ella; lo de atras, de la hoja de espaldas con sus tonos; los costados, "
+                   "con lo que se ve de cada region)"}
 BASES = os.path.join(ROOT, "src", "sim", "gente_capas.inc")
 SIN_CAPA = 0xFFFFFFFF
 
@@ -1534,11 +1714,14 @@ def armar(nums, log=print):
             log("#%02d fallo:\n%s" % (n, traceback.format_exc()))
             fallas.append(n)
             continue
-        open(os.path.join(GENTE, "p%02d.glb" % n), "wb").write(escribir_glb(d, tex, v, f, juntas, pesos, uv, "p%02d" % n))
+        glb = os.path.join(GENTE, "p%02d.glb" % n)  # de una vez: si se corta, queda la de antes
+        open(glb + ".tmp", "wb").write(escribir_glb(d, tex, v, f, juntas, pesos, uv, "p%02d" % n))
+        os.replace(glb + ".tmp", glb)
         caja = v.max(0) - v.min(0)
+        pintada = os.path.exists(os.path.join(PINTADAS, "p%02d.glb" % n))
         fila = "\t".join(["personaje.gente.p%02d" % n, "Persona #%02d" % n, "rig:humanoide,clips:clase,talla:comun",
                           "%gx%gx%g" % (round(caja[2], 2), round(caja[1], 2), round(caja[0], 2)), str(len(f)), "importado",
-                          NOTA_GENTE.format(n=n, tris=len(f), clase=d["clase"])])
+                          NOTA_GENTE.format(n=n, tris=len(f), clase=d["clase"], de_atras=DE_ATRAS[pintada])])
         registrar(inventario.TSV, fila, n, base)
     if fallas:
         raise SystemExit("fallaron: " + " ".join("#%02d" % n for n in fallas))

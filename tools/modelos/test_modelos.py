@@ -952,6 +952,145 @@ def test_personajes_espaldas(tmp):
     assert np.allclose(croma(a), croma(x) + personajes.ACERCAR * (croma(destino) - croma(x))), a
 
 
+def test_personajes_pintada(tmp):
+    """La pintada de Hunyuan3D-2 Paint (tools/modelos/personajes.py): la misma malla (dos cajas, sin simetrias), centrada,
+    escalada y con los ejes cambiados, con un color por cara en su textura, guardada en GLB y leida de vuelta. El calce
+    encuentra la transformacion, y un punto de cada cara toma el color de la suya."""
+    import personajes
+    me = trimesh.util.concatenate([trimesh.creation.box((0.4, 1.7, 0.25)), trimesh.creation.box(
+        (0.15, 0.3, 0.2), trimesh.transformations.translation_matrix((0.3, 0.5, 0.1)))])
+    me.unmerge_vertices()
+    v, f = np.asarray(me.vertices, float).copy(), np.asarray(me.faces)
+    lado = 8  # una celda de 8 x 8 texeles por cara, en una grilla de 8 x 8 celdas
+    tex = np.zeros((8 * lado, 8 * lado, 3), np.uint8)
+    colores = np.random.default_rng(3).integers(0, 256, (len(f), 3))
+    uv = np.zeros((len(v), 2))
+    for i, cara in enumerate(f):
+        cx, cy = i % 8, i // 8
+        tex[cy * lado:(cy + 1) * lado, cx * lado:(cx + 1) * lado] = colores[i]
+        u0, v0 = (cx + 0.2) / 8, 1.0 - (cy + 0.8) / 8  # la UV, con el origen abajo
+        uv[cara] = [[u0, v0], [u0 + 0.6 / 8, v0], [u0, v0 + 0.6 / 8]]
+    R = np.array([[0.0, 0.0, -1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+    P = (v @ R.T) * 0.6 + np.array([0.1, -0.2, 0.05])
+    carpeta = os.path.join(tmp, "pintadas")
+    os.makedirs(carpeta, exist_ok=True)
+    trimesh.Trimesh(P, f, process=False, visual=trimesh.visual.TextureVisuals(uv=uv, image=Image.fromarray(tex))).export(
+        os.path.join(carpeta, "p07.glb"))
+    assert personajes.leer_pintada(8, carpeta) is None
+    P2, F2, UV2, T2 = personajes.leer_pintada(7, carpeta)
+    R2, s, t, d = personajes.calce_pintada(v, P2)
+    assert np.allclose(R2, R) and abs(s - 0.6) < 1e-5 and d < 1e-5, (R2, s, d)
+    c = personajes.color_pintado(P2, F2, UV2, T2, (v[f].mean(1) @ R2.T) * s + t)
+    assert np.abs(c - colores).max() <= 1, np.abs(c - colores).max(axis=1)
+
+
+def test_personajes_visto_pintada(tmp):
+    """Lo que ven las seis vistas de la pintada (personajes.visto_pintada, las de Hunyuan3D-2 Paint: a lo largo de los
+    ejes): una caja dentro de otra (el cuerpo bajo un manto) no se ve desde ningun lado, y la de afuera, toda; la de
+    afuera con la normal hacia adentro, no. Un punto se ve si mira a la vista a menos de 75 grados: el del medio de la
+    tapa de adelante, con la normal casi de costado (a 76 grados de la de adelante), no; casi de frente (a 76 de la del
+    costado), si."""
+    import personajes
+    afuera, adentro = trimesh.creation.box((1.0, 2.0, 1.0)), trimesh.creation.box((0.5, 1.0, 0.5))
+    me = trimesh.util.concatenate([afuera, adentro])
+    v, f = np.asarray(me.vertices, float), np.asarray(me.faces)
+    pa, na = afuera.triangles_center, afuera.face_normals
+    pd, nd = adentro.triangles_center, adentro.face_normals
+    pos = np.concatenate([pa, pd, pa])[:, None]
+    nor = np.concatenate([na, nd, -na])[:, None]
+    visto = personajes.visto_pintada(v, f, pos, nor, 1.0)[:, 0]
+    assert visto[:len(pa)].all() and not visto[len(pa):].any(), visto
+    a = np.radians(76.0)
+    pos = np.array([[[0.0, 0.0, 0.49]], [[0.0, 0.0, 0.49]]])  # un centimetro adentro: no en el borde del pixel
+    nor = np.array([[[np.sin(a), 0.0, np.cos(a)]], [[np.cos(a), 0.0, np.sin(a)]]])
+    assert personajes.visto_pintada(v, f, pos, nor, 1.0)[:, 0].tolist() == [False, True]
+
+
+def test_personajes_colores_pintados(tmp):
+    """El color de la pintada en cada vertice (personajes.colores_pintados, el de los animales): una caja dentro de otra,
+    la de afuera roja y la de adentro azul en la textura. Sin las caras, cada vertice toma el de su caja; con ellas, los
+    de adentro, que ninguna vista ve, toman el del vertice visto mas cercano: rojo."""
+    import personajes
+    afuera, adentro = trimesh.creation.box((1.0, 2.0, 1.0)), trimesh.creation.box((0.5, 1.0, 0.5))
+    me = trimesh.util.concatenate([afuera, adentro])
+    me.unmerge_vertices()
+    v, f = np.asarray(me.vertices, float).copy(), np.asarray(me.faces)
+    tex = np.zeros((8, 16, 3), np.uint8)
+    tex[:, :8], tex[:, 8:] = (200, 30, 30), (30, 30, 200)
+    uv = np.zeros((len(v), 2))
+    for i, cara in enumerate(f):
+        u0 = 0.1 if i < len(afuera.faces) else 0.6
+        uv[cara] = [[u0, 0.2], [u0 + 0.3, 0.2], [u0, 0.8]]
+    ruta = os.path.join(tmp, "cajas.glb")
+    trimesh.Trimesh(v, f, process=False, visual=trimesh.visual.TextureVisuals(uv=uv, image=Image.fromarray(tex))).export(
+        ruta)
+    de_adentro = np.abs(v[:, 0]) < 0.3
+    sin, con = personajes.colores_pintados(v, ruta), personajes.colores_pintados(v, ruta, f)
+    assert np.abs(sin[de_adentro] - (30, 30, 200)).max() <= 2 and np.abs(sin[~de_adentro] - (200, 30, 30)).max() <= 2
+    assert np.abs(con - (200, 30, 30)).max() <= 2, con[de_adentro][:4]
+
+
+def test_personajes_calibrar_pintada(tmp):
+    """Los colores de la pintada llevados a los de la imagen (personajes.calibrar_pintada), por lo que se ve en las dos:
+    un chaleco verde en la pintada y negro en la imagen, y una manga crema en las dos. Lo verde de la pintada (el chaleco
+    por detras) sale negro, y lo crema, crema: sin el matiz que le cambia llevar la mediana del verde al negro con el
+    contraste de la imagen."""
+    import personajes
+    rng = np.random.default_rng(0)
+    verde, negro, crema = np.array([60.0, 110.0, 50.0]), np.array([30.0, 30.0, 32.0]), np.array([225.0, 215.0, 190.0])
+    cpar = np.concatenate([verde + rng.normal(0.0, 4.0, (240, 3)), crema + rng.normal(0.0, 4.0, (160, 3))])
+    ipar = np.concatenate([negro + rng.normal(0.0, 4.0, (240, 3)), crema + rng.normal(0.0, 4.0, (160, 3))])
+    out = personajes.calibrar_pintada(np.array([verde, crema]), cpar, ipar, np.random.default_rng(1))
+    assert np.linalg.norm(out[0] - negro) < 12 and np.linalg.norm(out[1] - crema) < 12, out
+
+
+def test_hunyuan_sin_verde(tmp):
+    """La imagen de un animal sobre un croma verde, sin el verde que derrama (hunyuan_pintar.sin_verde): un pelo verdoso
+    queda gris, un pardo pierde lo que su verde pasa del promedio de su rojo y su azul, y el blanco queda blanco. Sobre
+    un fondo blanco, la imagen es la misma (la ruta de antes, sin copia)."""
+    import hunyuan_pintar
+    img = np.full((20, 20, 3), (40, 220, 120), np.uint8)  # el croma
+    img[8, 8], img[8, 9], img[8, 10] = (40, 200, 60), (180, 160, 110), (250, 250, 250)
+    ruta, salida = os.path.join(tmp, "verde.png"), os.path.join(tmp, "sin_verde.png")
+    Image.fromarray(img).save(ruta)
+    assert hunyuan_pintar.sin_verde(ruta, salida) == salida
+    out = np.asarray(Image.open(salida))
+    assert out[8, 8].tolist() == [40, 50, 60] and out[8, 9].tolist() == [180, 145, 110], out[8, 8:11]
+    assert out[8, 10].tolist() == [250, 250, 250]
+    img[:] = 255
+    Image.fromarray(img).save(ruta)
+    assert hunyuan_pintar.sin_verde(ruta, os.path.join(tmp, "otra.png")) == ruta
+
+
+def test_hunyuan_rasterizar(tmp):
+    """El rasterizador de Hunyuan3D-2 hecho en PyTorch (tools/modelos/hunyuan_pintar.py): un triangulo cercano tapa al
+    lejano donde se cruzan (y el lejano queda entero donde no), las baricentricas suman uno y van corregidas por la
+    perspectiva, y la interpolacion da el color de la cara de adelante. Sin torch (el CI), no corre."""
+    try:
+        import torch
+    except ImportError:
+        return
+    import hunyuan_pintar as h
+    pos = torch.tensor([[[-0.8, -0.8, 0.5, 1], [0.8, -0.8, 0.5, 1], [0, 0.8, 0.5, 1],
+                         [-0.3, -0.3, -0.5, 1], [0.3, -0.3, -0.5, 1], [0, 0.3, -0.5, 1]]])
+    tri = torch.tensor([[0, 1, 2], [3, 4, 5]], dtype=torch.int32)
+    solo, _ = h.rasterizar(pos[:, :3], tri[:1], (64, 64))
+    cara, bar = h.rasterizar(pos, tri, (64, 64))
+    assert int((cara == 1).sum() + (cara == 2).sum()) == int((solo == 1).sum()) > 0, "el cercano tapa, no agrega"
+    assert int(cara[32, 32]) == 2 and int((cara == 2).sum()) > 100
+    assert torch.allclose(bar[cara > 0].sum(-1), torch.ones(int((cara > 0).sum())), atol=1e-5)
+    col = torch.tensor([[[1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0], [1.0, 1, 1], [1.0, 1, 1], [1.0, 1, 1]]])
+    assert torch.allclose(h.interpolar(col, cara, bar, tri)[0, 32, 32], torch.ones(3))
+    # La perspectiva: con w distinto en cada vertice, la baricentrica de pantalla se divide por w y se normaliza.
+    pw = torch.tensor([[[-0.8, -0.8, 0.0, 1.0], [1.6, -1.6, 0.0, 2.0], [0.0, 2.4, 0.0, 3.0]]])
+    cw, bw = h.rasterizar(pw, tri[:1], (32, 32))
+    fil, col_ = [int(x) for x in torch.nonzero(cw == 1)[len(torch.nonzero(cw == 1)) // 2]]
+    S = torch.stack([(pw[0, :, 0] / pw[0, :, 3] * 0.5 + 0.5) * 31 + 0.5, (0.5 + 0.5 * pw[0, :, 1] / pw[0, :, 3]) * 31
+                     + 0.5], 1)
+    l = h.baricentricas(S[None], torch.tensor([col_ + 0.5]), torch.tensor([fil + 0.5]))[0] / pw[0, :, 3]
+    assert torch.allclose(bw[fil, col_], l / l.sum(), atol=1e-5), (bw[fil, col_], l / l.sum())
+
+
 def main():
     tests = [test_convertir, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -959,7 +1098,9 @@ def main():
              test_asoman, test_contacto, test_regla_casco, test_glb_mallas, test_medir_paso, test_rigs_cuaterniones,
              test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete,
              test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_membranas,
-             test_personajes_espaldas]
+             test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada,
+             test_personajes_colores_pintados, test_personajes_calibrar_pintada, test_hunyuan_sin_verde,
+             test_hunyuan_rasterizar]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

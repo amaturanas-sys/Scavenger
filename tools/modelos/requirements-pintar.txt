@@ -1,0 +1,15 @@
+# El entorno de tools/modelos/hunyuan_pintar.py (Hunyuan3D-2 Paint en la CPU): .venv-pintar
+torch
+torchvision
+diffusers==0.32.2
+transformers==4.49.0
+huggingface_hub>=0.26,<0.30
+accelerate
+xatlas
+pygltflib
+trimesh
+opencv-python-headless
+einops
+omegaconf
+scipy
+pillow
