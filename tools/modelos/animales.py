@@ -689,13 +689,18 @@ def escribir(e, pos, nor, col, joints, weights, animaciones, nombre):
 
 
 # ------------------------------------------------------------------ armar un id
+def pintada_de(ruta):
+    """La pintada de una malla de arte/fuentes/animales (modelos/ o mejores/): Hunyuan3D-2 Paint desde su imagen
+    (tools/modelos/hunyuan_pintar.py --animales), en arte/fuentes/animales/pintadas con el mismo nombre."""
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(ruta))), "pintadas", os.path.basename(ruta))
+
+
 def preparar(ruta, color, imagenes, log=print):
     """La malla limpia, con su color, de frente a +X y sin escala (la del inventario va en armar). Si tiene su pintada
-    (arte/fuentes/animales/pintadas, del mismo nombre: Hunyuan3D-2 Paint desde su imagen, tools/modelos/hunyuan_pintar.py
-    --animales), el color de cada vertice sale de ahi, de todos lados (lo que ninguna de sus vistas vio, del vertice visto
-    mas cercano: personajes.colores_pintados); si no, de la imagen proyectada de costado."""
+    (pintada_de), el color de cada vertice sale de ahi, de todos lados (lo que ninguna de sus vistas vio, del vertice
+    visto mas cercano: personajes.colores_pintados); si no, de la imagen proyectada de costado."""
     v, f, col = cargar(ruta)
-    pintada = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(ruta))), "pintadas", os.path.basename(ruta))
+    pintada = pintada_de(ruta)
     if isinstance(color, tuple) and isinstance(color[0], str) and os.path.exists(pintada):
         import personajes
         col, color = personajes.colores_pintados(v, pintada, f), "pintada"  # el calce, con todas las piezas

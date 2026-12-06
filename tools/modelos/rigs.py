@@ -1148,17 +1148,25 @@ def color_de_capas(v, f, especie, cuernos=False, log=print):
 def preparar(mid, log=print):
     """La malla de MEJORES de un id: limpia, de frente a +X, alisada y con su color (sin escala: va en armar). Las de
     pelaje ("pelaje", especie) no se alisan: la superficie queda como vino (solo salen las piezas sueltas, pezuñas
-    repetidas que flotan lejos de las patas) y el color sale de sus capas (color_de_capas)."""
+    repetidas que flotan lejos de las patas) y el color sale de sus capas (color_de_capas). Las de imagen, si tienen su
+    pintada (animales.pintada_de: Hunyuan3D-2 Paint desde esa imagen), toman de ahi el color de todos lados, como las de
+    animales.py; si no, de la imagen proyectada de costado."""
     origen, _, _, color, op = MEJORES[mid]
     ruta = os.path.join(MEJORES_DIR, mid.split(".")[-1] + ".glb")
     v, f, _ = animales.cargar(ruta)
-    v, f, _, sueltas = animales.limpiar(v, f, None)
+    de_imagen = isinstance(color, tuple) and isinstance(color[0], str) and color[0] != "pelaje"
+    col = None
+    if de_imagen and os.path.exists(animales.pintada_de(ruta)):
+        import personajes
+        col = personajes.colores_pintados(v, animales.pintada_de(ruta), f)  # el calce, con todas las piezas
+    v, f, col, sueltas = animales.limpiar(v, f, col)
     if isinstance(color, tuple) and color[0] == "pelaje":
         v = animales.orientar(v, False)
         v = v - [0.0, v[:, 1].min(), 0.5 * (v[:, 2].min() + v[:, 2].max())]
         col = color_de_capas(v, f, color[1], op.get("cuernos", False), log)
-    elif isinstance(color, tuple) and isinstance(color[0], str):
-        col = animales.color_de_imagen(v, animales.imagen_de(IMAGENES, *color))  # de lado, la cabeza a -X
+    elif de_imagen:
+        if col is None:
+            col = animales.color_de_imagen(v, animales.imagen_de(IMAGENES, *color))  # de lado, la cabeza a -X
         v = animales.orientar(animales.suavizar(v, f), False)
     else:
         v = animales.orientar(animales.suavizar(v, f), False)
