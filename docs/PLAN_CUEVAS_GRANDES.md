@@ -532,11 +532,12 @@ nada amenaza (B3 de [PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md): el com
 - **que la antorcha decida:** con ella se ven las vetas, las trampas y la grieta de un escondite, y la fiera le teme;
   sin ella se pasa sin despertar a nadie, pero a ciegas;
 - **que sirva de refugio:** el agua de sus fuentes y el abrigo de la roca en invierno;
-- **sin traer el combate de afuera:** lo que hace daño adentro (un mordisco, los dardos) usa la salud de siempre
-  (`src/sim/health.h`: el daño y el sangrado).
+- **que adentro se pelee** (lo decidió el usuario: «Lo decidido», al final): con el combate de siempre, a muerte o
+  hasta que la amenaza, malherida, decide huir, y eso depende del renombre del jugador;
+- **que haya qué encontrar:** las trampas y los escondites, guardados en la partida.
 
-Las reglas son las de la sección 3. Primero va lo que no cambia ninguna decisión (D1 a D7); D8 a D10 esperan las
-respuestas de «Para decidir».
+Las reglas son las de la sección 3. Las tareas, en este orden: primero lo que se ve (D1 a D5), después el agua y el
+abrigo (D6 y D7) y al final lo que se juega con riesgo (D8 a D10).
 
 ### D1 — Las gotas
 - **Qué:** en las naturales (las de fieras y las abandonadas; en las de la tribu, pocas), de la punta de algunas
@@ -599,38 +600,56 @@ respuestas de «Para decidir».
 - **Se prueba:** `--cueva animal:1` en un día de invierno, con nieve afuera.
 - **Hecho cuando:** adentro el HUD dice la de la cueva y el abrigo no baja.
 
-### D8 — La fiera en su guarida (para decidir 1)
-- **Qué:** en las de fieras, la fiera de la guarida (`Cave.animal_species`) duerme junto al nido. Caminar no la
-  despierta; correr, o llegarle a menos de 4 m con la antorcha encendida, sí. Despierta, gruñe un momento y:
-  - **con la antorcha encendida**, le teme al fuego: retrocede y huye por la boca (afuera queda en el mundo, como las
-    demás fieras);
-  - **a oscuras**, muerde una vez (daño y sangrado) y huye.
+### D8 — El combate adentro y el renombre
+- **Qué:** adentro se pelea con el combate de siempre (`src/game/combat_game.c`: las mismas armas, golpes, paradas,
+  heridas, tiros y botín), que mientras el jugador está adentro corre en las coordenadas de la cueva: el suelo, el paso y
+  lo que lo tapa salen de la cueva (`cave_floor`, `cave_step_ok`, `cave_decor_blocked`), no del terreno de afuera.
+  - **Quiénes:** en las de fieras, la fiera de la guarida (su especie, `Cave.animal_species`), que duerme junto al nido y
+    despierta con el ruido o con la luz; en las abandonadas, a veces una; en las habitadas, los que viven allí (los
+    forajidos con su arquero, los guerreros de la tribu, la guardia del imperio con su ballestero): unos alrededor del
+    fuego de la Cisterna y uno en el calabozo, que pelean al verte. Los guardias de la boca siguen como hasta ahora.
+  - **A muerte o hasta huir:** cada amenaza pelea hasta caer, o hasta que su vida baja de un umbral y decide huir (corre
+    hacia la boca y sale). Ese umbral depende del **renombre** del jugador: con más combates ganados seguidos (la racha),
+    huyen antes; sin renombre, pelean hasta el final.
+  - **El renombre** es nuevo y se guarda en la partida: los combates ganados (todos los enemigos del encuentro, muertos,
+    abatidos o idos) y la racha, que vuelve a cero si el jugador cae. Cuenta adentro y afuera.
+  - **Lo que queda:** los que mueren no vuelven (se guarda, por cueva); los que huyen vuelven al día siguiente.
+- **Archivos:** en `src/sim/`, el renombre y el umbral de la huida (en C puro, con sus pruebas), dónde está cada habitante
+  y la fiera (`caves.c`, con su prueba: en el suelo de su sala, lejos de las puertas); `combat_game.c` (el suelo y el paso
+  de la cueva cuando se está adentro), `cave_game.c` (quién aparece, despertar a la fiera, lo que se guarda),
+  `fauna`/`combat` para la fiera como enemigo, y el esquema de la partida (`tools/save/esquema.py`, su bloque y su
+  migración, `docs/PARTIDAS.md`).
+- **Se prueba:** `--cueva animal:nido --antorcha`, `--cueva forajidos:0 --antorcha` y `--cueva imperio:celda`, peleando y
+  viendo huir a uno malherido con renombre (`--renombre N`, para probar).
+- **Hecho cuando:** adentro se pelea como afuera, nadie atraviesa la roca ni el decorado que tapa el paso, la huida
+  depende del renombre y, al volver a entrar, los muertos no están.
 
-  Mientras duerme, no se toma lo del nido; ida, sí, y los huevos (que hoy solo se ven) se toman como comida. La fiera
-  vuelve al día siguiente.
-- **Archivos:** en `src/sim/`, la máquina de estados de la fiera (dormida, alerta, huye, muerde), en C puro y con sus
-  pruebas (cuándo despierta, qué hace con la antorcha y sin ella); `cave_game.c` (el ruido, el mordisco) y
-  `cave_props.c` (la fiera con sus clips: echada, gruñendo, corriendo).
-- **Se prueba:** `--cueva animal:nido` con y sin `--antorcha`, y con `--caminar adelante`.
-- **Hecho cuando:** con la antorcha huye; a oscuras muerde y huye; caminando despacio, sigue dormida.
-
-### D9 — Las trampas (para decidir 2)
+### D9 — Las trampas
 - **Qué:** en los pasillos del imperio y de las abandonadas, una o dos placas que se hunden (nunca en la bajada ni junto
   a una sala), que ocupan la mitad del ancho: se pasa por el costado. Con la antorcha se ven (la losa más clara, su junta
   y los agujeros de los dardos en la pared); a oscuras, no. Pisarla dispara los dardos: daño y un sangrado leve. `F`,
-  frente a ella, la traba con una piedra.
+  frente a ella, la traba con una piedra. **Se guarda en la partida** (decidido): la trabada queda trabada y la
+  disparada, vacía.
 - **Archivos:** `caves.c` y `.h` (dónde van, dejando el paso libre a un lado, con su prueba), `cave_game.c` (pisarla,
-  trabarla) y `cave_scene.c` (la placa, los agujeros, los dardos).
+  trabarla, lo que se guarda: un bit por trampa en su bloque, con su versión y su migración) y `cave_scene.c` (la placa,
+  los agujeros, los dardos).
 - **Se prueba:** `--cueva imperio:trampa --antorcha` (el lugar `trampa`) y sin `--antorcha`.
-- **Hecho cuando:** con la antorcha se ve y se esquiva; a oscuras se la pisa.
+- **Hecho cuando:** con la antorcha se ve y se esquiva; a oscuras se la pisa; al guardar y cargar, sigue como quedó.
 
-### D10 — El escondite (para decidir 3)
-- **Qué:** en las abandonadas y las del imperio, una pared falsa en una recámara: una grieta por la que corre el aire (el
-  polvo se mueve y la llama de la antorcha se inclina hacia ella). `F`: «la pared suena hueca»; otra vez, se rompe y
-  queda un nicho con algo de valor (gemas, una joya, un arma vieja).
-- **Archivos:** `caves.c` y `.h` (dónde va: en un tramo libre de la pared, con su prueba), `cave_game.c` y
-  `cave_scene.c`; lo que se guarda, según la respuesta.
-- **Hecho cuando:** la corriente se nota con la antorcha y el nicho se abre y se vacía.
+### D10 — Los escondites
+- **Qué:** en las abandonadas, las del imperio y las de los forajidos, una pared falsa en una recámara: una grieta por la
+  que corre el aire (el polvo se mueve y la llama de la antorcha se inclina hacia ella). `F`: «la pared suena hueca»;
+  otra vez, se rompe y queda un nicho con lo que alguien escondió (decidido): provisiones, municiones, armas, armaduras,
+  dinero, especias de valor y **trozos de mapa**, que al leerlos marcan en el mapa del mundo un lugar que no se conocía
+  (una ruina, una ciudad enterrada, otra cueva, un oasis). Lo de cada escondite sale de la semilla, según el tipo de la
+  cueva. **Se guarda en la partida:** un bit por cueva (abierto y vaciado), en su bloque, con su versión y su migración
+  (no es un objeto nuevo: regla 2).
+- **Archivos:** `caves.c` y `.h` (dónde va, en un tramo libre de la pared, y qué trae, con su prueba), `cave_game.c`,
+  `cave_scene.c`, los objetos nuevos en `assets/inventario.tsv` (el trozo de mapa, las especias que falten) con sus
+  íconos, y lo que marca el mapa.
+- **Se prueba:** `--cueva abandonada:escondite --antorcha` (el lugar `escondite`).
+- **Hecho cuando:** la corriente se nota con la antorcha, el nicho se abre y se vacía, el trozo de mapa marca su lugar y,
+  al guardar y cargar, el escondite sigue vacío.
 
 ### D11 — Los sonidos de adentro (si hay con qué)
 - **Qué:** el eco de los pasos (los de piedra, con una cola más larga), las gotas (D1), el aleteo (D2), el gruñido (D8)
@@ -645,20 +664,18 @@ respuestas de «Para decidir».
   [PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md), lo que cambie de B2 y B3.
 - **Hecho cuando:** cada captura está mirada y su texto dice lo que se ve. Al terminar, la versión la publica Claude.
 
-### Para decidir
-1. **D8, la fiera adentro.** Cambia B3 («adentro no hay combate»): la propuesta no trae el combate, la fiera muerde una
-   vez o huye. ¿Así, o con combate de verdad adentro (más trabajo: el combate vive en el terreno de afuera)?
-2. **D9, las trampas.** ¿Se rearman al volver a entrar (no se guardan: más simple), o una trabada queda trabada (un bit
-   por trampa en la partida)?
-3. **D10, lo que se toma del escondite.** No puede ser un objeto nuevo (regla 2: los objetos se guardan por su número).
-   Iría en un campo nuevo de la partida (un bit por cueva, con su bloque de versión subido y su migración). ¿Se hace así,
-   o el escondite trae solo algo que se ve (una pintura, una estatua) y nada que se tome?
+### Lo decidido (6 de diciembre de 2026)
+1. **Adentro hay combate** (cambia B3 de [PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md)): a muerte, o hasta que la
+   amenaza recibe daño suficiente para decidir huir; cuándo, depende de la reputación del jugador o de su racha de
+   combates ganados (D8).
+2. **Las trampas se guardan en la partida** (D9).
+3. **Los escondites traen objetos:** provisiones, municiones, armas, armaduras, dinero, especias de valor y trozos de
+   mapa que revelan dónde quedan lugares del mundo (D10).
 
 ### Estado de la segunda tanda
 
 | Tarea | Estado |
 |---|---|
-| D1 a D7 | pendientes |
-| D8 a D10 | esperan las respuestas de «Para decidir» |
+| D1 a D10 | pendientes |
 | D11 | espera los sonidos (las gotas se pueden sintetizar) |
 | D12 | pendiente |
