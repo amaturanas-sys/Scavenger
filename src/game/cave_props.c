@@ -133,6 +133,71 @@ static void bars(Vector3 at, float yaw, float radius, float height, int n, int s
     }
 }
 
+// Una cadena de eslabones de a hasta b: tramos cortos de hierro con su hueco entre uno y otro (C10).
+static void chain(Vector3 a, Vector3 b) {
+    float len = Vector3Distance(a, b);
+    int n = (int)(len / 0.07f) + 1;
+    for (int k = 0; k < n; k++) {
+        Vector3 p0 = Vector3Lerp(a, b, (float)k / (float)n), p1 = Vector3Lerp(a, b, ((float)k + 0.75f) / (float)n);
+        cs_solid(p0, p1, 0.013f, 0.013f, 4, (k & 1) ? (Color){ 64, 60, 56, 255 } : (Color){ 84, 80, 74, 255 }, false, 0);
+    }
+}
+
+// La celda (docs/PLAN_CUEVAS_GRANDES.md, C10): detras, un parche de muro de piedras irregulares (doblado con la pared, como
+// las pinturas); dos argollas con sus cadenas, que llegan a las manos del prisionero o caen al suelo con los grilletes
+// abiertos; la paja del suelo, dos cuencos de barro y una bola de hierro con su cadena. Los barrotes y el prisionero, aparte.
+static void cell_furnish(const Cave *c, const CaveObject *o, int i, Vector3 at, float fx, float fz, bool prisoner) {
+    float ux = fz, uz = -fx; // a lo largo de la pared
+    const CaveRoom *rm = &c->rooms[o->room];
+    float a0 = atan2f(at.x - rm->x, at.z - rm->z), r0 = fmaxf(hypotf(at.x - rm->x, at.z - rm->z), 1.0f);
+    g_bend = (Bend){ true, c, o->room, a0, r0, 0.06f, 1.0f };
+    for (float u = -0.85f; u < 0.84f; u += 0.17f) // la mezcla, en franjas que siguen la pared (de un solo plano, su medio tapaba las piedras)
+        wall_rect(at, ux, uz, fx, fz, u, 0.0f, fminf(u + 0.17f, 0.85f), 1.95f, 0.01f, cs_shade((Color){ 46, 42, 38, 255 }, at));
+    float v = 0.03f;
+    for (int row = 0; v < 1.9f; row++) { // las piedras, en hiladas desparejas
+        float h = 0.2f + 0.1f * hash01(i * 7 + row, 1), u = -0.82f + 0.12f * hash01(i, row);
+        while (u < 0.8f) {
+            float w = fminf(0.24f + 0.22f * hash01(i * 13 + row, (int)(u * 100.0f) + 200), 0.82f - u);
+            float g = 0.8f + 0.3f * hash01(row * 31 + (int)(u * 50.0f), i);
+            Color st = { (unsigned char)(118.0f * g), (unsigned char)(110.0f * g), (unsigned char)(100.0f * g), 255 };
+            if (w > 0.06f) wall_rect(at, ux, uz, fx, fz, u, v, u + w, fminf(v + h, 1.93f), 0.025f, cs_shade(st, (Vector3){ at.x, at.y + v, at.z }));
+            u += w + 0.035f;
+        }
+        v += h + 0.035f;
+    }
+    g_bend.on = false;
+    // La paja, los cuencos y la bola de hierro (en el suelo de la celda, dentro de los barrotes).
+    Vector3 floor = { at.x + fx * 0.42f, at.y + 0.012f, at.z + fz * 0.42f };
+    cs_blob(floor, 0.62f, i * 5 + 2, (Color){ 140, 120, 74, 255 }, (Color){ 96, 82, 56, 255 }, true);
+    Color straw = cs_shade((Color){ 196, 168, 98, 255 }, floor);
+    for (int k = 0; k < 14; k++) {
+        float a = hash01(i, 300 + k) * 2.0f * PI, r = 0.5f * hash01(300 + k, i), b = hash01(i + k, 301) * PI;
+        Vector3 p = { floor.x + sinf(a) * r, floor.y + 0.008f, floor.z + cosf(a) * r };
+        DrawLine3D((Vector3){ p.x - sinf(b) * 0.09f, p.y, p.z - cosf(b) * 0.09f }, (Vector3){ p.x + sinf(b) * 0.09f, p.y, p.z + cosf(b) * 0.09f }, straw);
+    }
+    for (int k = 0; k < 2; k++) { // los cuencos de barro
+        Vector3 b = { at.x + fx * 0.58f + ux * (k ? 0.42f : 0.28f), at.y, at.z + fz * 0.58f + uz * (k ? 0.42f : 0.28f) };
+        cs_solid(b, (Vector3){ b.x, b.y + 0.06f, b.z }, 0.07f, 0.12f, 8, (Color){ 150, 90, 58, 255 }, false, 2);
+        DrawCylinder((Vector3){ b.x, b.y + 0.055f, b.z }, 0.1f, 0.1f, 0.006f, 8, cs_shade((Color){ 52, 34, 24, 255 }, b));
+    }
+    Vector3 ball = { at.x + fx * 0.36f - ux * 0.5f, at.y + 0.1f, at.z + fz * 0.36f - uz * 0.5f };
+    DrawSphereEx(ball, 0.1f, 5, 7, cs_shade((Color){ 46, 44, 42, 255 }, ball));
+    // Las argollas en la pared y sus cadenas.
+    for (int k = -1; k <= 1; k += 2) {
+        Vector3 ring = { at.x + ux * 0.42f * (float)k + fx * 0.06f, at.y + 1.45f, at.z + uz * 0.42f * (float)k + fz * 0.06f };
+        cs_solid((Vector3){ ring.x - fx * 0.05f, ring.y, ring.z - fz * 0.05f }, ring, 0.03f, 0.03f, 6, (Color){ 70, 66, 62, 255 }, false, 1);
+        if (prisoner) // a las manos (de rodillas, juntas delante)
+            chain(ring, (Vector3){ at.x + fx * 0.7f + ux * 0.05f * (float)k, at.y + 0.75f, at.z + fz * 0.7f + uz * 0.05f * (float)k });
+        else { // sueltas: bajan por la pared y quedan en el suelo, con el grillete abierto
+            Vector3 low = { ring.x + fx * 0.04f, at.y + 0.04f, ring.z + fz * 0.04f }, end = { low.x + fx * 0.3f, low.y, low.z + fz * 0.3f };
+            chain(ring, low);
+            chain(low, end);
+            cs_solid((Vector3){ end.x, end.y - 0.02f, end.z }, (Vector3){ end.x, end.y + 0.02f, end.z }, 0.05f, 0.05f, 6, (Color){ 72, 68, 64, 255 }, false, 0);
+        }
+    }
+    chain((Vector3){ ball.x, ball.y - 0.06f, ball.z }, (Vector3){ ball.x + fx * 0.25f + ux * 0.1f, at.y + 0.02f, ball.z + fz * 0.25f + uz * 0.1f });
+}
+
 static void draw_prisoner(Vector3 at, float yaw, PrisonerKind k, float time) {
     static const Color CLOTH[PRISONER_KINDS] = { { 128, 96, 62, 255 }, { 86, 104, 60, 255 }, { 70, 66, 64, 255 }, { 50, 44, 46, 255 } };
     BodyPose pose;
@@ -383,12 +448,10 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
     case COBJ_CELL: {
         bool freed = done || !o->prisoner;
         Color iron = cs_shade((Color){ 74, 70, 66, 255 }, (Vector3){ at.x + fx * 0.6f, at.y + 1.0f, at.z + fz * 0.6f });
+        cell_furnish(c, o, i, at, fx, fz, o->prisoner && !done); // C10: el muro, la paja, los cuencos, la bola y las cadenas
         bars(at, yaw, 0.85f, 2.2f, 9, freed && o->prisoner ? 3 : 99, freed && o->prisoner ? 5 : -1, iron); // liberado: la puerta abierta
-        if (o->prisoner && !done) {
-            Vector3 p = { at.x + fx * 0.4f, at.y, at.z + fz * 0.4f };
-            draw_prisoner(p, yaw, (PrisonerKind)((o->prisoner - 1) % PRISONER_KINDS), time);
-            DrawLine3D((Vector3){ at.x, at.y + 1.0f, at.z }, (Vector3){ p.x + fx * 0.3f, p.y + 0.75f, p.z + fz * 0.3f }, iron); // la cadena
-        }
+        if (o->prisoner && !done)
+            draw_prisoner((Vector3){ at.x + fx * 0.4f, at.y, at.z + fz * 0.4f }, yaw, (PrisonerKind)((o->prisoner - 1) % PRISONER_KINDS), time);
         break;
     }
     case COBJ_PAINTING: { // sobre la roca, segun quien pinto (docs/PLAN_CUEVAS_GRANDES.md, C9)

@@ -512,7 +512,7 @@ Los hitos de versión son tres: v0.14.1 al terminar C4, v0.14.2 al terminar C10 
 | C7 El osario | hecha: el cráneo, los huesos largos y el costillar (`cs_skull`, `cs_long_bone`, `cs_ribcage`), en la osamenta de la guarida (`CDEC_BONES`) y en `COBJ_BONES`: esparcidos en las de fieras, en pila con dos cráneos en las demás (sección 1b, «Los detalles de adentro») | la de Claude |
 | C8 Las antorchas | hecha: `cs_wall_torch`, para el objeto (`COBJ_TORCH`) y el decorado (`CDEC_WALL_TORCH`): la planchuela de hierro clavada en la roca, el brazo con su aro, el palo inclinado y la cabeza envuelta con sus vueltas de trapo; apagada, carbonizada y con ceniza. La llama sigue siendo la de los fogones (lenguas en cuatro capas, de la roja de afuera al centro blanco, que tiemblan) y la luz no cambia | la de Claude |
 | C9 Las pinturas | hecha, con figuras sobre la pared en vez de una textura | la de Claude |
-| C10 Las celdas | pendiente | |
+| C10 Las celdas | hecha (`cell_furnish`): detrás, un parche de muro de piedras en hiladas desparejas con su mezcla oscura, doblado con la pared; dos argollas con sus cadenas de eslabones, que llegan a las manos del prisionero o, ya libre, caen al suelo con el grillete abierto; la paja del suelo, dos cuencos de barro y una bola de hierro con su cadena. Los barrotes y la puerta abierta del liberado siguen | la de Claude |
 | C11 Los túneles labrados | hecha: sillares, bóveda de cañón de ladrillo y losas en el imperio | la de Claude |
 | C12 a C14 | pendientes | |
 | C15 El rendimiento | en parte: la línea `CUEVA` dice el modelo mayor; falta el diagnóstico en pantalla | la de Claude |
