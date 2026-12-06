@@ -268,6 +268,18 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Los caballos y los lobos, pintados de todos lados (v0.18.2), como las personas y los animales de la v0.18.1:
+- **Los cuatro caballos y el lobo** (los de `rigs.py` que tomaban el color de su malla de bajo polígono de
+  `arte/modelos/para_riggear`, llevado por su caja): Hunyuan3D-2 Paint los pinta desde la vista de costado de la hoja de
+  tres vistas de esa malla (`arte/referencias`). Las colas, que salían claras, son negras u oscuras como en las
+  referencias, con la crin negra y las patas oscuras.
+- **El lobo_2** (de bajo polígono, rehecho en vóxeles): cada vértice de su malla en vóxeles toma el color de su pintada,
+  hecha sobre su malla de `para_riggear` desde su hoja (espejada: esa malla mira a +X). Antes cada uno llevaba el medio
+  de la cara más cercana, y con unas 500 caras quedaba un pardo parejo; ahora tiene el lomo oscuro y el pecho y las
+  patas claros.
+
+Pruebas: `--ver animal.montura.caballo_guerra` y `--ver animal.salvaje.lobo_2`.
+
 Las personas y los animales, pintados de todos lados (v0.18.1), con el método en [docs/PLAN_BIBLIOTECAS_Y_MONTURA.md](docs/PLAN_BIBLIOTECAS_Y_MONTURA.md) (fase 3, «La textura, por partes»):
 - **El turntable, sin servicios de afuera:** [Hunyuan3D-2 Paint](https://github.com/Tencent-Hunyuan/Hunyuan3D-2)
   genera, desde la imagen de frente, las vistas de alrededor (el frente, los costados, la espalda, arriba y abajo) sobre
