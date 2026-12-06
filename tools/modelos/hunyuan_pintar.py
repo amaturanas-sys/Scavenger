@@ -239,27 +239,45 @@ def sin_verde(imagen, salida):
     return salida
 
 
+def lado_de(mid):
+    """La vista de costado de un id en arte/referencias: la de vista «lado» en referencias.json, recortada de su hoja de
+    tres vistas sobre fondo blanco y mirando a la izquierda, como las imagenes de las que salieron las mallas de
+    Hunyuan3D. None si no tiene."""
+    import json
+    with open(os.path.join(ROOT, "arte", "referencias", "referencias.json"), encoding="utf-8") as a:
+        refs = json.load(a)
+    for e in refs.get(mid, {}).values():
+        if e.get("vista") == "lado":
+            return os.path.join(ROOT, e["archivo"])
+    return None
+
+
 def trabajos_animales(repintar=False, solo=()):
     """Los animales que salieron de una imagen (Hunyuan3D), con esa imagen: los de la ficha de animales.py (su malla, en
     arte/fuentes/animales/modelos) y los de MEJORES de rigs.py (en mejores/; los de pelaje, no: su color lo pone el
-    juego). A arte/fuentes/animales/pintadas, con el nombre de la malla (animales.pintada_de); las que ya estan, no,
-    salvo repintar. Con solo (nombres de malla, sin .glb), solo esas, aunque ya esten."""
+    juego). Los de MEJORES sin imagen propia (los caballos y el lobo, que tomaban el color de su malla de para_riggear),
+    desde la vista de costado de su hoja de tres vistas (lado_de). A arte/fuentes/animales/pintadas, con el nombre de la
+    malla (animales.pintada_de); las que ya estan, no, salvo repintar. Con solo (nombres de malla, sin .glb), solo esas,
+    aunque ya esten."""
     import animales
     import rigs
     base = os.path.join(ROOT, "arte", "fuentes", "animales")
-    pares = [(os.path.join(base, "modelos", archivo), color)
+    pares = [(os.path.join(base, "modelos", archivo), color, None)
              for archivo, _, color in (animales.FICHA[n] for n in sorted(animales.FICHA))]
-    pares += [(os.path.join(rigs.MEJORES_DIR, mid.split(".")[-1] + ".glb"), m[3]) for mid, m in rigs.MEJORES.items()]
+    pares += [(os.path.join(rigs.MEJORES_DIR, mid.split(".")[-1] + ".glb"), m[3], mid) for mid, m in rigs.MEJORES.items()]
     out = []
-    for malla, color in pares:
-        if not (isinstance(color, tuple) and isinstance(color[0], str)) or color[0] == "pelaje":
+    for malla, color, mid in pares:
+        if color == "pintada" and mid:
+            img = lado_de(mid)
+        elif isinstance(color, tuple) and isinstance(color[0], str) and color[0] != "pelaje":
+            img = animales.imagen_de(os.path.join(base, "imagenes"), *color)
+        else:
             continue
         salida = animales.pintada_de(malla)
-        if solo and os.path.splitext(os.path.basename(malla))[0] not in solo:
+        if img is None or (solo and os.path.splitext(os.path.basename(malla))[0] not in solo):
             continue
         if os.path.exists(salida) and not (repintar or solo):
             continue
-        img = animales.imagen_de(os.path.join(base, "imagenes"), *color)
         nombre = os.path.join(ROOT, "build", "pintar", os.path.splitext(os.path.basename(malla))[0])
         mascara_fondo(img, nombre + "_mascara.png")
         out.append((malla, sin_verde(img, nombre + "_sin_verde.png"), nombre + "_mascara.png", salida))

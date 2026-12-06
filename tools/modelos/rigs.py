@@ -970,7 +970,9 @@ PINTADAS = os.path.join(ROOT, "arte", "modelos", "para_riggear")
 # id: (de donde vino la malla en IMPORTED/Better animals/Modelos, rig, altura a la cruz en m (docs/TAMANOS.md; None: el
 # alto del inventario, la giba del camello), color, opciones). La malla, en arte/fuentes/animales/mejores/<lo ultimo
 # del id>.glb. El color: (clave, sufijo) de la imagen de referencia (animales.imagen_de: la de silueta mas parecida),
-# "pintada" (el de su malla de arte/modelos/para_riggear: no hay imagen del caballo ni del lobo), un RGB liso (el
+# "pintada" (el de su malla de arte/modelos/para_riggear: no hay imagen del caballo ni del lobo; su pintada de
+# Hunyuan3D-2 Paint sale de la vista de costado de la hoja de tres vistas de esa malla, en arte/referencias, y si esta,
+# manda: preparar), un RGB liso (el
 # mastin y el oso, como antes) o ("pelaje", especie): las capas de su pelaje (color_de_capas), que el juego pinta con
 # el de cada animal (src/sim/coats.h); esas mallas no se alisan. Opciones: cuernos (los huesos de las orejas de la
 # referencia, plegados en la cabeza: ahi caen los cuernos, que no se mueven; en la oveja, tambien la capa de los
@@ -1148,15 +1150,16 @@ def color_de_capas(v, f, especie, cuernos=False, log=print):
 def preparar(mid, log=print):
     """La malla de MEJORES de un id: limpia, de frente a +X, alisada y con su color (sin escala: va en armar). Las de
     pelaje ("pelaje", especie) no se alisan: la superficie queda como vino (solo salen las piezas sueltas, pezuñas
-    repetidas que flotan lejos de las patas) y el color sale de sus capas (color_de_capas). Las de imagen, si tienen su
-    pintada (animales.pintada_de: Hunyuan3D-2 Paint desde esa imagen), toman de ahi el color de todos lados, como las de
-    animales.py; si no, de la imagen proyectada de costado."""
+    repetidas que flotan lejos de las patas) y el color sale de sus capas (color_de_capas). Las de imagen y las de
+    para_riggear (los caballos y el lobo), si tienen su pintada (animales.pintada_de: Hunyuan3D-2 Paint desde su imagen o
+    desde la vista de costado de su hoja de tres vistas), toman de ahi el color de todos lados, como las de animales.py;
+    si no, de la imagen proyectada de costado o de su malla de para_riggear."""
     origen, _, _, color, op = MEJORES[mid]
     ruta = os.path.join(MEJORES_DIR, mid.split(".")[-1] + ".glb")
     v, f, _ = animales.cargar(ruta)
     de_imagen = isinstance(color, tuple) and isinstance(color[0], str) and color[0] != "pelaje"
     col = None
-    if de_imagen and os.path.exists(animales.pintada_de(ruta)):
+    if (de_imagen or color == "pintada") and os.path.exists(animales.pintada_de(ruta)):
         import personajes
         col = personajes.colores_pintados(v, animales.pintada_de(ruta), f)  # el calce, con todas las piezas
     v, f, col, sueltas = animales.limpiar(v, f, col)
@@ -1170,8 +1173,9 @@ def preparar(mid, log=print):
         v = animales.orientar(animales.suavizar(v, f), False)
     else:
         v = animales.orientar(animales.suavizar(v, f), False)
-        col = color_de_pintada(v, os.path.join(PINTADAS, mid + ".glb")) if color == "pintada" else animales.color_liso(
-            np.column_stack([-v[:, 0], v[:, 1], v[:, 2]]), color)  # color_liso: el hocico a -X
+        if col is None:
+            col = color_de_pintada(v, os.path.join(PINTADAS, mid + ".glb")) if color == "pintada" else \
+                animales.color_liso(np.column_stack([-v[:, 0], v[:, 1], v[:, 2]]), color)  # color_liso: el hocico a -X
     log(f"  {origen}: {len(f)} triangulos, {sueltas} piezas sueltas fuera")
     return v, f, col
 
