@@ -67,6 +67,7 @@ typedef struct {
     int model_max;                   // los triangulos del modelo mas grande
     int drawn_chunks;                // los trozos del ultimo cuadro
     float load_ms;                   // lo que tardo la carga
+    int drawn_tris, drawn_decor;     // C15: los triangulos de roca y las cosas del decorado del ultimo cuadro
 } CsStats;
 CsStats cs_stats(void);
 

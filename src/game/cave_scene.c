@@ -1569,7 +1569,7 @@ static void draw_mouth_light(float world_time, float time) {
 void cs_draw(const Cave *c, Vector3 eye, float world_time) {
     if (g_loaded < 0) return;
     float time = (float)GetTime();
-    g_stats.drawn_chunks = 0;
+    g_stats.drawn_chunks = g_stats.drawn_tris = g_stats.drawn_decor = 0;
     Matrix iv = MatrixInvert(rlGetMatrixModelview()); // de donde se mira: la inversa de la vista
     g_cam = (Vector3){ iv.m12, iv.m13, iv.m14 };
     // Se ve desde adentro: sin descartar las caras de atras. El lote de raylib se vacia antes de cambiar el estado.
@@ -1595,7 +1595,7 @@ void cs_draw(const Cave *c, Vector3 eye, float world_time) {
         UpdateMeshBuffer(*m, RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR, m->colors, m->vertexCount * 4, 0);
         g_mat.maps[MATERIAL_MAP_DIFFUSE].texture = cl_texture((ClSurface)ch->surface);
         DrawMesh(*m, g_mat, MatrixIdentity());
-        g_stats.drawn_chunks++;
+        g_stats.drawn_chunks++, g_stats.drawn_tris += m->triangleCount;
     }
     draw_mouth(world_time);
     // El decorado: modelos de voxeles teñidos con la luz de donde estan, y figuras simples con la luz en cada punto.
@@ -1607,6 +1607,7 @@ void cs_draw(const Cave *c, Vector3 eye, float world_time) {
             rlEnableBackfaceCulling();
         }
         draw_decor(c, d, i, world_time, time);
+        g_stats.drawn_decor++;
         if (decor_model(d->kind) != VC_KINDS) {
             rlDrawRenderBatchActive();
             rlDisableBackfaceCulling();

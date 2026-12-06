@@ -944,7 +944,8 @@ static void draw_diagnostics(bool has_keyboard) {
     int v = rlGetVersion();
     const char *fails[8];
     int nf = platform_asset_failures(fails, 8);
-    int h = 70 + 11 * (nf < 8 ? nf : 8);
+    bool cave = cs_loaded(); // adentro de una cueva: las cifras de su escena (C15, para medir en la tableta)
+    int h = 70 + 11 * (nf < 8 ? nf : 8) + (cave ? 36 : 0);
     DrawRectangle(8, 60, 300, h, (Color){ 8, 6, 5, 220 });
     DrawRectangleLines(8, 60, 300, h, UI_GOLD);
     int y = 66;
@@ -954,6 +955,15 @@ static void draw_diagnostics(bool has_keyboard) {
     y += 12;
     ui_text(TextFormat(T("Assets cargados: %d · fallidos: %d"), platform_asset_loaded(), nf), 14, y, 10, UI_BONE);
     y += 12;
+    if (cave) {
+        CsStats s = cs_stats();
+        ui_text(TextFormat(T("Cueva: trozos %d de %d · decorado %d de %d"), s.drawn_chunks, s.chunks, s.drawn_decor, s.decor), 14, y, 10, UI_BONE);
+        y += 12;
+        ui_text(TextFormat(T("Triángulos de roca: %d de %d"), s.drawn_tris, s.triangles), 14, y, 10, UI_BONE);
+        y += 12;
+        ui_text(TextFormat(T("Modelos: %d (%d tri., el mayor %d) · %.0f ms"), s.models, s.model_tris, s.model_max, (double)s.load_ms), 14, y, 10, UI_BONE);
+        y += 12;
+    }
     for (int i = 0; i < nf && i < 8; i++, y += 11) ui_text(fails[i], 20, y, 10, (Color){ 230, 120, 100, 255 });
     ui_text(T("Ctrl+D: cerrar"), 14, y + 2, 10, UI_BONE_DIM);
 }
