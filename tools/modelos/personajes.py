@@ -1074,18 +1074,21 @@ def leer_pintada(num, carpeta=PINTADAS):
     return glb_pintado(ruta) if os.path.exists(ruta) else None
 
 
-def colores_pintados(v, ruta, f=None):
+def colores_pintados(v, ruta, f=None, p=None, n=None):
     """El color de la malla pintada de ruta en cada vertice v de la misma malla, quiza en otras coordenadas (los
-    animales: animales.py). Con sus caras f, solo de lo que vio alguna de las vistas de la pintada (visto_pintada, con
-    la tolerancia de un animal de unos dos metros): cada vertice que ninguna vio toma el color del visto mas cercano."""
+    animales: animales.py), o en los puntos p cerca de su superficie, con sus normales n (los de una malla rehecha en
+    voxeles). Con sus caras f, solo de lo que vio alguna de las vistas de la pintada (visto_pintada, con la tolerancia de
+    un animal de unos dos metros): cada punto que ninguna vio toma el color del visto mas cercano."""
     from scipy.spatial import cKDTree
     P, F, UV, tx = glb_pintado(ruta)
     R, s, t, _ = calce_pintada(v, P)
-    col = color_pintado(P, F, UV, tx, (v @ R.T) * s + t)
+    if p is None:
+        p, n = v, (normales(v, f) if f is not None else None)
+    col = color_pintado(P, F, UV, tx, (p @ R.T) * s + t)
     if f is not None:
-        visto = visto_pintada(v, f, v, normales(v, f), float((v.max(0) - v.min(0)).max()) / 2.0)
+        visto = visto_pintada(v, f, p, n, float((v.max(0) - v.min(0)).max()) / 2.0)
         if visto.any() and not visto.all():
-            col[~visto] = col[visto][cKDTree(v[visto]).query(v[~visto])[1]]
+            col[~visto] = col[visto][cKDTree(p[visto]).query(p[~visto])[1]]
     return col
 
 

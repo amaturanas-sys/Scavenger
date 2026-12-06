@@ -690,9 +690,10 @@ def escribir(e, pos, nor, col, joints, weights, animaciones, nombre):
 
 # ------------------------------------------------------------------ armar un id
 def pintada_de(ruta):
-    """La pintada de una malla de arte/fuentes/animales (modelos/ o mejores/): Hunyuan3D-2 Paint desde su imagen
-    (tools/modelos/hunyuan_pintar.py --animales), en arte/fuentes/animales/pintadas con el mismo nombre."""
-    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(ruta))), "pintadas", os.path.basename(ruta))
+    """La pintada de una malla de animal (de arte/fuentes/animales/modelos o mejores, o de arte/modelos/para_riggear):
+    Hunyuan3D-2 Paint desde su imagen (tools/modelos/hunyuan_pintar.py --animales), en arte/fuentes/animales/pintadas
+    con el mismo nombre."""
+    return os.path.join(ROOT, "arte", "fuentes", "animales", "pintadas", os.path.basename(ruta))
 
 
 def preparar(ruta, color, imagenes, log=print):
@@ -815,9 +816,15 @@ def en_voxeles(v, f, cara_col, celdas=160):
 
 
 def preparar_pintada(ruta, log=print):
-    """Una malla de para_riggear: el color de cada cara, el medio de su textura (en el centro y hacia sus tres
-    vertices), y rehecha en voxeles (en_voxeles), sin las piezas sueltas y alisada como las de Hunyuan3D."""
+    """Una malla de para_riggear, rehecha en voxeles (en_voxeles), sin las piezas sueltas y alisada como las de
+    Hunyuan3D. El color de cada vertice, el de su pintada si la tiene (pintada_de: Hunyuan3D-2 Paint sobre esta misma
+    malla, desde la vista de costado de su hoja de tres vistas; personajes.colores_pintados, en los puntos de la malla en
+    voxeles); si no, el de su textura en el punto mas cercano de la original (personajes.color_pintado: la cara mas
+    cercana, sus baricentricas y su UV). Antes era el medio de la textura en la cara original mas cercana, y con tan
+    pocas caras la hoja de tres vistas (el hocico y el pecho claros, el lomo oscuro, la punta de la cola) se perdia en un
+    pardo parejo."""
     import trimesh
+    import personajes
     sc = trimesh.load(ruta, force="scene")
     g = sc.to_geometry() if hasattr(sc, "to_geometry") else sc.dump(concatenate=True)
     v0, f0, uv = np.asarray(g.vertices, float), np.asarray(g.faces, np.int64), np.asarray(g.visual.uv, float)
@@ -829,6 +836,10 @@ def preparar_pintada(ruta, log=print):
     py = np.clip(np.round((1.0 - pts[..., 1] % 1.0) * (h - 1)), 0, h - 1).astype(int)
     v, f, col, fantasmas, separadas = en_voxeles(v0, f0, img[py, px].mean(axis=1))
     v, f, col, sueltas = limpiar(v, f, col)
+    if os.path.exists(pintada_de(ruta)):  # su pintada de Hunyuan3D-2 Paint, desde la vista de costado de su hoja
+        col = personajes.colores_pintados(v0, pintada_de(ruta), f0, v, personajes.normales(v, f))
+    else:
+        col = personajes.color_pintado(v0, f0, uv, img, v)
     log(f"  {os.path.basename(ruta)}: {len(f0)} triangulos; en voxeles, {len(f)}; {fantasmas} patas fantasma fuera, "
         f"{separadas} cortes entre patas, {sueltas} piezas sueltas fuera")
     return suavizar(v, f), f, col

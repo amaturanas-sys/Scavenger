@@ -252,33 +252,47 @@ def lado_de(mid):
     return None
 
 
+def espejada(imagen, salida):
+    """La imagen espejada de izquierda a derecha, en salida (devuelve esa ruta)."""
+    from PIL import Image, ImageOps
+    os.makedirs(os.path.dirname(salida), exist_ok=True)
+    ImageOps.mirror(Image.open(imagen).convert("RGB")).save(salida)
+    return salida
+
+
 def trabajos_animales(repintar=False, solo=()):
     """Los animales que salieron de una imagen (Hunyuan3D), con esa imagen: los de la ficha de animales.py (su malla, en
     arte/fuentes/animales/modelos) y los de MEJORES de rigs.py (en mejores/; los de pelaje, no: su color lo pone el
     juego). Los de MEJORES sin imagen propia (los caballos y el lobo, que tomaban el color de su malla de para_riggear),
-    desde la vista de costado de su hoja de tres vistas (lado_de). A arte/fuentes/animales/pintadas, con el nombre de la
-    malla (animales.pintada_de); las que ya estan, no, salvo repintar. Con solo (nombres de malla, sin .glb), solo esas,
-    aunque ya esten."""
+    desde la vista de costado de su hoja de tres vistas (lado_de). Y las mallas de para_riggear (animales.PARA_RIGGEAR),
+    tambien desde la suya, espejada: esas miran a +X, y la vista de frente de Hunyuan3D-2 Paint (desde +Z) las ve con la
+    cabeza a la derecha. A arte/fuentes/animales/pintadas, con el nombre de la malla (animales.pintada_de); las que ya
+    estan, no, salvo repintar. Con solo (nombres de malla, sin .glb), solo esas, aunque ya esten."""
     import animales
     import rigs
     base = os.path.join(ROOT, "arte", "fuentes", "animales")
     pares = [(os.path.join(base, "modelos", archivo), color, None)
              for archivo, _, color in (animales.FICHA[n] for n in sorted(animales.FICHA))]
     pares += [(os.path.join(rigs.MEJORES_DIR, mid.split(".")[-1] + ".glb"), m[3], mid) for mid, m in rigs.MEJORES.items()]
+    pares += [(os.path.join(ROOT, "arte", "modelos", "para_riggear", mid + ".glb"), "espejada", mid)
+              for mid in animales.PARA_RIGGEAR]
     out = []
     for malla, color, mid in pares:
-        if color == "pintada" and mid:
+        nombre = os.path.splitext(os.path.basename(malla))[0]
+        salida = animales.pintada_de(malla)
+        if (solo and nombre not in solo) or (os.path.exists(salida) and not (repintar or solo)):
+            continue
+        nombre = os.path.join(ROOT, "build", "pintar", nombre)
+        if color in ("pintada", "espejada") and mid:
             img = lado_de(mid)
+            if img and color == "espejada":
+                img = espejada(img, nombre + "_espejada.png")
         elif isinstance(color, tuple) and isinstance(color[0], str) and color[0] != "pelaje":
             img = animales.imagen_de(os.path.join(base, "imagenes"), *color)
         else:
+            img = None
+        if img is None:
             continue
-        salida = animales.pintada_de(malla)
-        if img is None or (solo and os.path.splitext(os.path.basename(malla))[0] not in solo):
-            continue
-        if os.path.exists(salida) and not (repintar or solo):
-            continue
-        nombre = os.path.join(ROOT, "build", "pintar", os.path.splitext(os.path.basename(malla))[0])
         mascara_fondo(img, nombre + "_mascara.png")
         out.append((malla, sin_verde(img, nombre + "_sin_verde.png"), nombre + "_mascara.png", salida))
     return out
