@@ -503,7 +503,7 @@ bool cs_load(const Cave *c, int cave) {
     vc_set_rock(ColorBrightness(lk->wall, -0.12f));
     // Las formaciones, del color de la cueva (en la de fieras, la calcita azulada de las referencias), y el musgo sobre los
     // bloques caidos y los cantos de las abandonadas.
-    vc_set_growth(c->kind == CAVE_ANIMAL ? (Color){ 150, 196, 214, 255 } : (Color){ 0 }, c->kind == CAVE_ABANDONED ? (Color){ 84, 140, 70, 255 } : (Color){ 0 });
+    vc_set_growth(c->kind == CAVE_ANIMAL ? (Color){ 150, 196, 214, 255 } : (Color){ 0 }, c->kind == CAVE_ABANDONED ? (Color){ 66, 102, 56, 255 } : (Color){ 0 });
     bool ok = build_room(c, CAVE_VESTIBULE);
     for (int r = 0; r < c->room_count && ok; r++) ok = build_room(c, r);
     for (int k = 0; k < c->corridor_count && ok; k++) ok = build_corridor(c, k);
@@ -621,6 +621,37 @@ void cs_box(Vector3 c, float w, float h, float d, float yaw, Color col) { shape_
 
 void cs_ellipsoid(Vector3 c, float rl, float rh, float rw, float yaw, Color col) { shape_ellipsoid(c, rl, rh, rw, yaw, cs_shade(col, c), SHAPE_SOFT); }
 
+// Los huesos (docs/PLAN_CUEVAS_GRANDES.md, C7: que se reconozca un craneo desde 3 m). Eran palitos y esferas: de lejos,
+// un monigote. El craneo: la boveda, la cara, las dos cuencas oscuras y la mandibula.
+void cs_skull(Vector3 p, float yaw, float s, Color bone) {
+    float fx = sinf(yaw), fz = cosf(yaw), sx = fz, sz = -fx;
+    cs_ellipsoid((Vector3){ p.x - fx * 0.02f * s, p.y + 0.085f * s, p.z - fz * 0.02f * s }, 0.11f * s, 0.085f * s, 0.09f * s, yaw, bone);
+    cs_ellipsoid((Vector3){ p.x + fx * 0.09f * s, p.y + 0.05f * s, p.z + fz * 0.09f * s }, 0.075f * s, 0.05f * s, 0.06f * s, yaw, mixc(bone, BLACK, 0.06f));
+    for (int k = -1; k <= 1; k += 2) {
+        Vector3 e = { p.x + fx * 0.075f * s + sx * 0.042f * s * (float)k, p.y + 0.095f * s, p.z + fz * 0.075f * s + sz * 0.042f * s * (float)k };
+        DrawSphereEx(e, 0.027f * s, 3, 5, cs_shade((Color){ 40, 34, 30, 255 }, e));
+    }
+    cs_box((Vector3){ p.x + fx * 0.07f * s, p.y + 0.012f * s, p.z + fz * 0.07f * s }, 0.09f * s, 0.022f * s, 0.14f * s, yaw, mixc(bone, BLACK, 0.1f));
+}
+
+void cs_long_bone(Vector3 a, Vector3 b, float r, Color bone) { // las cabezas, de pocas caras: son chicas
+    cs_solid(a, b, r, r * 0.85f, 5, bone, false, 3);
+    DrawSphereEx(a, r * 1.7f, 3, 5, cs_shade(bone, a));
+    DrawSphereEx(b, r * 1.5f, 3, 5, cs_shade(bone, b));
+}
+
+void cs_ribcage(Vector3 p, float yaw, float s, Color bone) {
+    float fx = sinf(yaw), fz = cosf(yaw);
+    cs_long_bone(p, (Vector3){ p.x + fx * 0.36f * s, p.y, p.z + fz * 0.36f * s }, 0.016f * s, bone);
+    for (int k = 0; k < 4; k++) { // cada costilla, un arco que se levanta hacia el costado, en dos tramos
+        float t = (0.05f + 0.09f * (float)k) * s, l = (0.2f - 0.02f * (float)k) * s;
+        Vector3 b = { p.x + fx * t, p.y + 0.01f * s, p.z + fz * t };
+        Vector3 m = { b.x + fz * l * 0.55f, b.y + l * 0.32f, b.z - fx * l * 0.55f }, e = { b.x + fz * l, b.y + l * 0.12f, b.z - fx * l };
+        cs_solid(b, m, 0.012f * s, 0.012f * s, 4, bone, false, 0);
+        cs_solid(m, e, 0.012f * s, 0.009f * s, 4, bone, false, 1);
+    }
+}
+
 static void box_at(Vector3 at, float yaw, float fwd, float up, float side, float len, float h, float wid, Color col) {
     float fx = sinf(yaw), fz = cosf(yaw);
     cs_box((Vector3){ at.x + fx * fwd + fz * side, at.y + up, at.z + fz * fwd - fx * side }, wid, h, len, yaw, col);
@@ -717,19 +748,18 @@ static void draw_decor(const Cave *c, const CaveDecor *d, int i, float world_tim
                 deep, true);
         break;
     }
-    case CDEC_BONES: { // la osamenta de la guarida: huesos largos, costillas y un craneo o dos
+    case CDEC_BONES: { // la osamenta de la guarida: huesos largos tirados, un costillar y un craneo o dos (cs_skull)
         Color bone = (Color){ 214, 204, 180, 255 };
-        float spread = d->size * 0.45f;
-        for (int k = 0; k < 8; k++) {
-            float a = hash01(i, k) * 2.0f * PI, r = spread * hash01(k, i + 3), l = 0.15f + 0.22f * hash01(i + k, 9), b = hash01(k, i) * 2.0f * PI;
-            Vector3 p = { at.x + sinf(a) * r, at.y + 0.03f, at.z + cosf(a) * r };
-            Color cb = cs_shade(bone, p);
-            DrawCylinderEx((Vector3){ p.x - sinf(b) * l, p.y, p.z - cosf(b) * l }, (Vector3){ p.x + sinf(b) * l, p.y, p.z + cosf(b) * l }, 0.028f, 0.022f, 4, cb);
+        float spread = d->size * 0.45f, ry = hash01(i, 30) * 2.0f * PI;
+        for (int k = 0; k < 6; k++) {
+            float a = hash01(i, k) * 2.0f * PI, r = spread * hash01(k, i + 3), l = 0.12f + 0.16f * hash01(i + k, 9), b = hash01(k, i) * 2.0f * PI;
+            Vector3 p = { at.x + sinf(a) * r, at.y + 0.025f, at.z + cosf(a) * r };
+            cs_long_bone((Vector3){ p.x - sinf(b) * l, p.y, p.z - cosf(b) * l }, (Vector3){ p.x + sinf(b) * l, p.y, p.z + cosf(b) * l }, 0.022f, bone);
         }
+        cs_ribcage((Vector3){ at.x - sinf(ry) * spread * 0.4f, at.y + 0.02f, at.z - cosf(ry) * spread * 0.4f }, ry, 1.2f, bone);
         for (int k = 0; k < 1 + (d->variant & 1); k++) {
-            Vector3 p = { at.x + (hash01(i, 20 + k) - 0.5f) * spread, at.y + 0.09f, at.z + (hash01(20 + k, i) - 0.5f) * spread };
-            DrawSphereEx(p, 0.1f, 5, 6, cs_shade((Color){ 226, 218, 196, 255 }, p));
-            DrawSphereEx((Vector3){ p.x + 0.05f, p.y - 0.02f, p.z + 0.07f }, 0.05f, 4, 5, cs_shade((Color){ 200, 190, 166, 255 }, p));
+            Vector3 p = { at.x + (hash01(i, 20 + k) - 0.5f) * spread, at.y, at.z + (hash01(20 + k, i) - 0.5f) * spread };
+            cs_skull(p, hash01(i, 40 + k) * 2.0f * PI, 1.25f, k ? mixc(bone, BLACK, 0.08f) : bone);
         }
         break;
     }
@@ -752,16 +782,18 @@ static void draw_decor(const Cave *c, const CaveDecor *d, int i, float world_tim
     case CDEC_BEDROLL: { // el colchon, la manta encima y la cabecera (enrollada)
         bool felt = kind == CAVE_TRIBE;
         static const Color TRIBE_BLANKET[4] = { { 146, 50, 38, 255 }, { 48, 66, 112, 255 }, { 178, 128, 60, 255 }, { 120, 44, 52, 255 } };
-        // Los de los forajidos (las referencias): colchones claros de lona sobre un bastidor bajo de madera.
-        static const Color BANDIT_BLANKET[4] = { { 190, 186, 176, 255 }, { 160, 154, 144, 255 }, { 200, 194, 182, 255 }, { 140, 136, 130, 255 } };
-        Color mat = felt ? (Color){ 186, 172, 148, 255 } : (Color){ 170, 162, 146, 255 }, blanket = felt ? TRIBE_BLANKET[d->variant] : BANDIT_BLANKET[d->variant];
-        if (!felt) { // el bastidor bajo, el colchon mullido, la manta doblada a los pies y la almohada
+        // Los de los forajidos (las referencias: «straw bedrolls and grey wool blankets»): un colchon de arpillera relleno de
+        // paja, chato, sobre un bastidor bajo de madera, con una manta de lana gris. Eran de lona casi blanca y abultados:
+        // con la luz del fuego se veian como panes amarillos.
+        static const Color BANDIT_BLANKET[4] = { { 112, 108, 102, 255 }, { 92, 88, 84, 255 }, { 128, 120, 108, 255 }, { 104, 92, 80, 255 } };
+        Color mat = felt ? (Color){ 186, 172, 148, 255 } : (Color){ 120, 102, 76, 255 }, blanket = felt ? TRIBE_BLANKET[d->variant] : BANDIT_BLANKET[d->variant];
+        if (!felt) { // el bastidor bajo, el colchon, la manta que lo tapa casi entero y la almohada
             float fx = sinf(d->yaw), fz = cosf(d->yaw), l = d->size;
-            box_at(at, d->yaw, 0.0f, 0.06f, 0.0f, l + 0.1f, 0.12f, 0.92f, (Color){ 100, 70, 46, 255 });
-            cs_ellipsoid((Vector3){ at.x, at.y + 0.24f, at.z }, l * 0.5f, 0.14f, 0.44f, d->yaw, mat);
-            cs_ellipsoid((Vector3){ at.x - fx * l * 0.2f, at.y + 0.33f, at.z - fz * l * 0.2f }, l * 0.26f, 0.1f, 0.47f, d->yaw, blanket);
-            cs_ellipsoid((Vector3){ at.x + fx * (l * 0.5f - 0.22f), at.y + 0.38f, at.z + fz * (l * 0.5f - 0.22f) }, 0.17f, 0.1f, 0.34f, d->yaw,
-                         (Color){ 214, 210, 200, 255 });
+            box_at(at, d->yaw, 0.0f, 0.06f, 0.0f, l + 0.1f, 0.12f, 0.92f, (Color){ 92, 64, 42, 255 });
+            cs_ellipsoid((Vector3){ at.x, at.y + 0.19f, at.z }, l * 0.5f, 0.085f, 0.44f, d->yaw, mat);
+            cs_ellipsoid((Vector3){ at.x - fx * l * 0.1f, at.y + 0.235f, at.z - fz * l * 0.1f }, l * 0.38f, 0.065f, 0.47f, d->yaw, blanket);
+            cs_ellipsoid((Vector3){ at.x + fx * (l * 0.5f - 0.22f), at.y + 0.27f, at.z + fz * (l * 0.5f - 0.22f) }, 0.17f, 0.065f, 0.32f, d->yaw,
+                         (Color){ 150, 140, 122, 255 });
             break;
         }
         box_at(at, d->yaw, 0.0f, 0.08f, 0.0f, d->size, 0.16f, 0.8f, mat); // los de la tribu: el fieltro, la manta y la cabecera enrollada

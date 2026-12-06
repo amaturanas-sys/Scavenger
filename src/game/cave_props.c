@@ -222,16 +222,31 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
             cs_blob((Vector3){ at.x, at.y + 0.01f, at.z }, 0.75f, i * 3, wet, ColorBrightness(cl_look()->floor, -0.25f), true);
         }
         break;
-    case COBJ_BONES:
+    case COBJ_BONES: { // C7: en las de fieras, restos esparcidos (huesos largos, un costillar y el craneo); en las demas,
+                       // una pila de huesos largos cruzados con dos craneos encima. Eran tres palitos y una esfera.
         if (done) break;
-        for (int k = 0; k < 3; k++) {
-            float a = hash01(i, k) * 2.0f * PI, l = 0.2f + 0.15f * hash01(k, i);
-            Vector3 b = { at.x + cosf(a) * 0.25f, at.y + 0.03f, at.z + sinf(a) * 0.25f };
-            DrawCylinderEx((Vector3){ b.x - cosf(a + 1.0f) * l, b.y, b.z - sinf(a + 1.0f) * l }, (Vector3){ b.x + cosf(a + 1.0f) * l, b.y, b.z + sinf(a + 1.0f) * l },
-                           0.03f, 0.03f, 4, cs_shade((Color){ 222, 214, 192, 255 }, b));
+        Color bone = { 218, 208, 184, 255 };
+        if (c->kind == CAVE_ANIMAL) {
+            for (int k = 0; k < 4; k++) {
+                float a = hash01(i, k) * 2.0f * PI, r = 0.2f + 0.25f * hash01(k, i), b = hash01(i + 5, k) * PI, l = 0.14f + 0.1f * hash01(k + 5, i);
+                Vector3 m = { at.x + sinf(a) * r, at.y + 0.025f, at.z + cosf(a) * r };
+                cs_long_bone((Vector3){ m.x - sinf(b) * l, m.y, m.z - cosf(b) * l }, (Vector3){ m.x + sinf(b) * l, m.y, m.z + cosf(b) * l }, 0.02f, bone);
+            }
+            float ry = hash01(i, 30) * 2.0f * PI, fx = sinf(ry), fz = cosf(ry);
+            cs_ribcage((Vector3){ at.x - fx * 0.1f - fz * 0.25f, at.y + 0.02f, at.z - fz * 0.1f + fx * 0.25f }, ry, 1.0f, bone);
+            cs_skull((Vector3){ at.x + fz * 0.15f, at.y, at.z - fx * 0.15f }, ry + 0.6f + hash01(i, 31), 1.2f, bone);
+        } else {
+            for (int k = 0; k < 6; k++) { // de a dos por capa, cruzados
+                float b = hash01(i, 40 + k) * PI, l = 0.2f + 0.08f * hash01(40 + k, i), y = 0.03f + 0.045f * (float)(k / 2);
+                Vector3 m = { at.x + (hash01(i, 50 + k) - 0.5f) * 0.16f, at.y + y, at.z + (hash01(50 + k, i) - 0.5f) * 0.16f };
+                cs_long_bone((Vector3){ m.x - sinf(b) * l, m.y, m.z - cosf(b) * l }, (Vector3){ m.x + sinf(b) * l, m.y, m.z + cosf(b) * l }, 0.022f, bone);
+            }
+            float sy = hash01(i, 60) * 2.0f * PI;
+            cs_skull((Vector3){ at.x, at.y + 0.13f, at.z }, sy, 1.0f, bone);
+            cs_skull((Vector3){ at.x + sinf(sy + 2.2f) * 0.2f, at.y + 0.06f, at.z + cosf(sy + 2.2f) * 0.2f }, sy + 1.1f, 0.95f, mixc(bone, BLACK, 0.08f));
         }
-        DrawSphere((Vector3){ at.x, at.y + 0.09f, at.z }, 0.1f, cs_shade((Color){ 230, 222, 200, 255 }, at));
         break;
+    }
     case COBJ_NEST:
         if (done) break;
         DrawCylinder(at, 0.6f, 0.5f, 0.16f, 10, cs_shade((Color){ 92, 70, 44, 255 }, at));
@@ -449,11 +464,16 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
         break;
     }
     case COBJ_FIRE:
-        if (c->kind == CAVE_TRIBE) // el fogon de la tribu (las referencias): un anillo alto de piedras alrededor
-            for (int k = 0; k < 14; k++) {
-                float a = (float)k * 2.0f * PI / 14.0f + hash01(i, 60), g = 0.88f + 0.24f * hash01(i, 61 + k);
-                Color st = { (unsigned char)(168.0f * g), (unsigned char)(150.0f * g), (unsigned char)(128.0f * g), 255 };
-                cs_box((Vector3){ at.x + sinf(a) * 1.05f, at.y + 0.17f, at.z + cosf(a) * 1.05f }, 0.5f, 0.34f, 0.32f, a, st);
+        if (c->kind == CAVE_TRIBE) // el fogon de la tribu (las referencias): un anillo alto de piedras sueltas, cada una de
+                                   // su tamano y su tono, con luz entre ellas. Eran catorce cajas iguales y claras, pegadas:
+                                   // con el fuego se veian como un aro liso.
+            for (int k = 0; k < 12; k++) { // grises pardas y, una de cada tres, tiznada
+                float a = ((float)k + 0.3f * hash01(i, 70 + k)) * 2.0f * PI / 12.0f + hash01(i, 60);
+                float g = (0.7f + 0.3f * hash01(i, 61 + k)) * (hash01(i, 170 + k) < 0.34f ? 0.6f : 1.0f);
+                float r = 1.0f + 0.1f * hash01(i, 90 + k), h = 0.12f + 0.07f * hash01(i, 110 + k), l = 0.2f + 0.06f * hash01(i, 130 + k);
+                Color st = { (unsigned char)(118.0f * g), (unsigned char)(110.0f * g), (unsigned char)(102.0f * g), 255 };
+                cs_ellipsoid((Vector3){ at.x + sinf(a) * r, at.y + h * 0.75f, at.z + cosf(a) * r }, l, h, 0.16f + 0.05f * hash01(i, 150 + k),
+                             a + PI * 0.5f, st);
             }
         hearth_draw_base(at, 0.9f, 300u + (uint32_t)i, cs_object_lit(c, done_bits, i));
         break;

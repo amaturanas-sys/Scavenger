@@ -52,14 +52,15 @@ static void cave_palette(Region r, uint8_t pal[M_COUNT][4]) {
     if (g_moss_set) mix_into(pal[M_MOSS], g_moss, g_moss, 0.0f);
 }
 
-// El musgo (las cuevas abandonadas, vc_set_growth): en manchas sobre la cara de arriba de cada columna de la rejilla.
+// El musgo (las cuevas abandonadas, vc_set_growth): en manchas sobre la cara de arriba de cada columna de la rejilla,
+// en un tercio de ella. Antes tapaba casi toda la cara de arriba, y las rocas y el derrumbe parecian matas verdes.
 static void moss_tops(VoxGrid *g, uint32_t seed) {
     if (!g_moss_set) return;
     for (int z = 0; z < g->nz; z++)
         for (int x = 0; x < g->nx; x++)
             for (int y = g->ny - 1; y >= 0; y--) {
                 if (!vox_get(g, x, y, z)) continue;
-                if (vox_noise3((float)x * 0.45f, 0.0f, (float)z * 0.45f, seed + 77u) > 0.38f) vox_set(g, x, y, z, M_MOSS);
+                if (vox_noise3((float)x * 0.45f, 0.0f, (float)z * 0.45f, seed + 77u) > 0.56f) vox_set(g, x, y, z, M_MOSS);
                 break;
             }
 }

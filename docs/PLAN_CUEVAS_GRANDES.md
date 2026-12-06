@@ -134,10 +134,10 @@ WorldClaw (como en el mundo, skill `mundo`):
 | Tipo | La forma | La superficie | La luz | La Cisterna | Las recámaras |
 |---|---|---|---|---|---|
 | **De fieras** | Karst: lóbulos grandes y entrantes chicos | Caliza gris azulada con capas y coladas; grava mojada | Fría y azul; los hongos brillan | El lago, columnas naturales, racimos, huesos | Racimos, estalagmitas, pozas, hongos, huesos |
-| **Abandonada** | Natural, con lo que se cayó | Roca con grietas y musgo; barro con musgo; niebla verde | La del agujero de la bóveda (de día, el sol) | El agujero con el derrumbe debajo, escombro | Escombro, cajas rotas, vasijas, musgo |
+| **Abandonada** | Natural, con lo que se cayó | Roca con grietas y musgo; losas rotas, con musgo en las juntas y grava donde faltan; niebla verde | La del agujero de la bóveda (de día, el sol) | El agujero con el derrumbe debajo, escombro | Escombro, cajas rotas, vasijas, musgo |
 | **Forajidos** | Picada a medias | Roca con golpes de pico y hollín arriba; tierra con paja | Cálida, de antorchas y fuego | Jergones alrededor del fuego, una piel, cajas y sacos | Cajas, sacos, algún jergón y escombro |
 | **Tribu** | Gastada: redonda y lisa | Roca ocre lisa; tierra roja | Cálida, del hogar y las lámparas | Alfombras de fieltro alrededor del hogar, lámparas en ronda, el bastidor con pieles, vasijas | Alfombras, jergones de fieltro, lámparas, vasijas |
-| **Imperio** | Labrada: polígonos, cornisa y cúpula | Sillares, cúpula de ladrillo, losas; los túneles con bóveda de cañón | Neutra, de braseros y lámparas colgadas | Seis braseros en ronda, las estelas al fondo, pilastras, tinajas | Dos braseros, cajas, sacos y tinajas en fila, pilastras |
+| **Imperio** | Labrada: polígonos, cornisa y cúpula | Sillares, cúpula de ladrillo, losas labradas en hiladas; los túneles con bóveda de cañón | Neutra, de braseros y lámparas colgadas | Seis braseros en ronda, las estelas al fondo, pilastras, tinajas | Dos braseros, cajas, sacos y tinajas en fila, pilastras |
 
 Los objetos (los que se guardan por su número) no cambian; cambia cómo se ven según el tipo (`src/game/cave_props.c`):
 
@@ -231,6 +231,33 @@ volvió a mirar:
   - los braseros alumbran cerca;
   - las columnas, sueltas y adosadas, de sillares con su textura;
   - el óculo con su anillo de piedra y la luz del día.
+
+### Los detalles de adentro (6 de diciembre de 2026)
+
+Pedido del usuario: «afinar detalles estéticos del interior de las cuevas». Se sacaron capturas nuevas de cada tipo
+(las de «Cómo mirar» y de cerca, con `--dron 3` a `--dron 6`), se cambió lo que desentonaba y se volvió a mirar con
+las mismas cámaras:
+
+- **Los suelos** (`KIND_LOOK` y las texturas de `src/game/cave_look.c`). La tribu y las abandonadas llevaban las mismas
+  losas poligonales con la junta negra que el imperio, y el suelo de una cueva natural parecía una plaza pavimentada:
+  - **la tribu**, la tierra roja apisonada del plan (`TX_RED_EARTH`, que estaba sin usar), más roja que la pared;
+  - **las abandonadas**, losas rotas (`TX_FLAGS`): una de cada tres, partida por una grieta que serpentea; una de cada
+    cinco ya no está, y queda la grava con musgo de abajo; el musgo, en las juntas y a su orilla;
+  - **el imperio**, losas labradas de 1 × 0,5 m en hiladas trabadas (`TX_PAVERS`), como los sillares de sus muros, con
+    la junta fina y clara, el canto gastado y alguna esquina saltada.
+- **Los jergones de los forajidos** (`CDEC_BEDROLL`): eran de lona casi blanca y abultados, y con la luz del fuego se
+  veían como panes amarillos. Ahora, un colchón chato de arpillera con paja y una manta de lana gris que lo tapa casi
+  entero, como en las referencias («straw bedrolls and grey wool blankets»).
+- **El fogón de la tribu** (`COBJ_FIRE`): las catorce cajas claras y pegadas se veían como un aro liso. Ahora son doce
+  piedras sueltas, cada una de su tamaño y su tono, grises pardas y una de cada tres tiznada.
+- **El musgo de las rocas y el derrumbe de las abandonadas** (`moss_tops` en `src/world/voxcave.c`): tapaba casi toda
+  la cara de arriba, y parecían matas verdes. Ahora va en manchas, en un tercio de ella, y más oscuro.
+- **Los huesos** (C7): los del objeto (`COBJ_BONES`) y la osamenta de la guarida (`CDEC_BONES`) eran palitos y esferas
+  y, de lejos, un monigote. Ahora, con `cs_skull`, `cs_long_bone` y `cs_ribcage` (`src/game/cave_scene.c`):
+  - el cráneo, con la bóveda, la cara, las dos cuencas oscuras y la mandíbula;
+  - los huesos largos, con sus dos cabezas;
+  - un costillar;
+  - en las de fieras, esparcidos; en las demás, una pila cruzada con dos cráneos encima.
 
 ---
 
@@ -482,7 +509,7 @@ Los hitos de versión son tres: v0.14.1 al terminar C4, v0.14.2 al terminar C10 
 | C4 Las rocas y el escombro | en parte: el derrumbe (`CDEC_RUBBLE`, tapa el paso junto a la pared); faltan las variantes de las rocas | la de Claude |
 | C5 Las fuentes | pendiente (hay pozas: `CDEC_POOL`) | |
 | C6 El lago | en parte: el lago de la Cisterna de las de fieras, sin reflejo y sin tapar el paso | la de Claude |
-| C7 El osario | en parte: la osamenta de la guarida (`CDEC_BONES`); `COBJ_BONES` sigue como estaba | la de Claude |
+| C7 El osario | hecha: el cráneo, los huesos largos y el costillar (`cs_skull`, `cs_long_bone`, `cs_ribcage`), en la osamenta de la guarida (`CDEC_BONES`) y en `COBJ_BONES`: esparcidos en las de fieras, en pila con dos cráneos en las demás (sección 1b, «Los detalles de adentro») | la de Claude |
 | C8 Las antorchas | pendiente | |
 | C9 Las pinturas | hecha, con figuras sobre la pared en vez de una textura | la de Claude |
 | C10 Las celdas | pendiente | |
