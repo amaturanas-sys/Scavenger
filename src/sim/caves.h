@@ -103,6 +103,9 @@ typedef enum {
     CDEC_WALL_TORCH,  // una antorcha encendida en su soporte, en la pared (yaw: el angulo)
     CDEC_TAPESTRY,    // un tapiz de fieltro colgado de la pared (size: el alto; yaw: el angulo)
     CDEC_POST,        // un poste tallado con franjas pintadas, del suelo a la boveda (size: el ancho)
+    // Las tareas de docs/PLAN_CUEVAS_GRANDES.md (sección 4):
+    CDEC_SPRING,      // C5: una fuente, la pila de roca junto a la pared y el hilo de agua que cae de una grieta (size: el
+                      // ancho de la pila; yaw: el angulo de la pared). Tapa el paso solo la pila
     CDEC_KINDS
 } CaveDecorKind;
 

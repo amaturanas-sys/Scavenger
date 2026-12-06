@@ -9,8 +9,8 @@
 
 // Lo que mide cada modelo (m), el alto y el ancho de su rejilla. vc_draw lo escala parejo al size pedido: su alto, o su
 // ancho en el derrumbe (lo que se mide de el es lo que ocupa).
-static const float KIND_HEIGHT[VC_KINDS] = { 2.0f, 1.6f, 1.08f, 2.64f, 2.28f, 6.0f, 0.96f, 1.4f, 0.9f, 3.38f, 1.12f, 1.12f };
-static const float KIND_WIDTH[VC_KINDS] = { 0.9f, 0.9f, 1.44f, 1.68f, 1.68f, 1.8f, 2.16f, 1.6f, 1.6f, 1.17f, 0.91f, 0.91f };
+static const float KIND_HEIGHT[VC_KINDS] = { 2.0f, 1.6f, 1.08f, 2.64f, 2.28f, 6.0f, 0.96f, 1.4f, 0.9f, 3.38f, 1.12f, 1.12f, 0.8f };
+static const float KIND_WIDTH[VC_KINDS] = { 0.9f, 0.9f, 1.44f, 1.68f, 1.68f, 1.8f, 2.16f, 1.6f, 1.6f, 1.17f, 0.91f, 0.91f, 1.4f };
 static Color g_rock, g_chalk, g_moss;
 static bool g_rock_set, g_chalk_set, g_moss_set;
 
@@ -291,6 +291,29 @@ static bool build_kind(VoxCaveKind k, int v, VoxGrid *g) {
         if (v == 3) vox_erode(g, seed, 0.18f); // viejo y roto (las abandonadas)
         return true;
     }
+    case VC_BASIN: { // C5: el cuenco de roca, mojado (oscuro) por dentro y en el labio; atras, la roca que sube hasta la grieta,
+                     // con la colada clara por donde baja el agua. El agua y el hilo, en src/game/cave_scene.c
+        if (!vox_init(g, 14, 8, 14, 0.1f)) return false;
+        vox_ellipsoid(g, 7.0f, 0.0f, 6.5f, 6.6f, 3.2f, 5.8f, M_STONE, true);
+        vox_ellipsoid(g, 7.0f + voxs_rand(&rs) - 0.5f, 0.0f, 12.2f, 4.6f, 7.2f + voxs_rand(&rs) * 0.6f, 2.2f, M_STONE, true);
+        vox_ellipsoid(g, 7.0f, 3.1f, 6.2f, 4.8f, 2.2f, 4.0f, M_NONE, false); // el hueco
+        for (int y = 0; y < g->ny; y++) // lo mojado: la roca alrededor del hueco
+            for (int z = 0; z < g->nz; z++)
+                for (int x = 0; x < g->nx; x++) {
+                    float dx = ((float)x + 0.5f - 7.0f) / 5.8f, dy = ((float)y + 0.5f - 3.1f) / 3.0f, dz = ((float)z + 0.5f - 6.2f) / 5.0f;
+                    if (vox_get(g, x, y, z) && dx * dx + dy * dy + dz * dz <= 1.0f) vox_set(g, x, y, z, M_STONE_DARK);
+                }
+        for (int y = 2; y < 8; y++) // la colada: la cara de adelante de la roca de atras, en el medio
+            for (int x = 6; x <= 7; x++)
+                for (int z = 9; z < g->nz; z++)
+                    if (vox_get(g, x, y, z)) {
+                        vox_set(g, x, y, z, M_CHALK_D);
+                        break;
+                    }
+        voxs_erode_skin(g, seed, 0.3f, 0.1f);
+        moss_tops(g, seed);
+        return true;
+    }
     default: return false;
     }
 }
@@ -320,7 +343,7 @@ void vc_draw(VoxCaveKind k, Region r, int variant, Vector3 at, float yaw, float 
     if ((unsigned)r >= REGION_COUNT) r = REGION_STEPPE;
     variant &= VC_VARIANTS - 1;
     if (!g_vc[k][r][variant].ok) return;
-    float s = size / (k == VC_RUBBLE ? KIND_WIDTH[k] : KIND_HEIGHT[k]);
+    float s = size / (k == VC_RUBBLE || k == VC_BASIN ? KIND_WIDTH[k] : KIND_HEIGHT[k]);
     Vector3 p = { at.x, k == VC_STALACTITE || k == VC_STALACTITES ? at.y - KIND_HEIGHT[k] * s : at.y, at.z };
     DrawModelEx(g_vc[k][r][variant].model, p, (Vector3){ 0, 1, 0 }, yaw * RAD2DEG, (Vector3){ s, s, s }, tint);
 }

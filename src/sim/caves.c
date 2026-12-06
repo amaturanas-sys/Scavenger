@@ -621,6 +621,7 @@ typedef struct {
 static const DecorRule PLAN_ANIMAL[] = {
     { CDEC_SHAFT, DW_HALL, 1, 1, 3.6f, 4.6f, 0.3f, 0.6f, 0.5f, DF_CEILING }, // la luz fria que baja sobre el lago
     { CDEC_POOL, DW_HALL, 1, 1, 4.4f, 6.4f, 0.2f, 0.5f, 0.5f, 0 },          // el lago de la Cisterna
+    { CDEC_SPRING, DW_HALL, 1, 1, 1.1f, 1.5f, 0.0f, 0.0f, 0.42f, DF_WALL | DF_BLOCKS }, // la fuente (C5)
     { CDEC_PILLAR, DW_HALL, 1, 3, 1.1f, 1.8f, 0.66f, 0.84f, 0.55f, DF_BLOCKS },
     { CDEC_PILLAR, DW_RING, 0, 1, 0.9f, 1.4f, 0.64f, 0.8f, 0.55f, DF_BLOCKS },
     { CDEC_STALAGMITES, DW_HALL, 3, 5, 1.4f, 2.6f, 0.62f, 0.9f, 0.42f, DF_BLOCKS },
@@ -637,6 +638,7 @@ static const DecorRule PLAN_ANIMAL[] = {
 // Las abandonadas: la roca natural con lo que se cayo; el agujero de la boveda, el musgo, lo que dejaron.
 static const DecorRule PLAN_RUIN[] = {
     { CDEC_SHAFT, DW_HALL, 1, 1, 4.2f, 5.4f, 0.64f, 0.7f, 0.5f, DF_CEILING }, // y debajo, el derrumbe
+    { CDEC_SPRING, DW_HALL, 0, 1, 1.1f, 1.4f, 0.0f, 0.0f, 0.42f, DF_WALL | DF_BLOCKS }, // a veces, una fuente (C5)
     { CDEC_RUIN_COLUMN, DW_HALL, 2, 3, 2.6f, 4.8f, 0.6f, 0.86f, 0.18f, DF_BLOCKS },
     { CDEC_RUIN_COLUMN, DW_RING, 0, 1, 2.4f, 4.0f, 0.6f, 0.86f, 0.18f, DF_BLOCKS },
     { CDEC_RUBBLE, DW_HALL, 2, 4, 1.4f, 2.4f, 0.64f, 0.88f, 0.5f, DF_BLOCKS },
@@ -673,6 +675,7 @@ static const DecorRule PLAN_BANDITS[] = {
 // La tribu: fieltro y pieles alrededor del hogar, lamparas, vasijas.
 static const DecorRule PLAN_TRIBE[] = {
     { CDEC_SHAFT, DW_HALL, 0, 1, 2.4f, 3.2f, 0.3f, 0.6f, 0.5f, DF_CEILING }, // a veces, el humero de la boveda
+    { CDEC_SPRING, DW_HALL, 0, 1, 1.1f, 1.4f, 0.0f, 0.0f, 0.42f, DF_WALL | DF_BLOCKS }, // a veces, el agua de la tribu (C5)
     { CDEC_TAPESTRY, DW_HALL, 2, 3, 1.5f, 1.8f, 0.0f, 0.0f, 0.6f, DF_WALL },
     { CDEC_TAPESTRY, DW_RING, 0, 1, 1.4f, 1.7f, 0.0f, 0.0f, 0.6f, DF_WALL },
     { CDEC_WALL_TORCH, DW_HALL, 2, 2, 1.0f, 1.0f, 0.0f, 0.0f, 0.6f, DF_WALL | DF_ROUND },
@@ -827,9 +830,11 @@ int cave_decor(const Cave *c, CaveDecor *out, int max) {
                         if (tryn >= 12) a = unit(&s) * 2.0f * CAVE_PI; // si no cabe en su lugar, en cualquier otro alrededor
                         d = f_lo + unit(&s) * (f_hi - f_lo) + 0.08f * fminf((float)tryn, 23.0f); // y un poco mas alla (hasta 1,8 m)
                         x = fx + sinf(a) * d, z = fz + cosf(a) * d, yaw = a;
-                    } else if (ru->flags & DF_WALL) { // contra la pared: el pie, del lado de la sala
+                    } else if (ru->flags & DF_WALL) { // contra la pared: el pie, del lado de la sala (la pila de una fuente,
+                                                      // toda ella: su borde de atras, a 0,35 m del borde del suelo)
                         a = (ru->flags & DF_ROUND) ? phase + (float)i * 2.0f * CAVE_PI / (float)want + jit * 2.0f : unit(&s) * 2.0f * CAVE_PI;
-                        d = r->radius - 0.65f, rad = 0.3f;
+                        if (ru->kind != CDEC_SPRING) rad = 0.3f;
+                        d = ru->kind == CDEC_SPRING ? r->radius - 0.35f - rad : r->radius - 0.65f;
                         x = r->x + sinf(a) * d, z = r->z + cosf(a) * d, yaw = a;
                         if (!wall_free_for(c, out, n, rm, a, size * ru->foot + 0.9f)) continue;
                     } else {

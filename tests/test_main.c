@@ -7252,6 +7252,19 @@ static void test_cave_style(const Cave *c) {
         CHECK(fabsf(dc - (rm->radius - 0.65f)) < 1e-3f);
         CHECK(fabsf(atan2f(d[k].x - rm->x, d[k].z - rm->z) - atan2f(sinf(d[k].yaw), cosf(d[k].yaw))) < 1e-3f);
     }
+    // Las fuentes (docs/PLAN_CUEVAS_GRANDES.md, C5): la pila contra la pared (su borde de atras, a 0,35 m del borde del
+    // suelo), de cara a ella; tapa solo lo suyo. En la Cisterna de las de fieras, siempre una; en las de los forajidos y
+    // del imperio, ninguna.
+    for (int k = 0; k < n; k++) {
+        if (d[k].kind != CDEC_SPRING) continue;
+        const CaveRoom *rm = &c->rooms[d[k].room];
+        float dc = sqrtf((d[k].x - rm->x) * (d[k].x - rm->x) + (d[k].z - rm->z) * (d[k].z - rm->z));
+        float da = atan2f(d[k].x - rm->x, d[k].z - rm->z) - d[k].yaw;
+        CHECK(d[k].blocks && fabsf(d[k].radius - d[k].size * 0.42f) < 1e-3f && fabsf(dc + d[k].radius - (rm->radius - 0.35f)) < 1e-3f);
+        CHECK(fabsf(sinf(da)) < 1e-3f && cosf(da) > 0.0f);
+        CHECK(c->kind != CAVE_BANDITS && c->kind != CAVE_EMPIRE && !cave_decor_on_wall(d[k].kind) && !cave_decor_on_ceiling(d[k].kind));
+    }
+    if (c->kind == CAVE_ANIMAL) CHECK(hall[CDEC_SPRING] == 1);
     // Lo de unos no esta en los otros: en las naturales, nada labrado ni encendido; en las labradas, nada natural.
     if (!lived) CHECK(!has[CDEC_BRAZIER] && !has[CDEC_LAMP] && !has[CDEC_BEDROLL] && !has[CDEC_RUG] && !has[CDEC_STELE] && !has[CDEC_PILASTER] &&
                       !has[CDEC_TIMBER] && !has[CDEC_WALL_TORCH] && !has[CDEC_TAPESTRY] && !has[CDEC_POST]);

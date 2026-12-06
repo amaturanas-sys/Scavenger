@@ -488,6 +488,7 @@ static VoxCaveKind decor_model(int kind) {
     case CDEC_CRATES: return VC_CRATES;
     case CDEC_SACKS: return VC_SACKS;
     case CDEC_STELE: return VC_STELE;
+    case CDEC_SPRING: return VC_BASIN; // la pila; el agua y el hilo, con figuras (draw_spring)
     default: return VC_KINDS; // lo demas se dibuja con figuras simples
     }
 }
@@ -711,6 +712,73 @@ static void tex_cyl(float cx, float cz, float fy, float a, float rc, float rad, 
     }
     rlEnd();
     rlSetTexture(0);
+}
+
+// La fuente (docs/PLAN_CUEVAS_GRANDES.md, C5): la pila de voxeles; de una grieta de la pared, el hilo de agua que cae en
+// arco, con gotas que bajan; la mancha mojada de la roca; y el agua de la pila, con las ondas que salen de donde cae y las
+// salpicaduras. Sin shader: el color de cada vertice cambia con el tiempo.
+static void draw_spring(const Cave *c, const CaveDecor *d, int i, float time) {
+    Vector3 at = { d->x, d->y, d->z };
+    float s = d->size / 1.4f, fx = sinf(d->yaw), fz = cosf(d->yaw), ux = fz, uz = -fx; // hacia la pared y a lo largo de ella
+    vc_draw(VC_BASIN, (Region)c->region, d->variant, at, d->yaw, d->size, cs_shade(WHITE, (Vector3){ at.x, at.y + 0.3f, at.z }));
+    rlDrawRenderBatchActive();
+    rlDisableBackfaceCulling();
+    float rw = fmaxf(cave_wall_radius(c, d->room, d->yaw), 1.0f), hc = 1.3f + 0.3f * hash01(i, 7), hw = 0.14f / rw;
+    Vector3 crack = wall_point(c, d->room, d->yaw, 0.04f, hc);
+    Vector3 wet[4] = { wall_point(c, d->room, d->yaw - hw, 0.03f, hc + 0.12f), wall_point(c, d->room, d->yaw + hw, 0.03f, hc + 0.12f),
+                       wall_point(c, d->room, d->yaw + hw * 1.6f, 0.03f, 0.0f), wall_point(c, d->room, d->yaw - hw * 1.6f, 0.03f, 0.0f) };
+    Color dark = cs_shade(ColorBrightness(cl_look()->wall, -0.5f), crack);
+    rlBegin(RL_TRIANGLES); // la roca mojada, de la grieta al suelo
+    vtx(wet[0], dark), vtx(wet[1], dark), vtx(wet[2], dark);
+    vtx(wet[0], dark), vtx(wet[2], dark), vtx(wet[3], dark);
+    rlEnd();
+    DrawSphereEx(crack, 0.07f, 3, 6, cs_shade((Color){ 20, 18, 16, 255 }, crack)); // la grieta
+    // El agua de la pila: un abanico chato en el hueco, oscuro en el borde, con las ondas que salen de donde cae el hilo.
+    Vector3 wc = { at.x - fx * 0.08f * s, at.y + 0.2f * s, at.z - fz * 0.08f * s }, hit = { wc.x + fx * 0.12f * s, wc.y, wc.z + fz * 0.12f * s };
+    float rx = 0.38f * s, rz = 0.31f * s;
+    enum { RINGS = 3, SEG = 18 };
+    Vector3 ring[RINGS + 1][SEG];
+    Color rc[RINGS + 1][SEG];
+    for (int j = 0; j <= RINGS; j++)
+        for (int k = 0; k < SEG; k++) {
+            float t = (float)j / (float)RINGS, a = (float)k * 2.0f * PI / (float)SEG, ox = cosf(a) * rx * t, oz = sinf(a) * rz * t;
+            Vector3 p = { wc.x + ux * ox + fx * oz, wc.y, wc.z + uz * ox + fz * oz };
+            float dh = Vector3Distance(p, hit), wave = 0.5f + 0.5f * sinf(dh * 38.0f - time * 7.0f);
+            Color base = mixc((Color){ 40, 74, 88, 255 }, (Color){ 20, 34, 42, 255 }, t * 0.7f);
+            Color lit = cs_shade(mixc(base, (Color){ 150, 196, 212, 255 }, wave * 0.45f * expf(-dh * 3.0f)), p);
+            ring[j][k] = p, rc[j][k] = lit;
+        }
+    rlBegin(RL_TRIANGLES);
+    for (int j = 0; j < RINGS; j++)
+        for (int k = 0; k < SEG; k++) {
+            int k1 = (k + 1) % SEG;
+            vtx(ring[j][k], rc[j][k]), vtx(ring[j + 1][k], rc[j + 1][k]), vtx(ring[j + 1][k1], rc[j + 1][k1]);
+            vtx(ring[j][k], rc[j][k]), vtx(ring[j + 1][k1], rc[j + 1][k1]), vtx(ring[j][k1], rc[j][k1]);
+        }
+    rlEnd();
+    // El hilo: sale de la grieta hacia la sala y cae en arco (una curva de Bezier hasta donde pega en el agua).
+    Vector3 ctl = { crack.x - fx * 0.28f, crack.y - 0.05f, crack.z - fz * 0.28f };
+    Color stream = cs_shade((Color){ 150, 194, 210, 255 }, crack), drop = cs_shade((Color){ 214, 236, 244, 255 }, crack);
+    Vector3 prev = crack;
+    for (int k = 1; k <= 10; k++) {
+        float t = (float)k / 10.0f, u = 1.0f - t;
+        Vector3 p = { u * u * crack.x + 2.0f * u * t * ctl.x + t * t * hit.x, u * u * crack.y + 2.0f * u * t * ctl.y + t * t * hit.y,
+                      u * u * crack.z + 2.0f * u * t * ctl.z + t * t * hit.z };
+        DrawCylinderEx(prev, p, 0.022f - 0.006f * t, 0.022f - 0.006f * (t + 0.1f), 4, stream);
+        prev = p;
+    }
+    for (int k = 0; k < 6; k++) { // las gotas que bajan por el hilo
+        float t = fmodf(time * 1.3f + (float)k / 6.0f, 1.0f), u = 1.0f - t;
+        Vector3 p = { u * u * crack.x + 2.0f * u * t * ctl.x + t * t * hit.x, u * u * crack.y + 2.0f * u * t * ctl.y + t * t * hit.y,
+                      u * u * crack.z + 2.0f * u * t * ctl.z + t * t * hit.z };
+        DrawSphereEx(p, 0.026f, 3, 4, drop);
+    }
+    for (int k = 0; k < 5; k++) { // las salpicaduras, donde pega
+        float a = (float)k * 1.2566f + time * 0.7f, h = 0.05f * fabsf(sinf(time * 9.0f + (float)k * 1.7f));
+        DrawSphereEx((Vector3){ hit.x + cosf(a) * 0.07f, hit.y + 0.01f + h, hit.z + sinf(a) * 0.07f }, 0.018f, 3, 4, drop);
+    }
+    rlDrawRenderBatchActive();
+    rlEnableBackfaceCulling();
 }
 
 static void draw_decor(const Cave *c, const CaveDecor *d, int i, float world_time, float time) {
@@ -982,6 +1050,7 @@ static void draw_decor(const Cave *c, const CaveDecor *d, int i, float world_tim
         }
         break;
     }
+    case CDEC_SPRING: draw_spring(c, d, i, time); break;
     default: break; // la luz del agujero va aparte (draw_shafts: transparente, al final)
     }
     (void)world_time;
