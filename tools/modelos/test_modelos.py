@@ -1113,6 +1113,18 @@ def test_hunyuan_imagen_propia(tmp):
         assert os.path.isfile(mascara), mascara
 
 
+def test_animales_calibrar(tmp):
+    """Las mallas de para_riggear cuya pintada se lleva a los colores de su textura (animales.CALIBRAR: el oso polar, que
+    Hunyuan3D-2 Paint pinta caqui) son de PARA_RIGGEAR, tienen su pintada (si no, no hay que calibrar) y ninguna es de
+    IMAGEN_PROPIA (su textura es la de la hoja de otro animal: la calibracion la llevaria a ese)."""
+    import animales
+    assert "animal.salvaje.oso_polar" in animales.CALIBRAR
+    for mid in animales.CALIBRAR:
+        assert mid in animales.PARA_RIGGEAR and mid not in animales.IMAGEN_PROPIA, mid
+        malla = os.path.join(HERE, "..", "..", "arte", "modelos", "para_riggear", mid + ".glb")
+        assert os.path.isfile(animales.pintada_de(malla)), mid
+
+
 def test_hunyuan_rasterizar(tmp):
     """El rasterizador de Hunyuan3D-2 hecho en PyTorch (tools/modelos/hunyuan_pintar.py): un triangulo cercano tapa al
     lejano donde se cruzan (y el lejano queda entero donde no), las baricentricas suman uno y van corregidas por la
@@ -1151,7 +1163,7 @@ def main():
              test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_membranas,
              test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada,
              test_personajes_colores_pintados, test_personajes_calibrar_pintada, test_hunyuan_sin_verde,
-             test_hunyuan_lado_de, test_hunyuan_imagen_propia, test_hunyuan_rasterizar]
+             test_hunyuan_lado_de, test_hunyuan_imagen_propia, test_animales_calibrar, test_hunyuan_rasterizar]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:
