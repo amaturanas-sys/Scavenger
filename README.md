@@ -268,6 +268,19 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las cinco fieras de bajo polígono, pintadas de todos lados (v0.18.3), como el lobo_2 de la v0.18.2: el coyote, el
+jabalí, el tigre, el oso polar y el perro salvaje (las mallas de `arte/modelos/para_riggear`, rehechas en vóxeles), cada
+una desde la vista de costado de su hoja de tres vistas, espejada. Antes eran un beige o un pardo parejos:
+- **El coyote:** su hoja es la del lobo, y desde ella salía como el lobo_2. Se pinta desde su imagen de
+  `arte/fuentes/animales/imagenes` (`animales.IMAGEN_PROPIA`): leonado, con el lomo más oscuro, el pecho claro y la
+  punta de la cola oscura.
+- **El tigre**, naranja, con el vientre claro y las rayas en manchas oscuras; **el perro salvaje**, con el lomo gris
+  oscuro y las patas claras; **el jabalí**, pardo.
+- **El oso polar:** Hunyuan3D-2 Paint lo pinta caqui. Su pintada se lleva a los colores de su hoja (`animales.CALIBRAR`,
+  con `personajes.calibrar_pintada`, como las personas) y queda blanco crema.
+
+Pruebas: `--ver animal.salvaje.tigre` y `--ver animal.salvaje.coyote`.
+
 Los caballos y los lobos, pintados de todos lados (v0.18.2), como las personas y los animales de la v0.18.1:
 - **Los cuatro caballos y el lobo** (los de `rigs.py` que tomaban el color de su malla de bajo polígono de
   `arte/modelos/para_riggear`, llevado por su caja): Hunyuan3D-2 Paint los pinta desde la vista de costado de la hoja de

@@ -82,6 +82,16 @@ VARIANTES = {"animal.salvaje.ibice_2": "animal.salvaje.ibice",
 # para_riggear quedan para el color de los caballos y el lobo, de los que no hay imagen).
 PARA_RIGGEAR = ["animal.salvaje.coyote", "animal.salvaje.jabali", "animal.salvaje.lobo_2", "animal.salvaje.oso_polar",
                 "animal.salvaje.perro_salvaje", "animal.salvaje.tigre"]
+# Las de PARA_RIGGEAR cuya hoja de tres vistas es la de otro animal: su pintada sale de la imagen del usuario (en
+# arte/fuentes/animales/imagenes; (clave, sufijo), como en FICHA), de costado y mirando a la izquierda. La hoja del
+# coyote es la del lobo (arte/referencias/referencias.json: «no hay hoja de un coyote»): desde ella salia pintado
+# como el lobo_2.
+IMAGEN_PROPIA = {"animal.salvaje.coyote": ("steppe coyote", "")}
+# Las de PARA_RIGGEAR cuya pintada se lleva a los colores de su textura (los de su hoja), como las personas a su imagen
+# (personajes.calibrar_pintada): el oso polar, que Hunyuan3D-2 Paint pinta caqui, y de un blanco parejo no gana nada
+# mas. En las demas, la calibracion borraba lo que la pintada gana (las rayas y el vientre claro del tigre, el lomo
+# oscuro del lobo_2); y en las de IMAGEN_PROPIA las llevaria al animal de la hoja.
+CALIBRAR = {"animal.salvaje.oso_polar"}
 PATAS = ("di", "dd", "ti", "td")  # delantera / trasera, izquierda (-Z) / derecha (+Z)
 # Los que van centrados por sus huellas (el medio de las patas en el suelo) y no por los hombros y la cadera: el oso
 # polar estira las patas de atras (las huellas, 19 cm detras de la cadera) y su base quedaba corrida hacia atras.
@@ -818,8 +828,9 @@ def en_voxeles(v, f, cara_col, celdas=160):
 def preparar_pintada(ruta, log=print):
     """Una malla de para_riggear, rehecha en voxeles (en_voxeles), sin las piezas sueltas y alisada como las de
     Hunyuan3D. El color de cada vertice, el de su pintada si la tiene (pintada_de: Hunyuan3D-2 Paint sobre esta misma
-    malla, desde la vista de costado de su hoja de tres vistas; personajes.colores_pintados, en los puntos de la malla en
-    voxeles); si no, el de su textura en el punto mas cercano de la original (personajes.color_pintado: la cara mas
+    malla, desde la vista de costado de su hoja de tres vistas o desde su imagen, IMAGEN_PROPIA;
+    personajes.colores_pintados, en los puntos de la malla en voxeles; las de CALIBRAR, llevada a los colores de su
+    textura); si no, el de su textura en el punto mas cercano de la original (personajes.color_pintado: la cara mas
     cercana, sus baricentricas y su UV). Antes era el medio de la textura en la cara original mas cercana, y con tan
     pocas caras la hoja de tres vistas (el hocico y el pecho claros, el lomo oscuro, la punta de la cola) se perdia en un
     pardo parejo."""
@@ -838,6 +849,9 @@ def preparar_pintada(ruta, log=print):
     v, f, col, sueltas = limpiar(v, f, col)
     if os.path.exists(pintada_de(ruta)):  # su pintada de Hunyuan3D-2 Paint, desde la vista de costado de su hoja
         col = personajes.colores_pintados(v0, pintada_de(ruta), f0, v, personajes.normales(v, f))
+        if os.path.splitext(os.path.basename(ruta))[0] in CALIBRAR:  # a los colores de su textura
+            col = personajes.calibrar_pintada(col, col, personajes.color_pintado(v0, f0, uv, img, v),
+                                              np.random.default_rng(0))
     else:
         col = personajes.color_pintado(v0, f0, uv, img, v)
     log(f"  {os.path.basename(ruta)}: {len(f0)} triangulos; en voxeles, {len(f)}; {fantasmas} patas fantasma fuera, "

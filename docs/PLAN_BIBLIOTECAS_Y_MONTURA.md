@@ -427,9 +427,18 @@ otra tanda lo reescribía.
       cada vértice de la malla en vóxeles toma el color de su textura en el punto más cercano de la original (antes, el
       medio de la cara original más cercana: con unas 500 caras, un pardo parejo), o el de su pintada si la tiene. La
       pintada se hace sobre esa misma malla desde la vista de costado de su hoja, espejada: esas mallas miran a +X y
-      Hunyuan3D-2 Paint las ve con la cabeza a la derecha. El 6/12, el lobo_2: el lomo oscuro, el pecho y la garganta
-      claros y las patas claras. Las otras cinco (el coyote, el jabalí, el oso polar, el perro salvaje y el tigre) siguen
-      como estaban: `hunyuan_pintar.py --animales` las pinta y `animales.py --para-riggear` las rearma;
+      Hunyuan3D-2 Paint las ve con la cabeza a la derecha (`hunyuan_pintar.py --animales` las pinta y
+      `animales.py --para-riggear` las rearma). El 6/12, las seis:
+      - el lobo_2: el lomo oscuro, el pecho y la garganta claros y las patas claras;
+      - el coyote, desde su imagen de `arte/fuentes/animales/imagenes` (`animales.IMAGEN_PROPIA`): su hoja es la del
+        lobo, y desde ella salía como el lobo_2. Queda leonado, con el lomo más oscuro, el pecho claro y la punta de la
+        cola oscura;
+      - el jabalí, pardo (algo más cálido que el pardo grisáceo de su hoja); el tigre, naranja, con el vientre claro y
+        las rayas en manchas oscuras (con 700 triángulos no dan para más); el perro salvaje, con el lomo gris oscuro,
+        las patas claras y la punta de la cola oscura;
+      - el oso polar, con su pintada llevada a los colores de su textura, los de su hoja (`animales.CALIBRAR`, con
+        `personajes.calibrar_pintada`, como las personas): Hunyuan3D-2 Paint lo pintaba caqui. En los demás, la
+        calibración borraba lo que gana la pintada (las rayas del tigre, el lomo del lobo_2);
   - **lo que se ve de espaldas** (desde el 1/12), de las espaldas que pasó el usuario:
     - son dos hojas de 8 × 5 celdas, hechas con ChatGPT desde las imágenes de frente
       (`arte/fuentes/personajes/espaldas/hoja_1.png` y `hoja_2.png`). No son exactas: la pose y las medidas cambian un
