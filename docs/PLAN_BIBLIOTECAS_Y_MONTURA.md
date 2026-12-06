@@ -407,11 +407,16 @@ otra tanda lo reescribía.
       como lo que no se ve. Las manos tampoco: las pinta más rosadas que la piel de la imagen, y salen de lo que se ve
       de ellas de frente;
     - con pintada, la hoja de espaldas no se usa: queda para quien no la tenga;
-    - los animales de la ficha que salieron de una imagen (los diez de `FICHA` con imagen), igual:
-      `hunyuan_pintar.py --animales` deja `arte/fuentes/animales/pintadas/<su malla>.glb`, y `tools/modelos/animales.py`
-      toma de ahí el color de cada vértice, de todos lados, en vez de proyectar su imagen de costado (lo que ninguna
-      vista vio, del 4 al 13 % de los vértices, del vértice visto más cercano). El 5/12, los diez, pintados en unos 23
-      minutos: el yak sin la franja blanca de la espalda y el ciervo y el reno con su mancha clara de atrás;
+    - los animales que salieron de una imagen, igual: los diez de `FICHA` con imagen (`tools/modelos/animales.py`) y
+      los diez de `MEJORES` que toman el color de una imagen (`tools/modelos/rigs.py`: los dos burros, los dos
+      camellos, el elefante, el buey, la vaca, la hiena, el zorro y la gacela; los de pelaje, no: su color lo pone el
+      juego). `hunyuan_pintar.py --animales` pinta los que aún no tienen pintada (`--solo hiena vaca`, algunos) y deja
+      `arte/fuentes/animales/pintadas/<su malla>.glb`; los dos toman de ahí el color de cada vértice, de todos lados, en
+      vez de proyectar su imagen de costado (lo que ninguna vista vio, del 4 al 13 % de los vértices, del vértice visto
+      más cercano). Sobre un croma verde (la hiena y la vaca), la imagen va sin el verde que derrama en el pelo
+      (`sin_verde`): la cola de la hiena salía verde por debajo. El 5 y el 6/12, los veinte, en unos 50 minutos: el yak
+      sin la franja blanca de la espalda, el ciervo y el reno con su mancha clara de atrás, el elefante con los colmillos
+      blancos, el zorro con la cola naranja y la punta blanca, los burros con la borla oscura de la cola;
   - **lo que se ve de espaldas** (desde el 1/12), de las espaldas que pasó el usuario:
     - son dos hojas de 8 × 5 celdas, hechas con ChatGPT desde las imágenes de frente
       (`arte/fuentes/personajes/espaldas/hoja_1.png` y `hoja_2.png`). No son exactas: la pose y las medidas cambian un
