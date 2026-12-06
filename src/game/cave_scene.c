@@ -31,6 +31,7 @@ typedef struct {
 static CaveLight g_lights[LIGHTS_MAX];
 static int g_nlights;
 static Vector3 g_eye; // de donde se mide la bruma (el jugador)
+static Vector3 g_cam; // la camara de este cuadro (los reflejos del lago, C6), de la vista de cs_draw
 
 // La roca va en facetas, como en las referencias (low poly): cada triangulo tiene sus tres vertices (la malla no
 // comparte) y su tono, segun hacia donde mira. La luz se calcula en los vertices compartidos (spos, base) y cada
@@ -781,6 +782,68 @@ static void draw_spring(const Cave *c, const CaveDecor *d, int i, float time) {
     rlEnableBackfaceCulling();
 }
 
+// El reflejo en el agua del lago (C6) de algo que cuelga sobre el, en (x, z), de top a bottom: cada punto espejado en el
+// plano del agua (yw) y visto desde el ojo cae donde la recta del ojo a el corta el agua. El segmento que queda se recorta
+// al circulo del lago (centro cx, cz, radio r) y se dibuja como una cuña translucida (de ancho wtop arriba a wbot en la
+// punta) que se apaga hacia la punta y tiembla un poco. Un falso reflejo: sin dibujar la escena de nuevo.
+static void lake_reflection(float x, float z, float top, float bottom, float wtop, float wbot, float yw, float cx, float cz, float r, Color col,
+                            float time, int seed) {
+    Vector3 e = g_cam;
+    if (e.y <= yw + 0.05f) return;
+    float ys[2] = { top, bottom }, px[2], pz[2];
+    for (int k = 0; k < 2; k++) {
+        float t = (e.y - yw) / (e.y - (2.0f * yw - ys[k]));
+        px[k] = e.x + t * (x - e.x), pz[k] = e.z + t * (z - e.z);
+    }
+    float ax = px[0] - cx, az = pz[0] - cz, dx = px[1] - px[0], dz = pz[1] - pz[0];
+    float qa = dx * dx + dz * dz, qb = 2.0f * (ax * dx + az * dz), qc = ax * ax + az * az - r * r, disc = qb * qb - 4.0f * qa * qc;
+    if (qa < 1e-6f || disc <= 0.0f) return;
+    float sq = sqrtf(disc), u0 = fmaxf(0.0f, (-qb - sq) / (2.0f * qa)), u1 = fminf(1.0f, (-qb + sq) / (2.0f * qa));
+    if (u1 <= u0) return;
+    float len = sqrtf(qa), nx = -dz / len, nz = dx / len;
+    enum { STEPS = 12 };
+    rlBegin(RL_TRIANGLES); // de a franjas: clara en el eje y transparente en los bordes, cortada por las ondas
+    for (int k = 0; k < STEPS; k++) {
+        float ua = u0 + (u1 - u0) * (float)k / (float)STEPS, ub = u0 + (u1 - u0) * (float)(k + 1) / (float)STEPS;
+        float wa = (wtop + (wbot - wtop) * ua) * 0.5f, wb = (wtop + (wbot - wtop) * ub) * 0.5f;
+        float sa = 0.04f * sinf(time * 2.1f + ua * 9.0f + (float)seed), sb = 0.04f * sinf(time * 2.1f + ub * 9.0f + (float)seed);
+        Vector3 ma = { px[0] + dx * ua + nx * sa, yw, pz[0] + dz * ua + nz * sa }, mb = { px[0] + dx * ub + nx * sb, yw, pz[0] + dz * ub + nz * sb };
+        Vector3 a0 = { ma.x - nx * wa, yw, ma.z - nz * wa }, a1 = { ma.x + nx * wa, yw, ma.z + nz * wa };
+        Vector3 b0 = { mb.x - nx * wb, yw, mb.z - nz * wb }, b1 = { mb.x + nx * wb, yw, mb.z + nz * wb };
+        float fa = (1.0f - 0.7f * ua) * (0.6f + 0.4f * sinf(ua * 40.0f + time * 3.0f + (float)seed)), fb = (1.0f - 0.7f * ub) * (0.6f + 0.4f * sinf(ub * 40.0f + time * 3.0f + (float)seed));
+        Color ca = { col.r, col.g, col.b, (unsigned char)((float)col.a * fmaxf(fa, 0.0f)) }, cb = { col.r, col.g, col.b, (unsigned char)((float)col.a * fmaxf(fb, 0.0f)) };
+        Color ea = { col.r, col.g, col.b, 0 };
+        vtx(a0, ea), vtx(ma, ca), vtx(mb, cb);
+        vtx(a0, ea), vtx(mb, cb), vtx(b0, ea);
+        vtx(ma, ca), vtx(a1, ea), vtx(b1, ea);
+        vtx(ma, ca), vtx(b1, ea), vtx(mb, cb);
+    }
+    rlEnd();
+}
+
+// El lago de la Cisterna (C6): las estalactitas de la sala (los racimos del decorado y las sueltas de los objetos), en su
+// agua: tambien las de mas alla del lago, cuyo reflejo cae en el agua hacia la camara (lake_reflection lo recorta).
+static void lake_reflections(const Cave *c, const CaveDecor *lake, float time) {
+    float r = lake->size * 0.5f, yw = lake->y + 0.036f;
+    Color chalk = { 150, 196, 214, 255 };
+    for (int k = 0; k < g_ndecor; k++) {
+        const CaveDecor *s = &g_decor[k];
+        if (s->kind != CDEC_STALACTITES || s->room != lake->room) continue;
+        float top = cave_rock_above(c, s->x, s->z, s->room, s->y) + 0.3f;
+        Color col = cs_shade(chalk, (Vector3){ s->x, top - s->size * 0.6f, s->z });
+        lake_reflection(s->x, s->z, top, top - s->size, s->size * 0.6f, 0.08f, yw, lake->x, lake->z, r, (Color){ col.r, col.g, col.b, 150 }, time, k);
+    }
+    for (int o = 0; o < c->object_count; o++) {
+        const CaveObject *ob = &c->objects[o];
+        if (ob->kind != COBJ_STALACTITE || ob->room != lake->room) continue;
+        float x, y, z;
+        cave_object_at(c, o, &x, &y, &z, NULL);
+        float len = 1.2f + 1.4f * ob->size; // como stalactite_len, en cave_props.c
+        Color col = cs_shade(chalk, (Vector3){ x, y - len * 0.6f, z });
+        lake_reflection(x, z, y, y - len, 0.36f, 0.05f, yw, lake->x, lake->z, r, (Color){ col.r, col.g, col.b, 140 }, time, 100 + o);
+    }
+}
+
 static void draw_decor(const Cave *c, const CaveDecor *d, int i, float world_time, float time) {
     Vector3 at = { d->x, d->y, d->z };
     int kind = c->kind;
@@ -812,8 +875,16 @@ static void draw_decor(const Cave *c, const CaveDecor *d, int i, float world_tim
         Color deep = green ? (Color){ 16, 34, 26, 255 } : (Color){ 14, 36, 50, 255 }, shore = green ? (Color){ 54, 80, 56, 255 } : (Color){ 44, 78, 92, 255 };
         cs_blob((Vector3){ at.x, at.y + 0.018f, at.z }, r * 1.12f, i * 7 + 1, (Color){ 46, 52, 54, 255 }, (Color){ 58, 62, 62, 255 }, true);
         cs_blob((Vector3){ at.x, at.y + 0.03f, at.z }, r, i * 7 + 2, deep, shore, true);
-        cs_blob((Vector3){ at.x + r * 0.2f, at.y + 0.034f, at.z - r * 0.15f }, r * 0.5f, i * 7 + 3, green ? (Color){ 110, 150, 120, 255 } : (Color){ 112, 156, 172, 255 },
-                deep, true);
+        if (d->blocks) { // el lago (C6): lo hondo, casi negro, y lo que cuelga encima, en su agua
+            cs_blob((Vector3){ at.x, at.y + 0.033f, at.z }, r * 0.55f, i * 7 + 3, (Color){ 6, 18, 28, 255 }, deep, true);
+            rlDrawRenderBatchActive();
+            rlDisableDepthMask();
+            lake_reflections(c, d, time);
+            rlDrawRenderBatchActive();
+            rlEnableDepthMask();
+        } else
+            cs_blob((Vector3){ at.x + r * 0.2f, at.y + 0.034f, at.z - r * 0.15f }, r * 0.5f, i * 7 + 3,
+                    green ? (Color){ 110, 150, 120, 255 } : (Color){ 112, 156, 172, 255 }, deep, true);
         break;
     }
     case CDEC_BONES: { // la osamenta de la guarida: huesos largos tirados, un costillar y un craneo o dos (cs_skull)
@@ -1102,6 +1173,14 @@ static void draw_shafts(const Cave *c, float world_time, float time) {
             vtx(tc, ct), vtx(b1, ce), vtx(t1, ce);
         }
         rlEnd();
+        // En el lago de abajo (C6), el reflejo del haz: una franja clara que va del pie del haz hacia la camara, como la de una
+        // lampara en el agua (con la boveda tan alta, el reflejo de las estalactitas cae casi siempre fuera del lago).
+        for (int k = 0; k < g_ndecor; k++) {
+            const CaveDecor *lk = &g_decor[k];
+            if (lk->kind == CDEC_POOL && lk->blocks && lk->room == d->room && hypotf(lk->x - d->x, lk->z - d->z) < lk->size * 0.5f)
+                lake_reflection(d->x, d->z, lk->y + 0.05f, top, r * 0.9f, r * 0.3f, lk->y + 0.04f, lk->x, lk->z, lk->size * 0.5f,
+                                (Color){ tint.r, tint.g, tint.b, (unsigned char)fminf(255.0f, al * 0.7f) }, time, k);
+        }
         cs_blob((Vector3){ d->x, d->y + 0.05f, d->z }, r * 1.05f, i * 11, (Color){ tint.r, tint.g, tint.b, (unsigned char)(al * 1.6f) },
                 (Color){ tint.r, tint.g, tint.b, 0 }, false);
         for (int k = 0; k < 14; k++) { // el polvo que baja despacio por el haz
@@ -1137,6 +1216,8 @@ void cs_draw(const Cave *c, Vector3 eye, float world_time) {
     if (g_loaded < 0) return;
     float time = (float)GetTime();
     g_stats.drawn_chunks = 0;
+    Matrix iv = MatrixInvert(rlGetMatrixModelview()); // de donde se mira: la inversa de la vista
+    g_cam = (Vector3){ iv.m12, iv.m13, iv.m14 };
     // Se ve desde adentro: sin descartar las caras de atras. El lote de raylib se vacia antes de cambiar el estado.
     rlDrawRenderBatchActive();
     rlDisableBackfaceCulling();

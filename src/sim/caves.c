@@ -619,8 +619,10 @@ typedef struct {
 
 // Las de fieras: el karst natural, humedo y frio; la guarida.
 static const DecorRule PLAN_ANIMAL[] = {
-    { CDEC_SHAFT, DW_HALL, 1, 1, 3.6f, 4.6f, 0.3f, 0.6f, 0.5f, DF_CEILING }, // la luz fria que baja sobre el lago
-    { CDEC_POOL, DW_HALL, 1, 1, 4.4f, 6.4f, 0.2f, 0.5f, 0.5f, 0 },          // el lago de la Cisterna
+    // El lago de la Cisterna (C6): lo hondo (la mitad del medio) tapa el paso, asi que va en la mitad de afuera de la sala;
+    // y sobre el, la luz fria que baja.
+    { CDEC_POOL, DW_HALL, 1, 1, 4.4f, 6.4f, 0.6f, 0.72f, 0.5f, DF_BLOCKS },
+    { CDEC_SHAFT, DW_HALL, 1, 1, 3.6f, 4.6f, 0.3f, 0.6f, 0.5f, DF_CEILING },
     { CDEC_SPRING, DW_HALL, 1, 1, 1.1f, 1.5f, 0.0f, 0.0f, 0.42f, DF_WALL | DF_BLOCKS }, // la fuente (C5)
     { CDEC_PILLAR, DW_HALL, 1, 3, 1.1f, 1.8f, 0.66f, 0.84f, 0.55f, DF_BLOCKS },
     { CDEC_PILLAR, DW_RING, 0, 1, 0.9f, 1.4f, 0.64f, 0.8f, 0.55f, DF_BLOCKS },
@@ -740,12 +742,16 @@ static bool decor_spot_ok(const Cave *c, const CaveDecor *out, int n, int room, 
         float need = ceiling ? rad + 1.0f : flat ? rad * 0.5f + object_room(o->kind) + 0.2f : rad + object_room(o->kind) + 0.4f;
         if (dist_xz(x, z, ox, oz) < need) return false;
     }
-    for (int i = 0; i < n; i++) {
-        if (cave_decor_on_ceiling(out[i].kind) != ceiling || (flat && !decor_flat(out[i].kind)) || (!flat && decor_flat(out[i].kind))) continue;
-        if (dist_xz(x, z, out[i].x, out[i].z) < rad + out[i].radius + 0.3f) return false;
+    for (int i = 0; i < n; i++) { // nada en el agua de una poza o del lago, ni lo tendido: hasta su orilla (C6)
+        bool pool = out[i].kind == CDEC_POOL;
+        if (cave_decor_on_ceiling(out[i].kind) != ceiling || (!pool && ((flat && !decor_flat(out[i].kind)) || (!flat && decor_flat(out[i].kind))))) continue;
+        if (dist_xz(x, z, out[i].x, out[i].z) < rad + (pool ? out[i].size * 0.5f : out[i].radius) + 0.3f) return false;
     }
     return true;
 }
+
+// Lo hondo del lago de la Cisterna (C6): la mitad del medio de su agua. Tapa el paso; la orilla se camina.
+static float pool_deep(float size) { return size * 0.25f; }
 
 static float wrap_angle(float a) {
     while (a > CAVE_PI) a -= 2.0f * CAVE_PI;
@@ -845,8 +851,19 @@ int cave_decor(const Cave *c, CaveDecor *out, int max) {
                         x = r->x + sinf(a) * d, z = r->z + cosf(a) * d;
                         if (ru->flags & DF_BACK) yaw = a + CAVE_PI;
                         else if (ru->flags & DF_ALONG) yaw = a + CAVE_PI * 0.5f;
+                        if (ru->kind == CDEC_SHAFT && c->kind == CAVE_ANIMAL && tryn < 44) // la luz, sobre el lago (C6): en
+                            for (int k = 0; k < n; k++)                                 // un punto de su agua (y si no
+                                if (out[k].kind == CDEC_POOL && out[k].room == rm) {     // cabe, mas chica)
+                                    float pa = unit(&s) * 2.0f * CAVE_PI, pr = tryn ? unit(&s) * out[k].size * 0.5f * 0.8f : 0.0f;
+                                    x = out[k].x + sinf(pa) * pr, z = out[k].z + cosf(pa) * pr;
+                                }
                     }
-                    if (!decor_spot_ok(c, out, n, rm, x, z, rad, blocks, ceiling, decor_flat(ru->kind))) continue;
+                    // El lago (C6): su orilla, en el suelo de la sala y lejos de todo; lo que tapa el paso es solo lo hondo, en
+                    // la mitad de afuera de la sala, como todo lo que tapa.
+                    bool lake = ru->kind == CDEC_POOL && blocks;
+                    if (!decor_spot_ok(c, out, n, rm, x, z, rad, blocks && !lake, ceiling, decor_flat(ru->kind))) continue;
+                    if (lake && dist_xz(x, z, r->x, r->z) - pool_deep(size) < r->radius * 0.5f) continue;
+                    if (lake) rad = pool_deep(size);
                     uint8_t var = (uint8_t)(unit(&s) * 4.0f) & 3;
                     if (ru->kind == CDEC_SACKS) var = c->kind == CAVE_BANDITS ? (uint8_t)(var | 2) : (uint8_t)(var & 1); // gris o de arpillera
                     out[n++] = (CaveDecor){ .kind = ru->kind, .room = (uint8_t)rm, .variant = var, .blocks = blocks,

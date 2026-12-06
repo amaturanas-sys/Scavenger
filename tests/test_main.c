@@ -7265,6 +7265,30 @@ static void test_cave_style(const Cave *c) {
         CHECK(c->kind != CAVE_BANDITS && c->kind != CAVE_EMPIRE && !cave_decor_on_wall(d[k].kind) && !cave_decor_on_ceiling(d[k].kind));
     }
     if (c->kind == CAVE_ANIMAL) CHECK(hall[CDEC_SPRING] == 1);
+    // El lago de la Cisterna de las de fieras (C6): lo hondo (la mitad del medio de su agua) tapa el paso; la orilla, en el
+    // suelo de la sala; nada del decorado ni de los objetos en su agua (lo que cuelga, si); y encima, la luz que baja.
+    int lakes = 0;
+    for (int k = 0; k < n; k++) {
+        if (d[k].kind != CDEC_POOL || !d[k].blocks) continue;
+        const CaveRoom *rm = &c->rooms[d[k].room];
+        float shore = d[k].size * 0.5f, dc = sqrtf((d[k].x - rm->x) * (d[k].x - rm->x) + (d[k].z - rm->z) * (d[k].z - rm->z));
+        lakes++;
+        CHECK(c->kind == CAVE_ANIMAL && d[k].room == 0 && fabsf(d[k].radius - d[k].size * 0.25f) < 1e-3f && dc + shore <= rm->radius - 0.3f + 1e-3f);
+        bool lit = false;
+        for (int m = 0; m < n; m++) {
+            float dm = sqrtf((d[m].x - d[k].x) * (d[m].x - d[k].x) + (d[m].z - d[k].z) * (d[m].z - d[k].z));
+            if (d[m].kind == CDEC_SHAFT && d[m].room == d[k].room && dm < shore) lit = true;
+            if (m != k && d[m].room == d[k].room && !cave_decor_on_ceiling(d[m].kind)) CHECK(dm >= shore);
+        }
+        CHECK(lit);
+        for (int o = 0; o < c->object_count; o++) {
+            if (c->objects[o].room != d[k].room || c->objects[o].kind == COBJ_STALACTITE) continue;
+            float ox, oz;
+            cave_object_at(c, o, &ox, NULL, &oz, NULL);
+            CHECK(sqrtf((ox - d[k].x) * (ox - d[k].x) + (oz - d[k].z) * (oz - d[k].z)) >= shore);
+        }
+    }
+    CHECK(lakes == (c->kind == CAVE_ANIMAL));
     // Lo de unos no esta en los otros: en las naturales, nada labrado ni encendido; en las labradas, nada natural.
     if (!lived) CHECK(!has[CDEC_BRAZIER] && !has[CDEC_LAMP] && !has[CDEC_BEDROLL] && !has[CDEC_RUG] && !has[CDEC_STELE] && !has[CDEC_PILASTER] &&
                       !has[CDEC_TIMBER] && !has[CDEC_WALL_TORCH] && !has[CDEC_TAPESTRY] && !has[CDEC_POST]);
