@@ -423,6 +423,13 @@ otra tanda lo reescribía.
       izquierda como las imágenes de Hunyuan3D. Con su pintada, `rigs.py` toma el color de ahí. El 6/12, en unos 12
       minutos: las colas negras u oscuras (salían claras), la crin negra y las patas oscuras, y el lobo con el lomo más
       oscuro y la punta de la cola negra;
+    - las mallas de bajo polígono de `arte/modelos/para_riggear` (las de `animales.PARA_RIGGEAR`, rehechas en vóxeles):
+      cada vértice de la malla en vóxeles toma el color de su textura en el punto más cercano de la original (antes, el
+      medio de la cara original más cercana: con unas 500 caras, un pardo parejo), o el de su pintada si la tiene. La
+      pintada se hace sobre esa misma malla desde la vista de costado de su hoja, espejada: esas mallas miran a +X y
+      Hunyuan3D-2 Paint las ve con la cabeza a la derecha. El 6/12, el lobo_2: el lomo oscuro, el pecho y la garganta
+      claros y las patas claras. Las otras cinco (el coyote, el jabalí, el oso polar, el perro salvaje y el tigre) siguen
+      como estaban: `hunyuan_pintar.py --animales` las pinta y `animales.py --para-riggear` las rearma;
   - **lo que se ve de espaldas** (desde el 1/12), de las espaldas que pasó el usuario:
     - son dos hojas de 8 × 5 celdas, hechas con ChatGPT desde las imágenes de frente
       (`arte/fuentes/personajes/espaldas/hoja_1.png` y `hoja_2.png`). No son exactas: la pose y las medidas cambian un

@@ -1028,6 +1028,13 @@ def test_personajes_colores_pintados(tmp):
     sin, con = personajes.colores_pintados(v, ruta), personajes.colores_pintados(v, ruta, f)
     assert np.abs(sin[de_adentro] - (30, 30, 200)).max() <= 2 and np.abs(sin[~de_adentro] - (200, 30, 30)).max() <= 2
     assert np.abs(con - (200, 30, 30)).max() <= 2, con[de_adentro][:4]
+    # En otros puntos con sus normales (los de una malla rehecha en voxeles): el medio de cada cara de las dos cajas.
+    p = np.concatenate([afuera.triangles_center, adentro.triangles_center])
+    n = np.concatenate([afuera.face_normals, adentro.face_normals])
+    sin, con = personajes.colores_pintados(v, ruta, None, p, n), personajes.colores_pintados(v, ruta, f, p, n)
+    k = len(afuera.faces)
+    assert np.abs(sin[k:] - (30, 30, 200)).max() <= 2 and np.abs(sin[:k] - (200, 30, 30)).max() <= 2
+    assert np.abs(con - (200, 30, 30)).max() <= 2, con[k:][:4]
 
 
 def test_personajes_calibrar_pintada(tmp):
