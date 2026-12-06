@@ -7289,6 +7289,26 @@ static void test_cave_style(const Cave *c) {
         }
     }
     CHECK(lakes == (c->kind == CAVE_ANIMAL));
+    // La puerta del calabozo (C12): en las habitadas, una, en una abertura de la sala de las celdas (yaw, su medio). Sus
+    // hojas, a los lados, contra la roca: ninguna sobre esa abertura ni sobre otra, asi que no tapa el paso.
+    int doors = 0;
+    for (int k = 0; k < n; k++) {
+        if (d[k].kind != CDEC_DOOR) continue;
+        bool cells = false;
+        for (int o = 0; o < c->object_count; o++) cells |= c->objects[o].kind == COBJ_CELL && c->objects[o].room == d[k].room;
+        float lo, hi;
+        cave_door_edges(c, d[k].room, d[k].yaw, &lo, &hi);
+        doors++;
+        CHECK(lived && cells && !d[k].blocks && (d[k].variant & 3) != 0 && cave_door_at(c, d[k].room, d[k].yaw));
+        CHECK(hi - lo > 0.1f && fabsf((lo + hi) * 0.5f - d[k].yaw) < 1e-3f);
+        for (int side = 0; side < 2; side++) {
+            float h, t;
+            if (!cave_door_leaf(c, &d[k], side, &h, &t)) continue;
+            CHECK((side ? h > hi && t > h : h < lo && t < h) && fabsf(t - h) * cave_wall_radius(c, d[k].room, h) >= 1.1f - 1e-3f);
+            for (float u = 0.0f; u <= 1.0f; u += 0.05f) CHECK(!cave_door_at(c, d[k].room, h + (t - h) * u));
+        }
+    }
+    CHECK(doors == (lived ? 1 : 0));
     // Lo de unos no esta en los otros: en las naturales, nada labrado ni encendido; en las labradas, nada natural.
     if (!lived) CHECK(!has[CDEC_BRAZIER] && !has[CDEC_LAMP] && !has[CDEC_BEDROLL] && !has[CDEC_RUG] && !has[CDEC_STELE] && !has[CDEC_PILASTER] &&
                       !has[CDEC_TIMBER] && !has[CDEC_WALL_TORCH] && !has[CDEC_TAPESTRY] && !has[CDEC_POST]);
