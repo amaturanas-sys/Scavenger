@@ -9,8 +9,8 @@
 
 // Lo que mide cada modelo (m), el alto y el ancho de su rejilla. vc_draw lo escala parejo al size pedido: su alto, o su
 // ancho en el derrumbe (lo que se mide de el es lo que ocupa).
-static const float KIND_HEIGHT[VC_KINDS] = { 2.0f, 1.6f, 1.08f, 2.64f, 2.28f, 6.0f, 0.96f, 1.4f, 0.9f, 3.38f };
-static const float KIND_WIDTH[VC_KINDS] = { 0.9f, 0.9f, 1.44f, 1.68f, 1.68f, 1.8f, 2.16f, 1.6f, 1.6f, 1.17f };
+static const float KIND_HEIGHT[VC_KINDS] = { 2.0f, 1.6f, 1.08f, 2.64f, 2.28f, 6.0f, 0.96f, 1.4f, 0.9f, 3.38f, 1.12f, 1.12f, 0.8f };
+static const float KIND_WIDTH[VC_KINDS] = { 0.9f, 0.9f, 1.44f, 1.68f, 1.68f, 1.8f, 2.16f, 1.6f, 1.6f, 1.17f, 0.91f, 0.91f, 1.4f };
 static Color g_rock, g_chalk, g_moss;
 static bool g_rock_set, g_chalk_set, g_moss_set;
 
@@ -50,16 +50,18 @@ static void cave_palette(Region r, uint8_t pal[M_COUNT][4]) {
     mix_into(pal[M_CHALK], rock, chalk, 0.55f);
     mix_into(pal[M_CHALK_D], rock, chalk_d, 0.3f);
     if (g_moss_set) mix_into(pal[M_MOSS], g_moss, g_moss, 0.0f);
+    mix_into(pal[M_YELLOW], (Color){ 158, 116, 62, 255 }, (Color){ 158, 116, 62, 255 }, 0.0f); // el bronce de los herrajes
 }
 
-// El musgo (las cuevas abandonadas, vc_set_growth): en manchas sobre la cara de arriba de cada columna de la rejilla.
+// El musgo (las cuevas abandonadas, vc_set_growth): en manchas sobre la cara de arriba de cada columna de la rejilla,
+// en un tercio de ella. Antes tapaba casi toda la cara de arriba, y las rocas y el derrumbe parecian matas verdes.
 static void moss_tops(VoxGrid *g, uint32_t seed) {
     if (!g_moss_set) return;
     for (int z = 0; z < g->nz; z++)
         for (int x = 0; x < g->nx; x++)
             for (int y = g->ny - 1; y >= 0; y--) {
                 if (!vox_get(g, x, y, z)) continue;
-                if (vox_noise3((float)x * 0.45f, 0.0f, (float)z * 0.45f, seed + 77u) > 0.38f) vox_set(g, x, y, z, M_MOSS);
+                if (vox_noise3((float)x * 0.45f, 0.0f, (float)z * 0.45f, seed + 77u) > 0.56f) vox_set(g, x, y, z, M_MOSS);
                 break;
             }
 }
@@ -106,11 +108,34 @@ static bool build_kind(VoxCaveKind k, int v, VoxGrid *g) {
         calcite(g, seed, 0, 0);
         return true;
     }
-    case VC_ROCK: { // un canto caido: dos lobulos de roca, la base plana, gastado
+    case VC_ROCK: { // C4: segun la variante, un canto caido de dos lobulos, gastado (0); un canto rodado, redondo y liso (1);
+                    // un bloque caido, anguloso, ladeado y con las aristas saltadas (2); o lajas, una sobre otra (3). Antes las
+                    // cuatro eran el canto de dos lobulos con otra semilla.
         if (!vox_init(g, 12, 9, 12, 0.12f)) return false;
-        vox_ellipsoid(g, 6.0f, 0.0f, 6.0f, 5.0f + voxs_rand(&rs) * 0.6f, 7.5f + voxs_rand(&rs), 4.4f + voxs_rand(&rs) * 0.8f, M_STONE, true);
-        vox_ellipsoid(g, 3.5f + voxs_rand(&rs) * 5.0f, 0.0f, 4.0f + voxs_rand(&rs) * 4.0f, 3.0f, 4.5f + voxs_rand(&rs) * 1.5f, 3.0f, M_STONE, true);
-        voxs_erode_skin(g, seed, 0.45f, 0.26f);
+        if (v == 1) {
+            vox_ellipsoid(g, 6.0f, 0.0f, 6.0f, 5.2f + voxs_rand(&rs) * 0.5f, 6.2f + voxs_rand(&rs), 4.7f + voxs_rand(&rs) * 0.6f, M_STONE, true);
+            voxs_erode_skin(g, seed, 0.2f, 0.08f);
+        } else if (v == 2) { // de a dos niveles, corrido una celda: ladeado
+            int h = 5 + (int)(voxs_rand(&rs) * 3.0f);
+            for (int y = 0; y <= h; y++) vox_box(g, 2 + y / 3, y, 3, 9 + y / 3 - (y == h), y, 9 - (y == h), M_STONE);
+            for (int i = 0; i < 7; i++) { // las aristas saltadas: muescas en los cantos de arriba y en las esquinas
+                int x = 2 + (int)(voxs_rand(&rs) * 9.0f), z = voxs_rand(&rs) < 0.5f ? 3 : 9, y = h - (int)(voxs_rand(&rs) * 3.0f);
+                vox_carve(g, x, y, z, x + 1, h, z);
+            }
+            for (int y = 0; y <= h; y++) vox_box(g, 2 + y / 3, y, 3, 2 + y / 3, y, 9, M_STONE_DARK); // la cara de la fractura
+            voxs_erode_skin(g, seed, 0.15f, 0.06f);
+        } else if (v == 3) { // lajas: anchas y finas, cada una mas chica y corrida sobre la de abajo
+            int x0 = 0, z0 = 1, x1 = 11, z1 = 10;
+            for (int l = 0; l < 3; l++) {
+                vox_box(g, x0, l * 2, z0, x1, l * 2 + 1, z1, l & 1 ? M_STONE_DARK : M_STONE);
+                x0 += 1 + (int)(voxs_rand(&rs) * 2.0f), z0 += 1 + (int)(voxs_rand(&rs) * 2.0f), x1 -= 1 + (int)(voxs_rand(&rs) * 2.0f), z1 -= 1;
+            }
+            voxs_erode_skin(g, seed, 0.3f, 0.12f);
+        } else {
+            vox_ellipsoid(g, 6.0f, 0.0f, 6.0f, 5.0f + voxs_rand(&rs) * 0.6f, 7.5f + voxs_rand(&rs), 4.4f + voxs_rand(&rs) * 0.8f, M_STONE, true);
+            vox_ellipsoid(g, 3.5f + voxs_rand(&rs) * 5.0f, 0.0f, 4.0f + voxs_rand(&rs) * 4.0f, 3.0f, 4.5f + voxs_rand(&rs) * 1.5f, 3.0f, M_STONE, true);
+            voxs_erode_skin(g, seed, 0.45f, 0.26f);
+        }
         for (int y = 0; y < g->ny; y++)
             for (int z = 0; z < g->nz; z++)
                 for (int x = 0; x < g->nx; x++)
@@ -222,6 +247,73 @@ static bool build_kind(VoxCaveKind k, int v, VoxGrid *g) {
         for (int y = 8; y < 20; y += 2) vox_box(g, 2, y, 4, 6, y, 4, M_STONE_DARK);
         return true;
     }
+    case VC_CHEST:
+    case VC_CHEST_OPEN: { // C3: el cajon de tablas (una junta oscura cada dos celdas), los flejes y la cerradura al frente
+                          // (+z), la tapa abombada; abierto, la tapa levantada contra el fondo y adentro, vacio. En celdas de
+                          // 7 cm (con 5 cm pasaba de 2 800 triangulos): el cajon de 0,77 x 0,49 m (x, z); el de la tribu, mas
+                          // bajo y de cuero sobre la madera
+        if (!vox_init(g, 13, 16, 12, 0.07f)) return false;
+        bool open = k == VC_CHEST_OPEN, tribe = v == 2;
+        int top = tribe ? 4 : 5, lid = tribe ? 2 : 3; // el ultimo nivel del cajon y el alto de la tapa
+        uint8_t skin = tribe ? M_HIDE : M_WOOD, joint = M_WOOD_DARK, metal = v == 1 ? M_YELLOW : M_SLAG;
+        vox_box(g, 1, 0, 3, 11, top, 9, skin);
+        if (!tribe)
+            for (int y = 2; y <= top; y += 2) vox_box(g, 1, y, 3, 11, y, 9, joint);
+        else { // el cuero, con el marco de madera a la vista en los cantos
+            vox_box(g, 1, 0, 3, 11, 0, 9, joint);
+            for (int x = 1; x <= 11; x += 10) vox_box(g, x, 0, 3, x, top, 3, joint), vox_box(g, x, 0, 9, x, top, 9, joint);
+        }
+        if (v == 1) // las esquinas de bronce (el imperio)
+            for (int x = 1; x <= 11; x += 10)
+                for (int z = 3; z <= 9; z += 6) vox_box(g, x, 0, z, x, top, z, metal);
+        for (int x = 3; x <= 9; x += 6) vox_box(g, x, 0, 2, x, top, 2, metal), vox_box(g, x, 0, 10, x, top, 10, metal); // los flejes
+        if (open) { // adentro, vacio: el fondo oscuro, a dos celdas (mas hondo, las caras de adentro pasaban de 1 500 triangulos)
+            vox_carve(g, 2, top - 1, 4, 10, top, 8);
+            vox_box(g, 2, top - 2, 4, 10, top - 2, 8, M_WOOD_DARK);
+        }
+        // La tapa: cerrada, sobre el cajon y abombada (el ultimo nivel, mas angosto); abierta, de canto contra el fondo, con
+        // la bisagra en el borde de atras (lo que era su fondo ahora mira adelante).
+        if (!open) {
+            vox_box(g, 1, top + 1, 3, 11, top + lid - 1, 9, skin);
+            vox_box(g, 1, top + lid, 4, 11, top + lid, 8, skin);
+            for (int x = 3; x <= 9; x += 6) {
+                vox_box(g, x, top + 1, 2, x, top + lid - 1, 2, metal), vox_box(g, x, top + 1, 10, x, top + lid - 1, 10, metal);
+                vox_box(g, x, top + lid, 3, x, top + lid, 9, metal);
+            }
+            vox_box(g, 5, top - 1, 10, 7, top + 1, 10, metal); // la cerradura, con su ojo
+            vox_set(g, 6, top, 10, M_SHADOW);
+        } else { // la tapa levantada, de dos celdas de grueso
+            vox_box(g, 1, top + 1, 1, 11, top + 7, 2, skin);
+            vox_box(g, 1, top + 1, 1, 11, top + 7, 1, joint); // la cara de afuera de la tapa, a la sombra
+            for (int x = 3; x <= 9; x += 6) vox_box(g, x, top + 1, 1, x, top + 7, 1, metal);
+            vox_box(g, 5, top + 6, 2, 7, top + 7, 2, metal); // el pestillo, ya sin cerrar nada
+        }
+        if (v == 3) vox_erode(g, seed, 0.18f); // viejo y roto (las abandonadas)
+        return true;
+    }
+    case VC_BASIN: { // C5: el cuenco de roca, mojado (oscuro) por dentro y en el labio; atras, la roca que sube hasta la grieta,
+                     // con la colada clara por donde baja el agua. El agua y el hilo, en src/game/cave_scene.c
+        if (!vox_init(g, 14, 8, 14, 0.1f)) return false;
+        vox_ellipsoid(g, 7.0f, 0.0f, 6.5f, 6.6f, 3.2f, 5.8f, M_STONE, true);
+        vox_ellipsoid(g, 7.0f + voxs_rand(&rs) - 0.5f, 0.0f, 12.2f, 4.6f, 7.2f + voxs_rand(&rs) * 0.6f, 2.2f, M_STONE, true);
+        vox_ellipsoid(g, 7.0f, 3.1f, 6.2f, 4.8f, 2.2f, 4.0f, M_NONE, false); // el hueco
+        for (int y = 0; y < g->ny; y++) // lo mojado: la roca alrededor del hueco
+            for (int z = 0; z < g->nz; z++)
+                for (int x = 0; x < g->nx; x++) {
+                    float dx = ((float)x + 0.5f - 7.0f) / 5.8f, dy = ((float)y + 0.5f - 3.1f) / 3.0f, dz = ((float)z + 0.5f - 6.2f) / 5.0f;
+                    if (vox_get(g, x, y, z) && dx * dx + dy * dy + dz * dz <= 1.0f) vox_set(g, x, y, z, M_STONE_DARK);
+                }
+        for (int y = 2; y < 8; y++) // la colada: la cara de adelante de la roca de atras, en el medio
+            for (int x = 6; x <= 7; x++)
+                for (int z = 9; z < g->nz; z++)
+                    if (vox_get(g, x, y, z)) {
+                        vox_set(g, x, y, z, M_CHALK_D);
+                        break;
+                    }
+        voxs_erode_skin(g, seed, 0.3f, 0.1f);
+        moss_tops(g, seed);
+        return true;
+    }
     default: return false;
     }
 }
@@ -251,7 +343,7 @@ void vc_draw(VoxCaveKind k, Region r, int variant, Vector3 at, float yaw, float 
     if ((unsigned)r >= REGION_COUNT) r = REGION_STEPPE;
     variant &= VC_VARIANTS - 1;
     if (!g_vc[k][r][variant].ok) return;
-    float s = size / (k == VC_RUBBLE ? KIND_WIDTH[k] : KIND_HEIGHT[k]);
+    float s = size / (k == VC_RUBBLE || k == VC_BASIN ? KIND_WIDTH[k] : KIND_HEIGHT[k]);
     Vector3 p = { at.x, k == VC_STALACTITE || k == VC_STALACTITES ? at.y - KIND_HEIGHT[k] * s : at.y, at.z };
     DrawModelEx(g_vc[k][r][variant].model, p, (Vector3){ 0, 1, 0 }, yaw * RAD2DEG, (Vector3){ s, s, s }, tint);
 }

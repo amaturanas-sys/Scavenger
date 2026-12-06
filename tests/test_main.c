@@ -7252,6 +7252,98 @@ static void test_cave_style(const Cave *c) {
         CHECK(fabsf(dc - (rm->radius - 0.65f)) < 1e-3f);
         CHECK(fabsf(atan2f(d[k].x - rm->x, d[k].z - rm->z) - atan2f(sinf(d[k].yaw), cosf(d[k].yaw))) < 1e-3f);
     }
+    // Las fuentes (docs/PLAN_CUEVAS_GRANDES.md, C5): la pila contra la pared (su borde de atras, a 0,35 m del borde del
+    // suelo), de cara a ella; tapa solo lo suyo. En la Cisterna de las de fieras, siempre una; en las de los forajidos y
+    // del imperio, ninguna.
+    for (int k = 0; k < n; k++) {
+        if (d[k].kind != CDEC_SPRING) continue;
+        const CaveRoom *rm = &c->rooms[d[k].room];
+        float dc = sqrtf((d[k].x - rm->x) * (d[k].x - rm->x) + (d[k].z - rm->z) * (d[k].z - rm->z));
+        float da = atan2f(d[k].x - rm->x, d[k].z - rm->z) - d[k].yaw;
+        CHECK(d[k].blocks && fabsf(d[k].radius - d[k].size * 0.42f) < 1e-3f && fabsf(dc + d[k].radius - (rm->radius - 0.35f)) < 1e-3f);
+        CHECK(fabsf(sinf(da)) < 1e-3f && cosf(da) > 0.0f);
+        CHECK(c->kind != CAVE_BANDITS && c->kind != CAVE_EMPIRE && !cave_decor_on_wall(d[k].kind) && !cave_decor_on_ceiling(d[k].kind));
+    }
+    if (c->kind == CAVE_ANIMAL) CHECK(hall[CDEC_SPRING] == 1);
+    // El lago de la Cisterna de las de fieras (C6): lo hondo (la mitad del medio de su agua) tapa el paso; la orilla, en el
+    // suelo de la sala; nada del decorado ni de los objetos en su agua (lo que cuelga, si); y encima, la luz que baja.
+    int lakes = 0;
+    for (int k = 0; k < n; k++) {
+        if (d[k].kind != CDEC_POOL || !d[k].blocks) continue;
+        const CaveRoom *rm = &c->rooms[d[k].room];
+        float shore = d[k].size * 0.5f, dc = sqrtf((d[k].x - rm->x) * (d[k].x - rm->x) + (d[k].z - rm->z) * (d[k].z - rm->z));
+        lakes++;
+        CHECK(c->kind == CAVE_ANIMAL && d[k].room == 0 && fabsf(d[k].radius - d[k].size * 0.25f) < 1e-3f && dc + shore <= rm->radius - 0.3f + 1e-3f);
+        bool lit = false;
+        for (int m = 0; m < n; m++) {
+            float dm = sqrtf((d[m].x - d[k].x) * (d[m].x - d[k].x) + (d[m].z - d[k].z) * (d[m].z - d[k].z));
+            if (d[m].kind == CDEC_SHAFT && d[m].room == d[k].room && dm < shore) lit = true;
+            if (m != k && d[m].room == d[k].room && !cave_decor_on_ceiling(d[m].kind)) CHECK(dm >= shore);
+        }
+        CHECK(lit);
+        for (int o = 0; o < c->object_count; o++) {
+            if (c->objects[o].room != d[k].room || c->objects[o].kind == COBJ_STALACTITE) continue;
+            float ox, oz;
+            cave_object_at(c, o, &ox, NULL, &oz, NULL);
+            CHECK(sqrtf((ox - d[k].x) * (ox - d[k].x) + (oz - d[k].z) * (oz - d[k].z)) >= shore);
+        }
+    }
+    CHECK(lakes == (c->kind == CAVE_ANIMAL));
+    // La puerta del calabozo (C12): en las habitadas, una, en una abertura de la sala de las celdas (yaw, su medio). Sus
+    // hojas, a los lados, contra la roca: ninguna sobre esa abertura ni sobre otra, asi que no tapa el paso.
+    int doors = 0;
+    for (int k = 0; k < n; k++) {
+        if (d[k].kind != CDEC_DOOR) continue;
+        bool cells = false;
+        for (int o = 0; o < c->object_count; o++) cells |= c->objects[o].kind == COBJ_CELL && c->objects[o].room == d[k].room;
+        float lo, hi;
+        cave_door_edges(c, d[k].room, d[k].yaw, &lo, &hi);
+        doors++;
+        CHECK(lived && cells && !d[k].blocks && (d[k].variant & 3) != 0 && cave_door_at(c, d[k].room, d[k].yaw));
+        CHECK(hi - lo > 0.1f && fabsf((lo + hi) * 0.5f - d[k].yaw) < 1e-3f);
+        for (int side = 0; side < 2; side++) {
+            float h, t;
+            if (!cave_door_leaf(c, &d[k], side, &h, &t)) continue;
+            CHECK((side ? h > hi && t > h : h < lo && t < h) && fabsf(t - h) * cave_wall_radius(c, d[k].room, h) >= 1.1f - 1e-3f);
+            for (float u = 0.0f; u <= 1.0f; u += 0.05f) CHECK(!cave_door_at(c, d[k].room, h + (t - h) * u));
+        }
+    }
+    CHECK(doors == (lived ? 1 : 0));
+    // Las escaleras del imperio (C13): en los pasillos de subida con mas de 0,3 de pendiente, escalones de 12 a 22 cm que
+    // van de un suelo al otro y siguen la rampa (por la que se camina) a menos de medio escalon: ni se flota ni se hunde.
+    for (int k = 0; k < c->corridor_count; k++) {
+        const CaveCorridor *cr = &c->corridors[k];
+        float riser = 0.0f, ax, az, y0, bx, bz, y1;
+        cave_corridor_ends(c, k, &ax, &az, &y0, &bx, &bz, &y1);
+        int steps = cave_corridor_steps(c, k, &riser);
+        CHECK((steps > 0) == (c->kind == CAVE_EMPIRE && k > 0 && cr->slope > 0.3f));
+        if (!steps) {
+            CHECK(fabsf(cave_step_height(c, k, cr->length * 0.37f) - (y0 + (y1 - y0) * 0.37f)) < 1e-4f);
+            continue;
+        }
+        CHECK(fabsf(riser) >= 0.12f && fabsf(riser) <= 0.22f && fabsf(riser * (float)steps - (y1 - y0)) < 1e-3f);
+        CHECK(fabsf(cave_step_height(c, k, 0.0f) - y0) < 1e-4f && fabsf(cave_step_height(c, k, cr->length) - y1) < 1e-4f);
+        float last = y0;
+        for (int s = 0; s <= 400; s++) {
+            float u = (float)s / 400.0f, st = cave_step_height(c, k, u * cr->length);
+            CHECK(fabsf(st - (y0 + (y1 - y0) * u)) <= fabsf(riser) * 0.5f + 1e-4f);
+            CHECK(fabsf(st - last) < 1e-4f || fabsf(st - last - riser) < 1e-4f); // de a un escalon
+            last = st;
+        }
+        // Y donde entra a una sala, el arco labrado (o, si es la de las celdas, la puerta del calabozo): uno por abertura.
+        for (int e = 0; e < 2; e++) {
+            int rm = e ? cr->to : cr->from;
+            if (rm < 0) continue;
+            float lo, hi;
+            cave_door_edges(c, rm, atan2f((e ? bx : ax) - c->rooms[rm].x, (e ? bz : az) - c->rooms[rm].z), &lo, &hi);
+            int framed = 0;
+            for (int m = 0; m < n; m++)
+                framed += (d[m].kind == CDEC_ARCH || d[m].kind == CDEC_DOOR) && d[m].room == rm && fabsf((lo + hi) * 0.5f - d[m].yaw) < 1e-3f;
+            CHECK(hi > lo && framed == 1);
+        }
+    }
+    for (int m = 0; m < n; m++)
+        if (d[m].kind == CDEC_ARCH) CHECK(c->kind == CAVE_EMPIRE && !d[m].blocks && cave_door_at(c, d[m].room, d[m].yaw));
     // Lo de unos no esta en los otros: en las naturales, nada labrado ni encendido; en las labradas, nada natural.
     if (!lived) CHECK(!has[CDEC_BRAZIER] && !has[CDEC_LAMP] && !has[CDEC_BEDROLL] && !has[CDEC_RUG] && !has[CDEC_STELE] && !has[CDEC_PILASTER] &&
                       !has[CDEC_TIMBER] && !has[CDEC_WALL_TORCH] && !has[CDEC_TAPESTRY] && !has[CDEC_POST]);
@@ -7270,7 +7362,7 @@ static void test_caves(void) {
     if (!text) return;
     inventory_parse(&inv, text);
     const unsigned seeds[] = { 1206u, 42u, 7u };
-    int kinds[CAVE_KINDS] = { 0 }, prisoners = 0, loot = 0, rings[CAVE_ROOMS_MAX] = { 0 };
+    int kinds[CAVE_KINDS] = { 0 }, prisoners = 0, loot = 0, rings[CAVE_ROOMS_MAX] = { 0 }, stairs = 0;
     for (int si = 0; si < 3; si++) {
         world_generate(&a, seeds[si]);
         world_generate(&b, seeds[si]);
@@ -7282,6 +7374,7 @@ static void test_caves(void) {
             CHECK(memcmp(c, &b.caves[i], sizeof(Cave)) == 0); // determinista
             CHECK(cave_layout_valid(c));
             test_cave_style(c);
+            for (int k = 0; k < c->corridor_count; k++) stairs += cave_corridor_steps(c, k, NULL) > 0;
             CHECK(c->x == a.dens[i].x && c->z == a.dens[i].z);
             CHECK(world_water(&a, c->x, c->z, 0.0f, NULL) < world_height(&a, c->x, c->z) - 0.5f); // la boca, en seco
             kinds[c->kind]++;
@@ -7384,7 +7477,7 @@ static void test_caves(void) {
         }
     }
     for (int k = 0; k < CAVE_KINDS; k++) CHECK(kinds[k] > 0); // de todos los tipos
-    CHECK(prisoners > 0 && loot > 0);
+    CHECK(prisoners > 0 && loot > 0 && stairs > 0); // y alguna escalera (C13)
     CHECK(rings[3] + rings[4] > 0 && rings[8] + rings[9] > 0); // de 3 a 9 recamaras
     test_caves_big(&a);
     // Un forajido traiciona mas que un pastor, y en una cueva de forajidos mas que en la de una tribu.

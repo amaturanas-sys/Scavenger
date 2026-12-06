@@ -104,8 +104,9 @@ El resto del sistema táctico ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.
 
 Una por guarida ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md), B1 a B3, y [PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md)). Con `--ir boca-<tipo>` (afuera), `--explorar` (F en la boca) y
 `--cueva tipo[:lugar]` (adentro; `--antorcha`, encendida; `--cueva-f`, como pulsar F). Los montajes:
-[`capturas/las_cuevas.png`](capturas/las_cuevas.png) y, cada tipo por dentro,
-[`capturas/cuevas_por_tipo.png`](capturas/cuevas_por_tipo.png).
+[`capturas/las_cuevas.png`](capturas/las_cuevas.png), cada tipo por dentro,
+[`capturas/cuevas_por_tipo.png`](capturas/cuevas_por_tipo.png), y los detalles de adentro (C3 a C14),
+[`capturas/cuevas_detalles.png`](capturas/cuevas_detalles.png).
 
 | | |
 |---|---|
@@ -116,21 +117,34 @@ Una por guarida ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md), B1 a B3, 
 | ![Boca abandonada](capturas/cueva_boca_abandonada.png) | **La boca de una cueva abandonada** (`--ir boca-abandonada`): en el desierto, la arenisca en estratos; la fachada de una civilización desaparecida (jambas, dintel, nichos y hornacina), la escalera rota y la reja caída a un costado. |
 | ![Explorar](capturas/cueva_explorar.png) | **Junto a la boca, F explora** (`--ir boca-abandonada --caminar adelante`; con `--explorar`, como si se pulsara): el aviso «F: explorar la cueva». La cueva se carga aparte, con «Explorando la cueva...» en pantalla. |
 | ![Pasillo](capturas/cueva_pasillo.png) | **Un pasillo con sus vueltas** (`--cueva tribu:pasillo3 --antorcha`): de 10 m o más, alumbrado por la antorcha, en la roca ocre y lisa de la tribu. |
-| ![Guarida](capturas/cueva_fieras.png) | **Adentro de una guarida de fieras** (`--cueva animal:nido --antorcha`): el nido con sus huevos, un charco y los hongos que brillan, sobre la grava mojada. |
-| ![Cisterna](capturas/cueva_habitada.png) | **La Cisterna de los forajidos** (`--cueva forajidos:0 --antorcha`): a lo lejos, la fogata con sus jergones; la sala, de unos 15 m de radio, se pierde en lo oscuro más allá de la luz. |
+| ![Guarida](capturas/cueva_fieras.png) | **Adentro de una guarida de fieras** (`--cueva animal:nido --antorcha`): el nido con sus huevos, una osamenta con su cráneo y su costillar y los hongos que brillan, sobre la grava mojada. |
+| ![Cisterna](capturas/cueva_habitada.png) | **La Cisterna de los forajidos** (`--cueva forajidos:0 --antorcha`): a lo lejos, la fogata con sus jergones y, en la pared, las antorchas en sus soportes; la sala, de unos 15 m de radio, se pierde en lo oscuro más allá de la luz. |
 | ![Prisionero](capturas/cueva_prisionero.png) | **Un prisionero** (`--cueva forajidos:dialogo`): lo que dice, si se lo ve sincero, y romper las cadenas o dejarlo. |
 | ![Rescate](capturas/cueva_rescate.png) | **Se une a la tribu** (`--cueva imperio:dialogo --cueva-f`): la tropa pasa de 7 a 8 y la celda queda abierta. |
-| ![Traición](capturas/cueva_traicion.png) | **Te traiciona** (`--cueva forajidos:dialogo --cueva-f`): te golpea, te roba tres virotes y huye. |
+| ![Traición](capturas/cueva_traicion.png) | **Te traiciona** (`--cueva forajidos:dialogo --cueva-f`): te golpea, te roba algo de lo que llevas (aquí, dos de agua hervida) y huye. |
 | ![A oscuras](capturas/cueva_oscura.png) | **Una recámara a oscuras** (`--cueva abandonada:1`): sin antorcha se ve apenas alrededor. |
 | ![Con la antorcha](capturas/cueva_antorcha.png) | **La misma, con la antorcha** (`--antorcha`): una estalagmita de voxeles y una roca del decorado. |
-| ![Fieras](capturas/cueva_tipo_fieras.png) | **Una guarida de fieras por dentro** (`--cueva animal:poza --antorcha`): el lago de la Cisterna, huesos y los hongos que brillan; la caliza gris azulada y la bruma azul. |
+| ![Fieras](capturas/cueva_tipo_fieras.png) | **Una guarida de fieras por dentro** (`--cueva animal:poza --antorcha`): el lago de la Cisterna, con la luz fría que le cae encima del agujero de la bóveda, y los hongos que brillan; la caliza gris azulada y la bruma azul. |
 | ![Racimos](capturas/cueva_tipo_fieras_racimo.png) | **Los racimos de estalagmitas** (`--cueva animal:estalagmitas --antorcha`): sobre su colada, junto a la pared. |
-| ![Abandonada](capturas/cueva_tipo_abandonada.png) | **Una cueva abandonada** (`--cueva abandonada:claraboya --antorcha`): la luz del día entra por el agujero de la bóveda, con su polvo; el musgo, un charco, el botín y la niebla verde. |
-| ![Forajidos](capturas/cueva_tipo_forajidos.png) | **Un refugio de forajidos** (`--cueva forajidos:jergon --antorcha`): los jergones alrededor de la fogata, la tierra con paja y, en la pared, las rayas de conteo. |
-| ![Tribu](capturas/cueva_tipo_tribu.png) | **El refugio de una tribu** (`--cueva tribu:alfombra --antorcha`): las alfombras de fieltro y un jergón junto al hogar, sobre la tierra roja. |
+| ![Abandonada](capturas/cueva_tipo_abandonada.png) | **Una cueva abandonada** (`--cueva abandonada:claraboya --antorcha`): la luz del día entra por el agujero de la bóveda, con su polvo, sobre una columna rota; al lado, el derrumbe con musgo; las losas rotas, con musgo en las juntas y grava donde faltan, un charco, un fogón viejo, el botín y la niebla verde. |
+| ![Forajidos](capturas/cueva_tipo_forajidos.png) | **Un refugio de forajidos** (`--cueva forajidos:jergon --antorcha`): los jergones de paja con su manta de lana gris alrededor de la fogata, la tierra con paja y, en la pared, las rayas de conteo. |
+| ![Tribu](capturas/cueva_tipo_tribu.png) | **El refugio de una tribu** (`--cueva tribu:alfombra --antorcha`): las alfombras de fieltro junto al hogar, con su anillo de piedras sueltas, sobre la tierra roja; en la pared, los tapices y las antorchas. |
 | ![Pinturas](capturas/cueva_tipo_tribu_pintura.png) | **Las pinturas de la tribu** (`--cueva tribu:pintura --antorcha`): manos en negativo y cazadores con un ciervo. |
-| ![Imperio](capturas/cueva_tipo_imperio.png) | **El salón de un almacén del imperio** (`--cueva imperio:0 --antorcha --dron 9 --camara 0.35`): los braseros en ronda, las columnas y las losas, entre muros de sillares. |
-| ![Túnel](capturas/cueva_tipo_imperio_tunel.png) | **Un túnel labrado** (`--cueva imperio:pasillo2 --antorcha`): sillares, la bóveda de cañón de ladrillo y el suelo de losas. |
+| ![Imperio](capturas/cueva_tipo_imperio.png) | **El salón de un almacén del imperio** (`--cueva imperio:0 --antorcha --dron 9 --camara 0.35`): los braseros en ronda, las columnas y las losas en hiladas, entre muros de sillares. |
+| ![Túnel](capturas/cueva_tipo_imperio_tunel.png) | **Un túnel labrado** (`--cueva imperio:pasillo2 --antorcha`): sillares, la bóveda de cañón de ladrillo y el suelo de losas en hiladas. |
+| ![Cofre](capturas/cueva_cofre.png) | **Un cofre** (`--cueva forajidos:cofre --antorcha --dron 3 --camara 0.35`): de vóxeles, de tablas con flejes y cerradura de hierro; F lo abre y queda con la tapa levantada contra el fondo, vacío. Al lado, una estalagmita y, en la pared, una antorcha. |
+| ![Estalagmita](capturas/cueva_estalagmita.png) | **Una estalagmita** (`--cueva animal:estalagmita --antorcha --dron 3 --camara 0.25`): de calcita, en la caliza gris azulada de una guarida; detrás, otras y una columna. |
+| ![Derrumbe](capturas/cueva_derrumbe.png) | **Un derrumbe** (`--cueva abandonada:derrumbe --antorcha --dron 5 --camara 0.3`): bloques y piedras caídos junto a la pared, con musgo encima; tapa el paso. |
+| ![Fuente](capturas/cueva_fuente.png) | **Una fuente** (`--cueva animal:fuente --antorcha --dron 3 --camara 0.3`): la pila de roca contra la pared, mojada por dentro, y el hilo de agua que cae en arco de una grieta, con sus gotas y las ondas. |
+| ![Lago](capturas/cueva_lago.png) | **El lago de una guarida** (`--cueva animal:lago --antorcha --dron 9 --camara 0.25`): en la Cisterna, la luz fría que baja del agujero de la bóveda y brilla en el agua; lo hondo, en el medio, no se camina; la orilla, sí. |
+| ![Osamenta](capturas/cueva_osario.png) | **Una osamenta** (`--cueva animal:osamenta --antorcha --dron 3 --camara 0.3`): el cráneo, los huesos largos y el costillar de una presa, sobre la grava. |
+| ![Antorcha de pared](capturas/cueva_antorcha_pared.png) | **Una antorcha de la pared** (`--cueva forajidos:antorcha_pared --antorcha --dron 2.5 --camara 0.15`): la planchuela de hierro clavada en la roca, el brazo con su aro, el palo y la cabeza envuelta en trapo, con su llama. |
+| ![Celdas](capturas/cueva_celda.png) | **Las celdas del calabozo** (`--cueva forajidos:celda --antorcha --dron 3 --camara 0.25`): los barrotes y, detrás de cada una, el muro de piedras, las cadenas con sus argollas, la paja y los cuencos; adentro, los prisioneros. |
+| ![Puerta](capturas/cueva_puerta.png) | **La puerta del calabozo** (`--cueva forajidos:puerta --antorcha --dron 7 --camara 0.15`): el marco de madera a los lados de la abertura y las dos hojas de tablas abiertas contra la roca, sin cerrar el paso; si hay fuego en la sala, su luz se ve entre las tablas. |
+| ![Escalera](capturas/cueva_escalera.png) | **Una escalera del imperio** (`--cueva imperio:pasillo5 --antorcha`): en los pasillos de subida empinados, escalones de piedra con la huella de losas y la contrahuella más oscura, bajo la bóveda de ladrillo. |
+| ![Arco](capturas/cueva_arco.png) | **El arco de una escalera** (`--cueva imperio:arco --antorcha --dron 3 --camara 0.2`): donde la escalera entra a una sala, las jambas con su imposta y el arco de medio punto de dovelas, con la clave que sobresale. |
+| ![La boca desde adentro](capturas/cueva_boca_adentro.png) | **La boca vista desde adentro, de día** (`--cueva abandonada:boca --dron 6 --camara 0.45`): el hueco encandilado, con la forma de un arco natural; el resplandor se come sus bordes, los rayos bajan hasta el suelo del vestíbulo y el polvo flota en la luz. |
+| ![La boca de noche](capturas/cueva_boca_adentro_noche.png) | **La boca de noche** (`--cueva abandonada:boca --minuto 18`): apenas el azul de la luna. |
 
 ## El mundo
 

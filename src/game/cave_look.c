@@ -11,7 +11,8 @@
 
 // Las texturas que se pintan: la roca de cada tipo, la sillería y el ladrillo del imperio, y los suelos.
 typedef enum {
-    TX_LIMESTONE, TX_MOSSY, TX_HEWN, TX_SMOOTH, TX_ASHLAR, TX_BRICK, TX_GRAVEL, TX_MUD, TX_EARTH, TX_RED_EARTH, TX_FLAGS, TX_STONEWALL
+    TX_LIMESTONE, TX_MOSSY, TX_HEWN, TX_SMOOTH, TX_ASHLAR, TX_BRICK, TX_GRAVEL, TX_MUD, TX_EARTH, TX_RED_EARTH, TX_FLAGS, TX_STONEWALL,
+    TX_PAVERS
 } TexKind;
 
 // El plan de cada tipo, la superficie y la luz. Las paletas salen de las referencias de Perchance de cada tipo (cuatro
@@ -19,8 +20,11 @@ typedef enum {
 //  - las de fieras: caliza azul verdosa (#355363, #436D7F, #5F909F) y una bruma clara del mismo color al fondo;
 //  - las abandonadas: roca verde (#315542, #407359, #699E74) con musgo, losas rotas y una niebla verde clara;
 //  - los forajidos: piedras grandes pardas con la junta honda (#3C2E29, #6D432E, #875437), tierra con paja, oscura;
-//  - la tribu: roca dorada y ocre (#A56838, #C28342, #E3B25F), losas claras, bien alumbrada;
-//  - el imperio: sillares grises (#746C62, #A29A89) en muros y cupula, losas gris azuladas (#474948).
+//  - la tribu: roca dorada y ocre (#A56838, #C28342, #E3B25F), tierra roja apisonada (#A56749), bien alumbrada;
+//  - el imperio: sillares grises (#746C62, #A29A89) en muros y cupula, losas labradas gris azuladas en hiladas
+//    (#474948).
+// Antes, la tribu y las abandonadas llevaban las mismas losas que el imperio: el suelo de una cueva natural se veia
+// pavimentado como una plaza.
 static const struct {
     Color wall, vault, floor, moss;
     float region; // cuanto de la roca de la region
@@ -37,10 +41,10 @@ static const struct {
       { 52, 98, 78, 255 }, 4.0f, 28.0f, 0.85f, { TX_MOSSY, TX_MOSSY, TX_FLAGS }, { 6.0f, 6.0f, 4.0f }, 0.9f, 2.2f, 0.0f, 0.9f, 0.45f },
     { { 128, 100, 82, 255 }, { 104, 80, 64, 255 }, { 112, 84, 60, 255 }, { 64, 48, 38, 255 }, 0.2f, { 0.085f, 0.062f, 0.05f },
       { 38, 28, 24, 255 }, 10.0f, 44.0f, 0.62f, { TX_STONEWALL, TX_STONEWALL, TX_EARTH }, { 6.0f, 6.0f, 4.0f }, 0.7f, 0.9f, 0.6f, 0.85f, 1.0f },
-    { { 214, 160, 100, 255 }, { 196, 142, 88, 255 }, { 190, 156, 118, 255 }, { 180, 112, 60, 255 }, 0.15f, { 0.2f, 0.15f, 0.1f },
-      { 170, 118, 68, 255 }, 7.0f, 36.0f, 0.7f, { TX_SMOOTH, TX_SMOOTH, TX_FLAGS }, { 6.0f, 6.0f, 4.0f }, 0.4f, 1.4f, 0.25f, 0.8f, 0.85f },
+    { { 214, 160, 100, 255 }, { 196, 142, 88, 255 }, { 182, 122, 88, 255 }, { 180, 112, 60, 255 }, 0.15f, { 0.2f, 0.15f, 0.1f },
+      { 170, 118, 68, 255 }, 7.0f, 36.0f, 0.7f, { TX_SMOOTH, TX_SMOOTH, TX_RED_EARTH }, { 6.0f, 6.0f, 4.0f }, 0.4f, 1.4f, 0.25f, 0.8f, 0.85f },
     { { 150, 150, 150, 255 }, { 140, 140, 142, 255 }, { 108, 116, 126, 255 }, { 96, 94, 90, 255 }, 0.08f, { 0.16f, 0.165f, 0.18f },
-      { 90, 92, 98, 255 }, 8.0f, 42.0f, 0.75f, { TX_ASHLAR, TX_ASHLAR, TX_FLAGS }, { 4.0f, 3.0f, 4.0f }, 0.0f, 0.55f, 0.1f, 0.45f, 0.5f },
+      { 90, 92, 98, 255 }, 8.0f, 42.0f, 0.75f, { TX_ASHLAR, TX_ASHLAR, TX_PAVERS }, { 4.0f, 3.0f, 4.0f }, 0.0f, 0.55f, 0.1f, 0.45f, 0.5f },
 };
 
 static ClLook g_look;
@@ -125,6 +129,8 @@ static float strokes(float u, float v, int n, uint32_t seed, float len, float *c
 }
 
 // ---------------------------------------------------------------- las texturas
+static Color texel_mud(float u, float v, uint32_t seed);
+
 static Color texel(TexKind k, float u, float v, int px, int py, uint32_t seed) {
     switch (k) {
     case TX_LIMESTONE: { // caliza: manchas, las capas (finas, horizontales), las coladas que bajan y alguna grieta suelta
@@ -193,13 +199,30 @@ static Color texel(TexKind k, float u, float v, int px, int py, uint32_t seed) {
         float stone = 0.74f + 0.2f * (float)(hash3(id, 5, seed) & 0xFF) / 255.0f, edge = f2 - f1 < 0.16f ? 0.9f : 1.0f;
         return gray(stone * edge * (0.9f + 0.1f * fbm(u, v, 12, 2, seed + 3u)), 1.0f, 0.98f, 0.96f);
     }
-    default: { // TX_FLAGS: losas de piedra de casi un metro, desparejas, con la junta oscura y el medio gastado
+    case TX_PAVERS: { // losas labradas de 1 x 0,5 m (32 x 16 px), en hiladas trabadas (el imperio): la junta fina, el
+                      // canto gastado, el medio pulido por los pasos y alguna esquina saltada
+        int row = py / 16, x = px + (row & 1) * 16, bx = x / 32, lx = x % 32, ly = py % 16;
+        float slab = 0.76f + 0.14f * (float)(hash3(bx % (TEX / 32), row, seed + 1u) & 0xFF) / 255.0f;
+        if (lx < 1 || ly < 1) return gray(0.6f * slab, 1.0f, 1.0f, 1.0f);
+        float edge = (lx < 2 || ly < 2 || lx > 30 || ly > 14) ? 0.93f : 1.0f;
+        float worn = 1.0f + 0.05f * smooth(1.0f, 0.2f, fabsf((float)lx - 16.0f) / 16.0f) * smooth(1.0f, 0.2f, fabsf((float)ly - 8.0f) / 8.0f);
+        float chip = (lx < 3 || lx > 28) && (ly < 3 || ly > 12) && vnoise(u, v, 64, 64, seed + 4u) > 0.7f ? 0.8f : 1.0f;
+        return gray(slab * edge * worn * chip * (0.92f + 0.08f * fbm(u, v, 16, 2, seed + 2u)), 1.0f, 0.99f, 0.97f);
+    }
+    default: { // TX_FLAGS: losas de casi un metro, desparejas y rotas (las abandonadas): una de cada tres, partida por una
+               // grieta que serpentea; una de cada cinco ya no esta (queda la grava con musgo de abajo); el musgo, en las
+               // juntas y a su orilla
         float f1, f2;
         int id;
         worley(u, v, 4, seed + 19u, &f1, &f2, &id);
-        if (f2 - f1 < 0.06f) return gray(0.48f, 1.0f, 1.0f, 1.0f);
-        float slab = 0.76f + 0.16f * (float)(hash3(id, 3, seed) & 0xFF) / 255.0f, worn = 1.0f + 0.06f * smooth(0.5f, 0.1f, f1);
-        return gray(slab * worn * (0.92f + 0.08f * fbm(u, v, 16, 2, seed + 2u)), 1.0f, 0.99f, 0.97f);
+        uint32_t h = hash3(id, 3, seed);
+        if (((h >> 8) & 0xFFu) < 52u) return texel_mud(u, v, seed + 31u);
+        float orilla = smooth(0.2f, 0.04f, f2 - f1), moss = smooth(0.45f, 0.65f, fbm(u, v, 8, 2, seed + 37u)) * orilla;
+        if (f2 - f1 < 0.06f) return gray(0.5f + 0.08f * moss, 1.0f - 0.2f * moss, 1.0f, 1.0f - 0.32f * moss);
+        float slab = 0.74f + 0.16f * (float)(h & 0xFFu) / 255.0f, worn = 1.0f + 0.06f * smooth(0.5f, 0.1f, f1);
+        float k = slab * worn * (0.92f + 0.08f * fbm(u, v, 16, 2, seed + 2u));
+        if (((h >> 16) & 0xFFu) < 86u && fabsf(vnoise(u, v, 5, 5, seed + 53u + (h >> 24)) - 0.5f) < 0.014f) k *= 0.6f;
+        return gray(k * (1.0f - 0.08f * moss), 1.0f - 0.18f * moss, 1.0f, 1.0f - 0.28f * moss);
     }
     }
 }

@@ -24,10 +24,19 @@ static int variant_of(int i) { return (int)(hash01(i, 11) * 4.0f) & 3; }
 static float stalactite_len(const CaveObject *o) { return 1.2f + 1.4f * o->size; }
 static float stalagmite_len(const CaveObject *o) { return 0.8f + 0.8f * o->size; }
 
+// El cofre de cada tipo (VC_CHEST): el del imperio con bronce, el de la tribu de cuero, el de las abandonadas roto.
+static int chest_variant(const Cave *c) {
+    return c->kind == CAVE_EMPIRE ? 1 : c->kind == CAVE_TRIBE ? 2 : c->kind == CAVE_ABANDONED ? 3 : 0;
+}
+
 void cp_preload(const Cave *c) {
-    if (c->kind == CAVE_EMPIRE) return; // en las salas labradas no hay formaciones: lamparas y pedestales (draw_object)
     for (int i = 0; i < c->object_count; i++) {
         int k = c->objects[i].kind;
+        if (k == COBJ_CHEST) { // los dos: se puede abrir mientras se juega
+            vc_preload(VC_CHEST, (Region)c->region, chest_variant(c));
+            vc_preload(VC_CHEST_OPEN, (Region)c->region, chest_variant(c));
+        }
+        if (c->kind == CAVE_EMPIRE) continue; // en las salas labradas no hay formaciones: lamparas y pedestales (draw_object)
         if (k == COBJ_STALACTITE) vc_preload(VC_STALACTITE, (Region)c->region, variant_of(i));
         else if (k == COBJ_STALAGMITE) vc_preload(VC_STALAGMITE, (Region)c->region, variant_of(i));
     }
@@ -122,6 +131,71 @@ static void bars(Vector3 at, float yaw, float radius, float height, int n, int s
         if (i > 0) DrawCylinderEx((Vector3){ prev.x, prev.y + height, prev.z }, (Vector3){ b.x, b.y + height, b.z }, 0.03f, 0.03f, 4, col);
         prev = b;
     }
+}
+
+// Una cadena de eslabones de a hasta b: tramos cortos de hierro con su hueco entre uno y otro (C10).
+static void chain(Vector3 a, Vector3 b) {
+    float len = Vector3Distance(a, b);
+    int n = (int)(len / 0.07f) + 1;
+    for (int k = 0; k < n; k++) {
+        Vector3 p0 = Vector3Lerp(a, b, (float)k / (float)n), p1 = Vector3Lerp(a, b, ((float)k + 0.75f) / (float)n);
+        cs_solid(p0, p1, 0.013f, 0.013f, 4, (k & 1) ? (Color){ 64, 60, 56, 255 } : (Color){ 84, 80, 74, 255 }, false, 0);
+    }
+}
+
+// La celda (docs/PLAN_CUEVAS_GRANDES.md, C10): detras, un parche de muro de piedras irregulares (doblado con la pared, como
+// las pinturas); dos argollas con sus cadenas, que llegan a las manos del prisionero o caen al suelo con los grilletes
+// abiertos; la paja del suelo, dos cuencos de barro y una bola de hierro con su cadena. Los barrotes y el prisionero, aparte.
+static void cell_furnish(const Cave *c, const CaveObject *o, int i, Vector3 at, float fx, float fz, bool prisoner) {
+    float ux = fz, uz = -fx; // a lo largo de la pared
+    const CaveRoom *rm = &c->rooms[o->room];
+    float a0 = atan2f(at.x - rm->x, at.z - rm->z), r0 = fmaxf(hypotf(at.x - rm->x, at.z - rm->z), 1.0f);
+    g_bend = (Bend){ true, c, o->room, a0, r0, 0.06f, 1.0f };
+    for (float u = -0.85f; u < 0.84f; u += 0.17f) // la mezcla, en franjas que siguen la pared (de un solo plano, su medio tapaba las piedras)
+        wall_rect(at, ux, uz, fx, fz, u, 0.0f, fminf(u + 0.17f, 0.85f), 1.95f, 0.01f, cs_shade((Color){ 46, 42, 38, 255 }, at));
+    float v = 0.03f;
+    for (int row = 0; v < 1.9f; row++) { // las piedras, en hiladas desparejas
+        float h = 0.2f + 0.1f * hash01(i * 7 + row, 1), u = -0.82f + 0.12f * hash01(i, row);
+        while (u < 0.8f) {
+            float w = fminf(0.24f + 0.22f * hash01(i * 13 + row, (int)(u * 100.0f) + 200), 0.82f - u);
+            float g = 0.8f + 0.3f * hash01(row * 31 + (int)(u * 50.0f), i);
+            Color st = { (unsigned char)(118.0f * g), (unsigned char)(110.0f * g), (unsigned char)(100.0f * g), 255 };
+            if (w > 0.06f) wall_rect(at, ux, uz, fx, fz, u, v, u + w, fminf(v + h, 1.93f), 0.025f, cs_shade(st, (Vector3){ at.x, at.y + v, at.z }));
+            u += w + 0.035f;
+        }
+        v += h + 0.035f;
+    }
+    g_bend.on = false;
+    // La paja, los cuencos y la bola de hierro (en el suelo de la celda, dentro de los barrotes).
+    Vector3 floor = { at.x + fx * 0.42f, at.y + 0.012f, at.z + fz * 0.42f };
+    cs_blob(floor, 0.62f, i * 5 + 2, (Color){ 140, 120, 74, 255 }, (Color){ 96, 82, 56, 255 }, true);
+    Color straw = cs_shade((Color){ 196, 168, 98, 255 }, floor);
+    for (int k = 0; k < 14; k++) {
+        float a = hash01(i, 300 + k) * 2.0f * PI, r = 0.5f * hash01(300 + k, i), b = hash01(i + k, 301) * PI;
+        Vector3 p = { floor.x + sinf(a) * r, floor.y + 0.008f, floor.z + cosf(a) * r };
+        DrawLine3D((Vector3){ p.x - sinf(b) * 0.09f, p.y, p.z - cosf(b) * 0.09f }, (Vector3){ p.x + sinf(b) * 0.09f, p.y, p.z + cosf(b) * 0.09f }, straw);
+    }
+    for (int k = 0; k < 2; k++) { // los cuencos de barro
+        Vector3 b = { at.x + fx * 0.58f + ux * (k ? 0.42f : 0.28f), at.y, at.z + fz * 0.58f + uz * (k ? 0.42f : 0.28f) };
+        cs_solid(b, (Vector3){ b.x, b.y + 0.06f, b.z }, 0.07f, 0.12f, 8, (Color){ 150, 90, 58, 255 }, false, 2);
+        DrawCylinder((Vector3){ b.x, b.y + 0.055f, b.z }, 0.1f, 0.1f, 0.006f, 8, cs_shade((Color){ 52, 34, 24, 255 }, b));
+    }
+    Vector3 ball = { at.x + fx * 0.36f - ux * 0.5f, at.y + 0.1f, at.z + fz * 0.36f - uz * 0.5f };
+    DrawSphereEx(ball, 0.1f, 5, 7, cs_shade((Color){ 46, 44, 42, 255 }, ball));
+    // Las argollas en la pared y sus cadenas.
+    for (int k = -1; k <= 1; k += 2) {
+        Vector3 ring = { at.x + ux * 0.42f * (float)k + fx * 0.06f, at.y + 1.45f, at.z + uz * 0.42f * (float)k + fz * 0.06f };
+        cs_solid((Vector3){ ring.x - fx * 0.05f, ring.y, ring.z - fz * 0.05f }, ring, 0.03f, 0.03f, 6, (Color){ 70, 66, 62, 255 }, false, 1);
+        if (prisoner) // a las manos (de rodillas, juntas delante)
+            chain(ring, (Vector3){ at.x + fx * 0.7f + ux * 0.05f * (float)k, at.y + 0.75f, at.z + fz * 0.7f + uz * 0.05f * (float)k });
+        else { // sueltas: bajan por la pared y quedan en el suelo, con el grillete abierto
+            Vector3 low = { ring.x + fx * 0.04f, at.y + 0.04f, ring.z + fz * 0.04f }, end = { low.x + fx * 0.3f, low.y, low.z + fz * 0.3f };
+            chain(ring, low);
+            chain(low, end);
+            cs_solid((Vector3){ end.x, end.y - 0.02f, end.z }, (Vector3){ end.x, end.y + 0.02f, end.z }, 0.05f, 0.05f, 6, (Color){ 72, 68, 64, 255 }, false, 0);
+        }
+    }
+    chain((Vector3){ ball.x, ball.y - 0.06f, ball.z }, (Vector3){ ball.x + fx * 0.25f + ux * 0.1f, at.y + 0.02f, ball.z + fz * 0.25f + uz * 0.1f });
 }
 
 static void draw_prisoner(Vector3 at, float yaw, PrisonerKind k, float time) {
@@ -222,16 +296,31 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
             cs_blob((Vector3){ at.x, at.y + 0.01f, at.z }, 0.75f, i * 3, wet, ColorBrightness(cl_look()->floor, -0.25f), true);
         }
         break;
-    case COBJ_BONES:
+    case COBJ_BONES: { // C7: en las de fieras, restos esparcidos (huesos largos, un costillar y el craneo); en las demas,
+                       // una pila de huesos largos cruzados con dos craneos encima. Eran tres palitos y una esfera.
         if (done) break;
-        for (int k = 0; k < 3; k++) {
-            float a = hash01(i, k) * 2.0f * PI, l = 0.2f + 0.15f * hash01(k, i);
-            Vector3 b = { at.x + cosf(a) * 0.25f, at.y + 0.03f, at.z + sinf(a) * 0.25f };
-            DrawCylinderEx((Vector3){ b.x - cosf(a + 1.0f) * l, b.y, b.z - sinf(a + 1.0f) * l }, (Vector3){ b.x + cosf(a + 1.0f) * l, b.y, b.z + sinf(a + 1.0f) * l },
-                           0.03f, 0.03f, 4, cs_shade((Color){ 222, 214, 192, 255 }, b));
+        Color bone = { 218, 208, 184, 255 };
+        if (c->kind == CAVE_ANIMAL) {
+            for (int k = 0; k < 4; k++) {
+                float a = hash01(i, k) * 2.0f * PI, r = 0.2f + 0.25f * hash01(k, i), b = hash01(i + 5, k) * PI, l = 0.14f + 0.1f * hash01(k + 5, i);
+                Vector3 m = { at.x + sinf(a) * r, at.y + 0.025f, at.z + cosf(a) * r };
+                cs_long_bone((Vector3){ m.x - sinf(b) * l, m.y, m.z - cosf(b) * l }, (Vector3){ m.x + sinf(b) * l, m.y, m.z + cosf(b) * l }, 0.02f, bone);
+            }
+            float ry = hash01(i, 30) * 2.0f * PI, fx = sinf(ry), fz = cosf(ry);
+            cs_ribcage((Vector3){ at.x - fx * 0.1f - fz * 0.25f, at.y + 0.02f, at.z - fz * 0.1f + fx * 0.25f }, ry, 1.0f, bone);
+            cs_skull((Vector3){ at.x + fz * 0.15f, at.y, at.z - fx * 0.15f }, ry + 0.6f + hash01(i, 31), 1.2f, bone);
+        } else {
+            for (int k = 0; k < 6; k++) { // de a dos por capa, cruzados
+                float b = hash01(i, 40 + k) * PI, l = 0.2f + 0.08f * hash01(40 + k, i), y = 0.03f + 0.045f * (float)(k / 2);
+                Vector3 m = { at.x + (hash01(i, 50 + k) - 0.5f) * 0.16f, at.y + y, at.z + (hash01(50 + k, i) - 0.5f) * 0.16f };
+                cs_long_bone((Vector3){ m.x - sinf(b) * l, m.y, m.z - cosf(b) * l }, (Vector3){ m.x + sinf(b) * l, m.y, m.z + cosf(b) * l }, 0.022f, bone);
+            }
+            float sy = hash01(i, 60) * 2.0f * PI;
+            cs_skull((Vector3){ at.x, at.y + 0.13f, at.z }, sy, 1.0f, bone);
+            cs_skull((Vector3){ at.x + sinf(sy + 2.2f) * 0.2f, at.y + 0.06f, at.z + cosf(sy + 2.2f) * 0.2f }, sy + 1.1f, 0.95f, mixc(bone, BLACK, 0.08f));
         }
-        DrawSphere((Vector3){ at.x, at.y + 0.09f, at.z }, 0.1f, cs_shade((Color){ 230, 222, 200, 255 }, at));
         break;
+    }
     case COBJ_NEST:
         if (done) break;
         DrawCylinder(at, 0.6f, 0.5f, 0.16f, 10, cs_shade((Color){ 92, 70, 44, 255 }, at));
@@ -280,10 +369,10 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
         }
         break;
     }
-    case COBJ_TORCH: {
-        Vector3 base = { at.x, at.y - 0.35f, at.z }, top = { at.x + fx * 0.2f, at.y + 0.22f, at.z + fz * 0.2f };
-        DrawCylinderEx(base, top, 0.035f, 0.045f, 5, cs_shade((Color){ 92, 66, 42, 255 }, top));
-        if (cs_object_lit(c, done_bits, i)) hearth_add_flame((Vector3){ top.x, top.y + 0.02f, top.z }, 0.34f, 950u + (uint32_t)i);
+    case COBJ_TORCH: { // C8: en su soporte de hierro (cs_wall_torch); apagada (las abandonadas), carbonizada
+        bool lit = cs_object_lit(c, done_bits, i);
+        Vector3 top = cs_wall_torch(at, fx, fz, 1.0f, lit);
+        if (lit) hearth_add_flame((Vector3){ top.x, top.y + 0.02f, top.z }, 0.34f, 950u + (uint32_t)i);
         break;
     }
     case COBJ_COLUMN: { // del suelo a la boveda (la de verdad, mas baja junto a la pared), segun quien la puso
@@ -328,19 +417,10 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
         }
         break;
     }
-    case COBJ_CHEST: {
-        Color wood = cs_shade((Color){ 112, 74, 42, 255 }, at), iron = cs_shade((Color){ 60, 58, 56, 255 }, at);
-        rlPushMatrix();
-        rlTranslatef(at.x, at.y, at.z);
-        rlRotatef(hash01(i, 2) * 360.0f, 0, 1, 0);
-        DrawCube((Vector3){ 0, 0.25f, 0 }, 0.9f, 0.5f, 0.55f, wood);
-        DrawCube((Vector3){ -0.3f, 0.26f, 0 }, 0.05f, 0.52f, 0.57f, iron);
-        DrawCube((Vector3){ 0.3f, 0.26f, 0 }, 0.05f, 0.52f, 0.57f, iron);
-        if (done) DrawCube((Vector3){ 0, 0.68f, -0.3f }, 0.92f, 0.4f, 0.05f, wood); // abierto y vacio
-        else DrawCube((Vector3){ 0, 0.54f, 0 }, 0.92f, 0.08f, 0.57f, wood);
-        rlPopMatrix();
+    case COBJ_CHEST: // C3: de voxeles (src/world/voxcave.c), con la cerradura hacia el centro de la sala; tomado, abierto y vacio
+        vc_draw(done ? VC_CHEST_OPEN : VC_CHEST, (Region)c->region, chest_variant(c), at, yaw + (hash01(i, 2) - 0.5f) * 0.6f, 1.12f,
+                cs_shade(WHITE, (Vector3){ at.x, at.y + 0.4f, at.z }));
         break;
-    }
     case COBJ_AMPHORA: {
         if (done) break;
         Color clay = cs_shade((Color){ 178, 98, 62, 255 }, at);
@@ -368,12 +448,10 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
     case COBJ_CELL: {
         bool freed = done || !o->prisoner;
         Color iron = cs_shade((Color){ 74, 70, 66, 255 }, (Vector3){ at.x + fx * 0.6f, at.y + 1.0f, at.z + fz * 0.6f });
+        cell_furnish(c, o, i, at, fx, fz, o->prisoner && !done); // C10: el muro, la paja, los cuencos, la bola y las cadenas
         bars(at, yaw, 0.85f, 2.2f, 9, freed && o->prisoner ? 3 : 99, freed && o->prisoner ? 5 : -1, iron); // liberado: la puerta abierta
-        if (o->prisoner && !done) {
-            Vector3 p = { at.x + fx * 0.4f, at.y, at.z + fz * 0.4f };
-            draw_prisoner(p, yaw, (PrisonerKind)((o->prisoner - 1) % PRISONER_KINDS), time);
-            DrawLine3D((Vector3){ at.x, at.y + 1.0f, at.z }, (Vector3){ p.x + fx * 0.3f, p.y + 0.75f, p.z + fz * 0.3f }, iron); // la cadena
-        }
+        if (o->prisoner && !done)
+            draw_prisoner((Vector3){ at.x + fx * 0.4f, at.y, at.z + fz * 0.4f }, yaw, (PrisonerKind)((o->prisoner - 1) % PRISONER_KINDS), time);
         break;
     }
     case COBJ_PAINTING: { // sobre la roca, segun quien pinto (docs/PLAN_CUEVAS_GRANDES.md, C9)
@@ -449,11 +527,16 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
         break;
     }
     case COBJ_FIRE:
-        if (c->kind == CAVE_TRIBE) // el fogon de la tribu (las referencias): un anillo alto de piedras alrededor
-            for (int k = 0; k < 14; k++) {
-                float a = (float)k * 2.0f * PI / 14.0f + hash01(i, 60), g = 0.88f + 0.24f * hash01(i, 61 + k);
-                Color st = { (unsigned char)(168.0f * g), (unsigned char)(150.0f * g), (unsigned char)(128.0f * g), 255 };
-                cs_box((Vector3){ at.x + sinf(a) * 1.05f, at.y + 0.17f, at.z + cosf(a) * 1.05f }, 0.5f, 0.34f, 0.32f, a, st);
+        if (c->kind == CAVE_TRIBE) // el fogon de la tribu (las referencias): un anillo alto de piedras sueltas, cada una de
+                                   // su tamano y su tono, con luz entre ellas. Eran catorce cajas iguales y claras, pegadas:
+                                   // con el fuego se veian como un aro liso.
+            for (int k = 0; k < 12; k++) { // grises pardas y, una de cada tres, tiznada
+                float a = ((float)k + 0.3f * hash01(i, 70 + k)) * 2.0f * PI / 12.0f + hash01(i, 60);
+                float g = (0.7f + 0.3f * hash01(i, 61 + k)) * (hash01(i, 170 + k) < 0.34f ? 0.6f : 1.0f);
+                float r = 1.0f + 0.1f * hash01(i, 90 + k), h = 0.12f + 0.07f * hash01(i, 110 + k), l = 0.2f + 0.06f * hash01(i, 130 + k);
+                Color st = { (unsigned char)(118.0f * g), (unsigned char)(110.0f * g), (unsigned char)(102.0f * g), 255 };
+                cs_ellipsoid((Vector3){ at.x + sinf(a) * r, at.y + h * 0.75f, at.z + cosf(a) * r }, l, h, 0.16f + 0.05f * hash01(i, 150 + k),
+                             a + PI * 0.5f, st);
             }
         hearth_draw_base(at, 0.9f, 300u + (uint32_t)i, cs_object_lit(c, done_bits, i));
         break;

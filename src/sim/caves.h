@@ -103,6 +103,14 @@ typedef enum {
     CDEC_WALL_TORCH,  // una antorcha encendida en su soporte, en la pared (yaw: el angulo)
     CDEC_TAPESTRY,    // un tapiz de fieltro colgado de la pared (size: el alto; yaw: el angulo)
     CDEC_POST,        // un poste tallado con franjas pintadas, del suelo a la boveda (size: el ancho)
+    // Las tareas de docs/PLAN_CUEVAS_GRANDES.md (sección 4):
+    CDEC_SPRING,      // C5: una fuente, la pila de roca junto a la pared y el hilo de agua que cae de una grieta (size: el
+                      // ancho de la pila; yaw: el angulo de la pared). Tapa el paso solo la pila
+    CDEC_DOOR,        // C12: la puerta de tablas del calabozo, en una abertura de su sala: el marco y sus hojas abiertas
+                      // contra la pared, a los lados (size: el alto de una hoja; yaw: el medio de la abertura; variant: las
+                      // hojas, cave_door_leaf). No tapa el paso
+    CDEC_ARCH,        // C13: el arco labrado donde una escalera del imperio (cave_corridor_steps) entra a una sala (size: la
+                      // altura de su clave; yaw: el medio de la abertura). No tapa el paso
     CDEC_KINDS
 } CaveDecorKind;
 
@@ -176,11 +184,23 @@ float cave_wall_radius(const Cave *c, int room, float a);
 int cave_room_sides(const Cave *c, int room);
 // Si el decorado de esa clase cuelga de la boveda (el racimo de estalactitas, la luz del agujero).
 bool cave_decor_on_ceiling(int kind);
-// Si va contra la pared (pilastras, marcos, antorchas, tapices): x, z a su pie, del lado de la sala; yaw, el angulo de la
-// pared desde el centro de la sala. No tapa el paso.
+// Si va contra la pared (pilastras, marcos, antorchas, tapices, la puerta del calabozo, los arcos de las escaleras): x, z
+// a su pie, del lado de la sala; yaw, el angulo de la pared desde el centro de la sala. No tapa el paso.
 bool cave_decor_on_wall(int kind);
 // Si en el angulo a de la pared de una sala (o del vestibulo) hay una puerta: un pasillo del otro lado.
 bool cave_door_at(const Cave *c, int room, float a);
+// Los escalones tallados de un pasillo (C13): en las cuevas del imperio, los de subida (no la bajada) con mas de 0,3 de
+// pendiente. Devuelve cuantos (0: es una rampa) y, en riser, lo que sube cada uno de from hacia to (negativo si baja).
+int cave_corridor_steps(const Cave *c, int k, float *riser);
+// La altura del escalon sobre el que cae un punto del eje (along: los m desde from). Solo se ve: se camina por la rampa
+// (cave_floor) y el escalon queda a menos de medio escalon de ella. Sin escalones, la rampa misma.
+float cave_step_height(const Cave *c, int k, float along);
+// La abertura de la puerta que hay en el angulo a de una sala: de lo a hi (lo <= a <= hi), donde se camina hacia el
+// pasillo. Si en a no hay puerta, lo = hi = a.
+void cave_door_edges(const Cave *c, int room, float a, float *lo, float *hi);
+// Una hoja de la puerta del calabozo (CDEC_DOOR; side 0, la del lado de los angulos menores; 1, la de los mayores): el
+// angulo de su bisagra, junto al marco, y el de su punta, contra la pared. false si de ese lado no hay hoja.
+bool cave_door_leaf(const Cave *c, const CaveDecor *d, int side, float *hinge, float *tip);
 // El perfil de una sala, de abajo arriba (j de 0 a CAVE_PROFILE_PTS - 1): la fraccion del radio de su pared y la altura
 // sobre su suelo. La pared recta hasta el techo de los pasillos (las puertas) y hasta CAVE_WALL_HEIGHT; despues, la
 // boveda hasta la clave (cave_ceiling). En las labradas, la boveda nace tras una cornisa (la imposta) y es una cupula.

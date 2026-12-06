@@ -49,6 +49,15 @@ void cs_blob(Vector3 at, float radius, int seed, Color in, Color edge, bool lit)
 void cs_solid(Vector3 a, Vector3 b, float ra, float rb, int sides, Color col, bool textured, int caps);
 void cs_box(Vector3 c, float w, float h, float d, float yaw, Color col);
 void cs_ellipsoid(Vector3 c, float rl, float rh, float rw, float yaw, Color col);
+// Los huesos, con la luz de la cueva: un craneo en el suelo en p, mirando a yaw, de s veces el de una persona; un hueso
+// largo de a a b de radio r, con sus dos cabezas; y un costillar (el espinazo hacia yaw desde p y cuatro costillas a un
+// costado), de s veces el de un animal mediano.
+void cs_skull(Vector3 p, float yaw, float s, Color bone);
+// Una antorcha de pared (C8): el soporte de hierro clavado en wall, el palo hacia la sala (ox, oz) y la cabeza envuelta;
+// apagada, carbonizada. s: su tamano. Devuelve donde va la llama.
+Vector3 cs_wall_torch(Vector3 wall, float ox, float oz, float s, bool lit);
+void cs_long_bone(Vector3 a, Vector3 b, float r, Color bone);
+void cs_ribcage(Vector3 p, float yaw, float s, Color bone);
 // El decorado de la cueva cargada (lo que tapa el paso: cave_decor_blocked).
 const CaveDecor *cs_decor(int *n);
 
@@ -58,6 +67,7 @@ typedef struct {
     int model_max;                   // los triangulos del modelo mas grande
     int drawn_chunks;                // los trozos del ultimo cuadro
     float load_ms;                   // lo que tardo la carga
+    int drawn_tris, drawn_decor;     // C15: los triangulos de roca y las cosas del decorado del ultimo cuadro
 } CsStats;
 CsStats cs_stats(void);
 

@@ -134,10 +134,10 @@ WorldClaw (como en el mundo, skill `mundo`):
 | Tipo | La forma | La superficie | La luz | La Cisterna | Las recámaras |
 |---|---|---|---|---|---|
 | **De fieras** | Karst: lóbulos grandes y entrantes chicos | Caliza gris azulada con capas y coladas; grava mojada | Fría y azul; los hongos brillan | El lago, columnas naturales, racimos, huesos | Racimos, estalagmitas, pozas, hongos, huesos |
-| **Abandonada** | Natural, con lo que se cayó | Roca con grietas y musgo; barro con musgo; niebla verde | La del agujero de la bóveda (de día, el sol) | El agujero con el derrumbe debajo, escombro | Escombro, cajas rotas, vasijas, musgo |
+| **Abandonada** | Natural, con lo que se cayó | Roca con grietas y musgo; losas rotas, con musgo en las juntas y grava donde faltan; niebla verde | La del agujero de la bóveda (de día, el sol) | El agujero con el derrumbe debajo, escombro | Escombro, cajas rotas, vasijas, musgo |
 | **Forajidos** | Picada a medias | Roca con golpes de pico y hollín arriba; tierra con paja | Cálida, de antorchas y fuego | Jergones alrededor del fuego, una piel, cajas y sacos | Cajas, sacos, algún jergón y escombro |
 | **Tribu** | Gastada: redonda y lisa | Roca ocre lisa; tierra roja | Cálida, del hogar y las lámparas | Alfombras de fieltro alrededor del hogar, lámparas en ronda, el bastidor con pieles, vasijas | Alfombras, jergones de fieltro, lámparas, vasijas |
-| **Imperio** | Labrada: polígonos, cornisa y cúpula | Sillares, cúpula de ladrillo, losas; los túneles con bóveda de cañón | Neutra, de braseros y lámparas colgadas | Seis braseros en ronda, las estelas al fondo, pilastras, tinajas | Dos braseros, cajas, sacos y tinajas en fila, pilastras |
+| **Imperio** | Labrada: polígonos, cornisa y cúpula | Sillares, cúpula de ladrillo, losas labradas en hiladas; los túneles con bóveda de cañón | Neutra, de braseros y lámparas colgadas | Seis braseros en ronda, las estelas al fondo, pilastras, tinajas | Dos braseros, cajas, sacos y tinajas en fila, pilastras |
 
 Los objetos (los que se guardan por su número) no cambian; cambia cómo se ven según el tipo (`src/game/cave_props.c`):
 
@@ -231,6 +231,33 @@ volvió a mirar:
   - los braseros alumbran cerca;
   - las columnas, sueltas y adosadas, de sillares con su textura;
   - el óculo con su anillo de piedra y la luz del día.
+
+### Los detalles de adentro (6 de diciembre de 2026)
+
+Pedido del usuario: «afinar detalles estéticos del interior de las cuevas». Se sacaron capturas nuevas de cada tipo
+(las de «Cómo mirar» y de cerca, con `--dron 3` a `--dron 6`), se cambió lo que desentonaba y se volvió a mirar con
+las mismas cámaras:
+
+- **Los suelos** (`KIND_LOOK` y las texturas de `src/game/cave_look.c`). La tribu y las abandonadas llevaban las mismas
+  losas poligonales con la junta negra que el imperio, y el suelo de una cueva natural parecía una plaza pavimentada:
+  - **la tribu**, la tierra roja apisonada del plan (`TX_RED_EARTH`, que estaba sin usar), más roja que la pared;
+  - **las abandonadas**, losas rotas (`TX_FLAGS`): una de cada tres, partida por una grieta que serpentea; una de cada
+    cinco ya no está, y queda la grava con musgo de abajo; el musgo, en las juntas y a su orilla;
+  - **el imperio**, losas labradas de 1 × 0,5 m en hiladas trabadas (`TX_PAVERS`), como los sillares de sus muros, con
+    la junta fina y clara, el canto gastado y alguna esquina saltada.
+- **Los jergones de los forajidos** (`CDEC_BEDROLL`): eran de lona casi blanca y abultados, y con la luz del fuego se
+  veían como panes amarillos. Ahora, un colchón chato de arpillera con paja y una manta de lana gris que lo tapa casi
+  entero, como en las referencias («straw bedrolls and grey wool blankets»).
+- **El fogón de la tribu** (`COBJ_FIRE`): las catorce cajas claras y pegadas se veían como un aro liso. Ahora son doce
+  piedras sueltas, cada una de su tamaño y su tono, grises pardas y una de cada tres tiznada.
+- **El musgo de las rocas y el derrumbe de las abandonadas** (`moss_tops` en `src/world/voxcave.c`): tapaba casi toda
+  la cara de arriba, y parecían matas verdes. Ahora va en manchas, en un tercio de ella, y más oscuro.
+- **Los huesos** (C7): los del objeto (`COBJ_BONES`) y la osamenta de la guarida (`CDEC_BONES`) eran palitos y esferas
+  y, de lejos, un monigote. Ahora, con `cs_skull`, `cs_long_bone` y `cs_ribcage` (`src/game/cave_scene.c`):
+  - el cráneo, con la bóveda, la cara, las dos cuencas oscuras y la mandíbula;
+  - los huesos largos, con sus dos cabezas;
+  - un costillar;
+  - en las de fieras, esparcidos; en las demás, una pila cruzada con dos cráneos encima.
 
 ---
 
@@ -478,15 +505,17 @@ Los hitos de versión son tres: v0.14.1 al terminar C4, v0.14.2 al terminar C10 
 | El plan de cada tipo (sección 1b) | hecho | la de Claude |
 | C1 Los racimos | hecha: los racimos del techo y del suelo (las estalactitas sueltas siguen como estaban) | la de Claude |
 | C2 Las columnas | hecha: la natural (`CDEC_PILLAR`) y la del objeto según el tipo, con figuras simples (no voxeles) | la de Claude |
-| C3 Los cofres | pendiente | |
-| C4 Las rocas y el escombro | en parte: el derrumbe (`CDEC_RUBBLE`, tapa el paso junto a la pared); faltan las variantes de las rocas | la de Claude |
-| C5 Las fuentes | pendiente (hay pozas: `CDEC_POOL`) | |
-| C6 El lago | en parte: el lago de la Cisterna de las de fieras, sin reflejo y sin tapar el paso | la de Claude |
-| C7 El osario | en parte: la osamenta de la guarida (`CDEC_BONES`); `COBJ_BONES` sigue como estaba | la de Claude |
-| C8 Las antorchas | pendiente | |
+| C3 Los cofres | hecha: `VC_CHEST` y `VC_CHEST_OPEN`, en celdas de 7 cm (de 1 130 y 1 408 triángulos): tablas, flejes y cerradura de hierro; el del imperio con esquinas y cerradura de bronce, el de la tribu más bajo y de cuero, el de las abandonadas roto; abierto, la tapa levantada contra el fondo y vacío | la de Claude |
+| C4 Las rocas y el escombro | hecha: el derrumbe (`CDEC_RUBBLE`, tapa el paso junto a la pared) y las cuatro variantes de `VC_ROCK`: el canto caído de dos lóbulos, el canto rodado, el bloque caído anguloso (ladeado, con las aristas saltadas y la cara de la fractura) y las lajas apiladas | la de Claude |
+| C5 Las fuentes | hecha: `CDEC_SPRING`, la pila de roca contra la pared (`VC_BASIN`, mojada por dentro y con su colada) y, de una grieta, el hilo de agua en arco con sus gotas, la roca mojada, las ondas en la pila y las salpicaduras; siempre una en la Cisterna de las de fieras y a veces en las abandonadas y en las de la tribu (la prueba, en `test_cave_style`); el lugar `fuente` | la de Claude |
+| C6 El lago | hecha: el lago de la Cisterna de las de fieras va en la mitad de afuera de la sala; lo hondo (la mitad del medio de su agua, casi negro) tapa el paso y la orilla se camina; nada del decorado ni de los objetos cae en su agua; la luz que baja, encima. El reflejo es falso (sin dibujar la escena de nuevo) pero con la geometría de un espejo, visto desde la cámara: el haz de luz deja una franja clara del pie hacia la cámara, y las estalactitas, una cuña pálida cuando su reflejo cae en el agua (con la bóveda de unos 16 m, casi siempre cae fuera). La prueba, en `test_cave_style` | la de Claude |
+| C7 El osario | hecha: el cráneo, los huesos largos y el costillar (`cs_skull`, `cs_long_bone`, `cs_ribcage`), en la osamenta de la guarida (`CDEC_BONES`) y en `COBJ_BONES`: esparcidos en las de fieras, en pila con dos cráneos en las demás (sección 1b, «Los detalles de adentro») | la de Claude |
+| C8 Las antorchas | hecha: `cs_wall_torch`, para el objeto (`COBJ_TORCH`) y el decorado (`CDEC_WALL_TORCH`): la planchuela de hierro clavada en la roca, el brazo con su aro, el palo inclinado y la cabeza envuelta con sus vueltas de trapo; apagada, carbonizada y con ceniza. La llama sigue siendo la de los fogones (lenguas en cuatro capas, de la roja de afuera al centro blanco, que tiemblan) y la luz no cambia | la de Claude |
 | C9 Las pinturas | hecha, con figuras sobre la pared en vez de una textura | la de Claude |
-| C10 Las celdas | pendiente | |
+| C10 Las celdas | hecha (`cell_furnish`): detrás, un parche de muro de piedras en hiladas desparejas con su mezcla oscura, doblado con la pared; dos argollas con sus cadenas de eslabones, que llegan a las manos del prisionero o, ya libre, caen al suelo con el grillete abierto; la paja del suelo, dos cuencos de barro y una bola de hierro con su cadena. Los barrotes y la puerta abierta del liberado siguen | la de Claude |
 | C11 Los túneles labrados | hecha: sillares, bóveda de cañón de ladrillo y losas en el imperio | la de Claude |
-| C12 a C14 | pendientes | |
-| C15 El rendimiento | en parte: la línea `CUEVA` dice el modelo mayor; falta el diagnóstico en pantalla | la de Claude |
-| C16 Las capturas | en parte: las de cada tipo (`cueva_tipo_*`, `cuevas_por_tipo.png`) | la de Claude |
+| C12 La puerta del calabozo | hecha: `CDEC_DOOR`, en las habitadas, en una abertura de la sala de las celdas (la primera donde cabe): el marco a los lados de la abertura (postes y dintel de madera; en el imperio, jambas de piedra) y una o dos hojas de tablas abiertas contra la roca, con sus travesaños, la riostra, los herrajes (ataduras de cuero en la tribu, clavos de bronce en el imperio) y la argolla. Con piezas, no vóxeles: las rendijas entre las tablas son de verdad, y si hay fuego en la sala, su luz tiembla en la roca detrás de cada hoja y se ve entre ellas. `cave_door_edges` y `cave_door_leaf` dicen dónde va cada cosa; la prueba (en `test_cave_style`), que ninguna hoja cae sobre una abertura. El lugar `puerta` | la de Claude |
+| C13 Las escaleras talladas | hecha: en las del imperio, los pasillos de subida con más de 0,3 de pendiente (`cave_corridor_steps`) llevan escalones de piedra de 12 a 22 cm, con la huella de losas y la contrahuella más oscura; cada huella queda a la altura de su escalón (`cave_step_height`) y la rampa por la que se camina la cruza por su medio, así que el jugador no flota ni se hunde más de medio escalón (la prueba, en `test_cave_style`). Donde entran a una sala, el arco labrado (`CDEC_ARCH`, salvo donde va la puerta del calabozo, que la busca en otra abertura): las jambas con su imposta, nueve dovelas con la clave que sobresale y, alrededor, la pared labrada que tapa lo que la abertura tiene de más. Con piezas, no vóxeles. El lugar `arco` | la de Claude |
+| C14 La boca vista desde adentro | hecha: detrás de la abertura del vestíbulo, la roca de la boca en sombra y el hueco con la forma de un arco natural, de borde desparejo, encandilado de día (casi blanco, más cálido abajo y en los bordes) y azul oscuro de noche. Sumados a lo dibujado y sin escribir la profundidad (el jugador queda delante): el resplandor que se come los bordes de la abertura, cinco rayos que bajan hasta el suelo del vestíbulo y se mueven despacio, el charco de luz y, de día, el polvo que flota; de noche, la luna, apenas | la de Claude |
+| C15 El rendimiento | hecha: adentro de una cueva, el diagnóstico (Ctrl+D o `--diagnostico`) suma tres líneas de `cs_stats`: los trozos y las cosas del decorado dibujados en el último cuadro (de cuántos), los triángulos de roca de ese cuadro (de cuántos) y los modelos de vóxeles con sus triángulos, el mayor y lo que tardó la carga. En la PC con OpenGL por software (llvmpipe, 1280×720, sin el tope de 60), en la Cisterna, antes de los detalles de adentro (v0.18.3) y después de C14, dos tomas de cada una: imperio 61 y 57 → 54 y 59; forajidos 94 y 78 → 87 y 85; fieras 22 y 22 → 24 y 24 cuadros por segundo. No cambia más que el ruido; la más pesada sigue siendo la de las fieras, ya antes. `CS_VIEW` y los anillos quedan como estaban hasta medir en la tableta | la de Claude |
+| C16 Las capturas | hecha: en `tools/capturas.sh`, trece tomas más de los detalles de adentro (el cofre, una estalagmita, el derrumbe, la fuente, el lago, la osamenta, la antorcha de la pared, las celdas, la puerta del calabozo, la escalera y su arco, y la boca vista desde adentro de día y de noche) y su montaje, `cuevas_detalles.png`; el pasillo, el lago y la pintura ya estaban. Todas las `cueva_*` de adentro, de nuevo, y en `docs/CAPTURAS.md` el texto de cada una dice lo que se ve. Al rehacerlas apareció un error viejo: el lugar de `--cueva` se cortaba a 23 letras («forajidos:antorcha_pared» caía en la boca); ahora caben 47. El hito de versión (aquí, v0.14.3) lo publica Claude cuando el usuario lo pida | la de Claude |

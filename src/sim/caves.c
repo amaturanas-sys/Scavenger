@@ -66,6 +66,27 @@ static float path_nearest(const CaveCorridor *cr, float x, float z, float *along
 
 float cave_corridor_distance(const Cave *c, int k, float x, float z) { return path_nearest(&c->corridors[k], x, z, NULL); }
 
+// Los escalones (C13): de unos 17 cm, tantos como entren enteros en el desnivel.
+#define STEP_RISE 0.17f
+int cave_corridor_steps(const Cave *c, int k, float *riser) {
+    const CaveCorridor *cr = &c->corridors[k];
+    float dy = room_floor(c, cr->to) - room_floor(c, cr->from);
+    int n = (int)(fabsf(dy) / STEP_RISE + 0.5f);
+    if (c->kind != CAVE_EMPIRE || k == 0 || cr->one_way || cr->slope <= 0.3f || n < 2) n = 0;
+    if (riser) *riser = n ? dy / (float)n : 0.0f;
+    return n;
+}
+
+float cave_step_height(const Cave *c, int k, float along) {
+    const CaveCorridor *cr = &c->corridors[k];
+    float y0 = room_floor(c, cr->from), y1 = room_floor(c, cr->to), u = cr->length > 1e-4f ? along / cr->length : 0.0f, r;
+    u = u < 0.0f ? 0.0f : u > 1.0f ? 1.0f : u;
+    int n = cave_corridor_steps(c, k, &r);
+    if (!n) return y0 + (y1 - y0) * u;
+    int j = (int)floorf(u * (float)n + 0.5f); // el escalon j va de (j - 1/2) / n a (j + 1/2) / n del largo: la rampa lo cruza por su medio
+    return y0 + r * (float)(j < 0 ? 0 : j > n ? n : j);
+}
+
 void cave_corridor_at(const Cave *c, int k, float t, float *x, float *z, float *y, float *dx, float *dz) {
     const CaveCorridor *cr = &c->corridors[k];
     float want = (t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t) * cr->length, acc = 0.0f;
@@ -404,6 +425,21 @@ bool cave_door_at(const Cave *c, int room, float a) {
     return cave_floor(c, cx + sinf(a) * d, cz + cosf(a) * d, NULL, &where) && where >= CAVE_IN_CORRIDOR;
 }
 
+void cave_door_edges(const Cave *c, int room, float a, float *lo, float *hi) {
+    float step = 0.05f / (cave_wall_radius(c, room, a) + 0.3f); // de a 5 cm y, en el borde, a la mitad cada vez
+    for (int side = 0; side < 2; side++) {
+        float s = side ? 1.0f : -1.0f, in = a, out = a;
+        if (cave_door_at(c, room, a))
+            for (int k = 0; k < 200 && cave_door_at(c, room, out); k++) in = out, out += s * step;
+        for (int k = 0; k < 14 && out != in; k++) {
+            float m = (in + out) * 0.5f;
+            if (cave_door_at(c, room, m)) in = m;
+            else out = m;
+        }
+        *(side ? hi : lo) = in;
+    }
+}
+
 bool cave_floor(const Cave *c, float x, float z, float *y, int *where) {
     for (int i = 0; i < c->room_count; i++) {
         if (in_room(c, i, x, z, false)) {
@@ -587,7 +623,9 @@ static float object_room(int kind) {
 }
 
 bool cave_decor_on_ceiling(int kind) { return kind == CDEC_STALACTITES || kind == CDEC_SHAFT; }
-bool cave_decor_on_wall(int kind) { return kind == CDEC_PILASTER || kind == CDEC_TIMBER || kind == CDEC_WALL_TORCH || kind == CDEC_TAPESTRY; }
+bool cave_decor_on_wall(int kind) {
+    return kind == CDEC_PILASTER || kind == CDEC_TIMBER || kind == CDEC_WALL_TORCH || kind == CDEC_TAPESTRY || kind == CDEC_DOOR || kind == CDEC_ARCH;
+}
 
 // El plan de cada tipo (como en WorldClaw: el plan, la forma, la dispersion por region y los objetos de cada region; aqui
 // las regiones son las salas): que lleva cada una, cuantos, de que tamaño y donde. La Cisterna es la sala que define el
@@ -619,8 +657,11 @@ typedef struct {
 
 // Las de fieras: el karst natural, humedo y frio; la guarida.
 static const DecorRule PLAN_ANIMAL[] = {
-    { CDEC_SHAFT, DW_HALL, 1, 1, 3.6f, 4.6f, 0.3f, 0.6f, 0.5f, DF_CEILING }, // la luz fria que baja sobre el lago
-    { CDEC_POOL, DW_HALL, 1, 1, 4.4f, 6.4f, 0.2f, 0.5f, 0.5f, 0 },          // el lago de la Cisterna
+    // El lago de la Cisterna (C6): lo hondo (la mitad del medio) tapa el paso, asi que va en la mitad de afuera de la sala;
+    // y sobre el, la luz fria que baja.
+    { CDEC_POOL, DW_HALL, 1, 1, 4.4f, 6.4f, 0.6f, 0.72f, 0.5f, DF_BLOCKS },
+    { CDEC_SHAFT, DW_HALL, 1, 1, 3.6f, 4.6f, 0.3f, 0.6f, 0.5f, DF_CEILING },
+    { CDEC_SPRING, DW_HALL, 1, 1, 1.1f, 1.5f, 0.0f, 0.0f, 0.42f, DF_WALL | DF_BLOCKS }, // la fuente (C5)
     { CDEC_PILLAR, DW_HALL, 1, 3, 1.1f, 1.8f, 0.66f, 0.84f, 0.55f, DF_BLOCKS },
     { CDEC_PILLAR, DW_RING, 0, 1, 0.9f, 1.4f, 0.64f, 0.8f, 0.55f, DF_BLOCKS },
     { CDEC_STALAGMITES, DW_HALL, 3, 5, 1.4f, 2.6f, 0.62f, 0.9f, 0.42f, DF_BLOCKS },
@@ -637,6 +678,7 @@ static const DecorRule PLAN_ANIMAL[] = {
 // Las abandonadas: la roca natural con lo que se cayo; el agujero de la boveda, el musgo, lo que dejaron.
 static const DecorRule PLAN_RUIN[] = {
     { CDEC_SHAFT, DW_HALL, 1, 1, 4.2f, 5.4f, 0.64f, 0.7f, 0.5f, DF_CEILING }, // y debajo, el derrumbe
+    { CDEC_SPRING, DW_HALL, 0, 1, 1.1f, 1.4f, 0.0f, 0.0f, 0.42f, DF_WALL | DF_BLOCKS }, // a veces, una fuente (C5)
     { CDEC_RUIN_COLUMN, DW_HALL, 2, 3, 2.6f, 4.8f, 0.6f, 0.86f, 0.18f, DF_BLOCKS },
     { CDEC_RUIN_COLUMN, DW_RING, 0, 1, 2.4f, 4.0f, 0.6f, 0.86f, 0.18f, DF_BLOCKS },
     { CDEC_RUBBLE, DW_HALL, 2, 4, 1.4f, 2.4f, 0.64f, 0.88f, 0.5f, DF_BLOCKS },
@@ -652,6 +694,7 @@ static const DecorRule PLAN_RUIN[] = {
 
 // Los forajidos: un campamento tosco alrededor del fuego, el botin apilado.
 static const DecorRule PLAN_BANDITS[] = {
+    { CDEC_DOOR, DW_RING, 1, 1, 2.2f, 2.2f, 0.0f, 0.0f, 0.5f, DF_WALL }, // la puerta del calabozo (C12), antes que lo de la pared
     { CDEC_WALL_TORCH, DW_HALL, 4, 6, 1.0f, 1.0f, 0.0f, 0.0f, 0.6f, DF_WALL | DF_ROUND },
     { CDEC_WALL_TORCH, DW_RING, 1, 2, 1.0f, 1.0f, 0.0f, 0.0f, 0.6f, DF_WALL | DF_ROUND },
     { CDEC_TIMBER, DW_HALL, 2, 4, 2.8f, 3.2f, 0.0f, 0.0f, 0.4f, DF_WALL },
@@ -672,7 +715,9 @@ static const DecorRule PLAN_BANDITS[] = {
 
 // La tribu: fieltro y pieles alrededor del hogar, lamparas, vasijas.
 static const DecorRule PLAN_TRIBE[] = {
+    { CDEC_DOOR, DW_RING, 1, 1, 2.1f, 2.1f, 0.0f, 0.0f, 0.5f, DF_WALL }, // la puerta del calabozo (C12)
     { CDEC_SHAFT, DW_HALL, 0, 1, 2.4f, 3.2f, 0.3f, 0.6f, 0.5f, DF_CEILING }, // a veces, el humero de la boveda
+    { CDEC_SPRING, DW_HALL, 0, 1, 1.1f, 1.4f, 0.0f, 0.0f, 0.42f, DF_WALL | DF_BLOCKS }, // a veces, el agua de la tribu (C5)
     { CDEC_TAPESTRY, DW_HALL, 2, 3, 1.5f, 1.8f, 0.0f, 0.0f, 0.6f, DF_WALL },
     { CDEC_TAPESTRY, DW_RING, 0, 1, 1.4f, 1.7f, 0.0f, 0.0f, 0.6f, DF_WALL },
     { CDEC_WALL_TORCH, DW_HALL, 2, 2, 1.0f, 1.0f, 0.0f, 0.0f, 0.6f, DF_WALL | DF_ROUND },
@@ -693,6 +738,8 @@ static const DecorRule PLAN_TRIBE[] = {
 
 // El almacen del imperio: salas labradas, pilastras, braseros en ronda, estelas al fondo y la mercancia en filas.
 static const DecorRule PLAN_EMPIRE[] = {
+    { CDEC_DOOR, DW_RING, 1, 1, 2.3f, 2.3f, 0.0f, 0.0f, 0.5f, DF_WALL }, // la puerta del calabozo (C12)
+    { CDEC_ARCH, DW_ALL, 1, 1, 2.8f, 2.8f, 0.0f, 0.0f, 0.5f, DF_WALL },  // los arcos de las escaleras (C13)
     { CDEC_PILASTER, DW_ALL, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, DF_CORNER },
     { CDEC_SHAFT, DW_HALL, 1, 1, 4.0f, 5.0f, 0.0f, 0.12f, 0.5f, DF_CEILING }, // el oculo de la cupula
     { CDEC_STELE, DW_HALL, 1, 2, 2.6f, 3.4f, 0.72f, 0.8f, 0.35f, DF_BLOCKS | DF_BACK },
@@ -737,12 +784,16 @@ static bool decor_spot_ok(const Cave *c, const CaveDecor *out, int n, int room, 
         float need = ceiling ? rad + 1.0f : flat ? rad * 0.5f + object_room(o->kind) + 0.2f : rad + object_room(o->kind) + 0.4f;
         if (dist_xz(x, z, ox, oz) < need) return false;
     }
-    for (int i = 0; i < n; i++) {
-        if (cave_decor_on_ceiling(out[i].kind) != ceiling || (flat && !decor_flat(out[i].kind)) || (!flat && decor_flat(out[i].kind))) continue;
-        if (dist_xz(x, z, out[i].x, out[i].z) < rad + out[i].radius + 0.3f) return false;
+    for (int i = 0; i < n; i++) { // nada en el agua de una poza o del lago, ni lo tendido: hasta su orilla (C6)
+        bool pool = out[i].kind == CDEC_POOL;
+        if (cave_decor_on_ceiling(out[i].kind) != ceiling || (!pool && ((flat && !decor_flat(out[i].kind)) || (!flat && decor_flat(out[i].kind))))) continue;
+        if (dist_xz(x, z, out[i].x, out[i].z) < rad + (pool ? out[i].size * 0.5f : out[i].radius) + 0.3f) return false;
     }
     return true;
 }
+
+// Lo hondo del lago de la Cisterna (C6): la mitad del medio de su agua. Tapa el paso; la orilla se camina.
+static float pool_deep(float size) { return size * 0.25f; }
 
 static float wrap_angle(float a) {
     while (a > CAVE_PI) a -= 2.0f * CAVE_PI;
@@ -781,6 +832,101 @@ static int place_pilasters(const Cave *c, CaveDecor *out, int n, int max, int rm
     return n;
 }
 
+// La puerta del calabozo (C12): cada hoja, desde su bisagra (a DOOR_HINGE del borde de la abertura, donde se camina; el
+// poste del marco, en el medio) hacia afuera: tan ancha como media abertura y un poco mas (cerraba sobre el marco).
+#define DOOR_HINGE 0.2f
+static void door_leaf_span(const Cave *c, int room, float lo, float hi, int side, float *hinge, float *tip) {
+    float s = side ? 1.0f : -1.0f, edge = side ? hi : lo, wr = cave_wall_radius(c, room, edge);
+    float wl = (hi - lo) * wr * 0.5f + 0.15f;
+    wl = wl < 1.1f ? 1.1f : wl > 1.5f ? 1.5f : wl;
+    *hinge = edge + s * DOOR_HINGE / wr;
+    *tip = *hinge + s * wl / wr;
+}
+
+bool cave_door_leaf(const Cave *c, const CaveDecor *d, int side, float *hinge, float *tip) {
+    if (d->kind != CDEC_DOOR || !(d->variant & (1 << side))) return false;
+    float lo, hi;
+    cave_door_edges(c, d->room, d->yaw, &lo, &hi);
+    door_leaf_span(c, d->room, lo, hi, side, hinge, tip);
+    return true;
+}
+
+static float seg_dist(float x, float z, float ax, float az, float bx, float bz) {
+    float dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz, u = l2 > 1e-8f ? ((x - ax) * dx + (z - az) * dz) / l2 : 0.0f;
+    u = u < 0.0f ? 0.0f : u > 1.0f ? 1.0f : u;
+    return dist_xz(x, z, ax + dx * u, az + dz * u);
+}
+
+// Si una hoja cabe de la bisagra (el angulo h) a la punta (t): contra la roca, sin otra abertura hasta un poco mas alla;
+// sin nada colgado de la pared a su lado (las celdas, con sus barrotes de 2 m) ni en el suelo delante.
+static bool door_leaf_free(const Cave *c, const CaveDecor *out, int n, int rm, float h, float t) {
+    const CaveRoom *r = &c->rooms[rm];
+    float s = t > h ? 1.0f : -1.0f, wr = cave_wall_radius(c, rm, h), mid = (h + t) * 0.5f, half = fabsf(t - h) * wr * 0.5f;
+    for (float m = 0.05f - DOOR_HINGE; m < half * 2.0f + 0.4f; m += 0.1f)
+        if (cave_door_at(c, rm, h + s * m / wr)) return false;
+    float hx = r->x + sinf(h) * (wr - 0.2f), hz = r->z + cosf(h) * (wr - 0.2f), tx = r->x + sinf(t) * (wr - 0.2f), tz = r->z + cosf(t) * (wr - 0.2f);
+    for (int i = 0; i < c->object_count; i++) {
+        const CaveObject *o = &c->objects[i];
+        if (o->room != rm || o->kind == COBJ_STALACTITE) continue;
+        if (cave_object_on_wall(o->kind)) {
+            float span = o->kind == COBJ_CELL ? 1.1f : 0.4f;
+            if (fabsf(wrap_angle(atan2f(o->x - r->x, o->z - r->z) - mid)) * wr < half + span + 0.15f) return false;
+        } else if (seg_dist(o->x, o->z, hx, hz, tx, tz) < object_room(o->kind) + 0.25f) return false;
+    }
+    for (int i = 0; i < n; i++)
+        if (out[i].room == rm && cave_decor_on_wall(out[i].kind) && fabsf(wrap_angle(out[i].yaw - mid)) * wr < half + 0.8f) return false;
+    return true;
+}
+
+// En las habitadas, la puerta va en la primera abertura de la sala de las celdas donde quepa al menos una hoja (antes en
+// las que no son de una escalera, que llevan su arco). No usa el azar del plan: el resto del decorado sale igual.
+static int place_door(const Cave *c, CaveDecor *out, int n, int max, int rm, float size) {
+    const CaveRoom *r = &c->rooms[rm];
+    bool cells = false;
+    for (int i = 0; i < c->object_count; i++) cells |= c->objects[i].kind == COBJ_CELL && c->objects[i].room == rm;
+    if (!cells || c->kind < CAVE_BANDITS || n >= max) return n;
+    for (int it = 0; it < 2 * c->corridor_count; it++) { // primero las que no son de escalera
+        int k = it % c->corridor_count;
+        const CaveCorridor *cr = &c->corridors[k];
+        if ((cr->from != rm && cr->to != rm) || (cave_corridor_steps(c, k, NULL) > 0) != (it >= c->corridor_count)) continue;
+        int e = cr->from == rm ? 0 : CAVE_PATH_PTS - 1;
+        float lo, hi, h, t;
+        cave_door_edges(c, rm, atan2f(cr->px[e] - r->x, cr->pz[e] - r->z), &lo, &hi);
+        if (hi - lo < 1e-3f) continue;
+        uint8_t leaves = 0;
+        for (int side = 0; side < 2; side++) {
+            door_leaf_span(c, rm, lo, hi, side, &h, &t);
+            if (door_leaf_free(c, out, n, rm, h, t)) leaves |= (uint8_t)(1 << side);
+        }
+        if (!leaves) continue;
+        float mid = (lo + hi) * 0.5f, d = r->radius - 0.65f;
+        out[n++] = (CaveDecor){ .kind = CDEC_DOOR, .room = (uint8_t)rm, .variant = leaves, .x = r->x + sinf(mid) * d, .z = r->z + cosf(mid) * d,
+                                .y = r->floor_y, .size = size, .yaw = mid, .radius = 0.3f };
+        return n;
+    }
+    return n;
+}
+
+// Los arcos labrados de las escaleras (C13): uno en cada abertura de la sala por donde entra una, salvo en la de la puerta
+// del calabozo (que lleva su marco).
+static int place_arches(const Cave *c, CaveDecor *out, int n, int max, int rm, float size) {
+    const CaveRoom *r = &c->rooms[rm];
+    for (int k = 0; k < c->corridor_count && n < max; k++) {
+        const CaveCorridor *cr = &c->corridors[k];
+        if ((cr->from != rm && cr->to != rm) || !cave_corridor_steps(c, k, NULL)) continue;
+        int e = cr->from == rm ? 0 : CAVE_PATH_PTS - 1;
+        float lo, hi;
+        cave_door_edges(c, rm, atan2f(cr->px[e] - r->x, cr->pz[e] - r->z), &lo, &hi);
+        float mid = (lo + hi) * 0.5f, d = r->radius - 0.65f;
+        bool taken = hi - lo < 1e-3f;
+        for (int i = 0; i < n && !taken; i++) taken = out[i].room == rm && out[i].kind == CDEC_DOOR && fabsf(wrap_angle(out[i].yaw - mid)) < 1e-3f;
+        if (taken) continue;
+        out[n++] = (CaveDecor){ .kind = CDEC_ARCH, .room = (uint8_t)rm, .x = r->x + sinf(mid) * d, .z = r->z + cosf(mid) * d, .y = r->floor_y,
+                                .size = size, .yaw = mid, .radius = 0.3f };
+    }
+    return n;
+}
+
 // La fogata de una sala (los forajidos y la tribu duermen alrededor): su lugar, o el centro de la sala si no hay.
 static void room_fire(const Cave *c, int rm, float *x, float *z) {
     *x = c->rooms[rm].x, *z = c->rooms[rm].z;
@@ -802,6 +948,10 @@ int cave_decor(const Cave *c, CaveDecor *out, int max) {
             if (!(ru->where & (rm == 0 ? DW_HALL : DW_RING))) continue;
             if (ru->flags & DF_CORNER) {
                 n = place_pilasters(c, out, n, max, rm);
+                continue;
+            }
+            if (ru->kind == CDEC_DOOR || ru->kind == CDEC_ARCH) {
+                n = ru->kind == CDEC_DOOR ? place_door(c, out, n, max, rm, ru->size_lo) : place_arches(c, out, n, max, rm, ru->size_lo);
                 continue;
             }
             int want = ru->lo + (int)(unit(&s) * (float)(ru->hi - ru->lo + 1)) % (ru->hi - ru->lo + 1);
@@ -827,9 +977,11 @@ int cave_decor(const Cave *c, CaveDecor *out, int max) {
                         if (tryn >= 12) a = unit(&s) * 2.0f * CAVE_PI; // si no cabe en su lugar, en cualquier otro alrededor
                         d = f_lo + unit(&s) * (f_hi - f_lo) + 0.08f * fminf((float)tryn, 23.0f); // y un poco mas alla (hasta 1,8 m)
                         x = fx + sinf(a) * d, z = fz + cosf(a) * d, yaw = a;
-                    } else if (ru->flags & DF_WALL) { // contra la pared: el pie, del lado de la sala
+                    } else if (ru->flags & DF_WALL) { // contra la pared: el pie, del lado de la sala (la pila de una fuente,
+                                                      // toda ella: su borde de atras, a 0,35 m del borde del suelo)
                         a = (ru->flags & DF_ROUND) ? phase + (float)i * 2.0f * CAVE_PI / (float)want + jit * 2.0f : unit(&s) * 2.0f * CAVE_PI;
-                        d = r->radius - 0.65f, rad = 0.3f;
+                        if (ru->kind != CDEC_SPRING) rad = 0.3f;
+                        d = ru->kind == CDEC_SPRING ? r->radius - 0.35f - rad : r->radius - 0.65f;
                         x = r->x + sinf(a) * d, z = r->z + cosf(a) * d, yaw = a;
                         if (!wall_free_for(c, out, n, rm, a, size * ru->foot + 0.9f)) continue;
                     } else {
@@ -840,8 +992,19 @@ int cave_decor(const Cave *c, CaveDecor *out, int max) {
                         x = r->x + sinf(a) * d, z = r->z + cosf(a) * d;
                         if (ru->flags & DF_BACK) yaw = a + CAVE_PI;
                         else if (ru->flags & DF_ALONG) yaw = a + CAVE_PI * 0.5f;
+                        if (ru->kind == CDEC_SHAFT && c->kind == CAVE_ANIMAL && tryn < 44) // la luz, sobre el lago (C6): en
+                            for (int k = 0; k < n; k++)                                 // un punto de su agua (y si no
+                                if (out[k].kind == CDEC_POOL && out[k].room == rm) {     // cabe, mas chica)
+                                    float pa = unit(&s) * 2.0f * CAVE_PI, pr = tryn ? unit(&s) * out[k].size * 0.5f * 0.8f : 0.0f;
+                                    x = out[k].x + sinf(pa) * pr, z = out[k].z + cosf(pa) * pr;
+                                }
                     }
-                    if (!decor_spot_ok(c, out, n, rm, x, z, rad, blocks, ceiling, decor_flat(ru->kind))) continue;
+                    // El lago (C6): su orilla, en el suelo de la sala y lejos de todo; lo que tapa el paso es solo lo hondo, en
+                    // la mitad de afuera de la sala, como todo lo que tapa.
+                    bool lake = ru->kind == CDEC_POOL && blocks;
+                    if (!decor_spot_ok(c, out, n, rm, x, z, rad, blocks && !lake, ceiling, decor_flat(ru->kind))) continue;
+                    if (lake && dist_xz(x, z, r->x, r->z) - pool_deep(size) < r->radius * 0.5f) continue;
+                    if (lake) rad = pool_deep(size);
                     uint8_t var = (uint8_t)(unit(&s) * 4.0f) & 3;
                     if (ru->kind == CDEC_SACKS) var = c->kind == CAVE_BANDITS ? (uint8_t)(var | 2) : (uint8_t)(var & 1); // gris o de arpillera
                     out[n++] = (CaveDecor){ .kind = ru->kind, .room = (uint8_t)rm, .variant = var, .blocks = blocks,

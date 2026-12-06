@@ -112,6 +112,24 @@ shot cueva_tipo_imperio 40 --cueva imperio:0 --antorcha --dron 9 --camara 0.35
 shot cueva_tipo_imperio_tunel 40 --cueva imperio:pasillo2 --antorcha
 montage "$OUT"/cueva_tipo_{fieras,abandonada,forajidos,tribu,imperio,imperio_tunel}.png -tile 2x3 -geometry +0+0 -depth 8 \
     "$OUT/cuevas_por_tipo.png" 2>/dev/null && echo "  cuevas_por_tipo.png"
+# Los detalles de adentro (docs/PLAN_CUEVAS_GRANDES.md, C3 a C14): el cofre, una estalagmita, el derrumbe, la fuente, el
+# lago con la luz encima, el osario, la antorcha de la pared, la celda, la puerta del calabozo, la escalera del imperio y
+# su arco, y la boca vista desde adentro, de dia y de noche.
+shot cueva_cofre 40 --cueva forajidos:cofre --antorcha --dron 3 --camara 0.35
+shot cueva_estalagmita 40 --cueva animal:estalagmita --antorcha --dron 3 --camara 0.25
+shot cueva_derrumbe 40 --cueva abandonada:derrumbe --antorcha --dron 5 --camara 0.3
+shot cueva_fuente 40 --cueva animal:fuente --antorcha --dron 3 --camara 0.3
+shot cueva_lago 40 --cueva animal:lago --antorcha --dron 9 --camara 0.25
+shot cueva_osario 40 --cueva animal:osamenta --antorcha --dron 3 --camara 0.3
+shot cueva_antorcha_pared 40 --cueva forajidos:antorcha_pared --antorcha --dron 2.5 --camara 0.15
+shot cueva_celda 40 --cueva forajidos:celda --antorcha --dron 3 --camara 0.25
+shot cueva_puerta 40 --cueva forajidos:puerta --antorcha --dron 7 --camara 0.15
+shot cueva_escalera 40 --cueva imperio:pasillo5 --antorcha
+shot cueva_arco 40 --cueva imperio:arco --antorcha --dron 3 --camara 0.2
+shot cueva_boca_adentro 40 --cueva abandonada:boca --dron 6 --camara 0.45
+shot cueva_boca_adentro_noche 40 --cueva abandonada:boca --minuto 18
+montage "$OUT"/cueva_{cofre,fuente,lago,celda,puerta,escalera,arco,boca_adentro}.png -tile 2x4 -geometry +0+0 -depth 8 \
+    "$OUT/cuevas_detalles.png" 2>/dev/null && echo "  cuevas_detalles.png"
 # El mundo (docs/MUNDO.md): a pie en cada sitio (verano, mediodia) y la vista orbital.
 for p in estepa meandro arroyo bosque altiplano trenzado hielo cumbre mar desierto muro canal capital aldea guarida tribu rival kurgan caravasar ovoo ciudad \
          asentamiento lago desborde cascada lengua; do
