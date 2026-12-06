@@ -636,6 +636,29 @@ void cs_skull(Vector3 p, float yaw, float s, Color bone) {
     cs_box((Vector3){ p.x + fx * 0.07f * s, p.y + 0.012f * s, p.z + fz * 0.07f * s }, 0.09f * s, 0.022f * s, 0.14f * s, yaw, mixc(bone, BLACK, 0.1f));
 }
 
+// Una antorcha de pared (docs/PLAN_CUEVAS_GRANDES.md, C8): la planchuela de hierro clavada en la roca (en wall), el brazo
+// con su aro, el palo inclinado hacia la sala (ox, oz) y la cabeza envuelta en trapo con pez, oscura, con sus vueltas; apagada,
+// la cabeza carbonizada y la ceniza arriba. Devuelve la punta de la cabeza: ahi va la llama (hearth_add_flame).
+Vector3 cs_wall_torch(Vector3 wall, float ox, float oz, float s, bool lit) {
+    Color iron = { 58, 56, 54, 255 }, wood = { 104, 72, 44, 255 };
+    float out = atan2f(ox, oz);
+    cs_box((Vector3){ wall.x + ox * 0.015f * s, wall.y, wall.z + oz * 0.015f * s }, 0.1f * s, 0.26f * s, 0.03f * s, out, iron);
+    Vector3 arm = { wall.x + ox * 0.03f * s, wall.y - 0.04f * s, wall.z + oz * 0.03f * s }, ring = { wall.x + ox * 0.2f * s, wall.y - 0.02f * s, wall.z + oz * 0.2f * s };
+    cs_solid(arm, ring, 0.016f * s, 0.016f * s, 4, iron, false, 0);
+    cs_solid((Vector3){ ring.x, ring.y - 0.03f * s, ring.z }, (Vector3){ ring.x, ring.y + 0.03f * s, ring.z }, 0.056f * s, 0.056f * s, 6, iron, false, 0);
+    Vector3 foot = { ring.x - ox * 0.08f * s, ring.y - 0.3f * s, ring.z - oz * 0.08f * s }, neck = { ring.x + ox * 0.1f * s, ring.y + 0.3f * s, ring.z + oz * 0.1f * s };
+    cs_solid(foot, neck, 0.03f * s, 0.038f * s, 5, wood, false, 2);
+    Vector3 top = { neck.x + ox * 0.05f * s, neck.y + 0.17f * s, neck.z + oz * 0.05f * s };
+    cs_solid(neck, top, 0.056f * s, 0.064f * s, 6, lit ? (Color){ 58, 44, 32, 255 } : (Color){ 26, 24, 22, 255 }, false, 3);
+    for (int k = 0; k < 2; k++) { // las vueltas del trapo
+        Vector3 p = Vector3Lerp(neck, top, 0.3f + 0.38f * (float)k);
+        cs_solid((Vector3){ p.x, p.y - 0.012f * s, p.z }, (Vector3){ p.x, p.y + 0.012f * s, p.z }, 0.068f * s, 0.068f * s, 6,
+                 lit ? (Color){ 92, 68, 46, 255 } : (Color){ 40, 36, 32, 255 }, false, 0);
+    }
+    if (!lit) cs_solid(top, (Vector3){ top.x, top.y + 0.03f * s, top.z }, 0.05f * s, 0.028f * s, 6, (Color){ 96, 92, 88, 255 }, false, 1); // la ceniza
+    return top;
+}
+
 void cs_long_bone(Vector3 a, Vector3 b, float r, Color bone) { // las cabezas, de pocas caras: son chicas
     cs_solid(a, b, r, r * 0.85f, 5, bone, false, 3);
     DrawSphereEx(a, r * 1.7f, 3, 5, cs_shade(bone, a));
@@ -1067,10 +1090,8 @@ static void draw_decor(const Cave *c, const CaveDecor *d, int i, float world_tim
         cs_solid((Vector3){ p0.x, p0.y + h * 0.62f, p0.z }, Vector3Lerp(t0, t1, 0.3f), 0.07f, 0.07f, 5, dark, false, 0); // el puntal en diagonal
         break;
     }
-    case CDEC_WALL_TORCH: { // en su soporte de hierro, el palo y la llama (las de los fogones: se ve sin luz)
-        Vector3 base = wall_point(c, d->room, d->yaw, 0.08f, 1.75f), tip = wall_point(c, d->room, d->yaw, 0.5f, 2.15f);
-        cs_box(base, 0.16f, 0.3f, 0.12f, d->yaw, (Color){ 60, 56, 52, 255 });
-        cs_solid(base, tip, 0.04f, 0.07f, 5, (Color){ 104, 72, 44, 255 }, false, 1);
+    case CDEC_WALL_TORCH: { // en su soporte de hierro (cs_wall_torch) y la llama (las de los fogones: se ve sin luz)
+        Vector3 tip = cs_wall_torch(wall_point(c, d->room, d->yaw, 0.03f, 1.85f), -sinf(d->yaw), -cosf(d->yaw), 1.2f, true);
         hearth_add_flame((Vector3){ tip.x, tip.y + 0.02f, tip.z }, 0.42f, 900u + (uint32_t)i);
         (void)time;
         break;

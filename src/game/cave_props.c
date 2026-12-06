@@ -304,10 +304,10 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
         }
         break;
     }
-    case COBJ_TORCH: {
-        Vector3 base = { at.x, at.y - 0.35f, at.z }, top = { at.x + fx * 0.2f, at.y + 0.22f, at.z + fz * 0.2f };
-        DrawCylinderEx(base, top, 0.035f, 0.045f, 5, cs_shade((Color){ 92, 66, 42, 255 }, top));
-        if (cs_object_lit(c, done_bits, i)) hearth_add_flame((Vector3){ top.x, top.y + 0.02f, top.z }, 0.34f, 950u + (uint32_t)i);
+    case COBJ_TORCH: { // C8: en su soporte de hierro (cs_wall_torch); apagada (las abandonadas), carbonizada
+        bool lit = cs_object_lit(c, done_bits, i);
+        Vector3 top = cs_wall_torch(at, fx, fz, 1.0f, lit);
+        if (lit) hearth_add_flame((Vector3){ top.x, top.y + 0.02f, top.z }, 0.34f, 950u + (uint32_t)i);
         break;
     }
     case COBJ_COLUMN: { // del suelo a la boveda (la de verdad, mas baja junto a la pared), segun quien la puso

@@ -53,6 +53,9 @@ void cs_ellipsoid(Vector3 c, float rl, float rh, float rw, float yaw, Color col)
 // largo de a a b de radio r, con sus dos cabezas; y un costillar (el espinazo hacia yaw desde p y cuatro costillas a un
 // costado), de s veces el de un animal mediano.
 void cs_skull(Vector3 p, float yaw, float s, Color bone);
+// Una antorcha de pared (C8): el soporte de hierro clavado en wall, el palo hacia la sala (ox, oz) y la cabeza envuelta;
+// apagada, carbonizada. s: su tamano. Devuelve donde va la llama.
+Vector3 cs_wall_torch(Vector3 wall, float ox, float oz, float s, bool lit);
 void cs_long_bone(Vector3 a, Vector3 b, float r, Color bone);
 void cs_ribcage(Vector3 p, float yaw, float s, Color bone);
 // El decorado de la cueva cargada (lo que tapa el paso: cave_decor_blocked).
