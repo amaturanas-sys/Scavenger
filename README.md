@@ -268,6 +268,27 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las cuevas por dentro, con sus detalles (v0.18.4), las tareas C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`:
+- **Los suelos de cada tipo:** la tierra roja de la tribu, las losas rotas de las abandonadas (con musgo en las juntas y
+  grava donde faltan) y las losas labradas del imperio; los jergones de los forajidos y el fogón de la tribu, con su
+  anillo de piedras.
+- **Lo que se toma y lo que se ve:** los cofres de vóxeles, cerrados y abiertos (con su tapa levantada), según el tipo;
+  los cantos rodados, los bloques caídos, las lajas y los derrumbes; las fuentes, con su pila y el hilo de agua que cae
+  de una grieta; el lago de las guaridas, con lo hondo que no se camina, la luz que le cae encima y su reflejo; los
+  cráneos, los huesos y los costillares; las antorchas de la pared, en su soporte de hierro; y las celdas, con su muro,
+  las cadenas, la paja, los cuencos y la bola.
+- **La puerta del calabozo:** el marco y las hojas de tablas abiertas contra la roca, sin cerrar el paso; si hay fuego
+  en la sala, su luz se ve entre las tablas.
+- **Las escaleras del imperio:** en los pasillos de subida empinados, escalones de piedra (se camina la rampa: el pie no
+  queda a más de medio escalón) y, donde entran a una sala, un arco labrado de dovelas.
+- **La boca vista desde adentro:** de día, encandilada, con la forma de un arco, los rayos que bajan hasta el suelo y el
+  polvo en la luz; de noche, apenas el azul de la luna.
+- **El diagnóstico (Ctrl+D):** adentro de una cueva, los trozos, los triángulos y los modelos que se dibujan, para medir
+  en la tableta. Con OpenGL por software, los cuadros por segundo no cambian más que el ruido.
+
+Pruebas: `--cueva forajidos:puerta --antorcha --dron 7 --camara 0.15`, `--cueva imperio:pasillo5 --antorcha` y
+`--cueva abandonada:boca`. Las capturas, en `docs/CAPTURAS.md` (`cuevas_detalles.png`).
+
 Las cinco fieras de bajo polígono, pintadas de todos lados (v0.18.3), como el lobo_2 de la v0.18.2: el coyote, el
 jabalí, el tigre, el oso polar y el perro salvaje (las mallas de `arte/modelos/para_riggear`, rehechas en vóxeles), cada
 una desde la vista de costado de su hoja de tres vistas, espejada. Antes eran un beige o un pardo parejos:
