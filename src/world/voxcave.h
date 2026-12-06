@@ -22,6 +22,8 @@ typedef enum {
     VC_CRATES,      // cajas y un tonel
     VC_SACKS,       // sacos de grano
     VC_STELE,       // una estela sobre su tortuga
+    VC_CHEST,       // un cofre cerrado (variante: 0 los forajidos, 1 el imperio, 2 la tribu, 3 viejo y roto)
+    VC_CHEST_OPEN,  // el mismo, abierto y vacio (la tapa levantada contra el fondo); los dos, del mismo alto y escala
     VC_KINDS
 } VoxCaveKind; // crecen al final
 #define VC_VARIANTS 4

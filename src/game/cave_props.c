@@ -24,10 +24,19 @@ static int variant_of(int i) { return (int)(hash01(i, 11) * 4.0f) & 3; }
 static float stalactite_len(const CaveObject *o) { return 1.2f + 1.4f * o->size; }
 static float stalagmite_len(const CaveObject *o) { return 0.8f + 0.8f * o->size; }
 
+// El cofre de cada tipo (VC_CHEST): el del imperio con bronce, el de la tribu de cuero, el de las abandonadas roto.
+static int chest_variant(const Cave *c) {
+    return c->kind == CAVE_EMPIRE ? 1 : c->kind == CAVE_TRIBE ? 2 : c->kind == CAVE_ABANDONED ? 3 : 0;
+}
+
 void cp_preload(const Cave *c) {
-    if (c->kind == CAVE_EMPIRE) return; // en las salas labradas no hay formaciones: lamparas y pedestales (draw_object)
     for (int i = 0; i < c->object_count; i++) {
         int k = c->objects[i].kind;
+        if (k == COBJ_CHEST) { // los dos: se puede abrir mientras se juega
+            vc_preload(VC_CHEST, (Region)c->region, chest_variant(c));
+            vc_preload(VC_CHEST_OPEN, (Region)c->region, chest_variant(c));
+        }
+        if (c->kind == CAVE_EMPIRE) continue; // en las salas labradas no hay formaciones: lamparas y pedestales (draw_object)
         if (k == COBJ_STALACTITE) vc_preload(VC_STALACTITE, (Region)c->region, variant_of(i));
         else if (k == COBJ_STALAGMITE) vc_preload(VC_STALAGMITE, (Region)c->region, variant_of(i));
     }
@@ -343,19 +352,10 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
         }
         break;
     }
-    case COBJ_CHEST: {
-        Color wood = cs_shade((Color){ 112, 74, 42, 255 }, at), iron = cs_shade((Color){ 60, 58, 56, 255 }, at);
-        rlPushMatrix();
-        rlTranslatef(at.x, at.y, at.z);
-        rlRotatef(hash01(i, 2) * 360.0f, 0, 1, 0);
-        DrawCube((Vector3){ 0, 0.25f, 0 }, 0.9f, 0.5f, 0.55f, wood);
-        DrawCube((Vector3){ -0.3f, 0.26f, 0 }, 0.05f, 0.52f, 0.57f, iron);
-        DrawCube((Vector3){ 0.3f, 0.26f, 0 }, 0.05f, 0.52f, 0.57f, iron);
-        if (done) DrawCube((Vector3){ 0, 0.68f, -0.3f }, 0.92f, 0.4f, 0.05f, wood); // abierto y vacio
-        else DrawCube((Vector3){ 0, 0.54f, 0 }, 0.92f, 0.08f, 0.57f, wood);
-        rlPopMatrix();
+    case COBJ_CHEST: // C3: de voxeles (src/world/voxcave.c), con la cerradura hacia el centro de la sala; tomado, abierto y vacio
+        vc_draw(done ? VC_CHEST_OPEN : VC_CHEST, (Region)c->region, chest_variant(c), at, yaw + (hash01(i, 2) - 0.5f) * 0.6f, 1.12f,
+                cs_shade(WHITE, (Vector3){ at.x, at.y + 0.4f, at.z }));
         break;
-    }
     case COBJ_AMPHORA: {
         if (done) break;
         Color clay = cs_shade((Color){ 178, 98, 62, 255 }, at);

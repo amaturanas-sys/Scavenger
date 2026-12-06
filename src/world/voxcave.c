@@ -9,8 +9,8 @@
 
 // Lo que mide cada modelo (m), el alto y el ancho de su rejilla. vc_draw lo escala parejo al size pedido: su alto, o su
 // ancho en el derrumbe (lo que se mide de el es lo que ocupa).
-static const float KIND_HEIGHT[VC_KINDS] = { 2.0f, 1.6f, 1.08f, 2.64f, 2.28f, 6.0f, 0.96f, 1.4f, 0.9f, 3.38f };
-static const float KIND_WIDTH[VC_KINDS] = { 0.9f, 0.9f, 1.44f, 1.68f, 1.68f, 1.8f, 2.16f, 1.6f, 1.6f, 1.17f };
+static const float KIND_HEIGHT[VC_KINDS] = { 2.0f, 1.6f, 1.08f, 2.64f, 2.28f, 6.0f, 0.96f, 1.4f, 0.9f, 3.38f, 1.12f, 1.12f };
+static const float KIND_WIDTH[VC_KINDS] = { 0.9f, 0.9f, 1.44f, 1.68f, 1.68f, 1.8f, 2.16f, 1.6f, 1.6f, 1.17f, 0.91f, 0.91f };
 static Color g_rock, g_chalk, g_moss;
 static bool g_rock_set, g_chalk_set, g_moss_set;
 
@@ -50,6 +50,7 @@ static void cave_palette(Region r, uint8_t pal[M_COUNT][4]) {
     mix_into(pal[M_CHALK], rock, chalk, 0.55f);
     mix_into(pal[M_CHALK_D], rock, chalk_d, 0.3f);
     if (g_moss_set) mix_into(pal[M_MOSS], g_moss, g_moss, 0.0f);
+    mix_into(pal[M_YELLOW], (Color){ 158, 116, 62, 255 }, (Color){ 158, 116, 62, 255 }, 0.0f); // el bronce de los herrajes
 }
 
 // El musgo (las cuevas abandonadas, vc_set_growth): en manchas sobre la cara de arriba de cada columna de la rejilla,
@@ -221,6 +222,50 @@ static bool build_kind(VoxCaveKind k, int v, VoxGrid *g) {
         vox_ellipsoid(g, 4.5f, 22.0f, 4.5f, 3.4f, 3.2f, 1.2f, M_STONE, false);
         vox_carve(g, 2, 7, 5, 6, 20, 5); // el panel, rehundido, con los renglones de caracteres (el fondo, oscuro)
         for (int y = 8; y < 20; y += 2) vox_box(g, 2, y, 4, 6, y, 4, M_STONE_DARK);
+        return true;
+    }
+    case VC_CHEST:
+    case VC_CHEST_OPEN: { // C3: el cajon de tablas (una junta oscura cada dos celdas), los flejes y la cerradura al frente
+                          // (+z), la tapa abombada; abierto, la tapa levantada contra el fondo y adentro, vacio. En celdas de
+                          // 7 cm (con 5 cm pasaba de 2 800 triangulos): el cajon de 0,77 x 0,49 m (x, z); el de la tribu, mas
+                          // bajo y de cuero sobre la madera
+        if (!vox_init(g, 13, 16, 12, 0.07f)) return false;
+        bool open = k == VC_CHEST_OPEN, tribe = v == 2;
+        int top = tribe ? 4 : 5, lid = tribe ? 2 : 3; // el ultimo nivel del cajon y el alto de la tapa
+        uint8_t skin = tribe ? M_HIDE : M_WOOD, joint = M_WOOD_DARK, metal = v == 1 ? M_YELLOW : M_SLAG;
+        vox_box(g, 1, 0, 3, 11, top, 9, skin);
+        if (!tribe)
+            for (int y = 2; y <= top; y += 2) vox_box(g, 1, y, 3, 11, y, 9, joint);
+        else { // el cuero, con el marco de madera a la vista en los cantos
+            vox_box(g, 1, 0, 3, 11, 0, 9, joint);
+            for (int x = 1; x <= 11; x += 10) vox_box(g, x, 0, 3, x, top, 3, joint), vox_box(g, x, 0, 9, x, top, 9, joint);
+        }
+        if (v == 1) // las esquinas de bronce (el imperio)
+            for (int x = 1; x <= 11; x += 10)
+                for (int z = 3; z <= 9; z += 6) vox_box(g, x, 0, z, x, top, z, metal);
+        for (int x = 3; x <= 9; x += 6) vox_box(g, x, 0, 2, x, top, 2, metal), vox_box(g, x, 0, 10, x, top, 10, metal); // los flejes
+        if (open) { // adentro, vacio: el fondo oscuro, a dos celdas (mas hondo, las caras de adentro pasaban de 1 500 triangulos)
+            vox_carve(g, 2, top - 1, 4, 10, top, 8);
+            vox_box(g, 2, top - 2, 4, 10, top - 2, 8, M_WOOD_DARK);
+        }
+        // La tapa: cerrada, sobre el cajon y abombada (el ultimo nivel, mas angosto); abierta, de canto contra el fondo, con
+        // la bisagra en el borde de atras (lo que era su fondo ahora mira adelante).
+        if (!open) {
+            vox_box(g, 1, top + 1, 3, 11, top + lid - 1, 9, skin);
+            vox_box(g, 1, top + lid, 4, 11, top + lid, 8, skin);
+            for (int x = 3; x <= 9; x += 6) {
+                vox_box(g, x, top + 1, 2, x, top + lid - 1, 2, metal), vox_box(g, x, top + 1, 10, x, top + lid - 1, 10, metal);
+                vox_box(g, x, top + lid, 3, x, top + lid, 9, metal);
+            }
+            vox_box(g, 5, top - 1, 10, 7, top + 1, 10, metal); // la cerradura, con su ojo
+            vox_set(g, 6, top, 10, M_SHADOW);
+        } else { // la tapa levantada, de dos celdas de grueso
+            vox_box(g, 1, top + 1, 1, 11, top + 7, 2, skin);
+            vox_box(g, 1, top + 1, 1, 11, top + 7, 1, joint); // la cara de afuera de la tapa, a la sombra
+            for (int x = 3; x <= 9; x += 6) vox_box(g, x, top + 1, 1, x, top + 7, 1, metal);
+            vox_box(g, 5, top + 6, 2, 7, top + 7, 2, metal); // el pestillo, ya sin cerrar nada
+        }
+        if (v == 3) vox_erode(g, seed, 0.18f); // viejo y roto (las abandonadas)
         return true;
     }
     default: return false;
