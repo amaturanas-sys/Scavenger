@@ -62,7 +62,7 @@ El del patrón del usuario, en el cuerpo común (`assets/models/README.md`, «El
 | ![La liebre salta](capturas/liebre_saltos.png) | **La liebre a saltos** (`--liebre paso --vista media --dia 10`, ocho cuadros seguidos): sentada en cuclillas, salta, cae sobre las manos y se vuelve a sentar; quieta mientras está sentada (v0.17.5). |
 | ![La liebre huye](capturas/liebre_huida.png) | **La liebre huye** (`--liebre galope --vista media`, con nieve): blanca, al galope a saltos largos (v0.17.5). |
 | ![La banda](capturas/gente_banda.png) | **Una banda de bandidos** (`--enemigos bandidos --vista cerca`, 110 cuadros): cada uno es una de las 67 personas, elegida por su papel y su región, con sus colores; sin nada encima, solo lo que empuña (v0.18.0). |
-| ![Una persona](capturas/gente_persona.png) | **Una persona** (`--ver personaje.gente.p24 --patron empunado`): la malla de Hunyuan3D tal cual, con el esqueleto del maniquí y los clips de su clase, y la textura pintada por partes desde su imagen de frente y la espalda de las hojas del usuario (v0.18.0). |
+| ![Una persona](capturas/gente_persona.png) | **Una persona** (`--ver personaje.gente.p24 --patron empunado`): la malla de Hunyuan3D tal cual, con el esqueleto del maniquí y los clips de su clase, y la textura por partes: lo de frente, de su imagen; lo demás, de su pintada de Hunyuan3D-2 Paint (v0.18.1). |
 | ![Botín](capturas/15_botin.png) | **Bolsas de botín** (`--botin`). |
 | ![Galería](capturas/16_galeria.png) | **Galería de modelos** (`--galeria`): todos los objetos del inventario a escala. |
 
