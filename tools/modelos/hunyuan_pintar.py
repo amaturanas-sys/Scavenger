@@ -16,12 +16,13 @@ Una vez, el entorno (PyTorch de PyPI; los pesos, de Hugging Face, unos 7 GB en s
 Y despues:
 
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py [numeros]           # las personas (todas: 1 a 67)
-  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --animales [--repintar]  # a arte/fuentes/animales/pintadas
+  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --animales [--repintar | --solo hiena vaca]  # a animales/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --malla M.glb --imagen I.png [--mascara K.png] --salida S.glb
 
 Los animales que salieron de una imagen de costado (los de la ficha de animales.py y los de MEJORES de rigs.py, sin
-los de pelaje) se pintan desde esa imagen, con su silueta sobre el fondo liso; animales.py y rigs.py toman de su
-pintada el color de cada vertice. --animales pinta los que aun no la tienen.
+los de pelaje) se pintan desde esa imagen, con su silueta sobre el fondo liso (si es un croma verde, sin el verde que
+derrama en el pelo: sin_verde); animales.py y rigs.py toman de su pintada el color de cada vertice. --animales pinta
+los que aun no la tienen.
 
 El codigo de Hunyuan3D-2 se baja de GitHub en su commit HY3D (a build/hunyuan3d-2) y se adapta a la CPU (CPU): sin
 CUDA, en bfloat16 (las AMX del procesador), con la imagen sin luz en PASOS_LUZ pasos, a RENDER pixeles en vez de 2048
@@ -219,11 +220,30 @@ def mascara_fondo(imagen, salida):
     Image.fromarray((sil * 255).astype(np.uint8)).save(salida)
 
 
-def trabajos_animales(repintar=False):
+def sin_verde(imagen, salida):
+    """La imagen de un animal sobre un croma verde (la hiena, la vaca) sin el verde que el fondo derrama en el pelo (la
+    cola de la hiena salia verde por debajo en su pintada): el verde de cada pixel, a lo sumo el promedio de su rojo y
+    su azul, como en animales.color_de_imagen. La escribe en salida y devuelve esa ruta; si el fondo no es verde,
+    devuelve imagen. Solo para los animales: el fondo de las personas es el color de su ropa, que puede ser verde."""
+    import numpy as np
+    from PIL import Image
+    img = np.asarray(Image.open(imagen).convert("RGB")).astype(np.int16)
+    borde = np.concatenate([img[:4].reshape(-1, 3), img[-4:].reshape(-1, 3), img[:, :4].reshape(-1, 3),
+                            img[:, -4:].reshape(-1, 3)])
+    fondo = np.median(borde, 0)
+    if not (fondo[1] > fondo[0] + 40 and fondo[1] > fondo[2] + 40):
+        return imagen
+    img[..., 1] = np.minimum(img[..., 1], (img[..., 0] + img[..., 2]) // 2)
+    os.makedirs(os.path.dirname(salida), exist_ok=True)
+    Image.fromarray(img.astype(np.uint8)).save(salida)
+    return salida
+
+
+def trabajos_animales(repintar=False, solo=()):
     """Los animales que salieron de una imagen (Hunyuan3D), con esa imagen: los de la ficha de animales.py (su malla, en
     arte/fuentes/animales/modelos) y los de MEJORES de rigs.py (en mejores/; los de pelaje, no: su color lo pone el
     juego). A arte/fuentes/animales/pintadas, con el nombre de la malla (animales.pintada_de); las que ya estan, no,
-    salvo repintar."""
+    salvo repintar. Con solo (nombres de malla, sin .glb), solo esas, aunque ya esten."""
     import animales
     import rigs
     base = os.path.join(ROOT, "arte", "fuentes", "animales")
@@ -235,12 +255,14 @@ def trabajos_animales(repintar=False):
         if not (isinstance(color, tuple) and isinstance(color[0], str)) or color[0] == "pelaje":
             continue
         salida = animales.pintada_de(malla)
-        if os.path.exists(salida) and not repintar:
+        if solo and os.path.splitext(os.path.basename(malla))[0] not in solo:
+            continue
+        if os.path.exists(salida) and not (repintar or solo):
             continue
         img = animales.imagen_de(os.path.join(base, "imagenes"), *color)
-        masc = os.path.join(ROOT, "build", "pintar", os.path.splitext(os.path.basename(malla))[0] + "_mascara.png")
-        mascara_fondo(img, masc)
-        out.append((malla, img, masc, salida))
+        nombre = os.path.join(ROOT, "build", "pintar", os.path.splitext(os.path.basename(malla))[0])
+        mascara_fondo(img, nombre + "_mascara.png")
+        out.append((malla, sin_verde(img, nombre + "_sin_verde.png"), nombre + "_mascara.png", salida))
     return out
 
 
@@ -275,6 +297,7 @@ def main():
     ap.add_argument("--animales", action="store_true",
                     help="los animales que salieron de una imagen (animales.py y rigs.py) y aun no tienen pintada")
     ap.add_argument("--repintar", action="store_true", help="con --animales, tambien los que ya tienen pintada")
+    ap.add_argument("--solo", nargs="+", default=[], help="con --animales, solo estas mallas (sin .glb), aunque ya esten")
     ap.add_argument("--malla")
     ap.add_argument("--imagen")
     ap.add_argument("--mascara")
@@ -284,7 +307,7 @@ def main():
         pintar([(a.malla, a.imagen, a.mascara, a.salida)])
         return 0
     if a.animales:
-        pintar(trabajos_animales(a.repintar))
+        pintar(trabajos_animales(a.repintar, a.solo))
         return 0
     pintar([(os.path.join(FUENTES, "modelos", "p%02d.glb" % n), os.path.join(FUENTES, "imagenes", "p%02d.jpg" % n),
              os.path.join(FUENTES, "imagenes", "p%02d_mascara.png" % n), os.path.join(PINTADAS, "p%02d.glb" % n))

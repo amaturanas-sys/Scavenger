@@ -1044,6 +1044,24 @@ def test_personajes_calibrar_pintada(tmp):
     assert np.linalg.norm(out[0] - negro) < 12 and np.linalg.norm(out[1] - crema) < 12, out
 
 
+def test_hunyuan_sin_verde(tmp):
+    """La imagen de un animal sobre un croma verde, sin el verde que derrama (hunyuan_pintar.sin_verde): un pelo verdoso
+    queda gris, un pardo pierde lo que su verde pasa del promedio de su rojo y su azul, y el blanco queda blanco. Sobre
+    un fondo blanco, la imagen es la misma (la ruta de antes, sin copia)."""
+    import hunyuan_pintar
+    img = np.full((20, 20, 3), (40, 220, 120), np.uint8)  # el croma
+    img[8, 8], img[8, 9], img[8, 10] = (40, 200, 60), (180, 160, 110), (250, 250, 250)
+    ruta, salida = os.path.join(tmp, "verde.png"), os.path.join(tmp, "sin_verde.png")
+    Image.fromarray(img).save(ruta)
+    assert hunyuan_pintar.sin_verde(ruta, salida) == salida
+    out = np.asarray(Image.open(salida))
+    assert out[8, 8].tolist() == [40, 50, 60] and out[8, 9].tolist() == [180, 145, 110], out[8, 8:11]
+    assert out[8, 10].tolist() == [250, 250, 250]
+    img[:] = 255
+    Image.fromarray(img).save(ruta)
+    assert hunyuan_pintar.sin_verde(ruta, os.path.join(tmp, "otra.png")) == ruta
+
+
 def test_hunyuan_rasterizar(tmp):
     """El rasterizador de Hunyuan3D-2 hecho en PyTorch (tools/modelos/hunyuan_pintar.py): un triangulo cercano tapa al
     lejano donde se cruzan (y el lejano queda entero donde no), las baricentricas suman uno y van corregidas por la
@@ -1081,7 +1099,8 @@ def main():
              test_rigs_hombros_y_asiento, test_rigs_cabeza_al_suelo, test_rigs_suavizar_pesos, test_jinete,
              test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_membranas,
              test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada,
-             test_personajes_colores_pintados, test_personajes_calibrar_pintada, test_hunyuan_rasterizar]
+             test_personajes_colores_pintados, test_personajes_calibrar_pintada, test_hunyuan_sin_verde,
+             test_hunyuan_rasterizar]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:
