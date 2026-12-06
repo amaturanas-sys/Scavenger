@@ -506,7 +506,7 @@ Los hitos de versión son tres: v0.14.1 al terminar C4, v0.14.2 al terminar C10 
 | C1 Los racimos | hecha: los racimos del techo y del suelo (las estalactitas sueltas siguen como estaban) | la de Claude |
 | C2 Las columnas | hecha: la natural (`CDEC_PILLAR`) y la del objeto según el tipo, con figuras simples (no voxeles) | la de Claude |
 | C3 Los cofres | hecha: `VC_CHEST` y `VC_CHEST_OPEN`, en celdas de 7 cm (de 1 130 y 1 408 triángulos): tablas, flejes y cerradura de hierro; el del imperio con esquinas y cerradura de bronce, el de la tribu más bajo y de cuero, el de las abandonadas roto; abierto, la tapa levantada contra el fondo y vacío | la de Claude |
-| C4 Las rocas y el escombro | en parte: el derrumbe (`CDEC_RUBBLE`, tapa el paso junto a la pared); faltan las variantes de las rocas | la de Claude |
+| C4 Las rocas y el escombro | hecha: el derrumbe (`CDEC_RUBBLE`, tapa el paso junto a la pared) y las cuatro variantes de `VC_ROCK`: el canto caído de dos lóbulos, el canto rodado, el bloque caído anguloso (ladeado, con las aristas saltadas y la cara de la fractura) y las lajas apiladas | la de Claude |
 | C5 Las fuentes | pendiente (hay pozas: `CDEC_POOL`) | |
 | C6 El lago | en parte: el lago de la Cisterna de las de fieras, sin reflejo y sin tapar el paso | la de Claude |
 | C7 El osario | hecha: el cráneo, los huesos largos y el costillar (`cs_skull`, `cs_long_bone`, `cs_ribcage`), en la osamenta de la guarida (`CDEC_BONES`) y en `COBJ_BONES`: esparcidos en las de fieras, en pila con dos cráneos en las demás (sección 1b, «Los detalles de adentro») | la de Claude |

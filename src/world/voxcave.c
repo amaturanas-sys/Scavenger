@@ -108,11 +108,34 @@ static bool build_kind(VoxCaveKind k, int v, VoxGrid *g) {
         calcite(g, seed, 0, 0);
         return true;
     }
-    case VC_ROCK: { // un canto caido: dos lobulos de roca, la base plana, gastado
+    case VC_ROCK: { // C4: segun la variante, un canto caido de dos lobulos, gastado (0); un canto rodado, redondo y liso (1);
+                    // un bloque caido, anguloso, ladeado y con las aristas saltadas (2); o lajas, una sobre otra (3). Antes las
+                    // cuatro eran el canto de dos lobulos con otra semilla.
         if (!vox_init(g, 12, 9, 12, 0.12f)) return false;
-        vox_ellipsoid(g, 6.0f, 0.0f, 6.0f, 5.0f + voxs_rand(&rs) * 0.6f, 7.5f + voxs_rand(&rs), 4.4f + voxs_rand(&rs) * 0.8f, M_STONE, true);
-        vox_ellipsoid(g, 3.5f + voxs_rand(&rs) * 5.0f, 0.0f, 4.0f + voxs_rand(&rs) * 4.0f, 3.0f, 4.5f + voxs_rand(&rs) * 1.5f, 3.0f, M_STONE, true);
-        voxs_erode_skin(g, seed, 0.45f, 0.26f);
+        if (v == 1) {
+            vox_ellipsoid(g, 6.0f, 0.0f, 6.0f, 5.2f + voxs_rand(&rs) * 0.5f, 6.2f + voxs_rand(&rs), 4.7f + voxs_rand(&rs) * 0.6f, M_STONE, true);
+            voxs_erode_skin(g, seed, 0.2f, 0.08f);
+        } else if (v == 2) { // de a dos niveles, corrido una celda: ladeado
+            int h = 5 + (int)(voxs_rand(&rs) * 3.0f);
+            for (int y = 0; y <= h; y++) vox_box(g, 2 + y / 3, y, 3, 9 + y / 3 - (y == h), y, 9 - (y == h), M_STONE);
+            for (int i = 0; i < 7; i++) { // las aristas saltadas: muescas en los cantos de arriba y en las esquinas
+                int x = 2 + (int)(voxs_rand(&rs) * 9.0f), z = voxs_rand(&rs) < 0.5f ? 3 : 9, y = h - (int)(voxs_rand(&rs) * 3.0f);
+                vox_carve(g, x, y, z, x + 1, h, z);
+            }
+            for (int y = 0; y <= h; y++) vox_box(g, 2 + y / 3, y, 3, 2 + y / 3, y, 9, M_STONE_DARK); // la cara de la fractura
+            voxs_erode_skin(g, seed, 0.15f, 0.06f);
+        } else if (v == 3) { // lajas: anchas y finas, cada una mas chica y corrida sobre la de abajo
+            int x0 = 0, z0 = 1, x1 = 11, z1 = 10;
+            for (int l = 0; l < 3; l++) {
+                vox_box(g, x0, l * 2, z0, x1, l * 2 + 1, z1, l & 1 ? M_STONE_DARK : M_STONE);
+                x0 += 1 + (int)(voxs_rand(&rs) * 2.0f), z0 += 1 + (int)(voxs_rand(&rs) * 2.0f), x1 -= 1 + (int)(voxs_rand(&rs) * 2.0f), z1 -= 1;
+            }
+            voxs_erode_skin(g, seed, 0.3f, 0.12f);
+        } else {
+            vox_ellipsoid(g, 6.0f, 0.0f, 6.0f, 5.0f + voxs_rand(&rs) * 0.6f, 7.5f + voxs_rand(&rs), 4.4f + voxs_rand(&rs) * 0.8f, M_STONE, true);
+            vox_ellipsoid(g, 3.5f + voxs_rand(&rs) * 5.0f, 0.0f, 4.0f + voxs_rand(&rs) * 4.0f, 3.0f, 4.5f + voxs_rand(&rs) * 1.5f, 3.0f, M_STONE, true);
+            voxs_erode_skin(g, seed, 0.45f, 0.26f);
+        }
         for (int y = 0; y < g->ny; y++)
             for (int z = 0; z < g->nz; z++)
                 for (int x = 0; x < g->nx; x++)
