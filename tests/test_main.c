@@ -7309,6 +7309,41 @@ static void test_cave_style(const Cave *c) {
         }
     }
     CHECK(doors == (lived ? 1 : 0));
+    // Las escaleras del imperio (C13): en los pasillos de subida con mas de 0,3 de pendiente, escalones de 12 a 22 cm que
+    // van de un suelo al otro y siguen la rampa (por la que se camina) a menos de medio escalon: ni se flota ni se hunde.
+    for (int k = 0; k < c->corridor_count; k++) {
+        const CaveCorridor *cr = &c->corridors[k];
+        float riser = 0.0f, ax, az, y0, bx, bz, y1;
+        cave_corridor_ends(c, k, &ax, &az, &y0, &bx, &bz, &y1);
+        int steps = cave_corridor_steps(c, k, &riser);
+        CHECK((steps > 0) == (c->kind == CAVE_EMPIRE && k > 0 && cr->slope > 0.3f));
+        if (!steps) {
+            CHECK(fabsf(cave_step_height(c, k, cr->length * 0.37f) - (y0 + (y1 - y0) * 0.37f)) < 1e-4f);
+            continue;
+        }
+        CHECK(fabsf(riser) >= 0.12f && fabsf(riser) <= 0.22f && fabsf(riser * (float)steps - (y1 - y0)) < 1e-3f);
+        CHECK(fabsf(cave_step_height(c, k, 0.0f) - y0) < 1e-4f && fabsf(cave_step_height(c, k, cr->length) - y1) < 1e-4f);
+        float last = y0;
+        for (int s = 0; s <= 400; s++) {
+            float u = (float)s / 400.0f, st = cave_step_height(c, k, u * cr->length);
+            CHECK(fabsf(st - (y0 + (y1 - y0) * u)) <= fabsf(riser) * 0.5f + 1e-4f);
+            CHECK(fabsf(st - last) < 1e-4f || fabsf(st - last - riser) < 1e-4f); // de a un escalon
+            last = st;
+        }
+        // Y donde entra a una sala, el arco labrado (o, si es la de las celdas, la puerta del calabozo): uno por abertura.
+        for (int e = 0; e < 2; e++) {
+            int rm = e ? cr->to : cr->from;
+            if (rm < 0) continue;
+            float lo, hi;
+            cave_door_edges(c, rm, atan2f((e ? bx : ax) - c->rooms[rm].x, (e ? bz : az) - c->rooms[rm].z), &lo, &hi);
+            int framed = 0;
+            for (int m = 0; m < n; m++)
+                framed += (d[m].kind == CDEC_ARCH || d[m].kind == CDEC_DOOR) && d[m].room == rm && fabsf((lo + hi) * 0.5f - d[m].yaw) < 1e-3f;
+            CHECK(hi > lo && framed == 1);
+        }
+    }
+    for (int m = 0; m < n; m++)
+        if (d[m].kind == CDEC_ARCH) CHECK(c->kind == CAVE_EMPIRE && !d[m].blocks && cave_door_at(c, d[m].room, d[m].yaw));
     // Lo de unos no esta en los otros: en las naturales, nada labrado ni encendido; en las labradas, nada natural.
     if (!lived) CHECK(!has[CDEC_BRAZIER] && !has[CDEC_LAMP] && !has[CDEC_BEDROLL] && !has[CDEC_RUG] && !has[CDEC_STELE] && !has[CDEC_PILASTER] &&
                       !has[CDEC_TIMBER] && !has[CDEC_WALL_TORCH] && !has[CDEC_TAPESTRY] && !has[CDEC_POST]);
@@ -7327,7 +7362,7 @@ static void test_caves(void) {
     if (!text) return;
     inventory_parse(&inv, text);
     const unsigned seeds[] = { 1206u, 42u, 7u };
-    int kinds[CAVE_KINDS] = { 0 }, prisoners = 0, loot = 0, rings[CAVE_ROOMS_MAX] = { 0 };
+    int kinds[CAVE_KINDS] = { 0 }, prisoners = 0, loot = 0, rings[CAVE_ROOMS_MAX] = { 0 }, stairs = 0;
     for (int si = 0; si < 3; si++) {
         world_generate(&a, seeds[si]);
         world_generate(&b, seeds[si]);
@@ -7339,6 +7374,7 @@ static void test_caves(void) {
             CHECK(memcmp(c, &b.caves[i], sizeof(Cave)) == 0); // determinista
             CHECK(cave_layout_valid(c));
             test_cave_style(c);
+            for (int k = 0; k < c->corridor_count; k++) stairs += cave_corridor_steps(c, k, NULL) > 0;
             CHECK(c->x == a.dens[i].x && c->z == a.dens[i].z);
             CHECK(world_water(&a, c->x, c->z, 0.0f, NULL) < world_height(&a, c->x, c->z) - 0.5f); // la boca, en seco
             kinds[c->kind]++;
@@ -7441,7 +7477,7 @@ static void test_caves(void) {
         }
     }
     for (int k = 0; k < CAVE_KINDS; k++) CHECK(kinds[k] > 0); // de todos los tipos
-    CHECK(prisoners > 0 && loot > 0);
+    CHECK(prisoners > 0 && loot > 0 && stairs > 0); // y alguna escalera (C13)
     CHECK(rings[3] + rings[4] > 0 && rings[8] + rings[9] > 0); // de 3 a 9 recamaras
     test_caves_big(&a);
     // Un forajido traiciona mas que un pastor, y en una cueva de forajidos mas que en la de una tribu.

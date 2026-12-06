@@ -329,6 +329,13 @@ static float rock_noise(int seed, int row, float a, int k) {
            0.4f * (hash01(seed * 131 + row, k) * 2.0f - 1.0f);
 }
 
+// Las columnas de la pared de una sala: una cada 1,1 m (la roca, en menos de 20000 triangulos). Donde hay una puerta, la
+// pared se abre de columna a columna (los arcos de las escaleras tapan lo que sobra, draw_arch).
+static int wall_columns(float radius) {
+    int segs = (int)(2.0f * PI * radius / 1.1f);
+    return segs < 40 ? 40 : segs > 96 ? 96 : segs;
+}
+
 // Una sala (o el vestibulo: CAVE_VESTIBULE, con la boca abierta hacia -z): la pared (WALL_ROWS filas: el perfil hasta
 // donde nace la boveda, con filas de mas para que la roca natural no sea un tabique), la boveda del perfil
 // (cave_room_profile) y el suelo, cada uno en su trozo con su textura. En las naturales, la roca entra y sale (jag): abajo
@@ -339,8 +346,7 @@ static bool build_room(const Cave *c, int room) {
     bool vest = room == CAVE_VESTIBULE;
     float cx = vest ? 0.0f : c->rooms[room].x, cz = vest ? CAVE_VEST_Z : c->rooms[room].z, fy = vest ? 0.0f : c->rooms[room].floor_y;
     float radius = vest ? CAVE_VEST_R : c->rooms[room].radius, jag = lk->jag;
-    int segs = (int)(2.0f * PI * radius / 1.1f); // una columna cada 1,1 m de pared (la roca, en menos de 20000 triangulos)
-    segs = segs < 40 ? 40 : segs > 96 ? 96 : segs;
+    int segs = wall_columns(radius);
     static const float FLOOR_F[FLOOR_RINGS] = { 0.0f, 0.14f, 0.28f, 0.42f, 0.56f, 0.7f, 0.85f, 1.0f };
     float step = 2.0f * PI / (float)segs, pf[CAVE_PROFILE_PTS], ph[CAVE_PROFILE_PTS], pv[CAVE_PROFILE_PTS];
     int seed = vest ? 999 : room;
@@ -429,10 +435,50 @@ static bool under_room(const Cave *c, float x, float z) {
 // las salas, que no titile donde se juntan), las dos paredes y el techo, con su clave en el medio (en las labradas, una
 // boveda de cañon; en las naturales, despareja). Una pared con algo del otro lado (otro pasillo junto a una sala, una
 // sala) no se dibuja: se abre; adentro de una sala, el techo es su boveda.
+// Los escalones tallados de un pasillo del imperio (C13), del largo a0 al a1 de su eje: cada huella a la altura de su
+// escalon (cave_step_height: la rampa por la que se camina la cruza por su medio) y la contrahuella, mas oscura, donde
+// cambia; de pared a pared.
+static void build_steps(const Cave *c, int k, float a0, float a1, int steps, const ClLook *lk) {
+    Builder *bf = &g_b[CL_FLOOR];
+    float len = c->corridors[k].length, run = len / (float)steps, tf = lk->tile[CL_FLOOR];
+    float p = a0;
+    for (int guard = 0; p < a1 - 1e-4f && guard < 4096; guard++) {
+        int j = (int)floorf(p / run + 0.5f) + 1; // la proxima contrahuella, en (j - 1/2) * run
+        float q = ((float)j - 0.5f) * run;
+        if (q <= p + 1e-4f) q += run, j++; // p justo en una contrahuella (el redondeo): la que sigue
+        bool riser = q <= a1;
+        if (!riser) q = a1;
+        float y = cave_step_height(c, k, (p + q) * 0.5f), x[2], z[2], nx[2], nz[2];
+        for (int e = 0; e < 2; e++) {
+            float dx, dz, yy;
+            cave_corridor_at(c, k, (e ? q : p) / len, &x[e], &z[e], &yy, &dx, &dz);
+            nx[e] = -dz, nz[e] = dx;
+        }
+        int v[4];
+        for (int e = 0; e < 4; e++) { // la huella
+            int at = e == 1 || e == 2, sd = e >= 2;
+            float sg = sd ? -1.0f : 1.0f, px = x[at] + nx[at] * sg * WALL_HALF, pz = z[at] + nz[at] * sg * WALL_HALF;
+            v[e] = bv(bf, (Vector3){ px, y + 0.015f, pz }, (Vector2){ (at ? q : p) / tf, sg * WALL_HALF / tf }, floor_tone(lk, k * 7 + 5, sd * 3, j, px, pz));
+        }
+        bquad(bf, v[0], v[1], v[2], v[3]);
+        if (riser && q < len - 1e-4f) { // la contrahuella, hasta el escalon que sigue
+            float y2 = cave_step_height(c, k, q + run * 0.5f);
+            for (int e = 0; e < 4; e++) {
+                int sd = e == 1 || e == 2, top = e >= 2;
+                float sg = sd ? -1.0f : 1.0f, py = (top ? y2 : y) + 0.015f, px = x[1] + nx[1] * sg * WALL_HALF, pz = z[1] + nz[1] * sg * WALL_HALF;
+                v[e] = bv(bf, (Vector3){ px, py, pz }, (Vector2){ sg * WALL_HALF / tf, -py / tf }, ColorBrightness(floor_tone(lk, k * 7 + 5, 2, j, px, pz), -0.3f));
+            }
+            bquad(bf, v[0], v[1], v[2], v[3]);
+        }
+        p = q;
+    }
+}
+
 static bool build_corridor(const Cave *c, int k) {
     const ClLook *lk = cl_look();
     const CaveCorridor *cr = &c->corridors[k];
     float jag = lk->jag, tw = lk->tile[CL_WALL], tv = lk->tile[CL_VAULT], tf = lk->tile[CL_FLOOR];
+    int steps = cave_corridor_steps(c, k, NULL); // C13: en vez de la rampa, escalones
     int n = (int)ceilf(cr->length / SEG_LEN);
     if (n < 2) n = 2;
     for (int i0 = 0; i0 < n; i0 += CHUNK_STATIONS) {
@@ -462,17 +508,18 @@ static bool build_corridor(const Cave *c, int k) {
                 bv(bvt, (Vector3){ x + nx * lat, y + hy, z + nz * lat }, (Vector2){ along / tv, lat / tv },
                    vault_tone(lk, k * 7 + 3, i, p, p == 1 ? 0.6f : 0.2f));
             }
-            for (int side = 0; side < 2; side++) {
+            for (int side = 0; side < 2 && !steps; side++) {
                 float sg = side ? -1.0f : 1.0f;
                 bv(bf, (Vector3){ x + nx * sg * WALL_HALF, y + 0.015f, z + nz * sg * WALL_HALF }, (Vector2){ along / tf, sg * WALL_HALF / tf },
                    floor_tone(lk, k * 7 + 5, side * 3, i, x, z));
             }
         }
+        if (steps) build_steps(c, k, (float)i0 / (float)n * cr->length, (float)i1 / (float)n * cr->length, steps, lk);
         for (int i = i0; i < i1; i++) {
             int a = (i - i0) * 6, b = a + 6, av = (i - i0) * 3, bvv = av + 3, af = (i - i0) * 2, bff = af + 2;
             float t = ((float)i + 0.5f) / (float)n, x, z, y, dx, dz;
             cave_corridor_at(c, k, t, &x, &z, &y, &dx, &dz);
-            bquad(bf, af, bff, bff + 1, af + 1); // el suelo
+            if (!steps) bquad(bf, af, bff, bff + 1, af + 1); // el suelo
             if (!under_room(c, x, z)) bquad(bvt, av, bvv, bvv + 1, av + 1), bquad(bvt, av + 1, bvv + 1, bvv + 2, av + 2); // el techo
             for (int side = 0; side < 2; side++) {
                 float sg = side ? -1.0f : 1.0f, d = WALL_HALF + 0.45f;
@@ -875,6 +922,131 @@ static void lake_reflections(const Cave *c, const CaveDecor *lake, float time) {
     }
 }
 
+// Un punto del arco de una escalera: s a lo largo de la pared (T), y de alto y dn hacia la sala (N) desde cen.
+static Vector3 arch_p(Vector3 cen, Vector3 t, Vector3 n, float s, float y, float dn) {
+    return (Vector3){ cen.x + t.x * s + n.x * dn, cen.y + y, cen.z + t.z * s + n.z * dn };
+}
+
+// Una cara de piedra labrada, con la luz de la cueva en su medio y mas clara si mira hacia arriba y de frente.
+static void arch_quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col) {
+    Vector3 nr = Vector3Normalize(Vector3CrossProduct(Vector3Subtract(b, a), Vector3Subtract(d, a)));
+    float k = 0.7f + 0.42f * fabsf(Vector3DotProduct(nr, (Vector3){ 0.36f, 0.82f, 0.44f }));
+    Vector3 m = Vector3Scale(Vector3Add(Vector3Add(a, b), Vector3Add(c, d)), 0.25f);
+    Color cc = cs_shade((Color){ (unsigned char)fminf(255.0f, col.r * k), (unsigned char)fminf(255.0f, col.g * k), (unsigned char)fminf(255.0f, col.b * k), 255 }, m);
+    rlBegin(RL_TRIANGLES);
+    vtx(a, cc), vtx(b, cc), vtx(c, cc);
+    vtx(a, cc), vtx(c, cc), vtx(d, cc);
+    rlEnd();
+}
+
+// El arco labrado donde una escalera del imperio entra a una sala (C13, la referencia 8), en el plano de la pared: la
+// pared labrada alrededor (con la textura y las hiladas de la sala: tapa lo que la abertura de columna a columna tiene de
+// mas), las jambas con su imposta y el arco de medio punto, de nueve dovelas, con la clave que sobresale. Lo alto de su
+// hueco (el intrados), a la altura del techo de los pasillos (size).
+static void draw_arch(const Cave *c, const CaveDecor *d) {
+    const ClLook *lk = cl_look();
+    const CaveRoom *r = &c->rooms[d->room];
+    float lo, hi;
+    cave_door_edges(c, d->room, d->yaw, &lo, &hi);
+    Vector3 cen = wall_point(c, d->room, d->yaw, 0.0f, 0.0f);
+    Vector3 t = Vector3Normalize(Vector3Subtract(wall_point(c, d->room, d->yaw + 0.01f, 0.0f, 0.0f), wall_point(c, d->room, d->yaw - 0.01f, 0.0f, 0.0f)));
+    Vector3 n = { -t.z, 0.0f, t.x };
+    if ((r->x - cen.x) * n.x + (r->z - cen.z) * n.z < 0.0f) n = Vector3Negate(n); // hacia la sala
+    float half = 0.5f * Vector3Distance(wall_point(c, d->room, lo, 0.0f, 0.0f), wall_point(c, d->room, hi, 0.0f, 0.0f));
+    float ri = fmaxf(half + 0.08f, WALL_HALF), ro = ri + 0.36f, hs = d->size - ri, top = CAVE_CORRIDOR_HEIGHT + 0.03f, fr = 0.1f, bk = -0.6f;
+    // Lo que se abre de la pared: las columnas de la sala que dan al pasillo (build_room), hasta el techo de los pasillos.
+    int segs = wall_columns(r->radius), kc = (int)floorf(fmodf(d->yaw + 4.0f * PI, 2.0f * PI) / (2.0f * PI / (float)segs)), kl = kc, kr = kc;
+    float step = 2.0f * PI / (float)segs, wl = ri, wr = ri;
+    for (int k = 0; k < 8 && cave_door_at(c, d->room, ((float)(kl - 1) + 0.5f) * step); k++) kl--;
+    for (int k = 0; k < 8 && cave_door_at(c, d->room, ((float)(kr + 1) + 0.5f) * step); k++) kr++;
+    for (int e = 0; e < 2; e++) {
+        float s = Vector3DotProduct(Vector3Subtract(wall_point(c, d->room, (float)(e ? kr + 1 : kl) * step, 0.0f, 0.0f), cen), t);
+        if (s < 0.0f) wl = fmaxf(wl, 0.02f - s);
+        else wr = fmaxf(wr, s + 0.02f);
+    }
+    // Lo que el hueco del arco no ocupa de esa abertura, en una tira del borde al hueco: la pared, con la textura de la sala.
+    float mean_r = r->radius + 0.3f + 0.05f * r->radius, tile = lk->tile[CL_WALL], rep = fmaxf(1.0f, roundf(2.0f * PI * mean_r / tile));
+    float ang[24];
+    int na = 0;
+    for (int m = 0; m <= 16; m++) ang[na++] = PI - (float)m * PI / 16.0f;
+    float corner[2] = { atan2f(top - hs, -wl), atan2f(top - hs, wr) };
+    for (int e = 0; e < 2; e++) { // las esquinas, en su lugar (de mayor a menor)
+        int at = 0;
+        while (at < na && ang[at] > corner[e]) at++;
+        for (int m = na; m > at; m--) ang[m] = ang[m - 1];
+        ang[at] = corner[e], na++;
+    }
+    Vector2 in[28], out[28];
+    int np = 0;
+    in[np] = (Vector2){ -ri, 0.0f }, out[np++] = (Vector2){ -wl, 0.0f };
+    for (int m = 0; m < na; m++) {
+        float cs = cosf(ang[m]), sn = sinf(ang[m]), tt = 1e9f;
+        if (fabsf(cs) > 1e-5f) tt = (cs < 0.0f ? wl : wr) / fabsf(cs);
+        if (sn > 1e-5f) tt = fminf(tt, (top - hs) / sn);
+        float ia = fmaxf(fminf(ang[m], PI), 0.0f);
+        in[np] = (Vector2){ ri * cosf(ia), hs + ri * sinf(ia) }, out[np++] = (Vector2){ tt * cs, hs + tt * sn };
+    }
+    in[np] = (Vector2){ ri, 0.0f }, out[np++] = (Vector2){ wr, 0.0f };
+    rlSetTexture(cl_texture(CL_WALL).id);
+    rlBegin(RL_TRIANGLES);
+    for (int m = 0; m + 1 < np; m++) {
+        Vector2 q[4] = { in[m], out[m], out[m + 1], in[m + 1] };
+        Vector3 p[4];
+        Color cq[4];
+        float u[4], v[4];
+        for (int e = 0; e < 4; e++) {
+            p[e] = arch_p(cen, t, n, q[e].x, q[e].y, 0.02f);
+            float a = d->yaw + atan2f(sinf(atan2f(p[e].x - r->x, p[e].z - r->z) - d->yaw), cosf(atan2f(p[e].x - r->x, p[e].z - r->z) - d->yaw));
+            u[e] = a / (2.0f * PI) * rep, v[e] = -q[e].y / tile;
+            cq[e] = cs_shade(lk->wall, p[e]);
+        }
+        static const int TRI[6] = { 0, 1, 2, 0, 2, 3 };
+        for (int e = 0; e < 6; e++) {
+            int w = TRI[e];
+            rlColor4ub(cq[w].r, cq[w].g, cq[w].b, 255);
+            rlTexCoord2f(u[w], v[w]);
+            rlVertex3f(p[w].x, p[w].y, p[w].z);
+        }
+    }
+    rlEnd();
+    rlSetTexture(0);
+    // Las jambas (con su cara de adentro hasta el pasillo) y la imposta, una cornisa donde nace el arco.
+    Color stone = ColorBrightness(lk->wall, 0.12f), dark = ColorBrightness(lk->wall, -0.5f);
+    for (int sd = -1; sd <= 1; sd += 2) {
+        float s0 = (float)sd * ri, s1 = (float)sd * ro;
+        arch_quad(arch_p(cen, t, n, s0, 0.0f, fr), arch_p(cen, t, n, s1, 0.0f, fr), arch_p(cen, t, n, s1, hs, fr), arch_p(cen, t, n, s0, hs, fr), stone);
+        arch_quad(arch_p(cen, t, n, s0, 0.0f, bk), arch_p(cen, t, n, s0, 0.0f, fr), arch_p(cen, t, n, s0, hs, fr), arch_p(cen, t, n, s0, hs, bk), stone);
+        arch_quad(arch_p(cen, t, n, s1, 0.0f, 0.0f), arch_p(cen, t, n, s1, 0.0f, fr), arch_p(cen, t, n, s1, hs, fr), arch_p(cen, t, n, s1, hs, 0.0f), stone);
+        float a0 = (float)sd * (ri - 0.05f), a1 = (float)sd * (ro + 0.1f), y0 = hs - 0.16f, f2 = fr + 0.07f;
+        arch_quad(arch_p(cen, t, n, a0, y0, f2), arch_p(cen, t, n, a1, y0, f2), arch_p(cen, t, n, a1, hs, f2), arch_p(cen, t, n, a0, hs, f2), stone);
+        arch_quad(arch_p(cen, t, n, a0, hs, bk), arch_p(cen, t, n, a1, hs, bk), arch_p(cen, t, n, a1, hs, f2), arch_p(cen, t, n, a0, hs, f2), stone);
+        arch_quad(arch_p(cen, t, n, a0, y0, bk), arch_p(cen, t, n, a1, y0, bk), arch_p(cen, t, n, a1, y0, f2), arch_p(cen, t, n, a0, y0, f2), stone);
+        arch_quad(arch_p(cen, t, n, a0, y0, bk), arch_p(cen, t, n, a0, y0, f2), arch_p(cen, t, n, a0, hs, f2), arch_p(cen, t, n, a0, hs, bk), stone);
+    }
+    // Las dovelas: la cara de adelante, la de abajo (el intrados, hasta el pasillo) y la de arriba; la clave, mas grande.
+    for (int m = 0; m < 9; m++) {
+        bool key = m == 4;
+        float p0 = PI - (float)m * PI / 9.0f, p1 = p0 - PI / 9.0f, o = key ? ro + 0.14f : ro, f = key ? fr + 0.07f : fr;
+        float c0 = cosf(p0), s0 = sinf(p0), c1 = cosf(p1), s1 = sinf(p1);
+        Vector3 i0 = arch_p(cen, t, n, ri * c0, hs + ri * s0, f), i1 = arch_p(cen, t, n, ri * c1, hs + ri * s1, f);
+        Vector3 o0 = arch_p(cen, t, n, o * c0, hs + o * s0, f), o1 = arch_p(cen, t, n, o * c1, hs + o * s1, f);
+        Color sc = ColorBrightness(stone, (hash01(m, (int)(d->yaw * 100.0f)) - 0.5f) * 0.12f);
+        arch_quad(i0, o0, o1, i1, sc);
+        arch_quad(arch_p(cen, t, n, ri * c0, hs + ri * s0, bk), i0, i1, arch_p(cen, t, n, ri * c1, hs + ri * s1, bk), sc);
+        arch_quad(arch_p(cen, t, n, o * c0, hs + o * s0, 0.0f), o0, o1, arch_p(cen, t, n, o * c1, hs + o * s1, 0.0f), sc);
+        if (key) // los costados de la clave, que sobresale de las otras
+            for (int e = 0; e < 2; e++) {
+                float ce = e ? c1 : c0, se = e ? s1 : s0;
+                arch_quad(arch_p(cen, t, n, ri * ce, hs + ri * se, 0.0f), arch_p(cen, t, n, ri * ce, hs + ri * se, f),
+                          arch_p(cen, t, n, o * ce, hs + o * se, f), arch_p(cen, t, n, o * ce, hs + o * se, 0.0f), sc);
+            }
+        if (m > 0) { // la junta con la anterior
+            Color jc = cs_shade(dark, i0);
+            DrawLine3D(arch_p(cen, t, n, ri * c0, hs + ri * s0, f + 0.004f), arch_p(cen, t, n, ro * c0, hs + ro * s0, f + 0.004f), jc);
+        }
+    }
+}
+
 // La puerta del calabozo (C12, la referencia 7): el marco a los lados de la abertura (dos postes y el dintel) y sus hojas
 // de tablas, abiertas contra la roca, con sus travesaños, la riostra, los herrajes (en la tribu, ataduras de cuero; en el
 // imperio, con clavos de bronce) y la argolla. Entre cada hoja y la roca, si hay fuego en la sala, su luz: se ve entre
@@ -1239,6 +1411,7 @@ static void draw_decor(const Cave *c, const CaveDecor *d, int i, float world_tim
     }
     case CDEC_SPRING: draw_spring(c, d, i, time); break;
     case CDEC_DOOR: draw_door(c, d, i, time); break;
+    case CDEC_ARCH: draw_arch(c, d); break;
     default: break; // la luz del agujero va aparte (draw_shafts: transparente, al final)
     }
     (void)world_time;
