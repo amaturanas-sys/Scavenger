@@ -678,6 +678,7 @@ abrigo (D6 y D7) y al final lo que se juega con riesgo (D8 a D10).
 |---|---|
 | D1 Las gotas | hecha: de la punta de los racimos y de las estalactitas sueltas (de todas en las naturales, de una de cada tres en las de los forajidos y de la tribu), cada una con su ritmo, sin estado: el trazo que cae, más largo con la velocidad, y al llegar el anillo (en el agua, más grande y doble) o la salpicadura; con la luz de donde están |
 | D2 Los murciélagos | hecha: `CDEC_BATS`, una colonia en la bóveda de la Cisterna de las de fieras y de las abandonadas (`place_bats`, con su propio azar: lo demás sale igual), en la mitad de afuera y lejos de la luz del agujero (la prueba, en `test_cave_style`). Colgados son manchas del color de la roca; la antorcha a menos de 8 m, o correr a menos de 6, los espanta: veinte revolotean en ronda entre la colonia y quien los espantó, con las alas que baten, y a los 22 s vuelven a colgarse. En vez de salir por un pasillo, se quedan en la sala: así se los ve. El lugar `murcielagos` |
-| D3 a D10 | pendientes |
+| D3 El humo y la niebla | hecha: de cada llama encendida (las antorchas, las de la pared, los fogones, los braseros y las lámparas) suben seis volutas que crecen y se aclaran y, bajo la bóveda, se abren (manchas de frente a la cámara, con la luz de donde están); en la Cisterna de las de fieras y de las abandonadas, doce manchas de niebla a ras del suelo, azulada o verdosa, que se mueven despacio y se abren alrededor del jugador. Sin estado, sin escribir la profundidad, y el jugador queda delante |
+| D4 a D10 | pendientes |
 | D11 | espera los sonidos (las gotas se pueden sintetizar) |
 | D12 | pendiente |

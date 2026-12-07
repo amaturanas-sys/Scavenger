@@ -37,6 +37,7 @@ static bool g_room_fire[CAVE_ROOMS_MAX]; // las salas con algo encendido adentro
 static bool g_torch, g_eye_seen;
 static float g_eye_speed; // m/s
 static Vector3 g_prev_eye;
+static uint64_t g_done;   // lo hecho en la cueva (cs_gather_lights): las antorchas que encendio el jugador echan humo
 static int g_bat_state;   // 0: colgados; 1: volando
 static float g_bat_t;     // s desde que cambiaron
 
@@ -114,7 +115,7 @@ void cs_gather_lights(const Cave *c, uint64_t done, Vector3 player, float player
     g_eye = player;
     float fdt = GetFrameTime(), step = g_eye_seen ? Vector3Distance(player, g_prev_eye) : 0.0f;
     g_eye_speed = fdt > 1e-4f && step < 2.0f ? step / fdt : 0.0f; // un salto (al entrar, al cargar) no es correr
-    g_prev_eye = player, g_eye_seen = true, g_torch = torch_lit;
+    g_prev_eye = player, g_eye_seen = true, g_torch = torch_lit, g_done = done;
     memset(g_room_fire, 0, sizeof(g_room_fire));
     for (int i = 0; i < c->object_count; i++)
         if (cs_object_lit(c, done, i) && c->objects[i].room < CAVE_ROOMS_MAX) g_room_fire[c->objects[i].room] = true;
@@ -1622,16 +1623,103 @@ static void draw_mouth_light(float world_time, float time) {
     rlEnableDepthMask();
 }
 
+// ---------------------------------------------------------------- el humo y la niebla (D3)
+static Vector3 g_cam_right, g_cam_up; // los ejes de la camara de este cuadro (para lo que se dibuja de frente)
+
+static float smooth01(float x) {
+    x = x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x;
+    return x * x * (3.0f - 2.0f * x);
+}
+
+// Una mancha translucida de frente a la camara: el centro con su color y el borde transparente.
+static void soft_disc(Vector3 c, float r, Color in) {
+    enum { N = 10 };
+    Color out = { in.r, in.g, in.b, 0 };
+    rlBegin(RL_TRIANGLES);
+    for (int k = 0; k < N; k++) {
+        float a0 = (float)k * 2.0f * PI / (float)N, a1 = (float)(k + 1) * 2.0f * PI / (float)N;
+        Vector3 p0 = Vector3Add(c, Vector3Add(Vector3Scale(g_cam_right, cosf(a0) * r), Vector3Scale(g_cam_up, sinf(a0) * r)));
+        Vector3 p1 = Vector3Add(c, Vector3Add(Vector3Scale(g_cam_right, cosf(a1) * r), Vector3Scale(g_cam_up, sinf(a1) * r)));
+        vtx(c, in), vtx(p0, out), vtx(p1, out);
+    }
+    rlEnd();
+}
+
+// Las volutas de una llama: suben despacio, crecen y se aclaran; bajo la boveda se abren y se pierden. Sin estado: cada
+// una sale del reloj (su edad), como las gotas.
+static void smoke_from(const Cave *c, Vector3 at, int room, float time, int seed, float strength) {
+    if (Vector3Distance(g_eye, at) > 30.0f) return;
+    float top = cave_rock_above(c, at.x, at.z, room, c->rooms[room].floor_y) - 0.5f;
+    for (int k = 0; k < 6; k++) {
+        float life = 6.0f + 3.0f * hash01(seed, k), age = fmodf(time + life * (float)k / 6.0f + 7.0f * hash01(k, seed), life), u = age / life;
+        float y = at.y + age * (0.55f + 0.2f * hash01(seed + 1, k)), spread = 0.0f;
+        if (y > top) spread = (y - top) * 0.8f, y = top;
+        float ang = hash01(seed + 2, k) * 2.0f * PI + age * 0.3f;
+        Vector3 p = { at.x + sinf(ang) * (0.15f * age + spread) + 0.25f * sinf(time * 0.4f + (float)k), y, at.z + cosf(ang) * (0.15f * age + spread) };
+        float alpha = fminf(200.0f, strength * 115.0f * smooth01(u / 0.15f) * (1.0f - smooth01((u - 0.5f) / 0.5f)));
+        Color col = cs_shade((Color){ 120, 112, 104, 255 }, p);
+        soft_disc(p, 0.3f + 1.1f * u, (Color){ col.r, col.g, col.b, (unsigned char)alpha });
+    }
+}
+
+// La niebla de las salas hondas de las de fieras y de las abandonadas: manchas chatas a ras del suelo de la Cisterna que
+// se mueven despacio y se abren alrededor del jugador.
+static void draw_fog(const Cave *c, float time) {
+    if (c->kind > CAVE_ABANDONED) return;
+    const CaveRoom *r = &c->rooms[0];
+    if (Vector3Distance(g_eye, (Vector3){ r->x, r->floor_y, r->z }) > r->radius + CS_VIEW * 0.5f) return;
+    Color base = c->kind == CAVE_ANIMAL ? (Color){ 124, 146, 164, 255 } : (Color){ 112, 142, 112, 255 };
+    for (int k = 0; k < 12; k++) {
+        float a = hash01(k, 61) * 2.0f * PI + time * 0.01f * (hash01(k, 62) - 0.5f), d = r->radius * 0.8f * sqrtf(hash01(k, 63));
+        float rad = 3.0f + 2.5f * hash01(k, 64), h = 0.15f + 0.3f * hash01(k, 65);
+        Vector3 cen = { r->x + sinf(a) * d + 0.6f * sinf(time * 0.07f + (float)k), r->floor_y + h, r->z + cosf(a) * d };
+        enum { N = 12 };
+        Vector3 rim[N];
+        Color rc[N];
+        for (int i = 0; i < N; i++) {
+            float aa = (float)i * 2.0f * PI / (float)N, rr = rad * (0.75f + 0.3f * hash01(k * 31 + i, 66));
+            rim[i] = (Vector3){ cen.x + sinf(aa) * rr, cen.y, cen.z + cosf(aa) * rr };
+            Color cl = cs_shade(base, rim[i]);
+            float near = hypotf(rim[i].x - g_eye.x, rim[i].z - g_eye.z);
+            rc[i] = (Color){ cl.r, cl.g, cl.b, (unsigned char)(45.0f * smooth01((near - 1.0f) / 2.5f)) };
+        }
+        Color cc = cs_shade(base, cen);
+        float near = hypotf(cen.x - g_eye.x, cen.z - g_eye.z);
+        cc.a = (unsigned char)(115.0f * smooth01((near - 1.0f) / 2.5f)); // alrededor del jugador, se abre
+        rlBegin(RL_TRIANGLES);
+        for (int i = 0; i < N; i++) vtx(cen, cc), vtx(rim[i], rc[i]), vtx(rim[(i + 1) % N], rc[(i + 1) % N]);
+        rlEnd();
+    }
+}
+
+static void draw_smoke_and_fog(const Cave *c, uint64_t done, float time) {
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    for (int i = 0; i < c->object_count; i++) { // las antorchas y los fogones encendidos
+        const CaveObject *o = &c->objects[i];
+        if (!cs_object_lit(c, done, i)) continue;
+        float x, y, z, yaw;
+        cave_object_at(c, i, &x, &y, &z, &yaw);
+        Vector3 at = o->kind == COBJ_TORCH ? (Vector3){ x + sinf(yaw) * 0.22f, y + 0.45f, z + cosf(yaw) * 0.22f } : (Vector3){ x, y + 0.9f, z };
+        smoke_from(c, at, o->room, time, 200 + i, o->kind == COBJ_FIRE ? 1.6f : 0.8f);
+    }
+    for (int i = 0; i < g_ndecor; i++) { // las de la pared, los braseros y las lamparas
+        const CaveDecor *d = &g_decor[i];
+        if (d->kind == CDEC_WALL_TORCH) smoke_from(c, wall_point(c, d->room, d->yaw, 0.45f, 2.35f), d->room, time, 400 + i, 0.8f);
+        else if (d->kind == CDEC_BRAZIER) smoke_from(c, (Vector3){ d->x, d->y + d->size + 0.5f, d->z }, d->room, time, 400 + i, 1.0f);
+        else if (d->kind == CDEC_LAMP) smoke_from(c, (Vector3){ d->x, d->y + 0.55f, d->z }, d->room, time, 400 + i, 0.4f);
+    }
+    draw_fog(c, time);
+    rlDrawRenderBatchActive();
+    rlEnableDepthMask();
+}
+
 // Los murcielagos (D2): la colonia colgada de la boveda (cabeza abajo, con las alas plegadas, del color de la roca a
 // oscuras). La antorcha encendida a menos de 8 m, o correr a menos de 6, los espanta: despegan, dan vueltas por la sala
 // a distinta altura y velocidad, con las alas que baten, y a los BATS_FLIGHT segundos vuelven a colgarse; colgados, no se
 // los espanta de nuevo hasta 6 s despues. Lo que vuelan sale del reloj, sin estado por murcielago.
 #define BATS_N 20
 #define BATS_FLIGHT 22.0f
-static float smooth01(float x) {
-    x = x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x;
-    return x * x * (3.0f - 2.0f * x);
-}
 
 static void draw_bats(const Cave *c, float time) {
     const CaveDecor *col = NULL;
@@ -1726,8 +1814,9 @@ void cs_draw(const Cave *c, Vector3 eye, float world_time) {
     if (g_loaded < 0) return;
     float time = (float)GetTime();
     g_stats.drawn_chunks = g_stats.drawn_tris = g_stats.drawn_decor = 0;
-    Matrix iv = MatrixInvert(rlGetMatrixModelview()); // de donde se mira: la inversa de la vista
+    Matrix mv = rlGetMatrixModelview(), iv = MatrixInvert(mv); // de donde se mira: la inversa de la vista
     g_cam = (Vector3){ iv.m12, iv.m13, iv.m14 };
+    g_cam_right = (Vector3){ mv.m0, mv.m4, mv.m8 }, g_cam_up = (Vector3){ mv.m1, mv.m5, mv.m9 }; // lo que se ve de frente (D3)
     // Se ve desde adentro: sin descartar las caras de atras. El lote de raylib se vacia antes de cambiar el estado.
     rlDrawRenderBatchActive();
     rlDisableBackfaceCulling();
@@ -1774,5 +1863,6 @@ void cs_draw(const Cave *c, Vector3 eye, float world_time) {
     draw_shafts(c, world_time, time);
     draw_mouth_light(world_time, time);
     draw_drips(time);
+    draw_smoke_and_fog(c, g_done, time);
     rlEnableBackfaceCulling();
 }
