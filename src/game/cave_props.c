@@ -207,6 +207,8 @@ static void draw_prisoner(Vector3 at, float yaw, PrisonerKind k, float time) {
     body_draw(&pose, at, yaw, bc, NULL);
 }
 
+static Vector3 g_cp_eye; // de donde se mira (cp_draw): los destellos de las vetas cambian al moverse (D5)
+
 static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
     const CaveObject *o = &c->objects[i];
     bool done = is_done(done_bits, i);
@@ -278,11 +280,36 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
         if (done) break;
         int n = 0;
         const char *id = cave_object_loot(c, i, &n);
-        Color ore = id && strstr(id, "cobre") ? (Color){ 70, 150, 128, 255 } : (Color){ 150, 84, 58, 255 };
+        bool copper = id && strstr(id, "cobre");
+        Color ore = copper ? (Color){ 70, 150, 128, 255 } : (Color){ 150, 84, 58, 255 };
         for (int k = 0; k < 5; k++) {
             float ox = (hash01(i, k) - 0.5f) * 0.7f, oy = (hash01(k, i) - 0.5f) * 0.5f, sz = 0.1f + 0.08f * hash01(i + k, 3);
             Vector3 b = { at.x + fz * ox, at.y + oy, at.z - fx * ox };
             DrawCube(b, sz, sz, sz, cs_shade(ore, b));
+        }
+        // D5: los puntos del mineral destellan cuando les llega luz (la antorcha cerca; a oscuras, nada), y cambian al
+        // moverse quien mira: rojizos los del hierro, verdes los del cobre.
+        Color lit = cs_shade(WHITE, at);
+        float lum = ((float)lit.r + (float)lit.g + (float)lit.b) / (3.0f * 255.0f), shine = fminf(1.0f, (lum - 0.15f) * 2.5f);
+        if (shine > 0.0f) {
+            Color glint = copper ? (Color){ 150, 255, 210, 255 } : (Color){ 255, 190, 130, 255 };
+            rlDrawRenderBatchActive();
+            rlDisableDepthMask();
+            BeginBlendMode(BLEND_ADDITIVE);
+            for (int k = 0; k < 10; k++) {
+                float ox = (hash01(i, k + 20) - 0.5f) * 0.85f, oy = (hash01(k + 20, i) - 0.5f) * 0.6f;
+                float tw = sinf(time * (1.5f + 2.5f * hash01(k, i + 7)) + (g_cp_eye.x - g_cp_eye.z) * 1.9f + (float)k * 2.3f);
+                if (tw < 0.5f) continue;
+                Vector3 b = { at.x + fz * ox + fx * 0.07f, at.y + oy, at.z - fx * ox + fz * 0.07f };
+                float a = (tw - 0.5f) * 2.0f * shine, r = 0.035f + 0.04f * a;
+                Color gc = { glint.r, glint.g, glint.b, (unsigned char)(255.0f * a) };
+                DrawLine3D((Vector3){ b.x - fz * r, b.y, b.z + fx * r }, (Vector3){ b.x + fz * r, b.y, b.z - fx * r }, gc);
+                DrawLine3D((Vector3){ b.x, b.y - r, b.z }, (Vector3){ b.x, b.y + r, b.z }, gc);
+                DrawCube(b, 0.018f, 0.018f, 0.018f, gc);
+            }
+            EndBlendMode();
+            rlDrawRenderBatchActive();
+            rlEnableDepthMask();
         }
         break;
     }
@@ -545,6 +572,7 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
 }
 
 void cp_draw(const Cave *c, uint64_t done, Vector3 eye, float time) {
+    g_cp_eye = eye;
     for (int i = 0; i < c->object_count; i++) {
         const CaveObject *o = &c->objects[i];
         float dx = o->x - eye.x, dz = o->z - eye.z;
