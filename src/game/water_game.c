@@ -4,10 +4,12 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "game/cave_game.h"
 #include "game/gems_game.h"
 #include "game/hud_game.h"
 #include "game/input.h"
 #include "game/inventory_game.h"
+#include "sim/caves.h"
 #include "sim/lang.h"
 #include "ui/icons.h"
 #include "ui/theme.h"
@@ -62,11 +64,11 @@ bool wg_water_near(const Terrain *t, float x, float z) {
     return false;
 }
 
-// La tecla de la casilla de la barra rapida con el odre ("3" de serie), o NULL si no esta en la barra.
-static const char *odre_key(void) {
+const char *wg_odre_key(void) {
     int k = hud_slot_with("odre");
     return k >= 0 ? TextFormat("%d", hud_slot_number(k)) : NULL;
 }
+static const char *odre_key(void) { return wg_odre_key(); }
 
 // Lo mas seguro primero; la cruda al final (con riesgo).
 static const DrinkKind ORDER[] = { DRINK_BOILED, DRINK_WATERED_WINE, DRINK_AIRAG, DRINK_BEER, DRINK_MILK, DRINK_WINE, DRINK_RAW };
@@ -93,14 +95,25 @@ static void drink(GameActions *ga, const Props *props, Player *p, const Hazards 
             snprintf(log, len, T("Bebes: %s."), name);
         return;
     }
+    // Adentro de una cueva (D6): la fuente, limpia; el agua quieta de una poza o del lago, cruda.
+    if (ga_in_cave() && cv_water() == CAVE_WATER_SPRING) {
+        hydration_drink(&ga->hydro, DRINK_BOILED, 0.0f, &ga->rng);
+        snprintf(log, len, "%s", T("Bebes de la fuente: agua fría que sale de la roca, limpia."));
+        return;
+    }
+    if (ga_in_cave() && cv_water() == CAVE_WATER_STILL) {
+        hydration_drink(&ga->hydro, DRINK_RAW, chance, &ga->rng);
+        snprintf(log, len, "%s", T("Bebes del agua quieta de la cueva. Puede traer espíritus malditos..."));
+        return;
+    }
     // Junto a un pozo: agua limpia, sin espiritus.
-    if (wg_at_well(ga->terrain, p->pos.x, p->pos.z)) {
+    if (!ga_in_cave() && wg_at_well(ga->terrain, p->pos.x, p->pos.z)) {
         hydration_drink(&ga->hydro, DRINK_BOILED, 0.0f, &ga->rng);
         snprintf(log, len, "%s", T("Bebes del pozo: agua honda y limpia."));
         return;
     }
     // Sin nada que beber: del rio o del lago, si estas en la orilla.
-    bool at_water = (ga->terrain && gems_water_ahead(ga->terrain, p)) || hz->wading || hz->swimming;
+    bool at_water = !ga_in_cave() && ((ga->terrain && gems_water_ahead(ga->terrain, p)) || hz->wading || hz->swimming);
     if (at_water) {
         hydration_drink(&ga->hydro, DRINK_RAW, chance, &ga->rng);
         snprintf(log, len, "%s", T("Bebes del agua que corre por el suelo. Puede traer espíritus malditos..."));
@@ -142,7 +155,8 @@ void wg_update(GameActions *ga, Troop *troop, Player *p, const Props *props, con
     // momento de un recipiente con agua a mano (el acopio, la carreta, las alforjas); si no, bebe (sin odre,
     // del rio o del pozo).
     if (input_ok && g_odre_req) {
-        bool water = !ga_in_cave() && ga->terrain && (wg_at_well(ga->terrain, p->pos.x, p->pos.z) || gems_water_ahead(ga->terrain, p)); // en una cueva, bebe
+        bool water = ga_in_cave() ? cv_water() != CAVE_WATER_NONE // en una cueva, su fuente o su agua quieta (D6)
+                                  : ga->terrain && (wg_at_well(ga->terrain, p->pos.x, p->pos.z) || gems_water_ahead(ga->terrain, p));
         int room = wg_water_room(ga, props, p);
         if (water && room > 0) ga_quick_request_action(ACTION_FILL_WATER);
         else if (room <= 0 || !fill_from_stores(ga, props, p, room, log, len)) drink(ga, props, p, hz, c, log, len);

@@ -1055,6 +1055,17 @@ bool cave_decor_blocked(const CaveDecor *d, int n, float x, float z) {
     return false;
 }
 
+CaveWater cave_water_at(const CaveDecor *d, int n, int room, float x, float z, float fx, float fz) {
+    CaveWater w = CAVE_WATER_NONE;
+    for (int i = 0; i < n; i++) {
+        if (d[i].room != room || (d[i].kind != CDEC_SPRING && d[i].kind != CDEC_POOL)) continue;
+        float dist = dist_xz(x, z, d[i].x, d[i].z), facing = dist > 1e-3f ? ((d[i].x - x) * fx + (d[i].z - z) * fz) / dist : 1.0f;
+        if (d[i].kind == CDEC_SPRING && dist < d[i].radius + 1.8f && facing > 0.3f) return CAVE_WATER_SPRING; // la limpia, primero
+        if (d[i].kind == CDEC_POOL && dist < d[i].size * 0.5f + 0.9f && (facing > 0.3f || dist < d[i].size * 0.5f)) w = CAVE_WATER_STILL;
+    }
+    return w;
+}
+
 // ---------------------------------------------------------------- botin y prisioneros
 const char *cave_object_loot(const Cave *c, int obj, int *count) {
     if (obj < 0 || obj >= c->object_count) return NULL;

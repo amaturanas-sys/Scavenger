@@ -33,6 +33,8 @@ bool wg_at_well(const Terrain *t, float x, float z);
 // que vadean o nadan a menos de 70 m, los mas cercanos primero, para terrain_set_ripples (x, z, radio, cuanta).
 int wg_ripples(const GameActions *ga, const Troop *troop, const Combat *cb, const Player *p, const Terrain *t, Vector4 *out, int max);
 // Sed, borrachera y enfermedad bajo la salud (alineado a la derecha).
+// La tecla de la casilla de la barra rapida con el odre ("3" de serie), o NULL si no esta en la barra.
+const char *wg_odre_key(void);
 void wg_request_drink(void); // una casilla de la barra rapida con algo de beber (vino, airag...): lo mas seguro
 void wg_request_odre(void);  // la casilla del odre: si le queda lugar, lo llena junto al agua o a un pozo (ACTION_FILL_WATER) o de un recipiente con agua a mano; si no, bebe
 // Con la fiebre de los espiritus del agua, toma hierbas (o ungüento) y devuelve true (sin hierbas lo dice);

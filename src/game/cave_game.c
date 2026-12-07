@@ -10,6 +10,7 @@
 #include "game/dialog.h"
 #include "game/input.h"
 #include "game/inventory_game.h"
+#include "game/water_game.h"
 #include "raymath.h"
 #include "rlgl.h"
 #include "sim/caves.h"
@@ -35,6 +36,7 @@ typedef char cave_slots_match[(GA_CAVES == CAVES_MAX && CAVE_OBJECTS_MAX <= 64) 
 #define CAVE_SPEED 0.85f  // el suelo de la cueva, desparejo: un poco mas lento que afuera
 #define TALK_PRISONER 400 // GameActions.talk_mode del dialogo con un prisionero (de 400 a 499: las cuevas)
 
+static const Cave *g_cur;   // esa cueva, desde el ultimo cv_update (el agua de adentro, D6)
 static int g_cave = -1;     // la cueva en la que esta el jugador (indice de World.caves), o -1
 static Player g_in;         // el jugador adentro: pos en coordenadas de la cueva
 static int g_obj = -1;      // lo que alcanza F (un objeto de la cueva), o -1
@@ -439,11 +441,19 @@ const Player *cv_player(void) { return g_cave >= 0 ? &g_in : NULL; }
 bool cv_inside(void) { return g_cave >= 0; }
 int cv_cave(void) { return g_cave; }
 
+int cv_water(void) {
+    if (g_cave < 0 || !g_cur) return CAVE_WATER_NONE;
+    int where = -1, n = 0;
+    if (!cave_floor(g_cur, g_in.pos.x, g_in.pos.z, NULL, &where) || where < 0 || where >= CAVE_IN_CORRIDOR) return CAVE_WATER_NONE;
+    const CaveDecor *d = cs_decor(&n);
+    return (int)cave_water_at(d, n, where, g_in.pos.x, g_in.pos.z, sinf(g_in.yaw), cosf(g_in.yaw));
+}
+
 bool cv_loading(void) { return g_loading >= 0; }
 bool cv_claimed_interact(void) { return g_claimed; }
 
 void cv_reset(void) {
-    g_cave = -1, g_talk = -1, g_obj = -1, g_hint[0] = '\0';
+    g_cave = -1, g_talk = -1, g_obj = -1, g_hint[0] = '\0', g_cur = NULL;
     g_mouth = -1, g_loading = -1, g_loading_drawn = false, g_claimed = false;
     g_block_told = -100.0f;
     ga_set_in_cave(false);
@@ -470,6 +480,7 @@ void cv_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, Pl
         cv_reset();
         return;
     }
+    g_cur = c;
     // El dialogo con un prisionero.
     if (ga->dlg.open && ga->talk_mode == TALK_PRISONER) {
         int v = dlg_update(&ga->dlg);
@@ -497,6 +508,13 @@ void cv_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, Pl
     }
     g_obj = nearest_object(ga, c);
     hint_for(ga, c, g_obj);
+    int water = cv_water();
+    if (!g_hint[0] && water != CAVE_WATER_NONE) { // D6: con el odre se carga o se bebe, como afuera
+        const char *key = wg_odre_key();
+        const char *what = water == CAVE_WATER_SPRING ? T("agua de la fuente, limpia") : T("agua quieta, cruda");
+        if (key) snprintf(g_hint, sizeof(g_hint), T("%s: llenar el odre o beber (%s)"), key, what);
+        else snprintf(g_hint, sizeof(g_hint), T("Agua (%s): pon el odre en la barra rápida"), what);
+    }
     bool tap = g_hint[0] && ui_click(g_hint_rect);
     bool cell = g_obj >= 0 && c->objects[g_obj].kind == COBJ_CELL; // al prisionero se le habla (Enter); lo demas, F
     if (cell && input_ok && !ga->dlg.open && input_action_pressed(KA_INTERACT))

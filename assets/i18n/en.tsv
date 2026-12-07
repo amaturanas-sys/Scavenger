@@ -690,6 +690,7 @@ Hierves el agua: +%d agua hervida, sin espíritus malditos.	You boil the water: 
 La trepa se engancha en las almenas: ¡a escalar la muralla!	The grappling hook catches on the battlements: climb the wall!
 La trepa se engancha: ¡a escalar!	The grapple holds: climb!
 Lanzaste: %s.	You threw: %s.
+Llenas el odre en la fuente: +%d agua limpia (sale de la roca: no hace falta hervirla).	You fill the waterskin at the spring: +%d clean water (it comes out of the rock: no need to boil it).
 Llenas el odre: +%d agua cruda. Hiérvela junto a un fuego antes de beberla (o bebe con riesgo).	You fill the waterskin: +%d raw water. Boil it by a fire before drinking (or drink at your own risk).
 Lo que hicieron los oficios:	What the trades made:
 Montaste el %s (%s).	You mount the %s (%s).
@@ -920,9 +921,11 @@ una veta de hierro	an iron vein
 %s te da las gracias, pero la tribu está llena: se va por su cuenta.	%s thanks you, but the tribe is full: they go their own way.
 %s, el %s, se une a la tribu: te espera en la boca de la cueva.	%s, the %s, joins the tribe: waiting for you at the cave mouth.
 %s, un %s encadenado	%s, a chained %s
+%s: llenar el odre o beber (%s)	%s: fill the waterskin or drink (%s)
 A caballo no se entra en la cueva: desmonta primero.	You can't ride into the cave: dismount first.
 Abres el cofre: %d × %s (el resto no te cabe).	You open the chest: %d × %s (the rest doesn't fit).
 Abres el cofre: %d × %s.	You open the chest: %d × %s.
+Agua (%s): pon el odre en la barra rápida	Water (%s): put the waterskin on the quick bar
 Conozco cada sendero de esta tierra. Rompe estas cadenas y cazaré para tu tribu.	I know every trail in this land. Break these chains and I will hunt for your tribe.
 Cueva: %s. %s	Cave: %s. %s
 Cueva: %s. Está oscuro: enciende la antorcha.	Cave: %s. It's dark: light your torch.
@@ -969,6 +972,8 @@ Tomas %d × %s.	You take %d × %s.
 Un relieve del imperio: soldados en fila ante un rey, y una lista de lo que guardan aquí.	An imperial relief: soldiers lined up before a king, and a list of what is stored here.
 Una antorcha apagada: enciende la tuya para prenderla	An unlit torch: light yours to kindle it
 Una fogata apagada: hace falta tu antorcha encendida	A cold fire: it needs your lit torch
+agua de la fuente, limpia	spring water, clean
+agua quieta, cruda	still water, raw
 ¡%s (%s) te traiciona: te golpea y huye a la oscuridad!	%s (%s) betrays you: strikes you and flees into the dark!
 ¡%s (%s) te traiciona: te golpea, te roba %s y huye!	%s (%s) betrays you: strikes you, steals %s and flees!
 # --- src/game/city_game.c
@@ -1923,7 +1928,9 @@ va · clic: se queda	goes · click: stays
 Órdenes a la escolta	Escort orders
 # --- src/game/water_game.c
  · fiebre	 · fever
+Bebes de la fuente: agua fría que sale de la roca, limpia.	You drink from the spring: cold water from the rock, clean.
 Bebes del agua que corre por el suelo. Puede traer espíritus malditos...	You drink the water running on the ground. It may carry cursed spirits...
+Bebes del agua quieta de la cueva. Puede traer espíritus malditos...	You drink the cave's still water. It may carry cursed spirits...
 Bebes del pozo: agua honda y limpia.	You drink from the well: deep, clean water.
 Bebes: %s.	You drink: %s.
 Bebes: %s. El agua cruda puede traer espíritus malditos: mejor hervida.	You drink: %s. Raw water may carry cursed spirits: better boiled.

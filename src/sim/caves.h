@@ -223,6 +223,11 @@ bool cave_object_on_wall(int kind);
 int cave_decor(const Cave *c, CaveDecor *out, int max);
 // Si (x, z) da contra algo del decorado que tapa el paso.
 bool cave_decor_blocked(const CaveDecor *d, int n, float x, float z);
+// El agua de adentro (D6): la que tiene delante quien esta en (x, z) de una sala mirando hacia (fx, fz): la de una fuente,
+// que sale de la roca (limpia); la quieta de una poza o del lago (cruda, como la de un rio; en su orilla, aunque no la
+// mire); o ninguna.
+typedef enum { CAVE_WATER_NONE, CAVE_WATER_SPRING, CAVE_WATER_STILL } CaveWater;
+CaveWater cave_water_at(const CaveDecor *d, int n, int room, float x, float z, float fx, float fz);
 
 // Lo que da un objeto al tomarlo (F): el id del inventario y cuantos; NULL si no se toma (un adorno,
 // una celda, una antorcha).

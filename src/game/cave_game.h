@@ -28,6 +28,8 @@
 #include "world/terrain.h"
 
 bool cv_inside(void);
+// El agua que tiene delante el jugador adentro (D6; CaveWater de src/sim/caves.h: la de una fuente, la quieta o ninguna).
+int cv_water(void);
 int cv_cave(void); // la cueva en la que esta (indice de World.caves), o -1
 // El jugador adentro (su pos, en coordenadas de la cueva: las de su camara y sus fuegos), o NULL afuera.
 const Player *cv_player(void);
