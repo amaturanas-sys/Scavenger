@@ -7344,6 +7344,16 @@ static void test_cave_style(const Cave *c) {
     }
     for (int m = 0; m < n; m++)
         if (d[m].kind == CDEC_ARCH) CHECK(c->kind == CAVE_EMPIRE && !d[m].blocks && cave_door_at(c, d[m].room, d[m].yaw));
+    // Los murcielagos (D2): una colonia en la boveda de la Cisterna de las de fieras y de las abandonadas, lejos de la luz
+    // del agujero; en las demas, ninguna.
+    for (int k = 0; k < n; k++) {
+        if (d[k].kind != CDEC_BATS) continue;
+        CHECK(d[k].room == 0 && !d[k].blocks && cave_decor_on_ceiling(d[k].kind) && c->kind <= CAVE_ABANDONED);
+        for (int m = 0; m < n; m++)
+            if (d[m].kind == CDEC_SHAFT && d[m].room == d[k].room)
+                CHECK(sqrtf((d[m].x - d[k].x) * (d[m].x - d[k].x) + (d[m].z - d[k].z) * (d[m].z - d[k].z)) >= d[m].size * 0.5f + d[k].radius + 2.0f - 1e-3f);
+    }
+    CHECK(hall[CDEC_BATS] == (c->kind <= CAVE_ABANDONED ? 1 : 0));
     // Lo de unos no esta en los otros: en las naturales, nada labrado ni encendido; en las labradas, nada natural.
     if (!lived) CHECK(!has[CDEC_BRAZIER] && !has[CDEC_LAMP] && !has[CDEC_BEDROLL] && !has[CDEC_RUG] && !has[CDEC_STELE] && !has[CDEC_PILASTER] &&
                       !has[CDEC_TIMBER] && !has[CDEC_WALL_TORCH] && !has[CDEC_TAPESTRY] && !has[CDEC_POST]);

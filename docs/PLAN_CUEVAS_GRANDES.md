@@ -552,7 +552,7 @@ abrigo (D6 y D7) y al final lo que se juega con riesgo (D8 a D10).
 - **Qué:** en las de fieras y las abandonadas, una colonia colgada de la bóveda de la Cisterna (`CDEC_BATS`, un decorado
   de la bóveda como los racimos, lejos del agujero de la luz). Quietos, son manchas oscuras que se confunden con la roca;
   si el jugador llega a menos de 8 m con la antorcha encendida, o corre cerca, se echan a volar: dan vueltas por la sala
-  y salen por un pasillo; al rato vuelven a colgarse. Un cuerpo y dos alas que baten, hasta 24, en un arreglo fijo.
+  y al rato vuelven a colgarse. Un cuerpo y dos alas que baten, sin estado por murciélago.
 - **Archivos:** `caves.c` y `.h` con su prueba (cuelgan de la bóveda, sobre el suelo de la sala, lejos de la luz),
   `cave_scene.c` y `cave_game.c` (lo que los asusta).
 - **Se prueba:** `--cueva animal:murcielagos --antorcha` (el lugar `murcielagos`, en `DECOR_SPOTS`) y sin `--antorcha`.
@@ -677,6 +677,7 @@ abrigo (D6 y D7) y al final lo que se juega con riesgo (D8 a D10).
 | Tarea | Estado |
 |---|---|
 | D1 Las gotas | hecha: de la punta de los racimos y de las estalactitas sueltas (de todas en las naturales, de una de cada tres en las de los forajidos y de la tribu), cada una con su ritmo, sin estado: el trazo que cae, más largo con la velocidad, y al llegar el anillo (en el agua, más grande y doble) o la salpicadura; con la luz de donde están |
-| D2 a D10 | pendientes |
+| D2 Los murciélagos | hecha: `CDEC_BATS`, una colonia en la bóveda de la Cisterna de las de fieras y de las abandonadas (`place_bats`, con su propio azar: lo demás sale igual), en la mitad de afuera y lejos de la luz del agujero (la prueba, en `test_cave_style`). Colgados son manchas del color de la roca; la antorcha a menos de 8 m, o correr a menos de 6, los espanta: veinte revolotean en ronda entre la colonia y quien los espantó, con las alas que baten, y a los 22 s vuelven a colgarse. En vez de salir por un pasillo, se quedan en la sala: así se los ve. El lugar `murcielagos` |
+| D3 a D10 | pendientes |
 | D11 | espera los sonidos (las gotas se pueden sintetizar) |
 | D12 | pendiente |

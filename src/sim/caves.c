@@ -622,7 +622,7 @@ static float object_room(int kind) {
     }
 }
 
-bool cave_decor_on_ceiling(int kind) { return kind == CDEC_STALACTITES || kind == CDEC_SHAFT; }
+bool cave_decor_on_ceiling(int kind) { return kind == CDEC_STALACTITES || kind == CDEC_SHAFT || kind == CDEC_BATS; }
 bool cave_decor_on_wall(int kind) {
     return kind == CDEC_PILASTER || kind == CDEC_TIMBER || kind == CDEC_WALL_TORCH || kind == CDEC_TAPESTRY || kind == CDEC_DOOR || kind == CDEC_ARCH;
 }
@@ -673,6 +673,7 @@ static const DecorRule PLAN_ANIMAL[] = {
     { CDEC_MOSS, DW_ALL, 1, 3, 1.0f, 2.0f, 0.3f, 0.88f, 0.5f, 0 },
     { CDEC_ROCK, DW_HALL, 4, 7, 0.45f, 1.8f, 0.25f, 0.92f, 0.6f, 0 },
     { CDEC_ROCK, DW_RING, 2, 4, 0.45f, 1.8f, 0.25f, 0.92f, 0.6f, 0 },
+    { CDEC_BATS, DW_HALL, 1, 1, 2.2f, 2.8f, 0.45f, 0.75f, 0.5f, DF_CEILING }, // los murcielagos (D2)
 };
 
 // Las abandonadas: la roca natural con lo que se cayo; el agujero de la boveda, el musgo, lo que dejaron.
@@ -690,6 +691,7 @@ static const DecorRule PLAN_RUIN[] = {
     { CDEC_POOL, DW_ALL, 0, 1, 1.2f, 2.2f, 0.2f, 0.6f, 0.5f, 0 },
     { CDEC_MOSS, DW_ALL, 2, 5, 1.0f, 2.6f, 0.15f, 0.88f, 0.5f, 0 },
     { CDEC_ROCK, DW_ALL, 2, 4, 0.45f, 1.8f, 0.25f, 0.92f, 0.6f, 0 },
+    { CDEC_BATS, DW_HALL, 1, 1, 2.2f, 2.8f, 0.45f, 0.75f, 0.5f, DF_CEILING }, // los murcielagos (D2)
 };
 
 // Los forajidos: un campamento tosco alrededor del fuego, el botin apilado.
@@ -927,6 +929,27 @@ static int place_arches(const Cave *c, CaveDecor *out, int n, int max, int rm, f
     return n;
 }
 
+// Los murcielagos (D2): una colonia en la boveda de la Cisterna de las de fieras y de las abandonadas, en la mitad de
+// afuera de la sala (donde la boveda baja) y lejos de la luz del agujero. Con su propio azar: el resto del decorado sale
+// igual que sin ella.
+static int place_bats(const Cave *c, CaveDecor *out, int n, int max, int rm, const DecorRule *ru) {
+    if (c->kind > CAVE_ABANDONED || n >= max) return n;
+    const CaveRoom *r = &c->rooms[rm];
+    uint32_t s = mix((uint32_t)(int)(c->x * 8.0f) * 0x85EBCA6Bu ^ (uint32_t)(int)(c->z * 8.0f) * 0x9E3779B9u ^ 0xBA75u);
+    for (int tryn = 0; tryn < 64; tryn++) {
+        float size = ru->size_lo + unit(&s) * (ru->size_hi - ru->size_lo), rad = size * ru->foot, a = unit(&s) * 2.0f * CAVE_PI;
+        float d = r->radius * (ru->f_lo + unit(&s) * (ru->f_hi - ru->f_lo)), x = r->x + sinf(a) * d, z = r->z + cosf(a) * d;
+        bool lit = false;
+        for (int k = 0; k < n && !lit; k++)
+            lit = out[k].kind == CDEC_SHAFT && out[k].room == rm && dist_xz(x, z, out[k].x, out[k].z) < out[k].size * 0.5f + rad + 2.0f;
+        if (lit || !decor_spot_ok(c, out, n, rm, x, z, rad, false, true, false)) continue;
+        out[n++] = (CaveDecor){ .kind = CDEC_BATS, .room = (uint8_t)rm, .x = x, .z = z, .y = r->floor_y, .size = size,
+                                .yaw = unit(&s) * 2.0f * CAVE_PI, .radius = rad };
+        break;
+    }
+    return n;
+}
+
 // La fogata de una sala (los forajidos y la tribu duermen alrededor): su lugar, o el centro de la sala si no hay.
 static void room_fire(const Cave *c, int rm, float *x, float *z) {
     *x = c->rooms[rm].x, *z = c->rooms[rm].z;
@@ -952,6 +975,10 @@ int cave_decor(const Cave *c, CaveDecor *out, int max) {
             }
             if (ru->kind == CDEC_DOOR || ru->kind == CDEC_ARCH) {
                 n = ru->kind == CDEC_DOOR ? place_door(c, out, n, max, rm, ru->size_lo) : place_arches(c, out, n, max, rm, ru->size_lo);
+                continue;
+            }
+            if (ru->kind == CDEC_BATS) { // con su propio azar (no mueve lo demas)
+                n = place_bats(c, out, n, max, rm, ru);
                 continue;
             }
             int want = ru->lo + (int)(unit(&s) * (float)(ru->hi - ru->lo + 1)) % (ru->hi - ru->lo + 1);

@@ -33,6 +33,12 @@ static int g_nlights;
 static Vector3 g_eye; // de donde se mide la bruma (el jugador)
 static Vector3 g_cam; // la camara de este cuadro (los reflejos del lago, C6), de la vista de cs_draw
 static bool g_room_fire[CAVE_ROOMS_MAX]; // las salas con algo encendido adentro (C12: la luz entre las tablas de la puerta)
+// Lo que asusta a los murcielagos (D2): la antorcha del jugador encendida y lo rapido que va (correr hace ruido).
+static bool g_torch, g_eye_seen;
+static float g_eye_speed; // m/s
+static Vector3 g_prev_eye;
+static int g_bat_state;   // 0: colgados; 1: volando
+static float g_bat_t;     // s desde que cambiaron
 
 // La roca va en facetas, como en las referencias (low poly): cada triangulo tiene sus tres vertices (la malla no
 // comparte) y su tono, segun hacia donde mira. La luz se calcula en los vertices compartidos (spos, base) y cada
@@ -106,6 +112,9 @@ float cs_lamp_height(const Cave *c, int obj) {
 void cs_gather_lights(const Cave *c, uint64_t done, Vector3 player, float player_yaw, bool torch_lit, float world_time, float time) {
     g_nlights = 0;
     g_eye = player;
+    float fdt = GetFrameTime(), step = g_eye_seen ? Vector3Distance(player, g_prev_eye) : 0.0f;
+    g_eye_speed = fdt > 1e-4f && step < 2.0f ? step / fdt : 0.0f; // un salto (al entrar, al cargar) no es correr
+    g_prev_eye = player, g_eye_seen = true, g_torch = torch_lit;
     memset(g_room_fire, 0, sizeof(g_room_fire));
     for (int i = 0; i < c->object_count; i++)
         if (cs_object_lit(c, done, i) && c->objects[i].room < CAVE_ROOMS_MAX) g_room_fire[c->objects[i].room] = true;
@@ -620,6 +629,7 @@ bool cs_load(const Cave *c, int cave) {
         return false;
     }
     drips_build(c);
+    g_bat_state = 0, g_bat_t = 6.0f, g_eye_seen = false; // colgados, y ya se los puede espantar
     g_loaded = cave;
     g_stats.chunks = g_nchunks, g_stats.decor = g_ndecor;
     g_stats.load_ms = (float)((GetTime() - t0) * 1000.0);
@@ -1612,6 +1622,65 @@ static void draw_mouth_light(float world_time, float time) {
     rlEnableDepthMask();
 }
 
+// Los murcielagos (D2): la colonia colgada de la boveda (cabeza abajo, con las alas plegadas, del color de la roca a
+// oscuras). La antorcha encendida a menos de 8 m, o correr a menos de 6, los espanta: despegan, dan vueltas por la sala
+// a distinta altura y velocidad, con las alas que baten, y a los BATS_FLIGHT segundos vuelven a colgarse; colgados, no se
+// los espanta de nuevo hasta 6 s despues. Lo que vuelan sale del reloj, sin estado por murcielago.
+#define BATS_N 20
+#define BATS_FLIGHT 22.0f
+static float smooth01(float x) {
+    x = x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x;
+    return x * x * (3.0f - 2.0f * x);
+}
+
+static void draw_bats(const Cave *c, float time) {
+    const CaveDecor *col = NULL;
+    for (int i = 0; i < g_ndecor && !col; i++)
+        if (g_decor[i].kind == CDEC_BATS) col = &g_decor[i];
+    if (!col) return;
+    const CaveRoom *r = &c->rooms[col->room];
+    float dt = GetFrameTime(), near = hypotf(g_eye.x - col->x, g_eye.z - col->z);
+    bool scare = (g_torch && near < 8.0f) || (g_eye_speed > 4.0f && near < 6.0f);
+    g_bat_t += dt > 0.0f && dt < 0.5f ? dt : 0.0f;
+    if (g_bat_state == 0 && scare && g_bat_t > 6.0f) g_bat_state = 1, g_bat_t = 0.0f;
+    else if (g_bat_state == 1 && g_bat_t > BATS_FLIGHT) g_bat_state = 0, g_bat_t = 0.0f;
+    if (Vector3Distance(g_eye, (Vector3){ col->x, col->y, col->z }) > CS_VIEW) return;
+    const Color fur = { 52, 40, 34, 255 }, skin = { 36, 28, 26, 255 };
+    for (int k = 0; k < BATS_N; k++) {
+        float ra = hash01(k, 11) * 2.0f * PI, rr = col->size * 0.4f * sqrtf(hash01(k, 12)), t = g_bat_t;
+        Vector3 roost = { col->x + sinf(ra) * rr, 0.0f, col->z + cosf(ra) * rr }, p;
+        roost.y = cave_rock_above(c, roost.x, roost.z, col->room, col->y) - 0.07f;
+        float w = g_bat_state ? smooth01(t / 1.5f) * (1.0f - smooth01((t - (BATS_FLIGHT - 2.5f)) / 2.5f)) : 0.0f, yaw = hash01(k, 13) * 2.0f * PI;
+        p = roost;
+        if (w > 0.0f) { // revolotean en ronda entre la colonia y quien los espanto, con su temblor de murcielago
+            float om = (0.8f + 0.9f * hash01(k, 14)) * (hash01(k, 15) < 0.5f ? -1.0f : 1.0f), th = hash01(k, 16) * 2.0f * PI + om * t;
+            float rad = 2.0f + 4.0f * hash01(k, 17), jit = 0.35f * sinf(t * 5.3f + (float)k * 2.1f);
+            float ox = col->x + (g_eye.x - col->x) * 0.4f, oz = col->z + (g_eye.z - col->z) * 0.4f;
+            Vector3 orb = { ox + sinf(th) * (rad + jit), r->floor_y + 2.5f + 3.5f * hash01(k, 18) + 0.6f * sinf(t * 1.3f + (float)k), oz + cosf(th) * (rad + jit) };
+            p = Vector3Lerp(roost, orb, w);
+            yaw = atan2f(cosf(th) * om, -sinf(th) * om);
+        }
+        if (w < 0.02f) { // colgado
+            cs_box((Vector3){ p.x, p.y - 0.05f, p.z }, 0.06f, 0.11f, 0.05f, yaw, fur);
+            continue;
+        }
+        float flap = sinf(time * 24.0f + (float)k * 1.7f);
+        Vector3 fw = { sinf(yaw), 0.0f, cosf(yaw) }, sd = { cosf(yaw), 0.0f, -sinf(yaw) };
+        cs_box(p, 0.05f, 0.045f, 0.11f, yaw, fur);
+        Color wc = cs_shade(skin, p);
+        rlBegin(RL_TRIANGLES);
+        for (int s = -1; s <= 1; s += 2) { // las alas: del cuerpo a la punta, que sube y baja
+            float sg = (float)s;
+            Vector3 rf = Vector3Add(p, Vector3Scale(fw, 0.04f)), rb = Vector3Subtract(p, Vector3Scale(fw, 0.05f));
+            Vector3 tip = { p.x + sd.x * sg * 0.26f, p.y + flap * 0.12f, p.z + sd.z * sg * 0.26f };
+            Vector3 mid = { p.x + sd.x * sg * 0.15f - fw.x * 0.08f, p.y + flap * 0.06f - 0.01f, p.z + sd.z * sg * 0.15f - fw.z * 0.08f };
+            vtx(rf, wc), vtx(tip, wc), vtx(mid, wc);
+            vtx(rf, wc), vtx(mid, wc), vtx(rb, wc);
+        }
+        rlEnd();
+    }
+}
+
 // Las gotas (D1): la que cae, un trazo corto que se alarga con la velocidad; al llegar, el anillo que se abre (en el agua,
 // mas grande, con otro detras) y, en el suelo, la salpicadura. Con la luz de donde estan: con la antorcha cerca, brillan;
 // a oscuras, apenas. Se suman a lo dibujado, sin escribir la profundidad.
@@ -1700,6 +1769,7 @@ void cs_draw(const Cave *c, Vector3 eye, float world_time) {
             rlDisableBackfaceCulling();
         }
     }
+    draw_bats(c, time);
     rlDrawRenderBatchActive();
     draw_shafts(c, world_time, time);
     draw_mouth_light(world_time, time);

@@ -645,6 +645,7 @@ bool cv_test_enter(GameActions *ga, Player *p, const Terrain *t, const char *spe
         { "pilar", CDEC_PILLAR },       { "lago", CDEC_POOL },          { "escombro", CDEC_RUBBLE }, // los nombres del plan
         { "columna_rota", CDEC_RUIN_COLUMN }, { "marco", CDEC_TIMBER }, { "antorcha_pared", CDEC_WALL_TORCH }, { "tapiz", CDEC_TAPESTRY },
         { "poste", CDEC_POST },         { "fuente", CDEC_SPRING },      { "puerta", CDEC_DOOR },              { "arco", CDEC_ARCH },
+        { "murcielagos", CDEC_BATS },
     };
     char kind[48]; // «forajidos:antorcha_pared» no cabia en 24: se cortaba y se quedaba en la boca
     snprintf(kind, sizeof(kind), "%s", spec);

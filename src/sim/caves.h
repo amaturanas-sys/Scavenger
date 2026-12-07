@@ -111,6 +111,8 @@ typedef enum {
                       // hojas, cave_door_leaf). No tapa el paso
     CDEC_ARCH,        // C13: el arco labrado donde una escalera del imperio (cave_corridor_steps) entra a una sala (size: la
                       // altura de su clave; yaw: el medio de la abertura). No tapa el paso
+    CDEC_BATS,        // D2: una colonia de murcielagos colgada de la boveda de la Cisterna (x, z: debajo, en el suelo;
+                      // size: el ancho de la colonia), lejos de la luz del agujero
     CDEC_KINDS
 } CaveDecorKind;
 
