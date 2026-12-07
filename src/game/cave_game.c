@@ -52,6 +52,24 @@ static bool g_loading_drawn;  // ya se mostro «Explorando...»: en el cuadro qu
 static int g_loading_frames;  // los cuadros desde que se pulso F (si no se llega a mostrar, se arma igual)
 static bool g_claimed;        // en este cuadro, F fue para explorar (src/game/actions_game.c no la usa)
 
+// El combate adentro (D8): el enemigo de cada uno de los que viven alli (cave_dwellers; indice en Combat.enemies, o -1) y
+// las bolsas con lo que soltaron (el botin, el arma o el escudo arrancados, las lanzas arrojadas). Las bolsas no se guardan:
+// lo que no se recogio se pierde al salir.
+#define CAVE_BAGS 12
+#define CAVE_BAG_ITEMS 16
+typedef struct {
+    bool used;
+    Vector3 at;
+    int n;
+    char id[CAVE_BAG_ITEMS][INV_ID_LEN];
+    int count[CAVE_BAG_ITEMS];
+    float cond[CAVE_BAG_ITEMS];
+} CaveBag;
+static int g_dwell_enemy[CAVE_DWELLERS_MAX];
+static int g_dwell_n;
+static CaveBag g_bags[CAVE_BAGS];
+static int g_bag = -1; // la bolsa que alcanza F, o -1
+
 // ---------------------------------------------------------------- utiles
 static const Cave *cave_at(const Terrain *t, int i) { return i >= 0 && i < t->world->cave_count ? &t->world->caves[i] : NULL; }
 
@@ -142,7 +160,6 @@ static void move_inside(const GameActions *ga, const Cave *c, Player *q, PlayerI
         float target = atan2f(vx, vz), diff = atan2f(sinf(target - q->yaw), cosf(target - q->yaw));
         q->yaw += diff * fminf(1.0f, 10.0f * dt);
     }
-    player_stamina_guard(false); // adentro no hay guardia (el combate espera afuera)
     player_stamina_tick(q->stance == STANCE_RUN, q->moving, dt);
     float y = q->pos.y;
     int where = 0;
@@ -339,9 +356,117 @@ static void interact(GameActions *ga, Troop *troop, const Props *props, const Pl
     }
 }
 
+// ---------------------------------------------------------------- el combate adentro (D8)
+bool cv_drop_loot(Vector3 at, const LootItem *items, int n) {
+    if (g_cave < 0 || !g_cur || n <= 0) return false;
+    float y = at.y; // al suelo: si dio contra la roca, hacia el jugador hasta dar con el
+    for (int k = 0; k < 8 && !cave_floor(g_cur, at.x, at.z, &y, NULL); k++)
+        at.x += (g_in.pos.x - at.x) * 0.3f, at.z += (g_in.pos.z - at.z) * 0.3f;
+    at.y = y;
+    CaveBag *b = NULL;
+    for (int i = 0; i < CAVE_BAGS && !b; i++) // la de al lado (lo del mismo cuerpo), o una nueva
+        if (g_bags[i].used && g_bags[i].n < CAVE_BAG_ITEMS && fabsf(g_bags[i].at.x - at.x) < 0.8f && fabsf(g_bags[i].at.z - at.z) < 0.8f)
+            b = &g_bags[i];
+    for (int i = 0; i < CAVE_BAGS && !b; i++)
+        if (!g_bags[i].used) {
+            b = &g_bags[i];
+            memset(b, 0, sizeof(*b));
+            b->used = true, b->at = at;
+        }
+    if (!b) return false;
+    for (int k = 0; k < n && b->n < CAVE_BAG_ITEMS; k++) {
+        if (!items[k].id || !items[k].id[0] || items[k].count <= 0) continue;
+        snprintf(b->id[b->n], INV_ID_LEN, "%s", items[k].id);
+        b->count[b->n] = items[k].count, b->cond[b->n] = items[k].condition, b->n++;
+    }
+    return true;
+}
+
+static int nearest_bag(void) {
+    int best = -1;
+    float bd = REACH * REACH;
+    for (int i = 0; i < CAVE_BAGS; i++) {
+        if (!g_bags[i].used) continue;
+        float dx = g_bags[i].at.x - g_in.pos.x, dz = g_bags[i].at.z - g_in.pos.z, d = dx * dx + dz * dz;
+        if (d < bd && fabsf(g_bags[i].at.y - g_in.pos.y) < 2.0f) bd = d, best = i;
+    }
+    return best;
+}
+
+// F junto a una bolsa: se guarda lo que cabe (como las bolsas de botin de afuera); lo demas se queda en ella.
+static void take_bag(GameActions *ga, const Props *props, const Player *outside, int bi, char *log, size_t len) {
+    CaveBag *b = &g_bags[bi];
+    int kinds = 0, left = 0, w = 0;
+    char first[64] = "";
+    for (int k = 0; k < b->n; k++) {
+        int put = ig_store(ga, props, outside, b->id[k], b->count[k], b->cond[k]);
+        if (put > 0 && kinds++ == 0) snprintf(first, sizeof(first), "%s", name_of(ga, b->id[k]));
+        b->count[k] -= put;
+        left += b->count[k];
+        if (b->count[k] <= 0) continue;
+        if (w != k) memcpy(b->id[w], b->id[k], INV_ID_LEN), b->count[w] = b->count[k], b->cond[w] = b->cond[k];
+        w++;
+    }
+    b->n = w, b->used = w > 0;
+    lower_first(first);
+    if (kinds == 0) snprintf(log, len, "%s", T("No te cabe nada de lo que hay en la bolsa."));
+    else if (left > 0) snprintf(log, len, T("Recoges lo que cabe del botín (%s...): el resto queda en la bolsa."), first);
+    else if (kinds > 1) snprintf(log, len, T("Recoges el botín: %s y más."), first);
+    else snprintf(log, len, T("Recoges el botín: %s."), first);
+}
+
+static void draw_bags(void) {
+    for (int i = 0; i < CAVE_BAGS; i++) {
+        if (!g_bags[i].used) continue;
+        Vector3 at = g_bags[i].at;
+        Color c = cs_shade((Color){ 132, 100, 64, 255 }, (Vector3){ at.x, at.y + 0.3f, at.z });
+        DrawSphereEx((Vector3){ at.x, at.y + 0.2f, at.z }, 0.24f, 5, 7, c);
+        DrawCylinder((Vector3){ at.x, at.y + 0.38f, at.z }, 0.05f, 0.09f, 0.12f, 6, ColorBrightness(c, -0.25f));
+    }
+}
+
+// Los que viven adentro (src/sim/caves.h, cave_dwellers): los que no murieron ni se fueron hoy; la fiera, dormida.
+static void spawn_dwellers(GameActions *ga, Combat *cb, const Cave *c, int day) {
+    int nd = 0;
+    const CaveDecor *d = cs_decor(&nd);
+    CaveDweller dw[CAVE_DWELLERS_MAX];
+    if (ga->cave_fled_day[g_cave] < day) ga->cave_fled[g_cave] = 0; // los que se fueron otro dia ya volvieron
+    g_dwell_n = cave_dwellers(c, d, nd, dw, CAVE_DWELLERS_MAX);
+    int here = 0;
+    for (int i = 0; i < g_dwell_n; i++) {
+        bool gone = (((unsigned)ga->cave_dead[g_cave] | (unsigned)ga->cave_fled[g_cave]) >> i) & 1u;
+        g_dwell_enemy[i] = gone ? -1 : cb_cave_spawn(cb, dw[i].kind, c->animal_species, dw[i].x, dw[i].z, dw[i].yaw, dw[i].kind == ENEMY_BEAST);
+        here += g_dwell_enemy[i] >= 0;
+    }
+    TraceLog(LOG_INFO, "CUEVA %d: %d habitantes, %d adentro (muertos %04x, idos %04x el dia %d)", g_cave, g_dwell_n, here,
+             (unsigned)ga->cave_dead[g_cave], (unsigned)ga->cave_fled[g_cave], ga->cave_fled_day[g_cave]);
+}
+
+// Lo que les pasa: el que muere (o se llevan preso) no vuelve; el que huye malherido sale por la boca y vuelve manana.
+static void watch_dwellers(GameActions *ga, Combat *cb, int day, char *log, size_t len) {
+    for (int i = 0; i < g_dwell_n; i++) {
+        int k = g_dwell_enemy[i];
+        if (k < 0) continue;
+        Enemy *e = &cb->enemies[k];
+        if (!e->used || e->state == EN_DEAD) {
+            ga->cave_dead[g_cave] |= (uint16_t)(1u << i);
+            g_dwell_enemy[i] = -1;
+            TraceLog(LOG_INFO, "CUEVA %d: el habitante %d cae", g_cave, i);
+        } else if (e->state == EN_FLEE && e->pos.x * e->pos.x + (e->pos.z - 0.6f) * (e->pos.z - 0.6f) < 1.4f * 1.4f) {
+            ga->cave_fled[g_cave] |= (uint16_t)(1u << i), ga->cave_fled_day[g_cave] = day;
+            e->used = false;
+            g_dwell_enemy[i] = -1;
+            snprintf(log, len, "%s", T("Sale huyendo por la boca: volverá otro día."));
+            TraceLog(LOG_INFO, "CUEVA %d: el habitante %d huye por la boca", g_cave, i);
+        }
+    }
+}
+
+Player *cv_player_mut(void) { return g_cave >= 0 ? &g_in : NULL; }
+
 // ---------------------------------------------------------------- entrar y salir
 // Entrar: primero se arma la escena de la cueva (src/game/cave_scene.c, aparte del mundo); si no cupo, no se entra.
-static bool enter(GameActions *ga, Player *p, const Terrain *t, int idx, float *cam_yaw, char *log, size_t len) {
+static bool enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, int idx, float *cam_yaw, int day, char *log, size_t len) {
     const Cave *c = cave_at(t, idx);
     if (!c) return false;
     if (!cs_load(c, idx)) {
@@ -369,6 +494,13 @@ static bool enter(GameActions *ga, Player *p, const Terrain *t, int idx, float *
     p->yaw = c->yaw, p->covered = p->peeking = false, p->moving = false;
     g_seen = 0, g_obj = -1, g_talk = -1, g_steep_told = false, g_hint[0] = '\0';
     ga_set_in_cave(true);
+    // El combate, adentro (D8): los de afuera esperan aparte; aparecen los que viven alli.
+    g_cur = c;
+    memset(g_bags, 0, sizeof(g_bags)), g_bag = -1;
+    int nd = 0;
+    const CaveDecor *d = cs_decor(&nd);
+    cb_cave_enter(cb, c, d, nd, p);
+    spawn_dwellers(ga, cb, c, day);
     char kind[48];
     snprintf(kind, sizeof(kind), "%s", T(cave_kind_name(c->kind)));
     const char *how = c->kind == CAVE_ANIMAL      ? T("Huele a fiera.")
@@ -379,8 +511,10 @@ static bool enter(GameActions *ga, Player *p, const Terrain *t, int idx, float *
     return true;
 }
 
-static void leave(GameActions *ga, Player *p, const Terrain *t, float *cam_yaw, char *log, size_t len) {
+static void leave(GameActions *ga, Combat *cb, Player *p, const Terrain *t, float *cam_yaw, char *log, size_t len) {
     const Cave *c = cave_at(t, g_cave);
+    cb_cave_leave(cb); // los de afuera vuelven; los de adentro quedan alli (los vivos aparecen otra vez al volver)
+    memset(g_bags, 0, sizeof(g_bags)), g_bag = -1, g_dwell_n = 0;
     if (c) {
         cave_to_world(c, 0.0f, -1.6f, &p->pos.x, &p->pos.z);
         p->pos.y = terrain_height(t, p->pos.x, p->pos.z);
@@ -466,6 +600,8 @@ void cv_reset(void) {
     g_block_told = -100.0f;
     ga_set_in_cave(false);
     props_set_tint(WHITE);
+    cb_cave_leave(NULL); // el combate, afuera (la partida cargada trae a los de afuera)
+    memset(g_bags, 0, sizeof(g_bags)), g_bag = -1, g_dwell_n = 0;
     cp_unload(), cs_unload();
 }
 
@@ -476,7 +612,7 @@ void cv_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, Pl
         if (!g_loading_drawn && ++g_loading_frames < 3) return;
         int idx = g_loading;
         g_loading = -1, g_mouth = -1;
-        enter(ga, p, t, idx, cam_yaw, log, len);
+        enter(ga, cb, p, t, idx, cam_yaw, clock_day(world_time), log, len);
         return;
     }
     if (g_cave < 0) {
@@ -500,22 +636,27 @@ void cv_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, Pl
         }
         return;
     }
-    // Las heridas siguen (sangran y sanan como afuera, sin curandero): abatido o desangrado, aparece en la boca y
-    // lo atiende el combate de afuera (cb_update).
-    health_update(&cb->player, &cb->rng, dt, !g_in.moving, ig_stat(ga, STAT_STAMINA_REGEN));
-    if (cb->player.down || cb->player.dead) {
-        leave(ga, p, t, cam_yaw, log, len);
+    // Las heridas, el ultimo aliento y la pelea los lleva el combate, que adentro corre en la cueva (cb_update, D8): de
+    // rodillas se queda aqui (nadie remata a quien esta asi); si cae muerto, sale a la boca y alli muere.
+    if (cb_cave_died()) {
+        leave(ga, cb, p, t, cam_yaw, log, len);
         return;
     }
+    watch_dwellers(ga, cb, clock_day(world_time), log, len);
     g_in.speed_scale = p->speed_scale;
     move_inside(ga, c, &g_in, in, *cam_yaw, dt, log, len);
     p->sneaking = g_in.sneaking, p->crouching = g_in.crouching, p->stance = g_in.stance; // el HUD
     if (cave_at_exit(c, g_in.pos.x, g_in.pos.z)) {
-        leave(ga, p, t, cam_yaw, log, len);
+        leave(ga, cb, p, t, cam_yaw, log, len);
         return;
     }
     g_obj = nearest_object(ga, c);
     hint_for(ga, c, g_obj);
+    // Un abatido a mano: F lo toma prisionero (el aviso es del combate). Si no, una bolsa de botin: F la recoge.
+    bool downed = cb_capture_dist() <= CB_DOWNED_REACH;
+    g_bag = downed ? -1 : nearest_bag();
+    if (downed) g_obj = -1, g_hint[0] = '\0';
+    else if (g_bag >= 0) g_obj = -1, snprintf(g_hint, sizeof(g_hint), "%s", T("F: recoger el botín"));
     int water = cv_water();
     if (!g_hint[0] && water != CAVE_WATER_NONE) { // D6: con el odre se carga o se bebe, como afuera
         const char *key = wg_odre_key();
@@ -527,7 +668,11 @@ void cv_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, Pl
     bool cell = g_obj >= 0 && c->objects[g_obj].kind == COBJ_CELL; // al prisionero se le habla (Enter); lo demas, F
     if (cell && input_ok && !ga->dlg.open && input_action_pressed(KA_INTERACT))
         snprintf(log, len, "%s", T("F es para las cosas: para hablar con el prisionero, Enter."));
-    if (g_obj >= 0 && input_ok && ga->doing < 0 && !ga->dlg.open && (input_action_pressed(cell ? KA_TALK : KA_INTERACT) || tap)) {
+    if (downed && input_ok && !ga->dlg.open && input_action_pressed(KA_INTERACT)) {
+        cb_request_capture(); // en el proximo cb_update
+    } else if (g_bag >= 0 && input_ok && ga->doing < 0 && !ga->dlg.open && (input_action_pressed(KA_INTERACT) || tap)) {
+        take_bag(ga, props, p, g_bag, log, len);
+    } else if (g_obj >= 0 && input_ok && ga->doing < 0 && !ga->dlg.open && (input_action_pressed(cell ? KA_TALK : KA_INTERACT) || tap)) {
         if (cell) input_use_enter(); // ese Enter no elige tambien «Romper las cadenas»
         interact(ga, troop, props, p, c, g_obj, log, len);
     }
@@ -570,6 +715,9 @@ void cv_draw(GameActions *ga, const Combat *cb, Props *props, const Terrain *t, 
     if (!ga_draw_player(ga, props, &g_in, NULL, time)) cb_draw_player_body(cb, ga, props, &g_in, time, here);
     props_set_tint(WHITE);
     ga_draw_held(ga, props, &g_in, time, here);
+    // Los de adentro, con la luz de donde estan, sus tiros y la mira (D8); el jugador ya esta dibujado.
+    cb_draw_world(cb, props, ga, t, &g_in, true, time);
+    draw_bags();
     rlDrawRenderBatchActive();
     rlEnableBackfaceCulling();
     hearth_draw_flames(time, 0.0f);
@@ -653,7 +801,7 @@ bool cv_test_explore(Player *p, const Terrain *t) {
     return true;
 }
 
-bool cv_test_enter(GameActions *ga, Player *p, const Terrain *t, const char *spec, float *cam_yaw) {
+bool cv_test_enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, const char *spec, float *cam_yaw, float world_time) {
     static const char *KINDS[CAVE_KINDS] = { "animal", "abandonada", "forajidos", "tribu", "imperio" };
     static const struct { const char *name; CaveObjectKind kind; } SPOTS[] = {
         { "celda", COBJ_CELL },   { "dialogo", COBJ_CELL },  { "nido", COBJ_NEST },     { "huevos", COBJ_EGGS },  { "presa", COBJ_PREY },
@@ -696,7 +844,7 @@ bool cv_test_enter(GameActions *ga, Player *p, const Terrain *t, const char *spe
     if (best < 0) return false;
     const Cave *c = &w->caves[best];
     char tmp[256];
-    if (!enter(ga, p, t, best, cam_yaw, tmp, sizeof(tmp))) return false;
+    if (!enter(ga, cb, p, t, best, cam_yaw, clock_day(world_time), tmp, sizeof(tmp))) return false;
     g_in.yaw = 0.0f, *cam_yaw = 0.0f; // como quien entra caminando: mirando hacia adentro
     if (!strcmp(where, "boca")) { // junto a la boca, de cara a la salida
         g_in.pos.z = 1.6f;

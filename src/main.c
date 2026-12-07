@@ -1072,6 +1072,7 @@ int main(int argc, char **argv) {
     const char *start_hands = NULL; // prueba: "escudo" (la espada enfundada), "espada" (el escudo a la espalda) o "nada"
     bool start_cover = false; // prueba: junto al obstaculo mas cercano, a cubierto (C, A4)
     const char *start_cave = NULL; // prueba: --cueva tipo[:lugar] (src/game/cave_game.h, cv_test_enter)
+    int start_renown = 0;          // prueba: --renombre N (D8): N combates ganados seguidos
     bool start_torch = false;      // prueba: --antorcha, encendida en la mano izquierda
     bool start_cave_f = false;     // prueba: --cueva-f, como pulsar F adentro (al cuadro 20)
     bool start_explore = false;    // prueba: --explorar, F en la boca de la cueva mas cercana (al cuadro 8)
@@ -1161,6 +1162,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--aguante") && i + 1 < argc) start_stamina = fminf(1.0f, fmaxf(0.0f, (float)atof(argv[++i])));
         else if (!strcmp(argv[i], "--manos") && i + 1 < argc) start_hands = argv[++i];
         else if (!strcmp(argv[i], "--cueva") && i + 1 < argc) start_cave = argv[++i];
+        else if (!strcmp(argv[i], "--renombre") && i + 1 < argc) start_renown = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--antorcha")) start_torch = true;
         else if (!strcmp(argv[i], "--cueva-f")) start_cave_f = true;
         else if (!strcmp(argv[i], "--explorar")) start_explore = true;
@@ -1833,8 +1835,8 @@ int main(int argc, char **argv) {
                 tg_update(&g_actions, &g_combat, &troop, &g_props, &player,
                           !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), dt, log, sizeof(log));
             cb_set_shelters(camp.yurts, camp.yurt_count); // en un asalto, los pobladores corren a las yurtas
-            if (!gallery_mode && !cave)
-                cb_update(&g_combat, &player, &g_actions, &troop, &g_props, &terrain, tribe_fire,
+            if (!gallery_mode) // adentro de una cueva, con el jugador de adentro y en sus coordenadas (D8)
+                cb_update(&g_combat, cave && cv_player_mut() ? cv_player_mut() : &player, &g_actions, &troop, &g_props, &terrain, tribe_fire,
                           !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), clock_is_night(world_time),
                           g_climate.temp_mean < 0.0f,
                           rig.yaw, camview_aim_pitch(rig.view, rig.pitch), dt, log, sizeof(log)); // la mira, como en la vista lejana
@@ -1891,8 +1893,10 @@ int main(int argc, char **argv) {
                 const InvItem *torch = inventory_find(&g_inventory, "utileria.objeto.antorcha");
                 if (torch) hands_equip(&g_actions.hands, torch, HAND_LEFT), g_actions.hands.sheathed = g_actions.hands.left_away = false, g_actions.torch_lit = true;
             }
+            if (start_renown > 0 && frame == 3 && !gallery_mode) // prueba: con renombre (D8), los malheridos huyen antes
+                g_actions.renown = (Renown){ start_renown, start_renown, start_renown };
             if (start_cave && frame == 4 && !gallery_mode) { // prueba: adentro de una cueva de ese tipo, en una sala o ante un objeto
-                if (!cv_test_enter(&g_actions, &player, &terrain, start_cave, &rig.yaw)) snprintf(log, sizeof(log), "--cueva %s: no hay", start_cave);
+                if (!cv_test_enter(&g_actions, &g_combat, &player, &terrain, start_cave, &rig.yaw, world_time)) snprintf(log, sizeof(log), "--cueva %s: no hay", start_cave);
                 start_cave = NULL;
             }
             if (start_explore && frame == 8 && !gallery_mode && !cv_test_explore(&player, &terrain)) // prueba: explorar la cueva mas cercana
@@ -2017,6 +2021,7 @@ int main(int argc, char **argv) {
             BeginMode3D(cam);
             cv_draw(&g_actions, &g_combat, &g_props, &terrain, world_time, (float)GetTime());
             EndMode3D();
+            cb_draw_overlay(&g_combat, &g_actions, &troop, cam, VIRTUAL_W, VIRTUAL_H); // las barras de los de adentro (D8)
         } else {
         // El firmamento: degradado, resplandor y sol (la galeria, siempre a media mañana).
         float sky_time = gallery_mode ? 400.0f : world_time;
@@ -2165,7 +2170,7 @@ int main(int argc, char **argv) {
             if (!ig_blocks_input(&g_actions) && !ga_menu_open(&g_actions) && !g_actions.dlg.open) {
                 hud_quickbar(&g_actions, &g_props, &player, 6, VIRTUAL_H - 54);
                 hud_escort_orders(&g_actions, &troop, 42, VIRTUAL_H - 84); // atacar, defender, seguir (con la escolta fuera)
-                if (!cv_inside()) cb_draw_buttons(&g_combat, &g_actions, VIRTUAL_W, VIRTUAL_H); // H J K L, abajo a la derecha
+                cb_draw_buttons(&g_combat, &g_actions, VIRTUAL_W, VIRTUAL_H); // H J K L, abajo a la derecha (adentro de una cueva tambien: D8)
             }
             cg_draw_hud(&g_actions, &troop, VIRTUAL_W); // la tribu en marcha
             cv_draw_hud(&g_actions, VIRTUAL_W, VIRTUAL_H); // F en la cueva, o en su boca: explorar

@@ -943,6 +943,7 @@ F: encender la fogata	F: light the fire
 F: explorar la cueva	F: explore the cave
 F: juntar los huesos	F: gather the bones
 F: mirar las pinturas	F: look at the paintings
+F: recoger el botín	F: pick up the loot
 F: tomar del depósito de armas (%s)	F: take from the weapon rack (%s)
 F: tomar el arma abandonada (%s)	F: take the abandoned weapon (%s)
 F: tomar el botín de la fiera (%s)	F: take the beast's hoard (%s)
@@ -959,9 +960,14 @@ Me tienen forjando sus armas. Libérame y forjaré las tuyas.	They keep me forgi
 No hay memoria para explorar esta cueva.	There is not enough memory to explore this cave.
 No sabes si fiarte.	You're not sure you can trust him.
 No soy como ellos... ya no. Suéltame: no te vas a arrepentir.	I'm not like them... not anymore. Let me go: you won't regret it.
+No te cabe nada de lo que hay en la bolsa.	Nothing in the bag fits you.
 Pinturas de la tribu: jinetes, ciervos y el sol; cuentan de dónde vinieron.	Tribal paintings: riders, deer and the sun; they tell where the tribe came from.
 Pinturas muy viejas: manos en ocre y animales que ya no se ven en la estepa.	Very old paintings: ochre hands and animals no longer seen on the steppe.
+Recoges el botín: %s y más.	You pick up the loot: %s and more.
+Recoges el botín: %s.	You pick up the loot: %s.
+Recoges lo que cabe del botín (%s...): el resto queda en la bolsa.	You take what fits of the loot (%s...): the rest stays in the bag.
 Romper las cadenas	Break the chains
+Sale huyendo por la boca: volverá otro día.	It runs out through the mouth: it will be back another day.
 Sales de la cueva.	You leave the cave.
 Se lo ve sincero.	He seems sincere.
 Se une a la tribu, o te traiciona y huye	He joins the tribe, or betrays you and flees
@@ -1090,6 +1096,7 @@ El %s para tu %s%s.	The %s blocks your %s%s.
 El %s se ahoga bajo el hielo.	The %s drowns under the ice.
 El %s se espanta ante las pieles de fiera y retrocede.	The %s is frightened by the beast pelts and backs off.
 El %s se zafa del agarre: ¡quedas expuesto!	The %s breaks the hold: you're exposed!
+El %s, malherido, huye hacia la boca.	The %s, badly wounded, flees toward the mouth.
 El golpe del %s alcanza a tu montura.	The %s's blow hits your mount.
 El virote se clava en el pavés del %s.	The bolt sticks in the %s's pavise.
 Empujar al rehén	Shove the hostage
@@ -1099,6 +1106,7 @@ Flecha encendida: dispara antes de que se apague.	Arrow lit: shoot before it goe
 G agarra por la espalda (sin que te vean, o a uno aturdido). La mochila va con Mayús+G.	G grabs from behind (unseen, or a stunned foe). The backpack is Shift+G.
 G: lo agarras por el cuello y te cubres con él; los suyos no se acercan ni disparan.	G: grab them by the neck and shield yourself; their own won't come closer or shoot.
 G: lo sueltas.	G: let them go.
+Ganas el combate (racha de %d): %s.	You win the fight (streak of %d): %s.
 Gancho	Hook
 Golpe	Strike
 Golpe de escudo	Shield bash
@@ -1161,6 +1169,7 @@ Rehén: G lo suelta · H lo ejecuta · J lo empuja	Hostage: G lets go · H execu
 Rematar	Finish off
 Rematas al %s de un flechazo. Deja botín (F).	You finish the %s with an arrow. It leaves loot (F).
 Rematas al %s de un lanzazo. Deja botín (F).	You finish the %s with a thrown spear. It leaves loot (F).
+Rematas al %s: deja botín (F).	You finish off the %s: it leaves loot (F).
 Rematas al %s: deja botín (F). La tribu lo ve.	You finish the %s: it leaves loot (F). The tribe sees it.
 Se te cansa el brazo: bajas el arma y quedas sin guardia (recobra el aliento).	Your arm tires: you lower your weapon and lose your guard (catch your breath).
 Se te cansa el brazo: el escudo baja y quedas sin guardia (recobra el aliento).	Your arm tires: the shield drops and you lose your guard (catch your breath).
@@ -1207,6 +1216,7 @@ patada con el escudo: pierde la guardia	kick with the shield: loses guard
 ¡Diana! El %s cae abatido (%s).	Bullseye! The %s goes down (%s).
 ¡Diana! Matas al %s (%s).	Bullseye! You kill the %s (%s).
 ¡Disparo parto! %s	Parthian shot! %s
+¡El %s despierta y se te echa encima!	The %s wakes up and lunges at you!
 ¡El %s te arranca el escudo! (1 a 9 para volver a empuñar)	The %s tears your shield away! (1 to 9 to wield again)
 ¡El %s te desarma con una llave! (1 a 9 para volver a empuñar)	The %s disarms you with a lock! (1 to 9 to wield again)
 ¡El carro de guerra arrolla a %s!	The war chariot runs %s down!

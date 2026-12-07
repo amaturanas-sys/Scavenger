@@ -13,6 +13,12 @@
 // encender las antorchas apagadas con la propia y liberar a los prisioneros (se unen a la tribu o te traicionan).
 // Lo hecho queda en GameActions.cave_done, que se guarda. Las cuevas habitadas tienen guardias: salen a la boca una
 // vez por dia, al acercarte, y mientras sigan en pie junto a la boca no te dejan entrar.
+//
+// Adentro se pelea (D8, docs/PLAN_CUEVAS_GRANDES.md): los que viven alli (cave_dwellers: la fiera de la guarida, que
+// duerme hasta que la despiertan la antorcha, el ruido o un golpe; o los forajidos, la tribu o la guardia del imperio)
+// pelean con el combate de siempre, que corre en las coordenadas de la cueva (cb_cave_enter); a muerte, o hasta que el
+// renombre del jugador los hace huir malheridos hacia la boca. Los muertos no vuelven y los idos vuelven al dia siguiente
+// (GameActions.cave_dead y cave_fled); lo que sueltan queda en bolsas que F recoge (se pierden al salir).
 #ifndef ESTEPA_CAVE_GAME_H
 #define ESTEPA_CAVE_GAME_H
 
@@ -34,6 +40,12 @@ int cv_water(void);
 // y en fire el calor de la llama mas cercana; afuera, outside y 0.
 float cv_air(float outside, float *fire);
 int cv_cave(void); // la cueva en la que esta (indice de World.caves), o -1
+// El jugador de adentro, para el combate (src/game/combat_game.c: adentro, cb_update corre con el, D8), o NULL afuera.
+Player *cv_player_mut(void);
+// Lo que sueltan los de adentro (D8: el botin de un muerto, el arma o el escudo que se le arranca, la lanza arrojada): una
+// bolsa en el suelo de la cueva, en at (la de al lado, si hay); F la recoge (lo que no cabe se queda en ella). No se
+// guarda: lo que no se recogio se pierde al salir. false afuera o sin lugar.
+bool cv_drop_loot(Vector3 at, const LootItem *items, int n);
 // El jugador adentro (su pos, en coordenadas de la cueva: las de su camara y sus fuegos), o NULL afuera.
 const Player *cv_player(void);
 // Explorar: entre que se pulso F en la boca y que la escena quedo armada (un cuadro con «Explorando...»).
@@ -62,7 +74,7 @@ void cv_draw_hud(const GameActions *ga, int w, int h);
 // tribu o imperio) y se para en el lugar: una sala (su numero), un pasillo (pasilloN: a su mitad, mirando a lo largo) o
 // ante un objeto (celda, dialogo: y le habla, nido, huevos, presa, botin, arma, cofre, anfora, deposito, pintura, fogata,
 // antorcha, veta, columna, estalactita, estalagmita, huesos) o del decorado (roca). false si no hay de ese tipo.
-bool cv_test_enter(GameActions *ga, Player *p, const Terrain *t, const char *spec, float *cam_yaw);
+bool cv_test_enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, const char *spec, float *cam_yaw, float world_time);
 // Pruebas (--explorar): se para en la boca de la cueva mas cercana (a menos de 30 m) y pulsa F; false si no hay.
 bool cv_test_explore(Player *p, const Terrain *t);
 // Pruebas (--cueva-f): como pulsar F (o, con el dialogo de un prisionero abierto, elegir romper las cadenas).

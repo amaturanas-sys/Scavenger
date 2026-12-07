@@ -124,7 +124,7 @@ bool save_write_file(const char *path, const GameState *g, long long saved_at, c
     sf_block(&w, BLOCKS[B_KINGDOM].tag, BLOCKS[B_KINGDOM].version, &SF_T_Kingdom, g->overlord, 1);
     sf_block(&w, BLOCKS[B_TROOP].tag, BLOCKS[B_TROOP].version, &SF_T_Troop, g->troop, 1);
     sf_block(&w, BLOCKS[B_ACTIONS].tag, BLOCKS[B_ACTIONS].version, &SF_T_GameActions, g->ga, 1);
-    sf_block(&w, BLOCKS[B_COMBAT].tag, BLOCKS[B_COMBAT].version, &SF_T_Combat, g->cb, 1);
+    sf_block(&w, BLOCKS[B_COMBAT].tag, BLOCKS[B_COMBAT].version, &SF_T_Combat, cb_saved(g->cb), 1); // adentro de una cueva, los de afuera (D8)
     sf_block(&w, BLOCKS[B_HAZARDS].tag, BLOCKS[B_HAZARDS].version, &SF_T_Hazards, g->hz, 1);
     sf_block(&w, BLOCKS[B_DISASTERS].tag, BLOCKS[B_DISASTERS].version, &SF_T_Disasters, g->dz, 1);
     // Objetos del mundo: por id (los punteros al inventario no se guardan).
