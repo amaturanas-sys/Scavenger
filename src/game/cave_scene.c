@@ -1581,9 +1581,15 @@ static void draw_mouth(float world_time) {
 // vestibulo, el charco de luz y, de dia, el polvo que flota en ella. De noche, la luna: apenas un azul.
 static void draw_mouth_light(float world_time, float time) {
     if (Vector3Distance(g_eye, (Vector3){ 0.0f, 1.2f, 0.5f }) > CS_VIEW) return;
+    // Se ve desde adentro: con la camara en la boca (al entrar, mirando hacia adentro), el resplandor le quedaria delante y
+    // lavaria todo; se enciende a medida que la camara entra al vestibulo.
+    float inside = (g_cam.z - 1.0f) / 1.5f;
+    inside = inside < 0.0f ? 0.0f : inside > 1.0f ? 1.0f : inside;
+    if (inside <= 0.0f) return;
     float day = clock_light(world_time);
     Color tint = mixc((Color){ 110, 140, 255, 255 }, (Color){ 255, 232, 196, 255 }, day);
-    float glow = 16.0f + 120.0f * day, ray = 8.0f + 52.0f * day;
+    float glow = (16.0f + 120.0f * day) * inside, ray = (8.0f + 52.0f * day) * inside;
+    day *= inside; // el polvo, igual
     rlDrawRenderBatchActive();
     rlDisableDepthMask();
     BeginBlendMode(BLEND_ADDITIVE);
@@ -1712,6 +1718,71 @@ static void draw_smoke_and_fog(const Cave *c, uint64_t done, float time) {
     draw_fog(c, time);
     rlDrawRenderBatchActive();
     rlEnableDepthMask();
+}
+
+// ---------------------------------------------------------------- lo verde de la boca (D4)
+// Donde llega la luz de afuera (el vestibulo y el primer tramo de los pasillos que salen de el): helechos y musgo al pie
+// de la roca y raices que cuelgan; en las abandonadas, enredaderas con sus hojas. Mas cerca de la boca, mas. Sale de la
+// cueva y del azar de cada lugar, sin decorado nuevo; con la luz de donde esta (de noche, apenas se ve).
+static void fern(Vector3 b, float yaw, float s, int seed) {
+    const Color dk = { 46, 88, 40, 255 }, lt = { 96, 146, 68, 255 };
+    Color c0 = cs_shade(dk, b), c1 = cs_shade(lt, (Vector3){ b.x, b.y + 0.3f * s, b.z });
+    rlBegin(RL_TRIANGLES);
+    for (int k = 0; k < 6; k++) { // las hojas en abanico, arqueadas hacia afuera
+        float a = yaw + ((float)k - 2.5f) * 0.42f + 0.2f * (hash01(seed, k) - 0.5f), len = s * (0.5f + 0.35f * hash01(k, seed)), w = 0.06f * s;
+        Vector3 d = { sinf(a), 0.0f, cosf(a) }, n = { cosf(a) * w, 0.0f, -sinf(a) * w };
+        Vector3 mid = { b.x + d.x * len * 0.5f, b.y + len * 0.55f, b.z + d.z * len * 0.5f }, tip = { b.x + d.x * len, b.y + len * 0.22f, b.z + d.z * len };
+        Vector3 ml = Vector3Add(mid, n), mr = Vector3Subtract(mid, n);
+        vtx(b, c0), vtx(ml, c0), vtx(mr, c0);
+        vtx(ml, c1), vtx(tip, c1), vtx(mr, c1);
+    }
+    rlEnd();
+}
+
+static void draw_mouth_green(const Cave *c) {
+    if (Vector3Distance(g_eye, (Vector3){ 0.0f, 1.0f, CAVE_VEST_Z }) > CS_VIEW) return;
+    bool ruin = c->kind == CAVE_ABANDONED;
+    float few = c->kind == CAVE_EMPIRE ? 0.35f : 1.0f; // en la piedra labrada del imperio, menos
+    const Color moss_in = { 52, 86, 44, 255 }, moss_out = { 70, 96, 54, 255 };
+    for (int k = 0; k < 20; k++) { // al pie de la pared del vestibulo, menos donde se abre (la boca y los pasillos)
+        float a = (float)k * 2.0f * PI / 20.0f + 0.12f * hash01(k, 70), wr = cave_wall_radius(c, CAVE_VESTIBULE, a);
+        float x = sinf(a) * (wr - 0.35f), z = CAVE_VEST_Z + cosf(a) * (wr - 0.35f);
+        if (cave_door_at(c, CAVE_VESTIBULE, a) || z < 0.8f) continue;
+        if (hash01(k, 71) > few * (1.15f - smooth01((z - 0.6f) / 5.0f))) continue; // mas cerca de la boca, mas
+        cs_blob((Vector3){ x + 0.1f * sinf(a), 0.02f, z + 0.1f * cosf(a) }, 0.45f + 0.35f * hash01(k, 73), k * 5 + 1, moss_in, moss_out, true);
+        fern((Vector3){ x, 0.0f, z }, atan2f(-sinf(a), -cosf(a)), 0.8f + 0.5f * hash01(k, 72), k);
+    }
+    for (int k = 0; k < 16; k++) { // lo que cuelga de la roca, cerca de la boca
+        float x = -2.0f + 4.0f * hash01(k, 81), z = 0.7f + 3.4f * hash01(k, 82) * hash01(k, 83), fy = 0.0f;
+        int where = 0;
+        if (hash01(k, 84) > few || !cave_floor(c, x, z, &fy, &where)) continue;
+        float top = cave_rock_above(c, x, z, where, fy) + 0.05f, len = ruin ? 1.0f + 1.5f * hash01(k, 85) : 0.3f + 0.9f * hash01(k, 85);
+        Color col = cs_shade(ruin ? (Color){ 60, 100, 48, 255 } : (Color){ 96, 72, 50, 255 }, (Vector3){ x, top - len * 0.5f, z });
+        for (int s = 0; s < 3; s++) {
+            float ox = 0.09f * ((float)s - 1.0f) + 0.04f * hash01(k * 3 + s, 86), l = len * (0.55f + 0.45f * hash01(s, k));
+            Vector3 p0 = { x + ox, top, z + 0.05f * (float)s }, p1 = { p0.x + 0.06f * sinf((float)(k + s)), top - l * 0.5f, p0.z + 0.04f }, p2 = { p0.x - 0.03f, top - l, p0.z };
+            DrawLine3D(p0, p1, col), DrawLine3D(p1, p2, col);
+            if (ruin) // las hojas de la enredadera
+                for (int h = 1; h <= 3; h++) {
+                    Vector3 q = Vector3Lerp(p0, p2, (float)h / 3.5f);
+                    cs_box(q, 0.09f, 0.03f, 0.07f, (float)(h + k), (Color){ 70, 120, 56, 255 });
+                }
+        }
+    }
+    for (int kc = 0; kc < c->corridor_count; kc++) { // el primer tramo de los pasillos que salen del vestibulo
+        const CaveCorridor *cr = &c->corridors[kc];
+        if (cr->from != CAVE_MOUTH) continue;
+        for (int j = 0; j < 4; j++) {
+            float x, z, y, dx, dz;
+            cave_corridor_at(c, kc, (0.8f + 1.1f * (float)j) / cr->length, &x, &z, &y, &dx, &dz);
+            for (int side = 0; side < 2; side++) {
+                float sg = side ? -1.0f : 1.0f;
+                if (hash01(kc * 10 + j, 90 + side) > few * (0.7f - 0.15f * (float)j)) continue;
+                Vector3 b = { x - dz * sg * (WALL_HALF - 0.25f), y, z + dx * sg * (WALL_HALF - 0.25f) };
+                fern(b, atan2f(dz * sg, -dx * sg), 0.7f + 0.4f * hash01(kc + j, side), kc * 31 + j * 2 + side);
+            }
+        }
+    }
 }
 
 // Los murcielagos (D2): la colonia colgada de la boveda (cabeza abajo, con las alas plegadas, del color de la roca a
@@ -1859,6 +1930,7 @@ void cs_draw(const Cave *c, Vector3 eye, float world_time) {
         }
     }
     draw_bats(c, time);
+    draw_mouth_green(c);
     rlDrawRenderBatchActive();
     draw_shafts(c, world_time, time);
     draw_mouth_light(world_time, time);
