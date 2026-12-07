@@ -785,6 +785,31 @@ static void test_combat_weapons_and_enemies(void) {
     }
 }
 
+// El renombre (D8): sin combates ganados, nadie huye (a muerte); cada combate ganado suma a la racha y a los ganados, y
+// con ellos el miedo, hasta su tope; caer corta la racha (no los ganados ni la mejor). La fiera de la guarida es fiera.
+static void test_renown(void) {
+    Renown r = { 0 };
+    CHECK(renown_fear(&r) == 0.0f && renown_rank(&r) == 0);
+    float last = 0.0f;
+    for (int i = 1; i <= 30; i++) {
+        renown_win(&r);
+        float f = renown_fear(&r);
+        CHECK(r.wins == i && r.streak == i && r.best == i && f >= last && f <= RENOWN_FEAR_MAX);
+        CHECK(i > 1 || (f > 0.0f && renown_rank(&r) == 1));
+        last = f;
+    }
+    CHECK(last == RENOWN_FEAR_MAX && renown_rank(&r) == 3);
+    renown_fall(&r);
+    CHECK(r.streak == 0 && r.wins == 30 && r.best == 30 && renown_fear(&r) < last && renown_fear(&r) > 0.0f);
+    Renown s = { 0 }, t = { 0 };
+    for (int i = 0; i < 4; i++) renown_win(&s), renown_win(&t);
+    renown_fall(&t);
+    renown_win(&t);
+    CHECK(renown_fear(&s) > renown_fear(&t)); // la racha pesa mas que los ganados
+    for (int k = 0; k < 4; k++) CHECK(renown_rank_name(k) && renown_rank_name(k)[0]);
+    CHECK(enemy_def(ENEMY_BEAST)->beast && enemy_def(ENEMY_BEAST)->flee_at == 0.0f && !enemy_def(ENEMY_BEAST)->ranged);
+}
+
 static void test_body_zones_raycast(void) {
     BodyPose b;
     BodyPoseParams pp = { .scale = 1.0f };
@@ -7394,6 +7419,62 @@ static void test_cave_style(const Cave *c) {
         float fire = 0.0f, t = cave_temperature(c, d, n, -20.0f, c->objects[o].x + 1.0f, c->objects[o].z, &fire);
         CHECK(fire > 20.0f && t >= rock + 4.0f);
     }
+    // Quien vive adentro (D8): en las de fieras, su fiera; en las abandonadas, a lo sumo una; en las habitadas, de tres a
+    // cinco, uno que tira y, si hay celdas, uno de guardia en su sala. Cada uno en el suelo de su sala, libre, lejos de las
+    // puertas y de los demas; siempre los mismos.
+    CaveDweller dw[CAVE_DWELLERS_MAX], dw2[CAVE_DWELLERS_MAX];
+    int nd = cave_dwellers(c, d, n, dw, CAVE_DWELLERS_MAX), beasts = 0, shooters = 0, guards = 0, cell_room = -1;
+    CHECK(nd == cave_dwellers(c, d, n, dw2, CAVE_DWELLERS_MAX) && memcmp(dw, dw2, sizeof(CaveDweller) * (size_t)nd) == 0);
+    for (int o = 0; o < c->object_count; o++)
+        if (c->objects[o].kind == COBJ_CELL) cell_room = c->objects[o].room;
+    for (int i = 0; i < nd; i++) {
+        float y = 0.0f;
+        int where = -1;
+        CHECK(cave_floor(c, dw[i].x, dw[i].z, &y, &where) && where == dw[i].room && !cave_decor_blocked(d, n, dw[i].x, dw[i].z));
+        beasts += dw[i].kind == ENEMY_BEAST;
+        shooters += dw[i].kind == ENEMY_ARCHER || dw[i].kind == ENEMY_CROSSBOWMAN;
+        guards += dw[i].guard;
+        CHECK(!dw[i].guard || dw[i].room == cell_room);
+        for (int j = 0; j < i; j++)
+            CHECK(dw[j].room != dw[i].room || sqrtf((dw[j].x - dw[i].x) * (dw[j].x - dw[i].x) + (dw[j].z - dw[i].z) * (dw[j].z - dw[i].z)) >= 1.4f - 1e-3f);
+        for (int k = 0; k < c->corridor_count; k++) {
+            const CaveCorridor *cr = &c->corridors[k];
+            int e = cr->from == dw[i].room ? 0 : cr->to == dw[i].room ? CAVE_PATH_PTS - 1 : -1;
+            if (e >= 0) CHECK(sqrtf((cr->px[e] - dw[i].x) * (cr->px[e] - dw[i].x) + (cr->pz[e] - dw[i].z) * (cr->pz[e] - dw[i].z)) >= 2.5f - 1e-3f);
+        }
+    }
+    if (c->kind == CAVE_ANIMAL) CHECK(nd == 1 && beasts == 1);
+    if (c->kind == CAVE_ABANDONED) CHECK(nd <= 1 && beasts == nd);
+    if (lived) CHECK(nd >= 3 && nd <= 5 && beasts == 0 && shooters == 1 && guards == (cell_room >= 0 ? 1 : 0));
+    // El camino adentro (D8): de cada sala a la boca, y de la boca a cada sala a la que se llega, siguiendo cave_route a
+    // pasos de medio metro sin atravesar la roca ni subir por la bajada.
+    for (int r = 0; r < c->room_count; r++)
+        for (int back = 0; back < 2; back++) {
+            if (back && !cave_room_reachable(c, CAVE_MOUTH, r)) continue;
+            float x = back ? 0.0f : c->rooms[r].x, z = back ? CAVE_VEST_Z : c->rooms[r].z;
+            float tx = back ? c->rooms[r].x : 0.0f, tz = back ? c->rooms[r].z : CAVE_VEST_Z;
+            int steps = 0;
+            bool ok = true;
+            while (steps < 4000 && (fabsf(x - tx) > 0.3f || fabsf(z - tz) > 0.3f)) {
+                float wx = 0.0f, wz = 0.0f;
+                if (!cave_route(c, x, z, tx, tz, &wx, &wz)) {
+                    ok = false;
+                    break;
+                }
+                float dx = wx - x, dz = wz - z, dd = sqrtf(dx * dx + dz * dz), st = fminf(0.5f, dd);
+                if (dd < 1e-4f) {
+                    ok = false;
+                    break;
+                }
+                float nx = x + dx / dd * st, nz = z + dz / dd * st;
+                if (!cave_step_ok(c, x, z, nx, nz)) {
+                    ok = false;
+                    break;
+                }
+                x = nx, z = nz, steps++;
+            }
+            CHECK(ok && steps < 4000);
+        }
     // Lo de unos no esta en los otros: en las naturales, nada labrado ni encendido; en las labradas, nada natural.
     if (!lived) CHECK(!has[CDEC_BRAZIER] && !has[CDEC_LAMP] && !has[CDEC_BEDROLL] && !has[CDEC_RUG] && !has[CDEC_STELE] && !has[CDEC_PILASTER] &&
                       !has[CDEC_TIMBER] && !has[CDEC_WALL_TORCH] && !has[CDEC_TAPESTRY] && !has[CDEC_POST]);
@@ -7636,6 +7717,7 @@ int main(void) {
     RUN(test_troop_name_is_woman);
     RUN(test_sonido_ambiente);
     RUN(test_combat_weapons_and_enemies);
+    RUN(test_renown);
     RUN(test_body_zones_raycast);
     RUN(test_armor_pieces_materials);
     RUN(test_ballistics_trajectories);

@@ -2326,9 +2326,14 @@ Bandido	Bandit
 Captor del culto	Cult captor
 Carro de guerra	War chariot
 Fanático del culto	Cult fanatic
+Fiera	Beast
 Infante pesado	Heavy infantryman
 Jinete bandido	Bandit rider
 Soldado del reino	Kingdom soldier
+eres leyenda	you are a legend
+nadie te conoce	nobody knows you
+te conocen	they know you
+te temen	they fear you
 # --- src/sim/economy.c
 Abrigo de lana de cabra	Goat wool coat
 Abrigo de piel de oso	Bear fur coat
