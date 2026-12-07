@@ -527,10 +527,12 @@ static void draw_clock_bar(int cx, int y, int w, float world_time) {
     DrawRectangle(mx - 1, y - 2, 3, 8, clock_is_night(world_time) ? UI_BONE : UI_CARNELIAN);
 }
 
-// Tiempo y temperatura bajo el minimapa, alineados a la derecha.
+// Tiempo y temperatura bajo el minimapa, alineados a la derecha. Adentro de una cueva (D7), sin tiempo: la de adentro.
 static void draw_weather_text(int right, int y, const Climate *c, Region rg) {
-    const char *txt = TextFormat("%s · %s · %d °C", region_name(rg), weather_name(c->weather), (int)lroundf(c->temperature));
-    Color col = c->snow > 0.3f || c->rain > 0.3f ? UI_TURQUOISE : UI_BONE;
+    bool cave = cv_inside();
+    const char *txt = cave ? TextFormat(T("adentro · %d °C"), (int)lroundf(g_hazards.temp_here))
+                           : TextFormat("%s · %s · %d °C", region_name(rg), weather_name(c->weather), (int)lroundf(c->temperature));
+    Color col = !cave && (c->snow > 0.3f || c->rain > 0.3f) ? UI_TURQUOISE : UI_BONE;
     ui_text(txt, right - MeasureText(txt, 10), y, 10, col);
 }
 
@@ -1732,7 +1734,8 @@ int main(int argc, char **argv) {
                 snprintf(log, sizeof(log), T("Cámara: %s (N cambia)."), T(camview_name(rig.view)));
             }
             // Adentro de una cueva se mueve alli (src/game/cave_game.c) y el mundo de afuera espera: el combate, la
-            // fauna, los peligros y los desastres; el reloj, la sed, el inventario, la barra rapida y la antorcha siguen.
+            // fauna, los peligros y los desastres; el reloj, la sed, el inventario, la barra rapida y la antorcha siguen, y
+            // el frio, con el aire de la cueva (hz_update_cave).
             bool cave = cv_inside();
             Vector3 before_move = player.pos;
             if (!g_actions.climbing && !cave) player_update(&player, &terrain, in, rig.yaw, dt);
@@ -1794,6 +1797,7 @@ int main(int argc, char **argv) {
             if (!gallery_mode && !cave)
                 hz_update(&g_hazards, &g_climate, &terrain, &player, &g_actions, &g_props, &troop, tribe_fire, world_time,
                           dt, log, sizeof(log));
+            else if (!gallery_mode) hz_update_cave(&g_hazards, &g_climate, &terrain, &player, &g_actions, world_time, dt); // la cueva abriga (D7)
             if (!gallery_mode)
                 ig_update(&g_actions, &g_combat, &g_props, &player, !menu && !hz_blocks_input(&g_hazards) && !g_actions.dlg.open, log,
                           sizeof(log));

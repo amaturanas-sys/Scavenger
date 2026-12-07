@@ -7374,6 +7374,26 @@ static void test_cave_style(const Cave *c) {
         for (int k = 0; k < n; k++) wet |= d[k].room == r && (d[k].kind == CDEC_SPRING || d[k].kind == CDEC_POOL);
         if (!wet) CHECK(cave_water_at(d, n, r, c->rooms[r].x, c->rooms[r].z, 1.0f, 0.0f) == CAVE_WATER_NONE);
     }
+    // El aire de adentro (D7): en la boca, el de afuera; lejos de la boca, el de la roca (mas tibio junto a las llamas),
+    // haga el frio o el calor que haga afuera: en el desierto, mas tibia que en la estepa, y en el altiplano, mas fresca;
+    // en el vestibulo, entre uno y otro. Junto a la fogata encendida el aire se entibia y su calor se siente.
+    float rock = cave_rock_temperature(c);
+    CHECK(rock >= 4.0f && rock <= 17.0f && (c->region != REGION_DESERT || rock > CAVE_ROCK_TEMP) &&
+          (c->region != REGION_HIGHLAND || rock < CAVE_ROCK_TEMP) && (c->region != REGION_STEPPE || rock == CAVE_ROCK_TEMP));
+    CHECK(fabsf(cave_temperature(c, d, n, -20.0f, 0.0f, 0.0f, NULL) + 20.0f) < 1e-3f);
+    CHECK(fabsf(cave_temperature(c, d, n, 35.0f, 0.0f, 0.0f, NULL) - 35.0f) < 1e-3f);
+    float vest_cold = cave_temperature(c, d, n, -20.0f, 0.0f, CAVE_VEST_Z, NULL), vest_hot = cave_temperature(c, d, n, 35.0f, 0.0f, CAVE_VEST_Z, NULL);
+    CHECK(vest_cold > -20.0f && vest_cold < rock && vest_hot < 35.0f && vest_hot > rock);
+    for (int r = 0; r < c->room_count; r++) {
+        float x = c->rooms[r].x, z = c->rooms[r].z, t = cave_temperature(c, d, n, -20.0f, x, z, NULL);
+        CHECK(sqrtf(x * x + z * z) >= CAVE_MOUTH_AIR && fabsf(t - cave_temperature(c, d, n, 35.0f, x, z, NULL)) < 1e-3f);
+        CHECK(t >= rock - 1e-3f && t <= rock + 8.0f + 1e-3f);
+    }
+    for (int o = 0; o < c->object_count; o++) {
+        if (c->objects[o].kind != COBJ_FIRE || !c->objects[o].lit) continue;
+        float fire = 0.0f, t = cave_temperature(c, d, n, -20.0f, c->objects[o].x + 1.0f, c->objects[o].z, &fire);
+        CHECK(fire > 20.0f && t >= rock + 4.0f);
+    }
     // Lo de unos no esta en los otros: en las naturales, nada labrado ni encendido; en las labradas, nada natural.
     if (!lived) CHECK(!has[CDEC_BRAZIER] && !has[CDEC_LAMP] && !has[CDEC_BEDROLL] && !has[CDEC_RUG] && !has[CDEC_STELE] && !has[CDEC_PILASTER] &&
                       !has[CDEC_TIMBER] && !has[CDEC_WALL_TORCH] && !has[CDEC_TAPESTRY] && !has[CDEC_POST]);

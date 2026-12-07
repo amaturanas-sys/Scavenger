@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "sim/lang.h"
+#include "sim/world.h"
 
 #define CAVE_PI 3.14159265f
 #define RING_SPAN 3.6652f    // rad: el anillo va de un lado de la boca al otro (210 grados)
@@ -1064,6 +1065,42 @@ CaveWater cave_water_at(const CaveDecor *d, int n, int room, float x, float z, f
         if (d[i].kind == CDEC_POOL && dist < d[i].size * 0.5f + 0.9f && (facing > 0.3f || dist < d[i].size * 0.5f)) w = CAVE_WATER_STILL;
     }
     return w;
+}
+
+// ---------------------------------------------------------------- el aire de adentro (D7)
+float cave_rock_temperature(const Cave *c) { // la media del lugar, todo el año
+    switch (c->region) {
+    case REGION_DESERT: return CAVE_ROCK_TEMP + 6.0f;
+    case REGION_HIGHLAND: return CAVE_ROCK_TEMP - 5.0f;
+    case REGION_FJORD: return CAVE_ROCK_TEMP - 3.0f;
+    case REGION_FOREST: return CAVE_ROCK_TEMP - 2.0f;
+    default: return CAVE_ROCK_TEMP;
+    }
+}
+
+// Una llama a dist: su calor cerca (como el de una fogata afuera, 30 a su lado y nada a reach) y el aire que entibia
+// (air grados a su lado, nada a air_reach).
+static void flame(float dist, float reach, float air, float air_reach, float *heat, float *warm) {
+    if (dist < reach) *heat = fmaxf(*heat, 30.0f * (1.0f - dist / reach));
+    if (dist < air_reach) *warm += air * (1.0f - dist / air_reach);
+}
+
+float cave_temperature(const Cave *c, const CaveDecor *d, int n, float outside, float x, float z, float *fire) {
+    float in = fminf(1.0f, sqrtf(x * x + z * z) / CAVE_MOUTH_AIR), heat = 0.0f, warm = 0.0f; // la boca, en (0, 0)
+    for (int i = 0; i < c->object_count; i++) {
+        const CaveObject *o = &c->objects[i];
+        if (!o->lit || (o->kind != COBJ_FIRE && o->kind != COBJ_TORCH)) continue;
+        float dist = dist_xz(x, z, o->x, o->z);
+        if (o->kind == COBJ_FIRE) flame(dist, 6.0f, 6.0f, 12.0f, &heat, &warm); // la fogata (el fogon de la tribu)
+        else flame(dist, 1.0f, 1.0f, 3.0f, &heat, &warm);
+    }
+    for (int i = 0; i < n; i++) {
+        float dist = dist_xz(x, z, d[i].x, d[i].z);
+        if (d[i].kind == CDEC_BRAZIER) flame(dist, 3.0f, 3.0f, 7.0f, &heat, &warm);
+        else if (d[i].kind == CDEC_LAMP || d[i].kind == CDEC_WALL_TORCH) flame(dist, 1.0f, 1.0f, 3.0f, &heat, &warm);
+    }
+    if (fire) *fire = heat;
+    return outside + (cave_rock_temperature(c) - outside) * in + fminf(warm, 8.0f);
 }
 
 // ---------------------------------------------------------------- botin y prisioneros

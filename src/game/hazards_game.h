@@ -87,6 +87,10 @@ float hz_speed_scale(const Hazards *hz);
 // Despues de mover al jugador. camp_fire: la fogata del campamento.
 void hz_update(Hazards *hz, const Climate *c, const Terrain *t, Player *p, GameActions *ga, const Props *props,
                Troop *troop, Vector3 camp_fire, float world_time, float dt, char *log, size_t log_len);
+// En su lugar mientras se esta adentro de una cueva (D7): sin viento, ni lluvia, ni sol, el aire es el de la cueva (cv_air,
+// desde el de afuera en la boca, donde quedo p) y la roca abriga: el calor del cuerpo no baja (se recupera si la
+// sensacion lo permite), la ropa mojada se seca y el sofoco se va.
+void hz_update_cave(Hazards *hz, const Climate *c, const Terrain *t, const Player *p, GameActions *ga, float world_time, float dt);
 // Cada amanecer: las noches heladas gastan lena.
 void hz_new_day(Hazards *hz, const Climate *c, GameActions *ga, const Props *props, Troop *troop, char *log,
                 size_t log_len);

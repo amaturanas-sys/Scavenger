@@ -6,7 +6,7 @@
 // interior es un espacio aparte, en las coordenadas de la cueva, con su camara, su oscuridad y su luz (las antorchas y
 // la fogata encendidas, la boca de dia y la antorcha del jugador). Mientras tanto el mundo de afuera se detiene (el
 // combate, la fauna, los peligros, los desastres) y no se dibuja; el reloj, las necesidades, el inventario, la barra
-// rapida y la antorcha siguen. Para el mundo, el jugador queda en la boca: alli se guarda la partida y alli aparece al
+// rapida y la antorcha siguen, y el frio, con el aire de la cueva (cv_air: la roca abriga, D7). Para el mundo, el jugador queda en la boca: alli se guarda la partida y alli aparece al
 // cargarla.
 //
 // Adentro, F: tomar lo que se lleva (cofres, anforas, armas, botin, vetas, huesos, nidos), mirar las pinturas,
@@ -30,6 +30,9 @@
 bool cv_inside(void);
 // El agua que tiene delante el jugador adentro (D6; CaveWater de src/sim/caves.h: la de una fuente, la quieta o ninguna).
 int cv_water(void);
+// El aire donde esta el jugador adentro (D7, cave_temperature de src/sim/caves.h, desde outside, el de afuera en la boca)
+// y en fire el calor de la llama mas cercana; afuera, outside y 0.
+float cv_air(float outside, float *fire);
 int cv_cave(void); // la cueva en la que esta (indice de World.caves), o -1
 // El jugador adentro (su pos, en coordenadas de la cueva: las de su camara y sus fuegos), o NULL afuera.
 const Player *cv_player(void);

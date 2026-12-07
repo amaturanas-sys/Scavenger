@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "game/camp_game.h"
+#include "game/cave_game.h"
 #include "game/fauna_game.h"
 #include "game/hud_game.h"
 #include "game/input.h"
@@ -605,6 +606,26 @@ void hz_update(Hazards *hz, const Climate *c, const Terrain *t, Player *p, GameA
         }
     } else {
         hz->heat_faint = 0.0f;
+    }
+}
+
+void hz_update_cave(Hazards *hz, const Climate *c, const Terrain *t, const Player *p, GameActions *ga, float world_time, float dt) {
+    // El de afuera, en la boca (como en hz_update), y desde el el de adentro, con el calor de la llama mas cercana.
+    float outside = local_temperature(c->temperature, clock_sun_height(world_time), biome_desert(hz->seed, p->pos.x, p->pos.z)) -
+                    fmaxf(0.0f, p->pos.y - t->plain) * 0.07f;
+    float fire = 0.0f, torch = ga->torch_lit && !ga->hands.sheathed ? 4.0f : 0.0f;
+    hz->temp_here = cv_air(outside, &fire);
+    hz->fire = fire;
+    hz->sun = 0.0f, hz->mud = 1.0f, hz->danger = false;
+    hz->on_ice = hz->wading = hz->swimming = false;
+    hz->feels = apparel_feels_like(hz->temp_here, 0.0f, hz->warmth.wet, 0.0f, &ga->outfit, torch, fire);
+    float before = hz->warmth.heat;
+    warmth_update(&hz->warmth, hz->feels, 0.0f, fire > 5.0f, dt);
+    hz->warmth.heat = fmaxf(hz->warmth.heat, before); // la roca abriga: adentro no se pierde calor
+    heat_update(&hz->heat, hz->feels, hz->warmth.wet, true, dt);
+    if (ga->warmth_boost > 0.0f) { // el calor del ambar
+        hz->warmth.heat = fminf(100.0f, hz->warmth.heat + ga->warmth_boost);
+        ga->warmth_boost = 0.0f;
     }
 }
 

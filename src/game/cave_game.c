@@ -449,6 +449,14 @@ int cv_water(void) {
     return (int)cave_water_at(d, n, where, g_in.pos.x, g_in.pos.z, sinf(g_in.yaw), cosf(g_in.yaw));
 }
 
+float cv_air(float outside, float *fire) {
+    if (fire) *fire = 0.0f;
+    if (g_cave < 0 || !g_cur) return outside;
+    int n = 0;
+    const CaveDecor *d = cs_decor(&n);
+    return cave_temperature(g_cur, d, n, outside, g_in.pos.x, g_in.pos.z, fire);
+}
+
 bool cv_loading(void) { return g_loading >= 0; }
 bool cv_claimed_interact(void) { return g_claimed; }
 

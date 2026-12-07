@@ -228,6 +228,15 @@ bool cave_decor_blocked(const CaveDecor *d, int n, float x, float z);
 // mire); o ninguna.
 typedef enum { CAVE_WATER_NONE, CAVE_WATER_SPRING, CAVE_WATER_STILL } CaveWater;
 CaveWater cave_water_at(const CaveDecor *d, int n, int room, float x, float z, float fx, float fz);
+// El aire de adentro (D7, en °C): sin viento, ni lluvia, ni nieve. Lejos de la boca, el de la roca, todo el año
+// (cave_rock_temperature: CAVE_ROCK_TEMP en la estepa, mas fresca en el altiplano, mas tibia en el desierto); hacia la boca
+// se mezcla con el de afuera (outside: en la boca misma, el de afuera), y junto a una llama encendida (la fogata y las
+// antorchas, los braseros, las lamparas y las antorchas de la pared) se entibia. fire (si no es NULL): el calor de la
+// llama mas cercana, como el de una fogata afuera (30 a su lado, nada a su alcance).
+#define CAVE_ROCK_TEMP 10.0f // °C
+#define CAVE_MOUTH_AIR 14.0f // m: de la boca hasta donde el aire ya es el de la roca
+float cave_rock_temperature(const Cave *c);
+float cave_temperature(const Cave *c, const CaveDecor *d, int n, float outside, float x, float z, float *fire);
 
 // Lo que da un objeto al tomarlo (F): el id del inventario y cuantos; NULL si no se toma (un adorno,
 // una celda, una antorcha).
