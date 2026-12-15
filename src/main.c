@@ -1965,7 +1965,7 @@ int main(int argc, char **argv) {
                 float size = fmaxf(fmaxf(it->w, it->h), it->l), hgt = fmaxf(it->h, 0.05f);
                 Vector3 from_dir = Vector3Normalize(view_from_dir(view_from, (Vector3){ 1.0f, 0.55f, 0.75f }));
                 cam.target = (Vector3){ seen->pos.x, seen->pos.y + hgt * 0.5f, seen->pos.z };
-                cam.position = Vector3Add(cam.target, Vector3Scale(from_dir, fmaxf(0.45f, size * 2.2f)));
+                cam.position = Vector3Add(cam.target, Vector3Scale(from_dir, g_drone > 0.0f ? g_drone : fmaxf(0.45f, size * 2.2f))); // --dron: a tantos m
                 if (helmet_body) { // un casco puesto: la cabeza de cerca, con su pose (el origen del casco es el centro del craneo)
                     Matrix hm = ga_helmet_demo_matrix(&g_props, helmet_body, seen->pos, helmet_time);
                     float head = sqrtf(hm.m0 * hm.m0 + hm.m1 * hm.m1 + hm.m2 * hm.m2); // la escala de la cabeza (1: el comun)

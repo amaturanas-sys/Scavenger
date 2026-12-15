@@ -702,6 +702,28 @@ FRENTE_DENSIDAD = 1.25  # y el frente, que trae el detalle de la imagen, mas que
 VISTA = 0.45  # un texel sale de la imagen si se ve en ella: su normal mira a +Z al menos este coseno, y nada lo tapa
 MARGEN = 1  # texeles alrededor de cada carta, con el color de su borde (el filtro al mas cercano no toma el fondo)
 COLORES = 40  # la paleta de cada persona
+# Las capas, por prendas (capas_por_prendas). El juego tiñe cada capa de un color, asi que una prenda partida en capas
+# sale a manchas de colores. Y el color y lo rugoso de cada texel dicen poco de su prenda: un manto claro tiene sombras,
+# una tunica naranja tiene texeles del tono de la piel, lo pintado de los costados trae motas. Entonces:
+# 1. El cuerpo, en regiones del mismo color (Felzenszwalb y Huttenlocher, 2004) sobre los vecinos en 3D de cada texel
+#    (en el atlas, una prenda queda partida en cartas chicas), sin cruzar de la piel a lo demas ni de la cabeza al cuerpo.
+# 2. En la cabeza, cada region es de pelo, tocado o metal. En el cuerpo, las regiones de color parecido son una prenda
+#    (las dos mangas, el ruedo y el pecho del mismo abrigo), con la capa que vote la mitad de sus texeles: cuero, pieles
+#    o metal; si ninguna, ropa.
+# 3. Las prendas de ropa, en dos colores si son bien distintos: ropa1 y ropa2.
+# Antes, la piel suelta (una mancha que no toca la cabeza ni las manos) pasa a ropa: una tunica del tono de la piel.
+# La ropa del tono de la cara y pegada a ella (el manto claro de #27, la tunica de #56) sigue saliendo piel.
+CAPA_VECINOS = 10  # los vecinos de cada texel en el grafo
+CAPA_JUNTO = 0.02  # m: lo mas lejos que esta un vecino (un brazo no es vecino del torso)
+CAPA_K = 120.0  # la escala de las regiones (RGB 0-255): mas, regiones mas grandes
+CAPA_ALISAR = 1  # el color de cada texel, antes, con el de sus vecinos, tantas veces: las motas no parten una tela
+CAPA_MIN = 120  # texeles: la region mas chica (unos 5 cm²)
+CAPA_PRENDA = 15.0  # ΔE (Lab): lo mas distintas que son dos regiones de la misma prenda
+CAPA_MATERIAL = 0.5  # una prenda es de cuero, pieles o metal si lo vota al menos esta parte; si no, es ropa (en un
+#                      abrigo pardo, los votos de cada texel van por tercios: sin mayoria, el material saldria al azar)
+CAPA_TOCADO = 0.2  # una region de pelo con al menos esta parte de tocado (lejos del craneo, arriba) es tocado
+CAPA_ROPA2 = 15.0  # ΔE (Lab): las dos ropas, si sus colores estan a mas de esto
+CAPA_ROPA2_MIN = 0.05  # y la segunda es al menos esta parte de la ropa (una camisa bajo el delantal, una faja)
 
 
 def region_de(nombre):
@@ -1204,6 +1226,149 @@ def visto_pintada(v, f, pos, nor, metro, res=400):
     return visto
 
 
+def lab_de(rgb):
+    """El color en CIELAB (D65) de cada RGB (0-255, sRGB; (..., 3)): ahi la distancia se parece a la que se ve."""
+    c = np.asarray(rgb, float) / 255.0
+    c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
+    xyz = c @ np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]]).T
+    xyz = xyz / np.array([0.95047, 1.0, 1.08883])
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16.0 / 116.0)
+    return np.stack([116.0 * f[..., 1] - 16.0, 500.0 * (f[..., 0] - f[..., 1]), 200.0 * (f[..., 1] - f[..., 2])], -1)
+
+
+def regiones_de_color(n, i, j, w, minimo):
+    """Felzenszwalb y Huttenlocher (2004) sobre un grafo de n nodos con las aristas (i, j) de peso w (la diferencia de
+    color): dos regiones se unen si su arista mas liviana no pesa mas que lo que varia cada una por dentro (mas
+    CAPA_K / su tamaño); despues, las de menos de minimo nodos, con su vecina de la arista mas liviana. La region de
+    cada nodo (0..m-1)."""
+    padre, talla, interno = list(range(n)), [1] * n, [0.0] * n
+
+    def raiz(a):
+        r = a
+        while padre[r] != r:
+            r = padre[r]
+        while padre[a] != r:
+            padre[a], a = r, padre[a]
+        return r
+
+    orden = np.argsort(w, kind="stable")
+    aristas = list(zip(i[orden].tolist(), j[orden].tolist(), w[orden].tolist()))
+    for chicas in (False, True):
+        for a, b, x in aristas:
+            ra, rb = raiz(a), raiz(b)
+            if ra == rb:
+                continue
+            if chicas:
+                if talla[ra] >= minimo and talla[rb] >= minimo:
+                    continue
+            elif x > min(interno[ra] + CAPA_K / talla[ra], interno[rb] + CAPA_K / talla[rb]):
+                continue
+            if talla[ra] < talla[rb]:
+                ra, rb = rb, ra
+            padre[rb] = ra
+            talla[ra] += talla[rb]
+            interno[ra] = max(interno[ra], interno[rb], x)
+    return np.unique([raiz(a) for a in range(n)], return_inverse=True)[1]
+
+
+def dos_grupos(c, peso):
+    """Los colores c (m, 3) en dos grupos (k-medias pesadas, desde el mas pesado y el que mas pesa lejos de el, como
+    k-medias++): (cual es del segundo, la distancia entre los dos centros), o (None, 0) si no se separan."""
+    a0 = c[np.argmax(peso)]
+    a1 = c[np.argmax(peso * ((c - a0) ** 2).sum(axis=1))]
+    for _ in range(20):
+        dos = np.linalg.norm(c - a1, axis=1) < np.linalg.norm(c - a0, axis=1)
+        if dos.all() or not dos.any():
+            return None, 0.0
+        b0, b1 = np.average(c[~dos], axis=0, weights=peso[~dos]), np.average(c[dos], axis=0, weights=peso[dos])
+        if np.allclose(b0, a0) and np.allclose(b1, a1):
+            break
+        a0, a1 = b0, b1
+    return dos, float(np.linalg.norm(a0 - a1))
+
+
+def capas_por_prendas(capa, hay, pos, metro, color, cab, manos):
+    """Las capas de color de cada texel de hay (capa: de su color, rugoso y lugar; ver la nota de CAPA_K), por prendas:
+    cada region del mismo color, de una capa, y cada prenda (las regiones de color parecido), de la misma. pos, en
+    unidades de la malla (metro por metro); color, RGB; cab, la cabeza; manos, las manos."""
+    from scipy.cluster.hierarchy import fcluster, linkage
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+    PIEL, PELO, TOCADO = CAPAS.index("piel"), CAPAS.index("pelo"), CAPAS.index("tocado")
+    R1, R2, METAL = CAPAS.index("ropa1"), CAPAS.index("ropa2"), CAPAS.index("metal")
+    CUERPO = np.array([R1, CAPAS.index("cuero"), CAPAS.index("pieles"), METAL])
+    p, lab, rgb, cb = pos[hay], capa[hay].copy(), color[hay].astype(float), cab[hay]
+    n = len(p)
+    if n <= CAPA_VECINOS:
+        return capa
+    lab[lab == R2] = R1  # las dos ropas se separan por prendas, al final
+    # El grafo: cada texel con sus vecinos sobre el cuerpo, a lo sumo a CAPA_JUNTO.
+    d, k = cKDTree(p).query(p, k=CAPA_VECINOS + 1)
+    i, j = np.repeat(np.arange(n), CAPA_VECINOS), k[:, 1:].ravel()
+    cerca = d[:, 1:].ravel() < CAPA_JUNTO * metro
+    par = np.unique(np.column_stack([np.minimum(i, j), np.maximum(i, j)])[cerca], axis=0)
+    i, j = par[:, 0], par[:, 1]
+    # La piel suelta: una mancha que no toca la cabeza ni las manos no es piel (un brazo o un pecho desnudos, si).
+    es = lab == PIEL
+    m = es[i] & es[j]
+    nc, comp = connected_components(coo_matrix((np.ones(m.sum()), (i[m], j[m])), shape=(n, n)), directed=False)
+    ancla = np.zeros(nc, bool)
+    ancla[comp[es & (cb | manos[hay])]] = True
+    suelta = es & ~ancla[comp]
+    lab[suelta] = np.where(cb[suelta], PELO, R1)
+    # 1. Las regiones, sin cruzar de la piel a lo demas ni de la cabeza al cuerpo; el color, con el de sus vecinos.
+    grupo = np.where(lab == PIEL, 0, np.where(cb, 1, 2))
+    misma = grupo[i] == grupo[j]
+    i, j = i[misma], j[misma]
+    A = coo_matrix((np.ones(2 * len(i)), (np.r_[i, j], np.r_[j, i])), shape=(n, n)).tocsr()
+    grado = (np.asarray(A.sum(axis=1)).ravel() + 1.0)[:, None]
+    liso = rgb
+    for _ in range(CAPA_ALISAR):
+        liso = (A @ liso + liso) / grado
+    seg = regiones_de_color(n, i, j, np.linalg.norm(liso[i] - liso[j], axis=1), CAPA_MIN)
+    ns = seg.max() + 1
+    cuenta = np.zeros((ns, len(CAPAS)))
+    np.add.at(cuenta, (seg, lab), 1.0)
+    tam = cuenta.sum(axis=1)
+    g = np.zeros(ns, np.int64)
+    g[seg] = grupo
+    nueva = np.full(ns, R1)
+    nueva[g == 0] = PIEL
+    # 2. En la cabeza, cada region: pelo, tocado o metal, lo que mas tenga; pelo con bastante tocado, tocado.
+    CABEZA = np.array([PELO, TOCADO, METAL])
+    nueva[g == 1] = CABEZA[cuenta[g == 1][:, CABEZA].argmax(axis=1)]
+    tocado = (g == 1) & (nueva == PELO) & (cuenta[:, TOCADO] >= CAPA_TOCADO * cuenta[:, CABEZA].sum(axis=1))
+    nueva[tocado] = TOCADO
+    #    En el cuerpo, las regiones de color parecido (en Lab, enlace completo: ninguna a mas de CAPA_PRENDA de otra), una
+    #    prenda, con la capa que mas tengan entre todas.
+    cuerpo = np.flatnonzero(g == 2)
+    prenda = np.zeros(ns, np.int64)
+    if len(cuerpo):
+        lab_c = lab_de(rgb)
+        med = np.array([np.median(lab_c[seg == s], axis=0) for s in cuerpo])
+        prenda[cuerpo] = fcluster(linkage(med, method="complete"), t=CAPA_PRENDA, criterion="distance") \
+            if len(cuerpo) > 1 else 1
+        for q in np.unique(prenda[cuerpo]):
+            ss = cuerpo[prenda[cuerpo] == q]
+            votos = cuenta[ss][:, CUERPO].sum(axis=0)
+            otra = int(votos[1:].argmax()) + 1
+            nueva[ss] = CUERPO[otra] if votos[otra] >= CAPA_MATERIAL * votos.sum() else R1
+    # 3. Las prendas de ropa, en dos colores si son bien distintos (y la segunda no es poca): ropa1, la de mas.
+    ropas = np.unique(prenda[(g == 2) & (nueva == R1)])
+    if len(ropas) > 1:
+        peso = np.array([tam[prenda == q].sum() for q in ropas])
+        cq = np.array([np.median(lab_c[np.isin(seg, np.flatnonzero(prenda == q))], axis=0) for q in ropas])
+        dos, dif = dos_grupos(cq, peso)
+        if dos is not None and dif > CAPA_ROPA2:
+            menos = dos if peso[dos].sum() < peso[~dos].sum() else ~dos
+            if peso[menos].sum() >= CAPA_ROPA2_MIN * peso.sum():
+                nueva[np.isin(prenda, ropas[menos]) & (g == 2)] = R2
+    out = capa.copy()
+    out[hay] = nueva[seg]
+    return out
+
+
 def textura(d, log=print):
     """La textura de la persona (TEX x TEX, RGBA), pintada por partes, y la UV de cada vertice (los de los bordes de las
     cartas, repetidos). Ver la nota de arriba (REGIONES). Devuelve (imagen, v, f, juntas, pesos, uv, base): base, el
@@ -1470,7 +1635,7 @@ def textura(d, log=print):
     # 4. La paleta corta: el pixelado.
     C, lab = paleta(color[hay], COLORES, rng)
     color[hay] = C[lab]
-    # 5. Las capas de color, de lo que se ve; lo pintado sin verse lleva la de su fuente.
+    # 5. Las capas de color: la de cada texel, por su color, lo rugoso y su lugar; despues, por prendas (CAPA_K).
     h, s, v = tono(color / 255.0)
     metal = (s < 0.16) & (rugoso > 0.085) & (v > 0.2)
     pieles = ~metal & (rugoso > 0.07) & (s < 0.55) & ((h < 50) | (s < 0.2))
@@ -1485,16 +1650,7 @@ def textura(d, log=print):
         capa[cab & ~metal] = CAPAS.index("pelo")
         capa[cab & ~metal & lejos & arriba_cara] = CAPAS.index("tocado")
     capa[piel] = CAPAS.index("piel")
-    ropa = hay & (capa == CAPAS.index("ropa1"))
-    if ropa.sum() > 60:  # dos ropas, si hay dos colores bien distintos
-        C2, l2 = paleta(color[ropa], 2, rng)
-        if np.linalg.norm(C2[0] - C2[1]) > 40.0:
-            menos = int(np.bincount(l2, minlength=2).argmin())
-            sub = capa[ropa]
-            sub[l2 == menos] = CAPAS.index("ropa2")
-            capa[ropa] = sub
-    cuenta = np.stack([ndimage.uniform_filter(((capa == c) & hay).astype(float), 5) for c in range(len(CAPAS))])
-    capa = np.where(hay, np.argmax(cuenta, axis=0), capa)  # sin motas sueltas
+    capa = capas_por_prendas(capa, hay, pos, metro, color, cab, manos)
     base = [np.median(color[hay & (capa == c)], axis=0).round().astype(int).tolist() if (hay & (capa == c)).sum() >= 30
             else None for c in range(len(CAPAS))]
     # 6. El margen de cada carta, con el color de su borde; afuera, el color medio.
