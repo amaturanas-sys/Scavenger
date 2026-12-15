@@ -130,6 +130,24 @@ shot cueva_boca_adentro 40 --cueva abandonada:boca --dron 6 --camara 0.45
 shot cueva_boca_adentro_noche 40 --cueva abandonada:boca --minuto 18
 montage "$OUT"/cueva_{cofre,fuente,lago,celda,puerta,escalera,arco,boca_adentro}.png -tile 2x4 -geometry +0+0 -depth 8 \
     "$OUT/cuevas_detalles.png" 2>/dev/null && echo "  cuevas_detalles.png"
+# Las cuevas vivas (docs/PLAN_CUEVAS_GRANDES.md, D1 a D8): las gotas del racimo, un murcielago espantado, la pelea con los
+# forajidos junto al fuego, la niebla verde, lo verde de la boca, la veta que destella, el odre en la fuente, el abrigo de
+# la roca en invierno y la fiera de la guarida: despierta y te busca, huye malherida (con renombre) o deja su botin.
+shot cueva_gotas 40 --cueva animal:racimo --antorcha --dron 4 --camara 0.2
+shot cueva_murcielagos 120 --cueva animal:murcielagos --antorcha
+shot cueva_pelea 150 --cueva forajidos:fogata --antorcha --dron 6 --camara 0.35
+shot cueva_niebla 40 --cueva abandonada:claraboya
+shot cueva_verde 40 --cueva animal:boca
+shot cueva_veta 40 --cueva abandonada:veta --antorcha --dron 2.5 --camara 0.2
+shot cueva_odre 60 --cueva animal:fuente --antorcha --usar-casilla 3 20
+shot cueva_abrigo 40 --dia 24 --cueva animal:1 --antorcha
+shot cueva_fiera 25 --cueva animal:fiera --antorcha
+shot cueva_huye 280 --cueva animal:fiera --antorcha --renombre 10 --tecla h 60 --tecla h 90 --tecla h 120 --tecla h 150 \
+    --tecla h 180 --tecla h 210
+shot cueva_botin 700 --cueva animal:nido --antorcha --tecla h 60 --tecla h 120 --tecla h 180 --tecla h 240 --tecla h 300 \
+    --tecla h 360
+montage "$OUT"/cueva_{gotas,murcielagos,pelea,veta,odre,abrigo,fiera,botin}.png -tile 2x4 -geometry +0+0 -depth 8 \
+    "$OUT/cuevas_vivas.png" 2>/dev/null && echo "  cuevas_vivas.png"
 # El mundo (docs/MUNDO.md): a pie en cada sitio (verano, mediodia) y la vista orbital.
 for p in estepa meandro arroyo bosque altiplano trenzado hielo cumbre mar desierto muro canal capital aldea guarida tribu rival kurgan caravasar ovoo ciudad \
          asentamiento lago desborde cascada lengua; do
