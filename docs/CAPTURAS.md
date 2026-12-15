@@ -105,8 +105,9 @@ El resto del sistema táctico ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.
 Una por guarida ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md), B1 a B3, y [PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md)). Con `--ir boca-<tipo>` (afuera), `--explorar` (F en la boca) y
 `--cueva tipo[:lugar]` (adentro; `--antorcha`, encendida; `--cueva-f`, como pulsar F). Los montajes:
 [`capturas/las_cuevas.png`](capturas/las_cuevas.png), cada tipo por dentro,
-[`capturas/cuevas_por_tipo.png`](capturas/cuevas_por_tipo.png), y los detalles de adentro (C3 a C14),
-[`capturas/cuevas_detalles.png`](capturas/cuevas_detalles.png).
+[`capturas/cuevas_por_tipo.png`](capturas/cuevas_por_tipo.png), los detalles de adentro (C3 a C14),
+[`capturas/cuevas_detalles.png`](capturas/cuevas_detalles.png), y las cuevas vivas (D1 a D8),
+[`capturas/cuevas_vivas.png`](capturas/cuevas_vivas.png).
 
 | | |
 |---|---|
@@ -145,6 +146,17 @@ Una por guarida ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md), B1 a B3, 
 | ![Arco](capturas/cueva_arco.png) | **El arco de una escalera** (`--cueva imperio:arco --antorcha --dron 3 --camara 0.2`): donde la escalera entra a una sala, las jambas con su imposta y el arco de medio punto de dovelas, con la clave que sobresale. |
 | ![La boca desde adentro](capturas/cueva_boca_adentro.png) | **La boca vista desde adentro, de día** (`--cueva abandonada:boca --dron 6 --camara 0.45`): el hueco encandilado, con la forma de un arco natural; el resplandor se come sus bordes, los rayos bajan hasta el suelo del vestíbulo y el polvo flota en la luz. |
 | ![La boca de noche](capturas/cueva_boca_adentro_noche.png) | **La boca de noche** (`--cueva abandonada:boca --minuto 18`): apenas el azul de la luna. |
+| ![Gotas](capturas/cueva_gotas.png) | **El racimo de estalactitas** (`--cueva animal:racimo --antorcha --dron 4 --camara 0.2`): de la punta de cada una cae una gota cada tanto (D1), con su anillo al llegar al suelo. |
+| ![Murciélagos](capturas/cueva_murcielagos.png) | **Un murciélago espantado** (`--cueva animal:murcielagos --antorcha`): con la antorcha cerca, la colonia de la bóveda de la Cisterna se echa a volar sobre el lago y la luz del agujero (D2); al rato vuelve a colgarse. |
+| ![Pelea](capturas/cueva_pelea.png) | **La pelea junto al fuego** (`--cueva forajidos:fogata --antorcha --dron 6 --camara 0.35`): los forajidos que viven en la Cisterna pelean con el combate de siempre (D8); cuatro a la vez son demasiados: el jugador cae de rodillas, con su último aliento, y nadie lo remata. Sobre el fuego, el humo (D3). |
+| ![Niebla](capturas/cueva_niebla.png) | **La niebla de una abandonada** (`--cueva abandonada:claraboya`): baja, verdosa, a ras del suelo de la Cisterna, bajo la luz del agujero (D3). |
+| ![Lo verde](capturas/cueva_verde.png) | **Lo verde de la boca** (`--cueva animal:boca`): helechos al pie de la pared y raíces que cuelgan donde llega la luz de afuera (D4). |
+| ![Veta](capturas/cueva_veta.png) | **Una veta de hierro** (`--cueva abandonada:veta --antorcha --dron 2.5 --camara 0.2`): con la antorcha cerca, sus puntos de mineral destellan, rojizos (D5). |
+| ![Odre](capturas/cueva_odre.png) | **El odre en la fuente** (`--cueva animal:fuente --antorcha --usar-casilla 3 20`): «3: llenar el odre o beber (agua de la fuente, limpia)», y el odre se llena (D6). |
+| ![Abrigo](capturas/cueva_abrigo.png) | **El abrigo de la roca** (`--dia 24 --cueva animal:1 --antorcha`): en invierno, bajo el minimapa, «adentro · 10 °C»; afuera hiela (D7). |
+| ![Fiera](capturas/cueva_fiera.png) | **La fiera de la guarida** (`--cueva animal:fiera --antorcha`): un coyote, que dormía junto al nido; la antorcha lo despierta y viene por ti («!»). |
+| ![Huye](capturas/cueva_huye.png) | **Huye malherida** (`--cueva animal:fiera --antorcha --renombre 10` y unos golpes): con renombre, la fiera herida huye de sala en sala hacia la boca (al fondo); vuelve al día siguiente. |
+| ![Botín](capturas/cueva_botin.png) | **Sin renombre, a muerte** (`--cueva animal:nido --antorcha` y unos golpes): la fiera cae y deja su botín (carne y piel); «F: recoger el botín». Ganar el combate suma renombre. |
 
 ## El mundo
 

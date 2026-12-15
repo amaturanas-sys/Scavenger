@@ -196,10 +196,10 @@ Lo que hace Claude con cada PR del Codespace, antes de publicar:
 Mientras Claude Code espera sus tokens, el usuario publica sin esperarlo, por su cuenta o pidiéndoselo a un agente
 (Freebuff, Cline o Copilot). Es la misma lista de arriba:
 
-1. **La rama:** lo último de Claude puede no estar en `main` (hoy, `claude/scavenger-meal-prep-3f4kri`, con las tareas
-   D1 a D8 de `docs/PLAN_CUEVAS_GRANDES.md`). A `claude/*` no se sube (`.githooks/pre-push`): se sigue en una rama
-   propia encima, `git switch -c freebuff/<tarea> origin/claude/scavenger-meal-prep-3f4kri` (o `cline/…`, `copilot/…`),
-   y el PR sale de ella.
+1. **La rama:** una propia, desde `origin/main`: `git switch -c freebuff/<tarea> origin/main` (o `cline/…`,
+   `copilot/…`). Si lo último de Claude todavía no está en `main` (una rama `claude/…` con commits que su PR no
+   fusionó), se sigue encima de ella, `git switch -c freebuff/<tarea> origin/claude/<su rama>`, y el PR sale de la
+   propia. A `claude/*` no se sube (`.githooks/pre-push`).
 2. **Probar todo de cero** (sección 3, paso 4), con las guardas y las partidas de referencia, y mirar las capturas.
 3. **Versión y novedades:** `VERSION`, la sección «… (vX.Y.Z)» del `README.md` (con la versión exacta: la guarda la
    busca), la línea del `docs/ROADMAP.md` y la sección 9 de esta guía.
@@ -543,7 +543,10 @@ traba.
     salvaje), pintadas igual (v0.18.3);
   - las cuevas por dentro, con sus detalles (v0.18.4): los suelos de cada tipo, los cofres, las rocas y los derrumbes,
     las fuentes, el lago, los huesos, las antorchas de la pared, las celdas, la puerta del calabozo, las escaleras del
-    imperio con su arco, la boca vista desde adentro y las cifras de la escena en el diagnóstico.
+    imperio con su arco, la boca vista desde adentro y las cifras de la escena en el diagnóstico;
+  - las cuevas vivas (v0.18.5): las gotas, los murciélagos, el humo y la niebla, lo verde de la boca, las vetas que
+    destellan, el agua de adentro para el odre, el aire de la roca que abriga y el combate adentro con el renombre; y
+    la excepción para publicar sin Claude Code (sección 4).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -553,10 +556,10 @@ traba.
   - **Lo que falta de la fase 3 y la 4 de [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md):** las
     personas en las caravanas, las ciudades, las tribus y las cuevas, los niños a su escala y los legendarios en el
     mundo; los props como armas y armaduras, el cofre en los camellos y el pez en los cardúmenes.
-  - **Lo que queda de las cuevas grandes** ([PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), la tabla de la
-    sección 5): los cofres, las fuentes, las antorchas, las celdas, la puerta del calabozo, las escaleras talladas
-    y la boca vista desde adentro; el reflejo del lago y su agua honda; las variantes de las rocas; el
-    diagnóstico en pantalla. Y comparar cada tipo con las referencias de Perchance cuando el usuario las genere.
+  - **Lo que queda de las cuevas grandes** ([PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), sección 6): D9, las
+    trampas (guardadas en la partida); D10, los escondites con su botín y los trozos de mapa; D11, los sonidos de
+    adentro; y D12, las capturas y los documentos de la segunda tanda. Y comparar cada tipo con las referencias de
+    Perchance cuando el usuario las genere.
   - **Lo que queda de las hojas** ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md)): las bestias
     terribles (el tipo B de cueva), la comida desde la barra (cuando el jugador tenga hambre) y el gancho en
     las torres con la cuerda como tirolesa.

@@ -268,6 +268,30 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las cuevas vivas: el agua, el abrigo y el combate adentro (v0.18.5), las tareas D1 a D8 de `docs/PLAN_CUEVAS_GRANDES.md`:
+- **Lo que se mueve:** las gotas que caen de las estalactitas, con su anillo en el suelo o en el agua; los murciélagos de
+  la bóveda de la Cisterna, que la antorcha espanta (revolotean y al rato vuelven a colgarse); el humo de las llamas, que
+  sube y se junta bajo la bóveda, y la niebla baja de las salas hondas, que se abre alrededor del jugador.
+- **La luz:** lo verde de la boca (helechos, musgo, raíces y enredaderas donde llega la luz de afuera) y las vetas que
+  destellan con la antorcha, rojizas las de hierro y verdes las de cobre. Y la luz de la boca ya no lava la imagen al
+  entrar.
+- **El agua y el abrigo:** frente a una fuente o en la orilla del lago, la casilla del odre lo llena o bebe (la fuente da
+  agua limpia; la del lago, cruda). Adentro no hay viento, ni lluvia, ni sol: el aire es el de la roca (10 °C en la
+  estepa, más fresco en el altiplano y más tibio en el desierto) y se entibia junto a las llamas; bajo el minimapa dice
+  «adentro · 10 °C», y el calor del cuerpo no baja.
+- **El combate adentro:** los que viven allí pelean con el combate de siempre: la fiera de la guarida, de su especie, que
+  duerme junto al nido hasta que la despiertan la antorcha, el ruido o un golpe; y en las habitadas, los de alrededor del
+  fuego (uno de ellos tira) y el guardia de las celdas. Persiguen y huyen de sala en sala por los pasillos, y lo que
+  sueltan queda en bolsas que se recogen con `F`.
+- **El renombre:** los combates ganados y la racha (que se corta al caer) se guardan. Sin renombre, adentro pelean a
+  muerte; con él, malheridos, huyen por la boca y vuelven al día siguiente. Los muertos no vuelven.
+- **Sin Claude Code:** si el usuario lo pide porque Claude Code no tiene tokens, Cline, Copilot o Freebuff pueden subir
+  la versión, abrir el PR, fusionarlo y publicar (`docs/GUIA_IA.md`, sección 4).
+
+Pruebas: `--cueva animal:fiera --antorcha` (con `--renombre 10`, la fiera malherida huye), `--cueva forajidos:fogata
+--antorcha`, `--cueva animal:fuente --usar-casilla 3`, `--cueva animal:murcielagos --antorcha` y `--dia 24 --cueva
+animal:1`. Las capturas, en `docs/CAPTURAS.md` (`cuevas_vivas.png`).
+
 Las cuevas por dentro, con sus detalles (v0.18.4), las tareas C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`:
 - **Los suelos de cada tipo:** la tierra roja de la tribu, las losas rotas de las abandonadas (con musgo en las juntas y
   grava donde faltan) y las losas labradas del imperio; los jergones de los forajidos y el fogón de la tribu, con su

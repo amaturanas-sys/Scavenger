@@ -851,6 +851,24 @@ bool cv_test_enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, con
         g_in.yaw = PI, *cam_yaw = PI;
         return true;
     }
+    if (!strcmp(where, "fiera") || !strcmp(where, "habitante")) { // D8: a 5 m de la fiera (o del primero que vive alli), de
+        bool beast = !strcmp(where, "fiera");                       // frente, con la camara de costado
+        for (int i = 0; i < g_dwell_n; i++) {
+            int k = g_dwell_enemy[i], room = -1;
+            if (k < 0 || (beast && cb->enemies[k].kind != ENEMY_BEAST)) continue;
+            const Enemy *e = &cb->enemies[k];
+            if (!cave_floor(c, e->pos.x, e->pos.z, NULL, &room) || room < 0 || room >= CAVE_IN_CORRIDOR) continue;
+            const CaveRoom *rm = &c->rooms[room];
+            float a = atan2f(rm->x - e->pos.x, rm->z - e->pos.z), x = e->pos.x + sinf(a) * 5.0f, z = e->pos.z + cosf(a) * 5.0f, y = rm->floor_y;
+            if (!cave_floor(c, x, z, &y, NULL)) x = rm->x, z = rm->z, y = rm->floor_y; // contra la pared: desde el centro
+            g_in.pos = (Vector3){ x, y, z };
+            g_in.yaw = atan2f(e->pos.x - x, e->pos.z - z);
+            *cam_yaw = g_in.yaw + 0.9f;
+            g_seen |= 1u << room;
+            return true;
+        }
+        return true;
+    }
     if (!strncmp(where, "pasillo", 7)) { // a mitad de un pasillo (pasillo1: el 1; de serie, el 1), mirando a lo largo
         int k = where[7] ? atoi(where + 7) : 1;
         if (k < 0 || k >= c->corridor_count) return true;
