@@ -948,6 +948,7 @@ F: tomar del depósito de armas (%s)	F: take from the weapon rack (%s)
 F: tomar el arma abandonada (%s)	F: take the abandoned weapon (%s)
 F: tomar el botín de la fiera (%s)	F: take the beast's hoard (%s)
 F: tomar el ánfora (%s)	F: take the amphora (%s)
+F: trabar la losa suelta con una piedra	F: jam the loose slab with a stone
 Hace falta tu antorcha encendida (la barra rápida).	You need your torch lit (quick bar).
 Hace mucho que nadie vive aquí.	Nobody has lived here for a long time.
 Hay antorchas al fondo: alguien vive aquí.	Torches burn further in: someone lives here.
@@ -975,6 +976,7 @@ Sigue encadenado: puedes volver	He stays chained: you can come back
 Tiene mirada de lobo: puede traicionarte.	He has a wolf's look: he may betray you.
 Tomas %d × %s (el resto no te cabe).	You take %d × %s (the rest doesn't fit).
 Tomas %d × %s.	You take %d × %s.
+Trabas la losa con una piedra: ya no se hunde.	You jam the slab with a stone: it won't sink now.
 Un relieve del imperio: soldados en fila ante un rey, y una lista de lo que guardan aquí.	An imperial relief: soldiers lined up before a king, and a list of what is stored here.
 Una antorcha apagada: enciende la tuya para prenderla	An unlit torch: light yours to kindle it
 Una fogata apagada: hace falta tu antorcha encendida	A cold fire: it needs your lit torch
@@ -982,6 +984,7 @@ agua de la fuente, limpia	spring water, clean
 agua quieta, cruda	still water, raw
 ¡%s (%s) te traiciona: te golpea y huye a la oscuridad!	%s (%s) betrays you: strikes you and flees into the dark!
 ¡%s (%s) te traiciona: te golpea, te roba %s y huye!	%s (%s) betrays you: strikes you, steals %s and flees!
+¡La losa se hunde bajo tus pies y de la pared salen dardos!	The slab sinks under your feet and darts fly out of the wall!
 # --- src/game/city_game.c
  y cercada	 and under siege
 %s está cercada: no entra grano y la gente del campo se refugia adentro.	%s is besieged: no grain comes in and the country folk take refuge inside.

@@ -255,6 +255,29 @@ int cave_dwellers(const Cave *c, const CaveDecor *d, int n, CaveDweller *out, in
 // vueltas, por el medio; la bajada, solo hacia abajo). En el mismo lugar, el destino mismo. false si (x, z) o (tx, tz)
 // no estan en el suelo, o si no hay camino.
 bool cave_route(const Cave *c, float x, float z, float tx, float tz, float *wx, float *wz);
+// Las trampas (D9): en los pasillos de las del imperio y de las abandonadas, una o dos placas que se hunden. Nunca en la
+// bajada, ni en una escalera, ni junto a una sala, ni cerca de la boca (donde llega la luz de afuera), ni donde el pasillo
+// se acerca a otro lugar: a los dos lados, la roca maciza (en la pared del lado de la placa, los agujeros de los dardos).
+// Cada placa ocupa la mitad del ancho: desde un poco antes del eje (quien va por el medio la pisa) hasta el borde del suelo
+// de su lado; por el otro lado se pasa. Con su propio azar (lo demas de la cueva sale igual); una por pasillo. El i de aqui
+// es el de sus bits en la partida (GameActions.cave_traps: disparada y trabada).
+#define CAVE_TRAPS_MAX 2
+#define CAVE_TRAP_LEN 1.2f    // m: el largo de la placa, a lo largo del pasillo
+#define CAVE_TRAP_OVER 0.15f  // m: lo que pasa del eje hacia el lado libre
+#define CAVE_TRAP_MOUTH 16.0f // m: lo menos que dista de la boca
+typedef struct {
+    int corridor;
+    float along;   // m: su medio, desde el comienzo del pasillo (from)
+    float x, z, y; // el punto del eje en su medio, con el suelo (la placa queda hacia side)
+    float dx, dz;  // el pasillo alli, a lo largo (unitaria)
+    float side;    // 1: la placa del lado de (-dz, dx); -1: del otro
+} CaveTrap;
+int cave_traps(const Cave *c, CaveTrap *out, int max);
+// Un punto junto a la placa: a m a lo largo desde su medio y s m de costado desde el eje, hacia su lado (negativo: hacia el
+// lado libre).
+void cave_trap_point(const CaveTrap *t, float a, float s, float *x, float *z);
+// Si (x, z) pisa la placa.
+bool cave_trap_under(const CaveTrap *t, float x, float z);
 
 // Lo que da un objeto al tomarlo (F): el id del inventario y cuantos; NULL si no se toma (un adorno,
 // una celda, una antorcha).

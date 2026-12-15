@@ -7483,6 +7483,40 @@ static void test_cave_style(const Cave *c) {
     if (c->kind != CAVE_EMPIRE) CHECK(!has[CDEC_BRAZIER] || c->kind == CAVE_BANDITS);
     if (c->kind == CAVE_BANDITS) CHECK(!has[CDEC_SHAFT]);
     if (c->kind != CAVE_ABANDONED) CHECK(!has[CDEC_RUIN_COLUMN]);
+    // Las trampas (D9): en las del imperio y las abandonadas, una o dos, cada una en su pasillo (no la bajada, sin escalera),
+    // lejos de las salas y de la boca, siempre las mismas. Quien va por el medio la pisa; por el lado libre se pasa.
+    CaveTrap tr[CAVE_TRAPS_MAX], tr2[CAVE_TRAPS_MAX];
+    int nt = cave_traps(c, tr, CAVE_TRAPS_MAX);
+    CHECK(nt == cave_traps(c, tr2, CAVE_TRAPS_MAX) && memcmp(tr, tr2, sizeof(CaveTrap) * (size_t)nt) == 0);
+    if (c->kind == CAVE_EMPIRE || c->kind == CAVE_ABANDONED) CHECK(nt >= 1 && nt <= 2);
+    else CHECK(nt == 0);
+    for (int i = 0; i < nt; i++) {
+        const CaveTrap *t = &tr[i];
+        const CaveCorridor *cr = &c->corridors[t->corridor];
+        CHECK(t->corridor > 0 && t->corridor < c->corridor_count && !cr->one_way && cave_corridor_steps(c, t->corridor, NULL) == 0);
+        CHECK(t->along >= 3.0f + CAVE_TRAP_LEN * 0.5f - 1e-3f && t->along <= cr->length - 3.0f - CAVE_TRAP_LEN * 0.5f + 1e-3f);
+        CHECK(sqrtf(t->x * t->x + t->z * t->z) >= CAVE_TRAP_MOUTH);
+        for (int j = 0; j < i; j++) CHECK(tr[j].corridor != t->corridor);
+        int where = -1;
+        float px = 0.0f, pz = 0.0f;
+        CHECK(cave_floor(c, t->x, t->z, NULL, &where) && where == CAVE_IN_CORRIDOR + t->corridor);
+        cave_trap_point(t, 0.0f, 0.9f, &px, &pz);
+        CHECK(cave_trap_under(t, t->x, t->z) && cave_trap_under(t, px, pz));
+        cave_trap_point(t, 0.0f, -0.5f, &px, &pz);
+        CHECK(!cave_trap_under(t, px, pz));
+        // A lo largo del pasillo, de 3 m antes a 3 m despues: por el medio se la pisa; por el lado libre, a paso, nunca.
+        bool mid = false, ok = true;
+        float lx = 0.0f, lz = 0.0f;
+        for (int s = 0; s <= 24; s++) {
+            float along = t->along - 3.0f + 0.25f * (float)s, x, z, y, dx, dz;
+            cave_corridor_at(c, t->corridor, along / cr->length, &x, &z, &y, &dx, &dz);
+            mid |= cave_trap_under(t, x, z);
+            float fx = x + dz * 0.65f * t->side, fz = z - dx * 0.65f * t->side;
+            ok &= !cave_trap_under(t, fx, fz) && (s == 0 || cave_step_ok(c, lx, lz, fx, fz));
+            lx = fx, lz = fz;
+        }
+        CHECK(mid && ok);
+    }
 }
 
 static void test_caves(void) {

@@ -70,6 +70,14 @@ static int g_dwell_n;
 static CaveBag g_bags[CAVE_BAGS];
 static int g_bag = -1; // la bolsa que alcanza F, o -1
 
+// Las trampas (D9): las placas de esta cueva (cave_traps; lo que paso con cada una, en GameActions.cave_traps) y, en el
+// reloj de esta visita, cuando disparo cada una (los dardos en el aire).
+static CaveTrap g_traps[CAVE_TRAPS_MAX];
+static int g_ntraps;
+static int g_trap = -1;                   // la placa que alcanza F (trabarla), o -1
+static float g_trap_shot[CAVE_TRAPS_MAX]; // s del reloj de la visita; < 0: no disparo en esta visita
+static float g_clock;                     // s desde que se entro
+
 // ---------------------------------------------------------------- utiles
 static const Cave *cave_at(const Terrain *t, int i) { return i >= 0 && i < t->world->cave_count ? &t->world->caves[i] : NULL; }
 
@@ -464,6 +472,52 @@ static void watch_dwellers(GameActions *ga, Combat *cb, int day, char *log, size
 
 Player *cv_player_mut(void) { return g_cave >= 0 ? &g_in : NULL; }
 
+// ---------------------------------------------------------------- las trampas (D9)
+static unsigned trap_bits(const GameActions *ga) { return g_cave >= 0 && g_cave < GA_CAVES ? ga->cave_traps[g_cave] : 0u; }
+static bool trap_armed(const GameActions *ga, int i) { return ((trap_bits(ga) >> (2 * i)) & 3u) == 0u; }
+
+static void reset_traps(void) {
+    g_ntraps = 0, g_trap = -1, g_clock = 0.0f;
+    for (int i = 0; i < CAVE_TRAPS_MAX; i++) g_trap_shot[i] = -1.0f;
+}
+
+// Pisar una placa armada (en el paso de (px, pz) a donde quedo): la losa se hunde y de la pared de su lado salen los dardos,
+// a las piernas: uno que corta y sangra un poco, otro que apenas roza. Queda disparada, vacia, en la partida.
+static void step_traps(GameActions *ga, Combat *cb, float px, float pz, char *log, size_t len) {
+    float mx = (px + g_in.pos.x) * 0.5f, mz = (pz + g_in.pos.z) * 0.5f;
+    for (int i = 0; i < g_ntraps; i++) {
+        const CaveTrap *plate = &g_traps[i];
+        if (!trap_armed(ga, i) || (!cave_trap_under(plate, g_in.pos.x, g_in.pos.z) && !cave_trap_under(plate, mx, mz))) continue;
+        ga->cave_traps[g_cave] |= (uint8_t)(1u << (2 * i));
+        g_trap_shot[i] = g_clock;
+        bool left = rng_float(&ga->rng) < 0.5f;
+        health_hit(&cb->player, &ga->rng, 14.0f, WOUND_CUT, left ? PART_THIGH_L : PART_THIGH_R);
+        health_hit(&cb->player, &ga->rng, 6.0f, WOUND_CUT, left ? PART_SHIN_R : PART_SHIN_L);
+        snprintf(log, len, "%s", T("¡La losa se hunde bajo tus pies y de la pared salen dardos!"));
+        TraceLog(LOG_INFO, "CUEVA %d: la trampa %d se dispara", g_cave, i);
+    }
+}
+
+// La placa que se alcanza para trabarla: armada, a la vista (con la antorcha encendida), delante y a un paso.
+static int nearest_trap(const GameActions *ga) {
+    if (!ga->torch_lit) return -1;
+    int best = -1;
+    float bd = REACH * REACH, fx = sinf(g_in.yaw), fz = cosf(g_in.yaw);
+    for (int i = 0; i < g_ntraps; i++) {
+        float x, z;
+        cave_trap_point(&g_traps[i], 0.0f, (CAVE_CORRIDOR_HALF - CAVE_TRAP_OVER) * 0.5f, &x, &z); // su medio
+        float dx = x - g_in.pos.x, dz = z - g_in.pos.z, d = dx * dx + dz * dz;
+        if (trap_armed(ga, i) && d < bd && dx * fx + dz * fz > 0.0f && fabsf(g_traps[i].y - g_in.pos.y) < 1.5f) bd = d, best = i;
+    }
+    return best;
+}
+
+static void jam_trap(GameActions *ga, int i, char *log, size_t len) {
+    ga->cave_traps[g_cave] |= (uint8_t)(2u << (2 * i));
+    snprintf(log, len, "%s", T("Trabas la losa con una piedra: ya no se hunde."));
+    TraceLog(LOG_INFO, "CUEVA %d: la trampa %d, trabada", g_cave, i);
+}
+
 // ---------------------------------------------------------------- entrar y salir
 // Entrar: primero se arma la escena de la cueva (src/game/cave_scene.c, aparte del mundo); si no cupo, no se entra.
 static bool enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, int idx, float *cam_yaw, int day, char *log, size_t len) {
@@ -501,6 +555,8 @@ static bool enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, int 
     const CaveDecor *d = cs_decor(&nd);
     cb_cave_enter(cb, c, d, nd, p);
     spawn_dwellers(ga, cb, c, day);
+    reset_traps();
+    g_ntraps = cave_traps(c, g_traps, CAVE_TRAPS_MAX); // D9: como quedaron (GameActions.cave_traps)
     char kind[48];
     snprintf(kind, sizeof(kind), "%s", T(cave_kind_name(c->kind)));
     const char *how = c->kind == CAVE_ANIMAL      ? T("Huele a fiera.")
@@ -515,6 +571,7 @@ static void leave(GameActions *ga, Combat *cb, Player *p, const Terrain *t, floa
     const Cave *c = cave_at(t, g_cave);
     cb_cave_leave(cb); // los de afuera vuelven; los de adentro quedan alli (los vivos aparecen otra vez al volver)
     memset(g_bags, 0, sizeof(g_bags)), g_bag = -1, g_dwell_n = 0;
+    reset_traps();
     if (c) {
         cave_to_world(c, 0.0f, -1.6f, &p->pos.x, &p->pos.z);
         p->pos.y = terrain_height(t, p->pos.x, p->pos.z);
@@ -602,6 +659,7 @@ void cv_reset(void) {
     props_set_tint(WHITE);
     cb_cave_leave(NULL); // el combate, afuera (la partida cargada trae a los de afuera)
     memset(g_bags, 0, sizeof(g_bags)), g_bag = -1, g_dwell_n = 0;
+    reset_traps();
     cp_unload(), cs_unload();
 }
 
@@ -644,19 +702,25 @@ void cv_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, Pl
     }
     watch_dwellers(ga, cb, clock_day(world_time), log, len);
     g_in.speed_scale = p->speed_scale;
+    float px = g_in.pos.x, pz = g_in.pos.z;
+    g_clock += dt;
     move_inside(ga, c, &g_in, in, *cam_yaw, dt, log, len);
     p->sneaking = g_in.sneaking, p->crouching = g_in.crouching, p->stance = g_in.stance; // el HUD
     if (cave_at_exit(c, g_in.pos.x, g_in.pos.z)) {
         leave(ga, cb, p, t, cam_yaw, log, len);
         return;
     }
+    step_traps(ga, cb, px, pz, log, len);
     g_obj = nearest_object(ga, c);
     hint_for(ga, c, g_obj);
-    // Un abatido a mano: F lo toma prisionero (el aviso es del combate). Si no, una bolsa de botin: F la recoge.
+    // Un abatido a mano: F lo toma prisionero (el aviso es del combate). Si no, una bolsa de botin: F la recoge; si no, una
+    // placa a la vista: F la traba.
     bool downed = cb_capture_dist() <= CB_DOWNED_REACH;
     g_bag = downed ? -1 : nearest_bag();
+    g_trap = downed || g_bag >= 0 ? -1 : nearest_trap(ga);
     if (downed) g_obj = -1, g_hint[0] = '\0';
     else if (g_bag >= 0) g_obj = -1, snprintf(g_hint, sizeof(g_hint), "%s", T("F: recoger el botín"));
+    else if (g_trap >= 0) g_obj = -1, snprintf(g_hint, sizeof(g_hint), "%s", T("F: trabar la losa suelta con una piedra"));
     int water = cv_water();
     if (!g_hint[0] && water != CAVE_WATER_NONE) { // D6: con el odre se carga o se bebe, como afuera
         const char *key = wg_odre_key();
@@ -672,6 +736,9 @@ void cv_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, Pl
         cb_request_capture(); // en el proximo cb_update
     } else if (g_bag >= 0 && input_ok && ga->doing < 0 && !ga->dlg.open && (input_action_pressed(KA_INTERACT) || tap)) {
         take_bag(ga, props, p, g_bag, log, len);
+    } else if (g_trap >= 0 && input_ok && ga->doing < 0 && !ga->dlg.open && (input_action_pressed(KA_INTERACT) || tap)) {
+        jam_trap(ga, g_trap, log, len);
+        g_trap = -1;
     } else if (g_obj >= 0 && input_ok && ga->doing < 0 && !ga->dlg.open && (input_action_pressed(cell ? KA_TALK : KA_INTERACT) || tap)) {
         if (cell) input_use_enter(); // ese Enter no elige tambien «Romper las cadenas»
         interact(ga, troop, props, p, c, g_obj, log, len);
@@ -709,6 +776,9 @@ void cv_draw(GameActions *ga, const Combat *cb, Props *props, const Terrain *t, 
     rlDrawRenderBatchActive();
     rlDisableBackfaceCulling();
     cp_draw(c, done, g_in.pos, time); // src/game/cave_props.c
+    float age[CAVE_TRAPS_MAX];
+    for (int i = 0; i < CAVE_TRAPS_MAX; i++) age[i] = g_trap_shot[i] >= 0.0f ? g_clock - g_trap_shot[i] : -1.0f;
+    cs_draw_traps(c, g_traps, g_ntraps, trap_bits(ga), age, ga->torch_lit, g_in.pos); // D9
     // El jugador, con la luz de donde esta (la llama de su antorcha, no).
     Color here = cs_shade(WHITE, (Vector3){ g_in.pos.x, g_in.pos.y + 1.0f, g_in.pos.z });
     props_set_tint(here);
@@ -869,6 +939,17 @@ bool cv_test_enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, con
         }
         return true;
     }
+    if (!strcmp(where, "trampa") || !strcmp(where, "trampa_encima")) { // D9: por el medio del pasillo, a un paso de la primera
+        if (g_ntraps <= 0) return true;                                   // placa y mirando hacia ella; o encima (se dispara)
+        const CaveTrap *plate = &g_traps[0];
+        bool on = !strcmp(where, "trampa_encima");
+        float x, z, y;
+        cave_corridor_at(c, plate->corridor, (plate->along - (on ? 0.0f : 1.6f)) / c->corridors[plate->corridor].length, &x, &z, &y, NULL, NULL);
+        if (on) cave_trap_point(plate, 0.0f, 0.4f, &x, &z);
+        g_in.pos = (Vector3){ x, y, z };
+        g_in.yaw = atan2f(plate->dx, plate->dz), *cam_yaw = g_in.yaw + (on ? 0.7f * plate->side : 0.0f);
+        return true;
+    }
     if (!strncmp(where, "pasillo", 7)) { // a mitad de un pasillo (pasillo1: el 1; de serie, el 1), mirando a lo largo
         int k = where[7] ? atoi(where + 7) : 1;
         if (k < 0 || k >= c->corridor_count) return true;
@@ -931,6 +1012,11 @@ void cv_test_press(GameActions *ga, Combat *cb, Troop *troop, const Props *props
         dlg_close(&ga->dlg);
         free_prisoner(ga, cb, troop, c, g_talk, log, len);
         g_talk = -1;
+        return;
+    }
+    int plate = nearest_trap(ga); // D9: una placa a la vista, delante, se traba
+    if (plate >= 0) {
+        jam_trap(ga, plate, log, len);
         return;
     }
     g_obj = nearest_object(ga, c);

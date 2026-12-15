@@ -19,6 +19,10 @@
 // pelean con el combate de siempre, que corre en las coordenadas de la cueva (cb_cave_enter); a muerte, o hasta que el
 // renombre del jugador los hace huir malheridos hacia la boca. Los muertos no vuelven y los idos vuelven al dia siguiente
 // (GameActions.cave_dead y cave_fled); lo que sueltan queda en bolsas que F recoge (se pierden al salir).
+//
+// Las trampas (D9): en los pasillos del imperio y de las abandonadas, las placas de cave_traps. Se ven con la antorcha
+// encendida; pisarla dispara los dardos (un corte que sangra un poco) y F, delante, la traba con una piedra. Como quedo
+// cada una, en GameActions.cave_traps, que se guarda.
 #ifndef ESTEPA_CAVE_GAME_H
 #define ESTEPA_CAVE_GAME_H
 
@@ -74,7 +78,8 @@ void cv_draw_hud(const GameActions *ga, int w, int h);
 // tribu o imperio) y se para en el lugar: una sala (su numero), un pasillo (pasilloN: a su mitad, mirando a lo largo) o
 // ante un objeto (celda, dialogo: y le habla, nido, huevos, presa, botin, arma, cofre, anfora, deposito, pintura, fogata,
 // antorcha, veta, columna, estalactita, estalagmita, huesos) o del decorado (roca), o a 5 m de la fiera de la guarida
-// (fiera) o del primero que vive alli (habitante), de frente y con la camara de costado. false si no hay de ese tipo.
+// (fiera) o del primero que vive alli (habitante), de frente y con la camara de costado; o a un paso de la primera trampa,
+// mirandola (trampa), o encima, que se dispara (trampa_encima). false si no hay de ese tipo.
 bool cv_test_enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, const char *spec, float *cam_yaw, float world_time);
 // Pruebas (--explorar): se para en la boca de la cueva mas cercana (a menos de 30 m) y pulsa F; false si no hay.
 bool cv_test_explore(Player *p, const Terrain *t);

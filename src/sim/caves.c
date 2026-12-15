@@ -1275,6 +1275,65 @@ bool cave_route(const Cave *c, float x, float z, float tx, float tz, float *wx, 
     return true;
 }
 
+// ---------------------------------------------------------------- las trampas (D9)
+#define TRAP_END_GAP 3.0f // m: lo menos que hay de la placa a cada extremo de su pasillo (la sala, el vestibulo)
+
+void cave_trap_point(const CaveTrap *t, float a, float s, float *x, float *z) {
+    *x = t->x + t->dx * a - t->dz * s * t->side;
+    *z = t->z + t->dz * a + t->dx * s * t->side;
+}
+
+bool cave_trap_under(const CaveTrap *t, float x, float z) {
+    float rx = x - t->x, rz = z - t->z, a = rx * t->dx + rz * t->dz, s = (rz * t->dx - rx * t->dz) * t->side;
+    return fabsf(a) <= CAVE_TRAP_LEN * 0.5f && s >= -CAVE_TRAP_OVER && s <= CAVE_CORRIDOR_HALF + 0.05f;
+}
+
+// Si la placa cabe alli: lejos de la boca, todo su lado y el lado libre en el suelo de ese pasillo (no en otro lugar), y
+// roca maciza mas alla de las dos paredes.
+static bool trap_fits(const Cave *c, const CaveTrap *t) {
+    if (dist_xz(t->x, t->z, 0.0f, 0.0f) < CAVE_TRAP_MOUTH) return false;
+    static const float A[3] = { -0.5f, 0.0f, 0.5f }, S[6] = { -1.1f, -0.6f, -CAVE_TRAP_OVER, 0.45f, 0.8f, 1.1f };
+    for (int i = 0; i < 3; i++) {
+        float a = A[i] * CAVE_TRAP_LEN, x, z;
+        for (int j = 0; j < 6; j++) {
+            int where = -1;
+            cave_trap_point(t, a, S[j], &x, &z);
+            if (!cave_floor(c, x, z, NULL, &where) || where != CAVE_IN_CORRIDOR + t->corridor) return false;
+        }
+        for (int side = 0; side < 2; side++) {
+            cave_trap_point(t, a, (side ? -1.0f : 1.0f) * (CAVE_CORRIDOR_HALF + 0.6f), &x, &z);
+            if (cave_floor(c, x, z, NULL, NULL)) return false;
+        }
+    }
+    return true;
+}
+
+int cave_traps(const Cave *c, CaveTrap *out, int max) {
+    if ((c->kind != CAVE_EMPIRE && c->kind != CAVE_ABANDONED) || max <= 0) return 0;
+    uint32_t s = mix((uint32_t)(int)(c->x * 8.0f) * 0x27D4EB2Fu ^ (uint32_t)(int)(c->z * 8.0f) * 0x165667B1u ^ 0x7A4Au);
+    int cand[CAVE_CORRIDORS_MAX], nc = 0, n = 0;
+    for (int k = 1; k < c->corridor_count; k++) {
+        const CaveCorridor *cr = &c->corridors[k];
+        if (!cr->one_way && cave_corridor_steps(c, k, NULL) == 0 && cr->length >= 2.0f * TRAP_END_GAP + CAVE_TRAP_LEN) cand[nc++] = k;
+    }
+    int want = unit(&s) < 0.5f ? 2 : 1;
+    if (want > max) want = max;
+    while (n < want && nc > 0) {
+        int pick = (int)(unit(&s) * (float)nc) % nc, k = cand[pick];
+        cand[pick] = cand[--nc]; // una por pasillo
+        const CaveCorridor *cr = &c->corridors[k];
+        float lo = TRAP_END_GAP + CAVE_TRAP_LEN * 0.5f, span = cr->length - 2.0f * lo;
+        for (int tryn = 0; tryn < 16; tryn++) {
+            CaveTrap t = { .corridor = k, .along = lo + unit(&s) * span, .side = unit(&s) < 0.5f ? -1.0f : 1.0f };
+            cave_corridor_at(c, k, t.along / cr->length, &t.x, &t.z, &t.y, &t.dx, &t.dz);
+            if (!trap_fits(c, &t)) continue;
+            out[n++] = t;
+            break;
+        }
+    }
+    return n;
+}
+
 // ---------------------------------------------------------------- botin y prisioneros
 const char *cave_object_loot(const Cave *c, int obj, int *count) {
     if (obj < 0 || obj >= c->object_count) return NULL;

@@ -1881,6 +1881,112 @@ static void draw_drips(float time) {
     rlEnableDepthMask();
 }
 
+// ---------------------------------------------------------------- las trampas (D9)
+// Un punto de la pared de un pasillo, del lado sd (0: el de (-dz, dx); 1: el otro), a along m de su comienzo y h m sobre su
+// suelo (hasta media altura): donde la pone build_corridor, entre sus tramos.
+static Vector3 corridor_wall_at(const Cave *c, int k, int sd, float along, float h) {
+    const ClLook *lk = cl_look();
+    const CaveCorridor *cr = &c->corridors[k];
+    int n = (int)ceilf(cr->length / SEG_LEN);
+    if (n < 2) n = 2;
+    float fi = fminf(fmaxf(along / cr->length * (float)n, 0.0f), (float)n - 1e-3f), sg = sd ? -1.0f : 1.0f;
+    int i0 = (int)fi;
+    Vector3 p[2];
+    for (int e = 0; e < 2; e++) {
+        int i = i0 + e;
+        float x, z, y, dx, dz;
+        cave_corridor_at(c, k, (float)i / (float)n, &x, &z, &y, &dx, &dz);
+        float w = WALL_HALF + lk->jag * 0.14f * sinf((float)i * 2.3f + (float)k * 1.1f + (float)sd * 0.7f);
+        float in = -0.18f * lk->jag * (0.5f + 0.5f * rock_noise(k * 7 + sd, 1, (float)i * 0.6f, i));
+        float f = fminf(fmaxf((h + 0.2f) / (CAVE_CORRIDOR_HEIGHT * 0.5f + 0.2f), 0.0f), 1.0f), lat = w - in * f;
+        p[e] = (Vector3){ x - dz * sg * lat, y + h, z + dx * sg * lat };
+    }
+    return Vector3Lerp(p[0], p[1], fi - (float)i0);
+}
+
+// Un rectangulo en el suelo de la placa: de a0 a a1 a lo largo y de s0 a s1 de costado (cave_trap_point), a lift sobre la
+// rampa del pasillo; con la textura del suelo o lisa.
+static void trap_quad(const Cave *c, const CaveTrap *t, float a0, float a1, float s0, float s1, float lift, Color col, bool textured) {
+    const CaveCorridor *cr = &c->corridors[t->corridor];
+    float A[4] = { a0, a1, a1, a0 }, S[4] = { s0, s0, s1, s1 }, tf = cl_look()->tile[CL_FLOOR];
+    rlSetTexture(textured ? cl_texture(CL_FLOOR).id : rlGetTextureIdDefault());
+    rlBegin(RL_QUADS);
+    for (int i = 0; i < 4; i++) {
+        float y = t->y;
+        Vector3 p;
+        cave_corridor_at(c, t->corridor, (t->along + A[i]) / cr->length, NULL, NULL, &y, NULL, NULL);
+        cave_trap_point(t, A[i], S[i], &p.x, &p.z);
+        p.y = y + lift;
+        Color cc = cs_shade(col, p);
+        rlColor4ub(cc.r, cc.g, cc.b, 255);
+        rlTexCoord2f((t->along + A[i]) / tf, S[i] * t->side / tf);
+        rlVertex3f(p.x, p.y, p.z);
+    }
+    rlEnd();
+    rlSetTexture(0);
+}
+
+// Un dardo: el asta de madera de tail a tip, que se afina, y las plumas, claras, junto a tail.
+static void dart(Vector3 tail, Vector3 tip) {
+    Vector3 d = Vector3Subtract(tip, tail), f = Vector3Add(tail, Vector3Scale(d, 0.25f));
+    cs_solid(tail, tip, 0.011f, 0.005f, 4, (Color){ 92, 66, 42, 255 }, false, 0);
+    Color pc = cs_shade((Color){ 214, 200, 170, 255 }, tail);
+    rlBegin(RL_TRIANGLES);
+    vtx(tail, pc), vtx(f, pc), vtx((Vector3){ tail.x, tail.y + 0.045f, tail.z }, pc);
+    vtx(tail, pc), vtx(f, pc), vtx((Vector3){ tail.x, tail.y - 0.045f, tail.z }, pc);
+    rlEnd();
+}
+
+void cs_draw_traps(const Cave *c, const CaveTrap *t, int n, unsigned bits, const float *age, bool torch, Vector3 eye) {
+    if (g_loaded < 0) return;
+    const ClLook *lk = cl_look();
+    static const float ROW[2] = { 0.35f, 0.8f }; // las dos hileras de agujeros: a las canillas y a los muslos
+    const float hl = CAVE_TRAP_LEN * 0.5f, s0 = -CAVE_TRAP_OVER, s1 = CAVE_CORRIDOR_HALF, FLY = 14.0f; // m/s
+    for (int i = 0; i < n; i++) {
+        const CaveTrap *tr = &t[i];
+        bool fired = (bits >> (2 * i)) & 1u, jammed = (bits >> (2 * i + 1)) & 1u;
+        bool seen = torch && Vector3Distance(eye, (Vector3){ tr->x, tr->y, tr->z }) < 12.0f;
+        int sd = tr->side > 0.0f ? 0 : 1;
+        if (seen) {
+            // La junta, oscura, y la losa, mas clara que el suelo; ya disparada, hundida: la junta mas ancha y la losa en sombra.
+            float j = fired ? 0.06f : 0.035f;
+            trap_quad(c, tr, -hl - j, hl + j, s0 - j, s1 + 0.1f, 0.022f, (Color){ 30, 26, 22, 255 }, false);
+            trap_quad(c, tr, -hl, hl, s0, s1, 0.03f, fired ? ColorBrightness(lk->floor, -0.4f) : ColorBrightness(lk->floor, 0.3f), true);
+            if (jammed) { // la piedra que la traba, metida en la junta del lado libre
+                float x, z;
+                cave_trap_point(tr, 0.1f, s0 - 0.03f, &x, &z);
+                cs_ellipsoid((Vector3){ x, tr->y + 0.07f, z }, 0.14f, 0.09f, 0.11f, atan2f(tr->dx, tr->dz), (Color){ 124, 118, 108, 255 });
+            }
+        }
+        for (int r = 0; r < 2; r++)
+            for (int k = 0; k < 4; k++) {
+                float a = -0.45f + 0.3f * (float)k;
+                Vector3 h = corridor_wall_at(c, tr->corridor, sd, tr->along + a, ROW[r]), o = corridor_wall_at(c, tr->corridor, 1 - sd, tr->along + a, ROW[r]);
+                Vector3 in = Vector3Normalize(Vector3Subtract(o, h)), along = { tr->dx, 0.0f, tr->dz };
+                if (seen) { // el agujero, un cuadrito oscuro sobre la roca
+                    Vector3 m = Vector3Add(h, Vector3Scale(in, 0.012f)), u = Vector3Scale(along, 0.035f), v = { 0.0f, 0.035f, 0.0f };
+                    Color hc = cs_shade((Color){ 16, 12, 10, 255 }, m);
+                    Vector3 q0 = Vector3Subtract(Vector3Subtract(m, u), v), q1 = Vector3Subtract(Vector3Add(m, u), v);
+                    Vector3 q2 = Vector3Add(Vector3Add(m, u), v), q3 = Vector3Add(Vector3Subtract(m, u), v);
+                    rlBegin(RL_TRIANGLES);
+                    vtx(q0, hc), vtx(q1, hc), vtx(q2, hc);
+                    vtx(q0, hc), vtx(q2, hc), vtx(q3, hc);
+                    rlEnd();
+                }
+                if (!fired) continue;
+                // Los dardos: en el aire, de los agujeros a la otra pared (se ven siempre, un instante); despues, clavados en ella.
+                float cross = Vector3Distance(h, o), go = age && age[i] >= 0.0f ? age[i] * FLY : 1e9f;
+                if (go < cross) {
+                    Vector3 tip = Vector3Add(h, Vector3Scale(in, go));
+                    dart(Vector3Add(h, Vector3Scale(in, fmaxf(go - 0.24f, 0.0f))), tip);
+                } else if (seen && ((r + k) & 1)) { // la mitad, clavados (los otros se rompieron contra la roca)
+                    Vector3 tip = Vector3Add(o, Vector3Scale(in, 0.02f));
+                    dart(Vector3Add(tip, Vector3Scale(in, -0.22f)), tip);
+                }
+            }
+    }
+}
+
 void cs_draw(const Cave *c, Vector3 eye, float world_time) {
     if (g_loaded < 0) return;
     float time = (float)GetTime();

@@ -148,6 +148,10 @@ shot cueva_botin 700 --cueva animal:nido --antorcha --tecla h 60 --tecla h 120 -
     --tecla h 360
 montage "$OUT"/cueva_{gotas,murcielagos,pelea,veta,odre,abrigo,fiera,botin}.png -tile 2x4 -geometry +0+0 -depth 8 \
     "$OUT/cuevas_vivas.png" 2>/dev/null && echo "  cuevas_vivas.png"
+# Las trampas (D9): la losa que se hunde, con la antorcha (y a oscuras, nada) y pisada: los dardos en la otra pared.
+shot cueva_trampa 25 --cueva imperio:trampa --antorcha --camara 0.75 --dron 2.4
+shot cueva_trampa_oscura 25 --cueva imperio:trampa --camara 0.75 --dron 2.4
+shot cueva_trampa_pisada 30 --cueva imperio:trampa_encima --antorcha --camara 0.8 --dron 3
 # El mundo (docs/MUNDO.md): a pie en cada sitio (verano, mediodia) y la vista orbital.
 for p in estepa meandro arroyo bosque altiplano trenzado hielo cumbre mar desierto muro canal capital aldea guarida tribu rival kurgan caravasar ovoo ciudad \
          asentamiento lago desborde cascada lengua; do

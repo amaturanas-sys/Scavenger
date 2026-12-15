@@ -242,6 +242,9 @@ typedef struct {
     int cave_fled_day[GA_CAVES];
     // El renombre del jugador (src/sim/combat.h): los combates ganados y la racha. Con el, quien lo enfrenta huye antes.
     Renown renown;
+    // Las trampas de los pasillos (D9), por cueva: dos bits por placa (la i de cave_traps, src/sim/caves.h): el 2i, que ya
+    // se disparo (queda vacia); el 2i + 1, que se la trabo con una piedra. Una partida vieja empieza con todas armadas.
+    uint8_t cave_traps[GA_CAVES];
 } GameActions;
 
 void ga_init(GameActions *ga, const Inventory *inv, Props *props, const Terrain *t, unsigned seed);
