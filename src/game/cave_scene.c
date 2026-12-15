@@ -40,6 +40,8 @@ static Vector3 g_prev_eye;
 static uint64_t g_done;   // lo hecho en la cueva (cs_gather_lights): las antorchas que encendio el jugador echan humo
 static int g_bat_state;   // 0: colgados; 1: volando
 static float g_bat_t;     // s desde que cambiaron
+static bool g_bat_fly;    // D11: revolotean (se los oye) ...
+static Vector3 g_bat_at;  // ... desde aqui
 
 // La roca va en facetas, como en las referencias (low poly): cada triangulo tiene sus tres vertices (la malla no
 // comparte) y su tono, segun hacia donde mira. La luz se calcula en los vertices compartidos (spos, base) y cada
@@ -583,6 +585,26 @@ static void add_drip(const Cave *c, int room, float x, float tip_y, float z, flo
         water = c->objects[o].kind == COBJ_PUDDLE && c->objects[o].room == room && hypotf(c->objects[o].x - x, c->objects[o].z - z) < 0.7f;
     float period = 2.2f + 4.5f * hash01(seed, 1);
     g_drips[g_ndrips++] = (Drip){ { x, tip_y, z }, floor_y, period, period * hash01(seed, 2), water };
+}
+
+int cs_drip_landings(float t0, float t1, Vector3 eye, float range, Vector3 *out, int max) {
+    const float G = 9.8f;
+    int n = 0;
+    if (g_loaded < 0 || t1 <= t0 || t1 - t0 > 1.0f) return 0;
+    for (int i = 0; i < g_ndrips && n < max; i++) {
+        const Drip *dp = &g_drips[i];
+        Vector3 at = { dp->tip.x, dp->floor_y, dp->tip.z };
+        if (Vector3Distance(eye, at) > range) continue;
+        float fall = sqrtf(2.0f * (dp->tip.y - dp->floor_y) / G); // llega cuando el reloj de su gota pasa por fall
+        if (floorf((t1 + dp->phase - fall) / dp->period) > floorf((t0 + dp->phase - fall) / dp->period)) out[n++] = at;
+    }
+    return n;
+}
+
+bool cs_bats_flying(Vector3 *at) {
+    if (g_loaded < 0 || !g_bat_fly) return false;
+    if (at) *at = g_bat_at;
+    return true;
 }
 
 static void drips_build(const Cave *c) {
@@ -1793,6 +1815,7 @@ static void draw_mouth_green(const Cave *c) {
 #define BATS_FLIGHT 22.0f
 
 static void draw_bats(const Cave *c, float time) {
+    g_bat_fly = false;
     const CaveDecor *col = NULL;
     for (int i = 0; i < g_ndecor && !col; i++)
         if (g_decor[i].kind == CDEC_BATS) col = &g_decor[i];
@@ -1803,6 +1826,9 @@ static void draw_bats(const Cave *c, float time) {
     g_bat_t += dt > 0.0f && dt < 0.5f ? dt : 0.0f;
     if (g_bat_state == 0 && scare && g_bat_t > 6.0f) g_bat_state = 1, g_bat_t = 0.0f;
     else if (g_bat_state == 1 && g_bat_t > BATS_FLIGHT) g_bat_state = 0, g_bat_t = 0.0f;
+    // Donde se los oye (D11): en medio de su ronda, entre la colonia y quien los espanto, mientras vuelan.
+    g_bat_at = (Vector3){ col->x + (g_eye.x - col->x) * 0.4f, r->floor_y + 4.0f, col->z + (g_eye.z - col->z) * 0.4f };
+    g_bat_fly = g_bat_state == 1 && g_bat_t < BATS_FLIGHT - 2.5f;
     if (Vector3Distance(g_eye, (Vector3){ col->x, col->y, col->z }) > CS_VIEW) return;
     const Color fur = { 52, 40, 34, 255 }, skin = { 36, 28, 26, 255 };
     for (int k = 0; k < BATS_N; k++) {

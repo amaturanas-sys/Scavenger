@@ -731,6 +731,16 @@ static void test_sonido_ambiente(void) {
     CHECK(amb_suelo(true, true, true) == SUELO_AGUA && amb_suelo(false, true, true) == SUELO_MADERA);
     CHECK(amb_suelo(false, false, true) == SUELO_PIEDRA && amb_suelo(false, false, false) == SUELO_TIERRA);
     CHECK(amb_paso_cada(true) < amb_paso_cada(false) && fabsf(amb_paso_cada(false) - 0.6665f) < 0.01f);
+    // El eco de los pasos (D11): afuera no vuelve; en la cueva, cada vez mas tarde y mas bajo, y el de la piedra, con mas
+    // cola que el de la tierra.
+    float ed[AMB_ECOS_MAX], eg[AMB_ECOS_MAX];
+    CHECK(amb_eco(SUELO_PIEDRA, false, ed, eg, AMB_ECOS_MAX) == 0 && amb_eco(SUELO_TIERRA, false, ed, eg, AMB_ECOS_MAX) == 0);
+    int ne_tierra = amb_eco(SUELO_TIERRA, true, ed, eg, AMB_ECOS_MAX), ne = amb_eco(SUELO_PIEDRA, true, ed, eg, AMB_ECOS_MAX);
+    CHECK(ne_tierra >= 1 && ne > ne_tierra && ne <= AMB_ECOS_MAX && amb_eco(SUELO_PIEDRA, true, ed, eg, 2) == 2);
+    for (int i = 0; i < ne; i++) {
+        CHECK(ed[i] > 0.05f && ed[i] < 1.0f && eg[i] > 0.0f && eg[i] < 0.5f);
+        if (i) CHECK(ed[i] > ed[i - 1] && eg[i] < eg[i - 1]);
+    }
 }
 
 static void test_troop_health_daily(void) {

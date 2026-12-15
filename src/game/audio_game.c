@@ -43,7 +43,19 @@ static const Group GROUP[SND_COUNT] = {
     [SND_PUNO] = { { "golpe_puno" }, 0.55f, 3.0f, 30.0f },
     [SND_PATADA] = { { "patada" }, 0.55f, 3.0f, 30.0f },
     [SND_MARTILLO] = { { "martillo_1", "martillo_2" }, 0.5f, 3.0f, 40.0f },
+    [SND_GOTA] = { { "gota_1", "gota_2", "gota_3" }, 0.3f, 2.0f, 16.0f },
+    [SND_ALETEO] = { { "aleteo" }, 0.45f, 4.0f, 30.0f },
 };
+
+// Lo que suena mas tarde (au_play_later): cuando, que, donde y cuanto.
+#define LATER_MAX 24
+typedef struct {
+    bool used, here; // here: con lugar (at)
+    float t, vol;
+    SoundId id;
+    Vector3 at;
+} Later;
+static Later g_later[LATER_MAX];
 
 #define PROBE_SECONDS 0.25f // cada cuanto se mide el agua alrededor (no cambia de un cuadro al otro)
 #define FOLLOW_SECONDS 0.8f // lo que tarda un bucle en seguir a su volumen (sin saltos al entrar o salir)
@@ -149,6 +161,24 @@ void au_play(SoundId id, const Vector3 *at, float vol) {
     PlaySound(s);
 }
 
+void au_play_later(SoundId id, const Vector3 *at, float vol, float delay) {
+    if ((unsigned)id >= SND_COUNT) return;
+    for (int i = 0; i < LATER_MAX; i++)
+        if (!g_later[i].used) {
+            g_later[i] = (Later){ .used = true, .here = at != NULL, .t = delay, .vol = vol, .id = id, .at = at ? *at : (Vector3){ 0 } };
+            return;
+        }
+}
+
+static void play_due(float dt) {
+    for (int i = 0; i < LATER_MAX; i++) {
+        Later *l = &g_later[i];
+        if (!l->used || (l->t -= dt) > 0.0f) continue;
+        l->used = false;
+        au_play(l->id, l->here ? &l->at : NULL, l->vol);
+    }
+}
+
 // La distancia de (px, pz) al tramo a-b, y su punto mas cercano.
 static float seg_dist(float px, float pz, float ax, float az, float bx, float bz, float *cx, float *cz) {
     float vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz;
@@ -240,7 +270,10 @@ static void footsteps(const AuFrame *f, float dt) {
     Vector3 p = f->pos;
     int kind = f->cave ? 2 : terrain_ground_kind(f->terrain, p.x, p.z, p.y);
     Suelo s = amb_suelo(f->wading, kind == 1, kind == 2 || f->cave);
-    au_play((SoundId)(SND_PASO_TIERRA + s), NULL, (0.35f + 0.65f * f->noise) * (f->running ? 1.0f : 0.85f));
+    float vol = (0.35f + 0.65f * f->noise) * (f->running ? 1.0f : 0.85f), delay[AMB_ECOS_MAX], gain[AMB_ECOS_MAX];
+    au_play((SoundId)(SND_PASO_TIERRA + s), NULL, vol);
+    int ne = amb_eco(s, f->cave, delay, gain, AMB_ECOS_MAX); // D11: en la cueva, el paso vuelve de la roca
+    for (int i = 0; i < ne; i++) au_play_later((SoundId)(SND_PASO_TIERRA + s), NULL, vol * gain[i], delay[i]);
 }
 
 // Las aves, de vez en cuando y de algun lado: de dia y sin lluvia, en el bosque (pajaros y grajillas) y en lo abierto
@@ -302,4 +335,5 @@ void au_update(const AuFrame *f, float dt) {
         footsteps(f, dt);
         birds(f, &in, dt);
     }
+    play_due(dt);
 }

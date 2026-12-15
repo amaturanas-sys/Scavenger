@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "game/audio_game.h"
 #include "game/cave_props.h"
 #include "game/cave_scene.h"
 #include "game/dialog.h"
@@ -86,6 +87,10 @@ static bool g_has_hide, g_hide_knocked, g_hide_near;
 static char g_later[128]; // el registro del juego tiene 128 (src/main.c)
 static float g_later_t;
 static MemoryMap *g_mem;
+
+// Los sonidos de adentro (D11): el reloj de las gotas (el de GetTime, como cs_draw) y lo que falta para el proximo aleteo.
+static float g_drip_clock = -1.0f;
+static float g_flutter_t;
 
 // ---------------------------------------------------------------- utiles
 static const Cave *cave_at(const Terrain *t, int i) { return i >= 0 && i < t->world->cave_count ? &t->world->caves[i] : NULL; }
@@ -499,6 +504,11 @@ static void step_traps(GameActions *ga, Combat *cb, float px, float pz, char *lo
         if (!trap_armed(ga, i) || (!cave_trap_under(plate, g_in.pos.x, g_in.pos.z) && !cave_trap_under(plate, mx, mz))) continue;
         ga->cave_traps[g_cave] |= (uint8_t)(1u << (2 * i));
         g_trap_shot[i] = g_clock;
+        Vector3 out = { 0.0f, plate->y + 0.6f, 0.0f }, hit = out; // D11: el disparo, de la pared de su lado; el golpe, en la otra
+        cave_trap_point(plate, 0.0f, CAVE_CORRIDOR_HALF, &out.x, &out.z);
+        cave_trap_point(plate, 0.0f, -CAVE_CORRIDOR_HALF, &hit.x, &hit.z);
+        au_play(SND_ARCO, &out, 1.0f);
+        au_play_later(SND_FLECHA, &hit, 0.9f, 0.16f);
         bool left = rng_float(&ga->rng) < 0.5f;
         health_hit(&cb->player, &ga->rng, 14.0f, WOUND_CUT, left ? PART_THIGH_L : PART_THIGH_R);
         health_hit(&cb->player, &ga->rng, 6.0f, WOUND_CUT, left ? PART_SHIN_R : PART_SHIN_L);
@@ -801,6 +811,14 @@ void cv_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, Pl
         if (f > 0.0f && d > 1e-3f && fabsf(k.y - 1.0f - g_in.pos.y) < 2.0f) draft_x = dx / d * f, draft_z = dz / d * f;
     }
     ga_set_flame_draft(draft_x, draft_z);
+    float now = (float)GetTime(); // D11: las gotas que llegan, cerca, y el aleteo de los murcielagos mientras revolotean
+    Vector3 drops[3], bats;
+    int nd = g_drip_clock >= 0.0f ? cs_drip_landings(g_drip_clock, now, g_in.pos, 16.0f, drops, 3) : 0;
+    for (int i = 0; i < nd; i++) au_play(SND_GOTA, &drops[i], 1.0f);
+    g_drip_clock = now;
+    if (cs_bats_flying(&bats)) {
+        if ((g_flutter_t -= dt) <= 0.0f) au_play(SND_ALETEO, &bats, 1.0f), g_flutter_t = 1.5f;
+    } else g_flutter_t = 0.0f;
     g_obj = nearest_object(ga, c);
     hint_for(ga, c, g_obj);
     // Un abatido a mano: F lo toma prisionero (el aviso es del combate). Si no, una bolsa de botin: F la recoge; si no, una
