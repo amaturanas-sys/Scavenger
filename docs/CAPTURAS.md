@@ -106,8 +106,9 @@ Una por guarida ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md), B1 a B3, 
 `--cueva tipo[:lugar]` (adentro; `--antorcha`, encendida; `--cueva-f`, como pulsar F). Los montajes:
 [`capturas/las_cuevas.png`](capturas/las_cuevas.png), cada tipo por dentro,
 [`capturas/cuevas_por_tipo.png`](capturas/cuevas_por_tipo.png), los detalles de adentro (C3 a C14),
-[`capturas/cuevas_detalles.png`](capturas/cuevas_detalles.png), y las cuevas vivas (D1 a D8),
-[`capturas/cuevas_vivas.png`](capturas/cuevas_vivas.png).
+[`capturas/cuevas_detalles.png`](capturas/cuevas_detalles.png), las cuevas vivas (D1 a D8),
+[`capturas/cuevas_vivas.png`](capturas/cuevas_vivas.png), y las trampas y el escondite (D9 y D10),
+[`capturas/cuevas_juego.png`](capturas/cuevas_juego.png).
 
 | | |
 |---|---|

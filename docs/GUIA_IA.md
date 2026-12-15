@@ -556,10 +556,10 @@ traba.
   - **Lo que falta de la fase 3 y la 4 de [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md):** las
     personas en las caravanas, las ciudades, las tribus y las cuevas, los niños a su escala y los legendarios en el
     mundo; los props como armas y armaduras, el cofre en los camellos y el pez en los cardúmenes.
-  - **Lo que queda de las cuevas grandes** ([PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), sección 6): D9, las
-    trampas (guardadas en la partida); D10, los escondites con su botín y los trozos de mapa; D11, los sonidos de
-    adentro; y D12, las capturas y los documentos de la segunda tanda. Y comparar cada tipo con las referencias de
-    Perchance cuando el usuario las genere.
+  - **Lo que queda de las cuevas grandes** ([PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), sección 6): la segunda
+    tanda está hecha en la rama (D9, las trampas; D10, los escondites con su trozo de mapa; D11, los sonidos de adentro;
+    D12, sus capturas y documentos) y espera su versión. Falta el gruñido de la fiera, que espera un sonido que suba el
+    usuario, y comparar cada tipo con las referencias de Perchance cuando el usuario las genere.
   - **Lo que queda de las hojas** ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md)): las bestias
     terribles (el tipo B de cueva), la comida desde la barra (cuando el jugador tenga hambre) y el gancho en
     las torres con la cuerda como tirolesa.
