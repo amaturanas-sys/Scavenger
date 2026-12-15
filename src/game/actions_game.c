@@ -23,6 +23,7 @@
 #include "rlgl.h"
 #include "sim/anim_index.h"
 #include "sim/body.h"
+#include "sim/caves.h"
 #include "sim/melee.h"
 #include "sim/stealth.h"
 #include "sim/clock.h"
@@ -350,7 +351,7 @@ static int animal_ahead(const GameActions *ga, const Player *p, AnimalState stat
 
 // ---------------------------------------------------------------- acciones del jugador
 // En una cueva (src/game/cave_game.c): afuera el mundo se detiene y el jugador queda en la boca; adentro
-// solo se empuña, se enfunda y se enciende la antorcha (F es de la cueva).
+// solo se empuña, se enfunda, se enciende la antorcha y se llena el odre en su agua (F es de la cueva).
 static bool g_in_cave;
 void ga_set_in_cave(bool on) { g_in_cave = on; }
 bool ga_in_cave(void) { return g_in_cave; }
@@ -358,7 +359,7 @@ bool ga_in_cave(void) { return g_in_cave; }
 static void start_action(GameActions *ga, ActionId a, const Props *props, const Player *p, char *log, size_t len) {
     const ActionDef *d = action_def(a);
     if (ga->doing >= 0 || ga->climbing) return;
-    if (g_in_cave && a != ACTION_CHANGE_GRIP && a != ACTION_SHEATHE && a != ACTION_LIGHT_TORCH) {
+    if (g_in_cave && a != ACTION_CHANGE_GRIP && a != ACTION_SHEATHE && a != ACTION_LIGHT_TORCH && a != ACTION_FILL_WATER) {
         snprintf(log, len, T("En la cueva no se puede: %s."), T(d->name));
         return;
     }
@@ -445,7 +446,8 @@ static void start_action(GameActions *ga, ActionId a, const Props *props, const 
         }
         break;
     case ACTION_FILL_WATER:
-        if (!ga->terrain || (!gems_water_ahead(ga->terrain, p) && !wg_at_well(ga->terrain, p->pos.x, p->pos.z))) {
+        if (ga_in_cave() ? cv_water() == CAVE_WATER_NONE // adentro, la fuente o el agua quieta (D6)
+                         : !ga->terrain || (!gems_water_ahead(ga->terrain, p) && !wg_at_well(ga->terrain, p->pos.x, p->pos.z))) {
             snprintf(log, len, "%s", T("Para llenar el odre hay que estar en la orilla, mirando al agua, o junto a un pozo."));
             return;
         }
@@ -653,7 +655,12 @@ static void finish_action(GameActions *ga, Props *props, const Terrain *t, const
     case ACTION_ICE_FISH: fg_ice_fish(ga, p, fg_ice_hole_near(ga, p), log, len); break;
     case ACTION_FILL_WATER: {
         // En tus odres (los bolsillos y la mochila), no en el acopio.
-        if (ga->terrain && wg_at_well(ga->terrain, p->pos.x, p->pos.z)) { // el pozo: agua limpia, como hervida
+        if (ga_in_cave() && cv_water() == CAVE_WATER_SPRING) { // la fuente de una cueva (D6): sale de la roca, limpia
+            int n = ig_store_own(ga, props, p, "utileria.consumible.agua_hervida", wg_water_room(ga, props, p), 1.0f);
+            snprintf(log, len, T("Llenas el odre en la fuente: +%d agua limpia (sale de la roca: no hace falta hervirla)."), n);
+            break;
+        }
+        if (!ga_in_cave() && ga->terrain && wg_at_well(ga->terrain, p->pos.x, p->pos.z)) { // el pozo: agua limpia, como hervida
             int n = ig_store_own(ga, props, p, "utileria.consumible.agua_hervida", wg_water_room(ga, props, p), 1.0f);
             snprintf(log, len, T("Sacas agua del pozo: +%d agua limpia (no hace falta hervirla)."), n);
             break;

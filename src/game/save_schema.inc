@@ -480,6 +480,14 @@ static const SfField SF_F_ArmyComp[] = {
 };
 static const SfType SF_T_ArmyComp = SF_TYPE(ArmyComp, SF_F_ArmyComp);
 
+// Renown (src/sim/combat.h)
+static const SfField SF_F_Renown[] = {
+    SF_ONE(Renown, wins, "int", SF_INT, NULL),
+    SF_ONE(Renown, streak, "int", SF_INT, NULL),
+    SF_ONE(Renown, best, "int", SF_INT, NULL),
+};
+static const SfType SF_T_Renown = SF_TYPE(Renown, SF_F_Renown);
+
 // GameActions (src/game/actions_game.h)
 static const SfField SF_F_GameActions[] = {
     // inv: puntero, no se guarda
@@ -632,6 +640,10 @@ static const SfField SF_F_GameActions[] = {
     SF_ONE(GameActions, ice_hole_day, "int", SF_INT, NULL),
     SF_ARR(GameActions, cave_done, "uint64_t", SF_UINT, NULL),
     SF_ARR(GameActions, cave_guards_day, "int", SF_INT, NULL),
+    SF_ARR(GameActions, cave_dead, "uint16_t", SF_UINT, NULL),
+    SF_ARR(GameActions, cave_fled, "uint16_t", SF_UINT, NULL),
+    SF_ARR(GameActions, cave_fled_day, "int", SF_INT, NULL),
+    SF_ONE(GameActions, renown, "Renown", SF_STRUCT, &SF_T_Renown),
 };
 static const SfType SF_T_GameActions = SF_TYPE(GameActions, SF_F_GameActions);
 
@@ -680,6 +692,7 @@ static const SfField SF_F_Enemy[] = {
     SF_ONE(Enemy, formation, "int", SF_INT, NULL),
     SF_ONE(Enemy, slot, "int", SF_INT, NULL),
     SF_ONE(Enemy, punitive, "bool", SF_BOOL, NULL),
+    SF_ONE(Enemy, species, "int", SF_INT, NULL),
 };
 static const SfType SF_T_Enemy = SF_TYPE(Enemy, SF_F_Enemy);
 

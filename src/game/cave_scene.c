@@ -33,6 +33,13 @@ static int g_nlights;
 static Vector3 g_eye; // de donde se mide la bruma (el jugador)
 static Vector3 g_cam; // la camara de este cuadro (los reflejos del lago, C6), de la vista de cs_draw
 static bool g_room_fire[CAVE_ROOMS_MAX]; // las salas con algo encendido adentro (C12: la luz entre las tablas de la puerta)
+// Lo que asusta a los murcielagos (D2): la antorcha del jugador encendida y lo rapido que va (correr hace ruido).
+static bool g_torch, g_eye_seen;
+static float g_eye_speed; // m/s
+static Vector3 g_prev_eye;
+static uint64_t g_done;   // lo hecho en la cueva (cs_gather_lights): las antorchas que encendio el jugador echan humo
+static int g_bat_state;   // 0: colgados; 1: volando
+static float g_bat_t;     // s desde que cambiaron
 
 // La roca va en facetas, como en las referencias (low poly): cada triangulo tiene sus tres vertices (la malla no
 // comparte) y su tono, segun hacia donde mira. La luz se calcula en los vertices compartidos (spos, base) y cada
@@ -106,6 +113,9 @@ float cs_lamp_height(const Cave *c, int obj) {
 void cs_gather_lights(const Cave *c, uint64_t done, Vector3 player, float player_yaw, bool torch_lit, float world_time, float time) {
     g_nlights = 0;
     g_eye = player;
+    float fdt = GetFrameTime(), step = g_eye_seen ? Vector3Distance(player, g_prev_eye) : 0.0f;
+    g_eye_speed = fdt > 1e-4f && step < 2.0f ? step / fdt : 0.0f; // un salto (al entrar, al cargar) no es correr
+    g_prev_eye = player, g_eye_seen = true, g_torch = torch_lit, g_done = done;
     memset(g_room_fire, 0, sizeof(g_room_fire));
     for (int i = 0; i < c->object_count; i++)
         if (cs_object_lit(c, done, i) && c->objects[i].room < CAVE_ROOMS_MAX) g_room_fire[c->objects[i].room] = true;
@@ -549,6 +559,51 @@ static VoxCaveKind decor_model(int kind) {
     }
 }
 
+// ---------------------------------------------------------------- las gotas (D1)
+// De la punta de algunas estalactitas (los racimos del decorado y las sueltas) cae una gota cada tanto, y al llegar abre
+// un anillo en el suelo mojado o en el agua. Sin estado: cada una gotea con su periodo y su fase, y el reloj dice donde va
+// su gota. En las naturales, de todas; en las de los forajidos y de la tribu, de una de cada tres; en el imperio, ninguna.
+#define DRIPS_MAX 64
+#define DRIPS_DRAWN 32 // las que se dibujan a la vez (las mas cercanas a la lista)
+typedef struct {
+    Vector3 tip;   // de donde cae
+    float floor_y; // donde llega
+    float period, phase;
+    bool water;    // cae en agua (un charco, una poza, el lago): el anillo es mas grande, y doble
+} Drip;
+static Drip g_drips[DRIPS_MAX];
+static int g_ndrips;
+
+static void add_drip(const Cave *c, int room, float x, float tip_y, float z, float floor_y, int seed) {
+    if (g_ndrips >= DRIPS_MAX || tip_y - floor_y < 1.0f) return;
+    bool water = false;
+    for (int i = 0; i < g_ndecor && !water; i++) // en el agua de una poza o del lago
+        water = g_decor[i].kind == CDEC_POOL && g_decor[i].room == room && hypotf(g_decor[i].x - x, g_decor[i].z - z) < g_decor[i].size * 0.5f;
+    for (int o = 0; o < c->object_count && !water && c->kind <= CAVE_ABANDONED; o++) // o en un charco
+        water = c->objects[o].kind == COBJ_PUDDLE && c->objects[o].room == room && hypotf(c->objects[o].x - x, c->objects[o].z - z) < 0.7f;
+    float period = 2.2f + 4.5f * hash01(seed, 1);
+    g_drips[g_ndrips++] = (Drip){ { x, tip_y, z }, floor_y, period, period * hash01(seed, 2), water };
+}
+
+static void drips_build(const Cave *c) {
+    g_ndrips = 0;
+    if (c->kind == CAVE_EMPIRE) return;
+    int every = c->kind <= CAVE_ABANDONED ? 1 : 3;
+    for (int i = 0; i < g_ndecor; i++) { // los racimos: de la mas larga, la del medio
+        const CaveDecor *d = &g_decor[i];
+        if (d->kind != CDEC_STALACTITES || i % every) continue;
+        float top = cave_rock_above(c, d->x, d->z, d->room, d->y) + 0.3f;
+        add_drip(c, d->room, d->x, top - d->size * 0.92f, d->z, d->y, i);
+    }
+    for (int o = 0; o < c->object_count; o++) { // las sueltas (como stalactite_len, en cave_props.c)
+        const CaveObject *ob = &c->objects[o];
+        if (ob->kind != COBJ_STALACTITE || o % every) continue;
+        float x, y, z;
+        cave_object_at(c, o, &x, &y, &z, NULL);
+        add_drip(c, ob->room, x, y - (1.2f + 1.4f * ob->size), z, c->rooms[ob->room].floor_y, 1000 + o);
+    }
+}
+
 bool cs_load(const Cave *c, int cave) {
     cs_unload();
     double t0 = GetTime();
@@ -574,6 +629,8 @@ bool cs_load(const Cave *c, int cave) {
         cs_unload();
         return false;
     }
+    drips_build(c);
+    g_bat_state = 0, g_bat_t = 6.0f, g_eye_seen = false; // colgados, y ya se los puede espantar
     g_loaded = cave;
     g_stats.chunks = g_nchunks, g_stats.decor = g_ndecor;
     g_stats.load_ms = (float)((GetTime() - t0) * 1000.0);
@@ -591,7 +648,7 @@ void cs_unload(void) {
         free_chunk_cpu(&g_chunks[i]);
     }
     memset(g_chunks, 0, sizeof(g_chunks));
-    g_nchunks = 0, g_ndecor = 0, g_loaded = -1;
+    g_nchunks = 0, g_ndecor = 0, g_ndrips = 0, g_loaded = -1;
     vc_unload();
     cl_unload();
 }
@@ -607,7 +664,7 @@ void cs_forget_gpu(void) {
         MemFree(m->vboId);
     }
     memset(g_chunks, 0, sizeof(g_chunks));
-    g_nchunks = 0, g_ndecor = 0, g_loaded = -1, g_mat_ok = false;
+    g_nchunks = 0, g_ndecor = 0, g_ndrips = 0, g_loaded = -1, g_mat_ok = false;
     vc_forget_gpu();
     cl_forget_gpu();
 }
@@ -1524,9 +1581,15 @@ static void draw_mouth(float world_time) {
 // vestibulo, el charco de luz y, de dia, el polvo que flota en ella. De noche, la luna: apenas un azul.
 static void draw_mouth_light(float world_time, float time) {
     if (Vector3Distance(g_eye, (Vector3){ 0.0f, 1.2f, 0.5f }) > CS_VIEW) return;
+    // Se ve desde adentro: con la camara en la boca (al entrar, mirando hacia adentro), el resplandor le quedaria delante y
+    // lavaria todo; se enciende a medida que la camara entra al vestibulo.
+    float inside = (g_cam.z - 1.0f) / 1.5f;
+    inside = inside < 0.0f ? 0.0f : inside > 1.0f ? 1.0f : inside;
+    if (inside <= 0.0f) return;
     float day = clock_light(world_time);
     Color tint = mixc((Color){ 110, 140, 255, 255 }, (Color){ 255, 232, 196, 255 }, day);
-    float glow = 16.0f + 120.0f * day, ray = 8.0f + 52.0f * day;
+    float glow = (16.0f + 120.0f * day) * inside, ray = (8.0f + 52.0f * day) * inside;
+    day *= inside; // el polvo, igual
     rlDrawRenderBatchActive();
     rlDisableDepthMask();
     BeginBlendMode(BLEND_ADDITIVE);
@@ -1566,12 +1629,265 @@ static void draw_mouth_light(float world_time, float time) {
     rlEnableDepthMask();
 }
 
+// ---------------------------------------------------------------- el humo y la niebla (D3)
+static Vector3 g_cam_right, g_cam_up; // los ejes de la camara de este cuadro (para lo que se dibuja de frente)
+
+static float smooth01(float x) {
+    x = x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x;
+    return x * x * (3.0f - 2.0f * x);
+}
+
+// Una mancha translucida de frente a la camara: el centro con su color y el borde transparente.
+static void soft_disc(Vector3 c, float r, Color in) {
+    enum { N = 10 };
+    Color out = { in.r, in.g, in.b, 0 };
+    rlBegin(RL_TRIANGLES);
+    for (int k = 0; k < N; k++) {
+        float a0 = (float)k * 2.0f * PI / (float)N, a1 = (float)(k + 1) * 2.0f * PI / (float)N;
+        Vector3 p0 = Vector3Add(c, Vector3Add(Vector3Scale(g_cam_right, cosf(a0) * r), Vector3Scale(g_cam_up, sinf(a0) * r)));
+        Vector3 p1 = Vector3Add(c, Vector3Add(Vector3Scale(g_cam_right, cosf(a1) * r), Vector3Scale(g_cam_up, sinf(a1) * r)));
+        vtx(c, in), vtx(p0, out), vtx(p1, out);
+    }
+    rlEnd();
+}
+
+// Las volutas de una llama: suben despacio, crecen y se aclaran; bajo la boveda se abren y se pierden. Sin estado: cada
+// una sale del reloj (su edad), como las gotas.
+static void smoke_from(const Cave *c, Vector3 at, int room, float time, int seed, float strength) {
+    if (Vector3Distance(g_eye, at) > 30.0f) return;
+    float top = cave_rock_above(c, at.x, at.z, room, c->rooms[room].floor_y) - 0.5f;
+    for (int k = 0; k < 6; k++) {
+        float life = 6.0f + 3.0f * hash01(seed, k), age = fmodf(time + life * (float)k / 6.0f + 7.0f * hash01(k, seed), life), u = age / life;
+        float y = at.y + age * (0.55f + 0.2f * hash01(seed + 1, k)), spread = 0.0f;
+        if (y > top) spread = (y - top) * 0.8f, y = top;
+        float ang = hash01(seed + 2, k) * 2.0f * PI + age * 0.3f;
+        Vector3 p = { at.x + sinf(ang) * (0.15f * age + spread) + 0.25f * sinf(time * 0.4f + (float)k), y, at.z + cosf(ang) * (0.15f * age + spread) };
+        float alpha = fminf(200.0f, strength * 115.0f * smooth01(u / 0.15f) * (1.0f - smooth01((u - 0.5f) / 0.5f)));
+        Color col = cs_shade((Color){ 120, 112, 104, 255 }, p);
+        soft_disc(p, 0.3f + 1.1f * u, (Color){ col.r, col.g, col.b, (unsigned char)alpha });
+    }
+}
+
+// La niebla de las salas hondas de las de fieras y de las abandonadas: manchas chatas a ras del suelo de la Cisterna que
+// se mueven despacio y se abren alrededor del jugador.
+static void draw_fog(const Cave *c, float time) {
+    if (c->kind > CAVE_ABANDONED) return;
+    const CaveRoom *r = &c->rooms[0];
+    if (Vector3Distance(g_eye, (Vector3){ r->x, r->floor_y, r->z }) > r->radius + CS_VIEW * 0.5f) return;
+    Color base = c->kind == CAVE_ANIMAL ? (Color){ 124, 146, 164, 255 } : (Color){ 112, 142, 112, 255 };
+    for (int k = 0; k < 12; k++) {
+        float a = hash01(k, 61) * 2.0f * PI + time * 0.01f * (hash01(k, 62) - 0.5f), d = r->radius * 0.8f * sqrtf(hash01(k, 63));
+        float rad = 3.0f + 2.5f * hash01(k, 64), h = 0.15f + 0.3f * hash01(k, 65);
+        Vector3 cen = { r->x + sinf(a) * d + 0.6f * sinf(time * 0.07f + (float)k), r->floor_y + h, r->z + cosf(a) * d };
+        enum { N = 12 };
+        Vector3 rim[N];
+        Color rc[N];
+        for (int i = 0; i < N; i++) {
+            float aa = (float)i * 2.0f * PI / (float)N, rr = rad * (0.75f + 0.3f * hash01(k * 31 + i, 66));
+            rim[i] = (Vector3){ cen.x + sinf(aa) * rr, cen.y, cen.z + cosf(aa) * rr };
+            Color cl = cs_shade(base, rim[i]);
+            float near = hypotf(rim[i].x - g_eye.x, rim[i].z - g_eye.z);
+            rc[i] = (Color){ cl.r, cl.g, cl.b, (unsigned char)(45.0f * smooth01((near - 1.0f) / 2.5f)) };
+        }
+        Color cc = cs_shade(base, cen);
+        float near = hypotf(cen.x - g_eye.x, cen.z - g_eye.z);
+        cc.a = (unsigned char)(115.0f * smooth01((near - 1.0f) / 2.5f)); // alrededor del jugador, se abre
+        rlBegin(RL_TRIANGLES);
+        for (int i = 0; i < N; i++) vtx(cen, cc), vtx(rim[i], rc[i]), vtx(rim[(i + 1) % N], rc[(i + 1) % N]);
+        rlEnd();
+    }
+}
+
+static void draw_smoke_and_fog(const Cave *c, uint64_t done, float time) {
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    for (int i = 0; i < c->object_count; i++) { // las antorchas y los fogones encendidos
+        const CaveObject *o = &c->objects[i];
+        if (!cs_object_lit(c, done, i)) continue;
+        float x, y, z, yaw;
+        cave_object_at(c, i, &x, &y, &z, &yaw);
+        Vector3 at = o->kind == COBJ_TORCH ? (Vector3){ x + sinf(yaw) * 0.22f, y + 0.45f, z + cosf(yaw) * 0.22f } : (Vector3){ x, y + 0.9f, z };
+        smoke_from(c, at, o->room, time, 200 + i, o->kind == COBJ_FIRE ? 1.6f : 0.8f);
+    }
+    for (int i = 0; i < g_ndecor; i++) { // las de la pared, los braseros y las lamparas
+        const CaveDecor *d = &g_decor[i];
+        if (d->kind == CDEC_WALL_TORCH) smoke_from(c, wall_point(c, d->room, d->yaw, 0.45f, 2.35f), d->room, time, 400 + i, 0.8f);
+        else if (d->kind == CDEC_BRAZIER) smoke_from(c, (Vector3){ d->x, d->y + d->size + 0.5f, d->z }, d->room, time, 400 + i, 1.0f);
+        else if (d->kind == CDEC_LAMP) smoke_from(c, (Vector3){ d->x, d->y + 0.55f, d->z }, d->room, time, 400 + i, 0.4f);
+    }
+    draw_fog(c, time);
+    rlDrawRenderBatchActive();
+    rlEnableDepthMask();
+}
+
+// ---------------------------------------------------------------- lo verde de la boca (D4)
+// Donde llega la luz de afuera (el vestibulo y el primer tramo de los pasillos que salen de el): helechos y musgo al pie
+// de la roca y raices que cuelgan; en las abandonadas, enredaderas con sus hojas. Mas cerca de la boca, mas. Sale de la
+// cueva y del azar de cada lugar, sin decorado nuevo; con la luz de donde esta (de noche, apenas se ve).
+static void fern(Vector3 b, float yaw, float s, int seed) {
+    const Color dk = { 46, 88, 40, 255 }, lt = { 96, 146, 68, 255 };
+    Color c0 = cs_shade(dk, b), c1 = cs_shade(lt, (Vector3){ b.x, b.y + 0.3f * s, b.z });
+    rlBegin(RL_TRIANGLES);
+    for (int k = 0; k < 6; k++) { // las hojas en abanico, arqueadas hacia afuera
+        float a = yaw + ((float)k - 2.5f) * 0.42f + 0.2f * (hash01(seed, k) - 0.5f), len = s * (0.5f + 0.35f * hash01(k, seed)), w = 0.06f * s;
+        Vector3 d = { sinf(a), 0.0f, cosf(a) }, n = { cosf(a) * w, 0.0f, -sinf(a) * w };
+        Vector3 mid = { b.x + d.x * len * 0.5f, b.y + len * 0.55f, b.z + d.z * len * 0.5f }, tip = { b.x + d.x * len, b.y + len * 0.22f, b.z + d.z * len };
+        Vector3 ml = Vector3Add(mid, n), mr = Vector3Subtract(mid, n);
+        vtx(b, c0), vtx(ml, c0), vtx(mr, c0);
+        vtx(ml, c1), vtx(tip, c1), vtx(mr, c1);
+    }
+    rlEnd();
+}
+
+static void draw_mouth_green(const Cave *c) {
+    if (Vector3Distance(g_eye, (Vector3){ 0.0f, 1.0f, CAVE_VEST_Z }) > CS_VIEW) return;
+    bool ruin = c->kind == CAVE_ABANDONED;
+    float few = c->kind == CAVE_EMPIRE ? 0.35f : 1.0f; // en la piedra labrada del imperio, menos
+    const Color moss_in = { 52, 86, 44, 255 }, moss_out = { 70, 96, 54, 255 };
+    for (int k = 0; k < 20; k++) { // al pie de la pared del vestibulo, menos donde se abre (la boca y los pasillos)
+        float a = (float)k * 2.0f * PI / 20.0f + 0.12f * hash01(k, 70), wr = cave_wall_radius(c, CAVE_VESTIBULE, a);
+        float x = sinf(a) * (wr - 0.35f), z = CAVE_VEST_Z + cosf(a) * (wr - 0.35f);
+        if (cave_door_at(c, CAVE_VESTIBULE, a) || z < 0.8f) continue;
+        if (hash01(k, 71) > few * (1.15f - smooth01((z - 0.6f) / 5.0f))) continue; // mas cerca de la boca, mas
+        cs_blob((Vector3){ x + 0.1f * sinf(a), 0.02f, z + 0.1f * cosf(a) }, 0.45f + 0.35f * hash01(k, 73), k * 5 + 1, moss_in, moss_out, true);
+        fern((Vector3){ x, 0.0f, z }, atan2f(-sinf(a), -cosf(a)), 0.8f + 0.5f * hash01(k, 72), k);
+    }
+    for (int k = 0; k < 16; k++) { // lo que cuelga de la roca, cerca de la boca
+        float x = -2.0f + 4.0f * hash01(k, 81), z = 0.7f + 3.4f * hash01(k, 82) * hash01(k, 83), fy = 0.0f;
+        int where = 0;
+        if (hash01(k, 84) > few || !cave_floor(c, x, z, &fy, &where)) continue;
+        float top = cave_rock_above(c, x, z, where, fy) + 0.05f, len = ruin ? 1.0f + 1.5f * hash01(k, 85) : 0.3f + 0.9f * hash01(k, 85);
+        Color col = cs_shade(ruin ? (Color){ 60, 100, 48, 255 } : (Color){ 96, 72, 50, 255 }, (Vector3){ x, top - len * 0.5f, z });
+        for (int s = 0; s < 3; s++) {
+            float ox = 0.09f * ((float)s - 1.0f) + 0.04f * hash01(k * 3 + s, 86), l = len * (0.55f + 0.45f * hash01(s, k));
+            Vector3 p0 = { x + ox, top, z + 0.05f * (float)s }, p1 = { p0.x + 0.06f * sinf((float)(k + s)), top - l * 0.5f, p0.z + 0.04f }, p2 = { p0.x - 0.03f, top - l, p0.z };
+            DrawLine3D(p0, p1, col), DrawLine3D(p1, p2, col);
+            if (ruin) // las hojas de la enredadera
+                for (int h = 1; h <= 3; h++) {
+                    Vector3 q = Vector3Lerp(p0, p2, (float)h / 3.5f);
+                    cs_box(q, 0.09f, 0.03f, 0.07f, (float)(h + k), (Color){ 70, 120, 56, 255 });
+                }
+        }
+    }
+    for (int kc = 0; kc < c->corridor_count; kc++) { // el primer tramo de los pasillos que salen del vestibulo
+        const CaveCorridor *cr = &c->corridors[kc];
+        if (cr->from != CAVE_MOUTH) continue;
+        for (int j = 0; j < 4; j++) {
+            float x, z, y, dx, dz;
+            cave_corridor_at(c, kc, (0.8f + 1.1f * (float)j) / cr->length, &x, &z, &y, &dx, &dz);
+            for (int side = 0; side < 2; side++) {
+                float sg = side ? -1.0f : 1.0f;
+                if (hash01(kc * 10 + j, 90 + side) > few * (0.7f - 0.15f * (float)j)) continue;
+                Vector3 b = { x - dz * sg * (WALL_HALF - 0.25f), y, z + dx * sg * (WALL_HALF - 0.25f) };
+                fern(b, atan2f(dz * sg, -dx * sg), 0.7f + 0.4f * hash01(kc + j, side), kc * 31 + j * 2 + side);
+            }
+        }
+    }
+}
+
+// Los murcielagos (D2): la colonia colgada de la boveda (cabeza abajo, con las alas plegadas, del color de la roca a
+// oscuras). La antorcha encendida a menos de 8 m, o correr a menos de 6, los espanta: despegan, dan vueltas por la sala
+// a distinta altura y velocidad, con las alas que baten, y a los BATS_FLIGHT segundos vuelven a colgarse; colgados, no se
+// los espanta de nuevo hasta 6 s despues. Lo que vuelan sale del reloj, sin estado por murcielago.
+#define BATS_N 20
+#define BATS_FLIGHT 22.0f
+
+static void draw_bats(const Cave *c, float time) {
+    const CaveDecor *col = NULL;
+    for (int i = 0; i < g_ndecor && !col; i++)
+        if (g_decor[i].kind == CDEC_BATS) col = &g_decor[i];
+    if (!col) return;
+    const CaveRoom *r = &c->rooms[col->room];
+    float dt = GetFrameTime(), near = hypotf(g_eye.x - col->x, g_eye.z - col->z);
+    bool scare = (g_torch && near < 8.0f) || (g_eye_speed > 4.0f && near < 6.0f);
+    g_bat_t += dt > 0.0f && dt < 0.5f ? dt : 0.0f;
+    if (g_bat_state == 0 && scare && g_bat_t > 6.0f) g_bat_state = 1, g_bat_t = 0.0f;
+    else if (g_bat_state == 1 && g_bat_t > BATS_FLIGHT) g_bat_state = 0, g_bat_t = 0.0f;
+    if (Vector3Distance(g_eye, (Vector3){ col->x, col->y, col->z }) > CS_VIEW) return;
+    const Color fur = { 52, 40, 34, 255 }, skin = { 36, 28, 26, 255 };
+    for (int k = 0; k < BATS_N; k++) {
+        float ra = hash01(k, 11) * 2.0f * PI, rr = col->size * 0.4f * sqrtf(hash01(k, 12)), t = g_bat_t;
+        Vector3 roost = { col->x + sinf(ra) * rr, 0.0f, col->z + cosf(ra) * rr }, p;
+        roost.y = cave_rock_above(c, roost.x, roost.z, col->room, col->y) - 0.07f;
+        float w = g_bat_state ? smooth01(t / 1.5f) * (1.0f - smooth01((t - (BATS_FLIGHT - 2.5f)) / 2.5f)) : 0.0f, yaw = hash01(k, 13) * 2.0f * PI;
+        p = roost;
+        if (w > 0.0f) { // revolotean en ronda entre la colonia y quien los espanto, con su temblor de murcielago
+            float om = (0.8f + 0.9f * hash01(k, 14)) * (hash01(k, 15) < 0.5f ? -1.0f : 1.0f), th = hash01(k, 16) * 2.0f * PI + om * t;
+            float rad = 2.0f + 4.0f * hash01(k, 17), jit = 0.35f * sinf(t * 5.3f + (float)k * 2.1f);
+            float ox = col->x + (g_eye.x - col->x) * 0.4f, oz = col->z + (g_eye.z - col->z) * 0.4f;
+            Vector3 orb = { ox + sinf(th) * (rad + jit), r->floor_y + 2.5f + 3.5f * hash01(k, 18) + 0.6f * sinf(t * 1.3f + (float)k), oz + cosf(th) * (rad + jit) };
+            p = Vector3Lerp(roost, orb, w);
+            yaw = atan2f(cosf(th) * om, -sinf(th) * om);
+        }
+        if (w < 0.02f) { // colgado
+            cs_box((Vector3){ p.x, p.y - 0.05f, p.z }, 0.06f, 0.11f, 0.05f, yaw, fur);
+            continue;
+        }
+        float flap = sinf(time * 24.0f + (float)k * 1.7f);
+        Vector3 fw = { sinf(yaw), 0.0f, cosf(yaw) }, sd = { cosf(yaw), 0.0f, -sinf(yaw) };
+        cs_box(p, 0.05f, 0.045f, 0.11f, yaw, fur);
+        Color wc = cs_shade(skin, p);
+        rlBegin(RL_TRIANGLES);
+        for (int s = -1; s <= 1; s += 2) { // las alas: del cuerpo a la punta, que sube y baja
+            float sg = (float)s;
+            Vector3 rf = Vector3Add(p, Vector3Scale(fw, 0.04f)), rb = Vector3Subtract(p, Vector3Scale(fw, 0.05f));
+            Vector3 tip = { p.x + sd.x * sg * 0.26f, p.y + flap * 0.12f, p.z + sd.z * sg * 0.26f };
+            Vector3 mid = { p.x + sd.x * sg * 0.15f - fw.x * 0.08f, p.y + flap * 0.06f - 0.01f, p.z + sd.z * sg * 0.15f - fw.z * 0.08f };
+            vtx(rf, wc), vtx(tip, wc), vtx(mid, wc);
+            vtx(rf, wc), vtx(mid, wc), vtx(rb, wc);
+        }
+        rlEnd();
+    }
+}
+
+// Las gotas (D1): la que cae, un trazo corto que se alarga con la velocidad; al llegar, el anillo que se abre (en el agua,
+// mas grande, con otro detras) y, en el suelo, la salpicadura. Con la luz de donde estan: con la antorcha cerca, brillan;
+// a oscuras, apenas. Se suman a lo dibujado, sin escribir la profundidad.
+static void draw_drips(float time) {
+    if (!g_ndrips) return;
+    const float G = 9.8f, RING = 0.7f;
+    int drawn = 0;
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    BeginBlendMode(BLEND_ADDITIVE);
+    for (int i = 0; i < g_ndrips && drawn < DRIPS_DRAWN; i++) {
+        const Drip *dp = &g_drips[i];
+        if (Vector3Distance(g_eye, (Vector3){ dp->tip.x, dp->floor_y, dp->tip.z }) > 24.0f) continue;
+        float fall = sqrtf(2.0f * (dp->tip.y - dp->floor_y) / G), tau = fmodf(time + dp->phase, dp->period);
+        if (tau < fall) { // cayendo
+            float y = dp->tip.y - 0.5f * G * tau * tau, len = fminf(0.05f + G * tau * 0.03f, 0.4f);
+            Vector3 p = { dp->tip.x, y, dp->tip.z };
+            Color cl = cs_shade((Color){ 190, 220, 250, 255 }, p);
+            DrawLine3D(p, (Vector3){ p.x, p.y + len, p.z }, (Color){ cl.r, cl.g, cl.b, 230 });
+            drawn++;
+        } else if (tau < fall + RING) { // el anillo
+            float u = (tau - fall) / RING, a = 1.0f - u;
+            Vector3 g = { dp->tip.x, dp->floor_y + (dp->water ? 0.05f : 0.03f), dp->tip.z };
+            Color cl = cs_shade((Color){ 170, 205, 240, 255 }, g);
+            Color rc = { cl.r, cl.g, cl.b, (unsigned char)(220.0f * a) };
+            DrawCircle3D(g, 0.03f + (dp->water ? 0.5f : 0.2f) * u, (Vector3){ 1.0f, 0.0f, 0.0f }, 90.0f, rc);
+            if (dp->water && u > 0.25f) DrawCircle3D(g, 0.03f + 0.5f * (u - 0.25f), (Vector3){ 1.0f, 0.0f, 0.0f }, 90.0f, (Color){ rc.r, rc.g, rc.b, (unsigned char)(150.0f * a) });
+            if (!dp->water && u < 0.35f) // la salpicadura: tres gotitas que saltan
+                for (int k = 0; k < 3; k++) {
+                    float ang = (float)k * 2.1f + (float)i, r = 0.12f * u / 0.35f, hy = 0.09f * sinf(u / 0.35f * PI);
+                    Vector3 s = { g.x + sinf(ang) * r, g.y + hy, g.z + cosf(ang) * r };
+                    DrawLine3D(s, (Vector3){ s.x, s.y + 0.03f, s.z }, rc);
+                }
+            drawn++;
+        }
+    }
+    EndBlendMode();
+    rlDrawRenderBatchActive();
+    rlEnableDepthMask();
+}
+
 void cs_draw(const Cave *c, Vector3 eye, float world_time) {
     if (g_loaded < 0) return;
     float time = (float)GetTime();
     g_stats.drawn_chunks = g_stats.drawn_tris = g_stats.drawn_decor = 0;
-    Matrix iv = MatrixInvert(rlGetMatrixModelview()); // de donde se mira: la inversa de la vista
+    Matrix mv = rlGetMatrixModelview(), iv = MatrixInvert(mv); // de donde se mira: la inversa de la vista
     g_cam = (Vector3){ iv.m12, iv.m13, iv.m14 };
+    g_cam_right = (Vector3){ mv.m0, mv.m4, mv.m8 }, g_cam_up = (Vector3){ mv.m1, mv.m5, mv.m9 }; // lo que se ve de frente (D3)
     // Se ve desde adentro: sin descartar las caras de atras. El lote de raylib se vacia antes de cambiar el estado.
     rlDrawRenderBatchActive();
     rlDisableBackfaceCulling();
@@ -1613,8 +1929,12 @@ void cs_draw(const Cave *c, Vector3 eye, float world_time) {
             rlDisableBackfaceCulling();
         }
     }
+    draw_bats(c, time);
+    draw_mouth_green(c);
     rlDrawRenderBatchActive();
     draw_shafts(c, world_time, time);
     draw_mouth_light(world_time, time);
+    draw_drips(time);
+    draw_smoke_and_fog(c, g_done, time);
     rlEnableBackfaceCulling();
 }

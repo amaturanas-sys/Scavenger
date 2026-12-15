@@ -111,6 +111,8 @@ typedef enum {
                       // hojas, cave_door_leaf). No tapa el paso
     CDEC_ARCH,        // C13: el arco labrado donde una escalera del imperio (cave_corridor_steps) entra a una sala (size: la
                       // altura de su clave; yaw: el medio de la abertura). No tapa el paso
+    CDEC_BATS,        // D2: una colonia de murcielagos colgada de la boveda de la Cisterna (x, z: debajo, en el suelo;
+                      // size: el ancho de la colonia), lejos de la luz del agujero
     CDEC_KINDS
 } CaveDecorKind;
 
@@ -221,6 +223,38 @@ bool cave_object_on_wall(int kind);
 int cave_decor(const Cave *c, CaveDecor *out, int max);
 // Si (x, z) da contra algo del decorado que tapa el paso.
 bool cave_decor_blocked(const CaveDecor *d, int n, float x, float z);
+// El agua de adentro (D6): la que tiene delante quien esta en (x, z) de una sala mirando hacia (fx, fz): la de una fuente,
+// que sale de la roca (limpia); la quieta de una poza o del lago (cruda, como la de un rio; en su orilla, aunque no la
+// mire); o ninguna.
+typedef enum { CAVE_WATER_NONE, CAVE_WATER_SPRING, CAVE_WATER_STILL } CaveWater;
+CaveWater cave_water_at(const CaveDecor *d, int n, int room, float x, float z, float fx, float fz);
+// El aire de adentro (D7, en °C): sin viento, ni lluvia, ni nieve. Lejos de la boca, el de la roca, todo el año
+// (cave_rock_temperature: CAVE_ROCK_TEMP en la estepa, mas fresca en el altiplano, mas tibia en el desierto); hacia la boca
+// se mezcla con el de afuera (outside: en la boca misma, el de afuera), y junto a una llama encendida (la fogata y las
+// antorchas, los braseros, las lamparas y las antorchas de la pared) se entibia. fire (si no es NULL): el calor de la
+// llama mas cercana, como el de una fogata afuera (30 a su lado, nada a su alcance).
+#define CAVE_ROCK_TEMP 10.0f // °C
+#define CAVE_MOUTH_AIR 14.0f // m: de la boca hasta donde el aire ya es el de la roca
+float cave_rock_temperature(const Cave *c);
+float cave_temperature(const Cave *c, const CaveDecor *d, int n, float outside, float x, float z, float *fire);
+// Quien vive adentro (D8): en las de fieras, la fiera de la guarida (ENEMY_BEAST, de la especie de la cueva), echada junto
+// al nido (sin nido, en la Cisterna); en las abandonadas, a veces una (en una de cada tres, en la Cisterna); en las
+// habitadas, los que viven alli: de tres a cuatro alrededor del fuego de la Cisterna (o de su centro), uno de ellos el que
+// tira (el arquero de los forajidos y de la tribu, el ballestero del imperio), y uno de guardia en la sala de las celdas.
+// Cada uno en el suelo de su sala, libre de lo que tapa el paso, lejos de las puertas, de los objetos y de los demas;
+// yaw, hacia el fuego (o el centro). Devuelve cuantos (hasta max): el i de aqui es el bit i de los muertos y los idos.
+#define CAVE_DWELLERS_MAX 8
+typedef struct {
+    int kind;   // EnemyKind (src/sim/combat.h)
+    int room;
+    bool guard; // el de la sala de las celdas
+    float x, z, yaw;
+} CaveDweller;
+int cave_dwellers(const Cave *c, const CaveDecor *d, int n, CaveDweller *out, int max);
+// El camino adentro (D8): el proximo punto hacia (tx, tz) desde (x, z), de sala en sala por los pasillos (siguiendo sus
+// vueltas, por el medio; la bajada, solo hacia abajo). En el mismo lugar, el destino mismo. false si (x, z) o (tx, tz)
+// no estan en el suelo, o si no hay camino.
+bool cave_route(const Cave *c, float x, float z, float tx, float tz, float *wx, float *wz);
 
 // Lo que da un objeto al tomarlo (F): el id del inventario y cuantos; NULL si no se toma (un adorno,
 // una celda, una antorcha).

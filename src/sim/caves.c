@@ -3,7 +3,9 @@
 #include <math.h>
 #include <string.h>
 
+#include "sim/combat.h"
 #include "sim/lang.h"
+#include "sim/world.h"
 
 #define CAVE_PI 3.14159265f
 #define RING_SPAN 3.6652f    // rad: el anillo va de un lado de la boca al otro (210 grados)
@@ -622,7 +624,7 @@ static float object_room(int kind) {
     }
 }
 
-bool cave_decor_on_ceiling(int kind) { return kind == CDEC_STALACTITES || kind == CDEC_SHAFT; }
+bool cave_decor_on_ceiling(int kind) { return kind == CDEC_STALACTITES || kind == CDEC_SHAFT || kind == CDEC_BATS; }
 bool cave_decor_on_wall(int kind) {
     return kind == CDEC_PILASTER || kind == CDEC_TIMBER || kind == CDEC_WALL_TORCH || kind == CDEC_TAPESTRY || kind == CDEC_DOOR || kind == CDEC_ARCH;
 }
@@ -673,6 +675,7 @@ static const DecorRule PLAN_ANIMAL[] = {
     { CDEC_MOSS, DW_ALL, 1, 3, 1.0f, 2.0f, 0.3f, 0.88f, 0.5f, 0 },
     { CDEC_ROCK, DW_HALL, 4, 7, 0.45f, 1.8f, 0.25f, 0.92f, 0.6f, 0 },
     { CDEC_ROCK, DW_RING, 2, 4, 0.45f, 1.8f, 0.25f, 0.92f, 0.6f, 0 },
+    { CDEC_BATS, DW_HALL, 1, 1, 2.2f, 2.8f, 0.45f, 0.75f, 0.5f, DF_CEILING }, // los murcielagos (D2)
 };
 
 // Las abandonadas: la roca natural con lo que se cayo; el agujero de la boveda, el musgo, lo que dejaron.
@@ -690,6 +693,7 @@ static const DecorRule PLAN_RUIN[] = {
     { CDEC_POOL, DW_ALL, 0, 1, 1.2f, 2.2f, 0.2f, 0.6f, 0.5f, 0 },
     { CDEC_MOSS, DW_ALL, 2, 5, 1.0f, 2.6f, 0.15f, 0.88f, 0.5f, 0 },
     { CDEC_ROCK, DW_ALL, 2, 4, 0.45f, 1.8f, 0.25f, 0.92f, 0.6f, 0 },
+    { CDEC_BATS, DW_HALL, 1, 1, 2.2f, 2.8f, 0.45f, 0.75f, 0.5f, DF_CEILING }, // los murcielagos (D2)
 };
 
 // Los forajidos: un campamento tosco alrededor del fuego, el botin apilado.
@@ -927,6 +931,27 @@ static int place_arches(const Cave *c, CaveDecor *out, int n, int max, int rm, f
     return n;
 }
 
+// Los murcielagos (D2): una colonia en la boveda de la Cisterna de las de fieras y de las abandonadas, en la mitad de
+// afuera de la sala (donde la boveda baja) y lejos de la luz del agujero. Con su propio azar: el resto del decorado sale
+// igual que sin ella.
+static int place_bats(const Cave *c, CaveDecor *out, int n, int max, int rm, const DecorRule *ru) {
+    if (c->kind > CAVE_ABANDONED || n >= max) return n;
+    const CaveRoom *r = &c->rooms[rm];
+    uint32_t s = mix((uint32_t)(int)(c->x * 8.0f) * 0x85EBCA6Bu ^ (uint32_t)(int)(c->z * 8.0f) * 0x9E3779B9u ^ 0xBA75u);
+    for (int tryn = 0; tryn < 64; tryn++) {
+        float size = ru->size_lo + unit(&s) * (ru->size_hi - ru->size_lo), rad = size * ru->foot, a = unit(&s) * 2.0f * CAVE_PI;
+        float d = r->radius * (ru->f_lo + unit(&s) * (ru->f_hi - ru->f_lo)), x = r->x + sinf(a) * d, z = r->z + cosf(a) * d;
+        bool lit = false;
+        for (int k = 0; k < n && !lit; k++)
+            lit = out[k].kind == CDEC_SHAFT && out[k].room == rm && dist_xz(x, z, out[k].x, out[k].z) < out[k].size * 0.5f + rad + 2.0f;
+        if (lit || !decor_spot_ok(c, out, n, rm, x, z, rad, false, true, false)) continue;
+        out[n++] = (CaveDecor){ .kind = CDEC_BATS, .room = (uint8_t)rm, .x = x, .z = z, .y = r->floor_y, .size = size,
+                                .yaw = unit(&s) * 2.0f * CAVE_PI, .radius = rad };
+        break;
+    }
+    return n;
+}
+
 // La fogata de una sala (los forajidos y la tribu duermen alrededor): su lugar, o el centro de la sala si no hay.
 static void room_fire(const Cave *c, int rm, float *x, float *z) {
     *x = c->rooms[rm].x, *z = c->rooms[rm].z;
@@ -952,6 +977,10 @@ int cave_decor(const Cave *c, CaveDecor *out, int max) {
             }
             if (ru->kind == CDEC_DOOR || ru->kind == CDEC_ARCH) {
                 n = ru->kind == CDEC_DOOR ? place_door(c, out, n, max, rm, ru->size_lo) : place_arches(c, out, n, max, rm, ru->size_lo);
+                continue;
+            }
+            if (ru->kind == CDEC_BATS) { // con su propio azar (no mueve lo demas)
+                n = place_bats(c, out, n, max, rm, ru);
                 continue;
             }
             int want = ru->lo + (int)(unit(&s) * (float)(ru->hi - ru->lo + 1)) % (ru->hi - ru->lo + 1);
@@ -1026,6 +1055,224 @@ bool cave_decor_blocked(const CaveDecor *d, int n, float x, float z) {
     for (int i = 0; i < n; i++)
         if (d[i].blocks && dist_xz(x, z, d[i].x, d[i].z) < d[i].radius) return true;
     return false;
+}
+
+CaveWater cave_water_at(const CaveDecor *d, int n, int room, float x, float z, float fx, float fz) {
+    CaveWater w = CAVE_WATER_NONE;
+    for (int i = 0; i < n; i++) {
+        if (d[i].room != room || (d[i].kind != CDEC_SPRING && d[i].kind != CDEC_POOL)) continue;
+        float dist = dist_xz(x, z, d[i].x, d[i].z), facing = dist > 1e-3f ? ((d[i].x - x) * fx + (d[i].z - z) * fz) / dist : 1.0f;
+        if (d[i].kind == CDEC_SPRING && dist < d[i].radius + 1.8f && facing > 0.3f) return CAVE_WATER_SPRING; // la limpia, primero
+        if (d[i].kind == CDEC_POOL && dist < d[i].size * 0.5f + 0.9f && (facing > 0.3f || dist < d[i].size * 0.5f)) w = CAVE_WATER_STILL;
+    }
+    return w;
+}
+
+// ---------------------------------------------------------------- el aire de adentro (D7)
+float cave_rock_temperature(const Cave *c) { // la media del lugar, todo el año
+    switch (c->region) {
+    case REGION_DESERT: return CAVE_ROCK_TEMP + 6.0f;
+    case REGION_HIGHLAND: return CAVE_ROCK_TEMP - 5.0f;
+    case REGION_FJORD: return CAVE_ROCK_TEMP - 3.0f;
+    case REGION_FOREST: return CAVE_ROCK_TEMP - 2.0f;
+    default: return CAVE_ROCK_TEMP;
+    }
+}
+
+// Una llama a dist: su calor cerca (como el de una fogata afuera, 30 a su lado y nada a reach) y el aire que entibia
+// (air grados a su lado, nada a air_reach).
+static void flame(float dist, float reach, float air, float air_reach, float *heat, float *warm) {
+    if (dist < reach) *heat = fmaxf(*heat, 30.0f * (1.0f - dist / reach));
+    if (dist < air_reach) *warm += air * (1.0f - dist / air_reach);
+}
+
+float cave_temperature(const Cave *c, const CaveDecor *d, int n, float outside, float x, float z, float *fire) {
+    float in = fminf(1.0f, sqrtf(x * x + z * z) / CAVE_MOUTH_AIR), heat = 0.0f, warm = 0.0f; // la boca, en (0, 0)
+    for (int i = 0; i < c->object_count; i++) {
+        const CaveObject *o = &c->objects[i];
+        if (!o->lit || (o->kind != COBJ_FIRE && o->kind != COBJ_TORCH)) continue;
+        float dist = dist_xz(x, z, o->x, o->z);
+        if (o->kind == COBJ_FIRE) flame(dist, 6.0f, 6.0f, 12.0f, &heat, &warm); // la fogata (el fogon de la tribu)
+        else flame(dist, 1.0f, 1.0f, 3.0f, &heat, &warm);
+    }
+    for (int i = 0; i < n; i++) {
+        float dist = dist_xz(x, z, d[i].x, d[i].z);
+        if (d[i].kind == CDEC_BRAZIER) flame(dist, 3.0f, 3.0f, 7.0f, &heat, &warm);
+        else if (d[i].kind == CDEC_LAMP || d[i].kind == CDEC_WALL_TORCH) flame(dist, 1.0f, 1.0f, 3.0f, &heat, &warm);
+    }
+    if (fire) *fire = heat;
+    return outside + (cave_rock_temperature(c) - outside) * in + fminf(warm, 8.0f);
+}
+
+// ---------------------------------------------------------------- quien vive adentro (D8)
+// Si (x, z) sirve para uno de ellos: en el suelo de su sala con medio metro libre alrededor, lejos de las puertas, de los
+// objetos (lo que cuelga de la boveda no estorba) y de los k ya puestos.
+static bool dweller_spot(const Cave *c, const CaveDecor *d, int n, int room, float x, float z, const CaveDweller *out, int k) {
+    int where = -1;
+    if (!cave_floor(c, x, z, NULL, &where) || where != room || cave_decor_blocked(d, n, x, z)) return false;
+    for (int a = 0; a < 8; a++) {
+        float ax = x + 0.5f * cosf((float)a * CAVE_PI * 0.25f), az = z + 0.5f * sinf((float)a * CAVE_PI * 0.25f);
+        if (!cave_floor(c, ax, az, NULL, &where) || where != room || cave_decor_blocked(d, n, ax, az)) return false;
+    }
+    for (int i = 0; i < c->corridor_count; i++) {
+        const CaveCorridor *cr = &c->corridors[i];
+        if (cr->from == room && dist_xz(x, z, cr->px[0], cr->pz[0]) < 2.5f) return false;
+        if (cr->to == room && dist_xz(x, z, cr->px[CAVE_PATH_PTS - 1], cr->pz[CAVE_PATH_PTS - 1]) < 2.5f) return false;
+    }
+    for (int i = 0; i < c->object_count; i++) {
+        if (c->objects[i].room != room || c->objects[i].kind == COBJ_STALACTITE) continue;
+        float ox, oz;
+        cave_object_at(c, i, &ox, NULL, &oz, NULL);
+        if (dist_xz(x, z, ox, oz) < 1.2f) return false;
+    }
+    for (int j = 0; j < k; j++)
+        if (out[j].room == room && dist_xz(x, z, out[j].x, out[j].z) < 1.4f) return false;
+    return true;
+}
+
+// Alrededor de (cx, cz), en su sala: desde r0 m y el angulo a0, el primer lugar que sirve, mirando hacia alli.
+static bool dweller_place(const Cave *c, const CaveDecor *d, int n, int room, float cx, float cz, float a0, float r0,
+                          CaveDweller *out, int k, int kind, bool guard) {
+    for (float r = r0; r < r0 + 4.5f; r += 0.75f)
+        for (int s = 0; s < 16; s++) {
+            float a = a0 + (float)s * CAVE_PI / 8.0f, x = cx + sinf(a) * r, z = cz + cosf(a) * r;
+            if (!dweller_spot(c, d, n, room, x, z, out, k)) continue;
+            out[k] = (CaveDweller){ .kind = kind, .room = room, .guard = guard, .x = x, .z = z, .yaw = atan2f(cx - x, cz - z) };
+            return true;
+        }
+    return false;
+}
+
+int cave_dwellers(const Cave *c, const CaveDecor *d, int n, CaveDweller *out, int max) {
+    uint32_t h = mix((uint32_t)(c->x * 13.0f) ^ (uint32_t)(c->z * 7.0f) * 0x85EBCA6Bu ^ 0xD8u);
+    int k = 0;
+    if (max <= 0) return 0;
+    if (c->kind == CAVE_ANIMAL || (c->kind == CAVE_ABANDONED && h % 3u == 0u)) { // la fiera: junto al nido o en la Cisterna
+        int room = 0;
+        float cx = c->rooms[0].x, cz = c->rooms[0].z, r0 = 2.0f;
+        for (int i = 0; i < c->object_count; i++)
+            if (c->kind == CAVE_ANIMAL && c->objects[i].kind == COBJ_NEST) {
+                room = c->objects[i].room, r0 = 1.6f;
+                cave_object_at(c, i, &cx, NULL, &cz, NULL);
+                break;
+            }
+        if (dweller_place(c, d, n, room, cx, cz, (float)(h % 628u) * 0.01f, r0, out, k, ENEMY_BEAST, false)) k++;
+        return k;
+    }
+    if (c->kind < CAVE_BANDITS) return 0;
+    bool empire = c->kind == CAVE_EMPIRE;
+    int fire = -1, cells = -1;
+    for (int i = 0; i < c->object_count; i++) {
+        if (fire < 0 && c->objects[i].kind == COBJ_FIRE) fire = i;
+        if (cells < 0 && c->objects[i].kind == COBJ_CELL) cells = c->objects[i].room;
+    }
+    int room = fire >= 0 ? c->objects[fire].room : 0, around = 3 + (int)((h >> 4) & 1u);
+    float cx = c->rooms[room].x, cz = c->rooms[room].z;
+    if (fire >= 0) cave_object_at(c, fire, &cx, NULL, &cz, NULL);
+    for (int i = 0; i < around && k < max; i++) { // alrededor del fuego; el primero, el que tira
+        int kind = i == 0 ? (empire ? ENEMY_CROSSBOWMAN : ENEMY_ARCHER) : (empire ? ENEMY_SOLDIER : ENEMY_BANDIT);
+        float a0 = (float)i * 2.0f * CAVE_PI / (float)around + (float)(h % 100u) * 0.01f;
+        if (dweller_place(c, d, n, room, cx, cz, a0, 2.4f, out, k, kind, false)) k++;
+    }
+    if (cells >= 0 && k < max) { // el de guardia, en la sala de las celdas
+        const CaveRoom *r = &c->rooms[cells];
+        if (dweller_place(c, d, n, cells, r->x, r->z, (float)(h % 314u) * 0.02f, 1.2f, out, k, empire ? ENEMY_SOLDIER : ENEMY_BANDIT, true)) k++;
+    }
+    return k;
+}
+
+// ---------------------------------------------------------------- el camino adentro (D8)
+// Los lugares del camino: las salas (0..room_count-1) y el vestibulo (room_count).
+static int route_node(const Cave *c, int room) { return room == CAVE_MOUTH || room == CAVE_VESTIBULE ? c->room_count : room; }
+
+static void node_center(const Cave *c, int node, float *x, float *z) {
+    if (node >= c->room_count) *x = 0.0f, *z = CAVE_VEST_Z;
+    else *x = c->rooms[node].x, *z = c->rooms[node].z;
+}
+
+// Los pasillos que faltan desde cada lugar hasta g1 o g2 (-1: ninguno), sin subir por la bajada; -1 si no se llega.
+static void route_hops(const Cave *c, int g1, int g2, int *hops) {
+    int nn = c->room_count + 1, queue[CAVE_ROOMS_MAX + 2], head = 0, tail = 0;
+    for (int i = 0; i < nn; i++) hops[i] = -1;
+    hops[g1] = 0, queue[tail++] = g1;
+    if (g2 >= 0 && hops[g2] < 0) hops[g2] = 0, queue[tail++] = g2;
+    while (head < tail) {
+        int node = queue[head++];
+        for (int k = 0; k < c->corridor_count; k++) {
+            const CaveCorridor *cr = &c->corridors[k];
+            int a = route_node(c, cr->from), b = route_node(c, cr->to), prev = b == node ? a : a == node && !cr->one_way ? b : -1;
+            if (prev >= 0 && hops[prev] < 0) hops[prev] = hops[node] + 1, queue[tail++] = prev;
+        }
+    }
+}
+
+static int nearest_point(const CaveCorridor *cr, float x, float z) {
+    int best = 0;
+    float bd = 1e30f;
+    for (int j = 0; j < CAVE_PATH_PTS; j++) {
+        float dd = dist_xz(x, z, cr->px[j], cr->pz[j]);
+        if (dd < bd) bd = dd, best = j;
+    }
+    return best;
+}
+
+// El umbral de un lugar, del lado del extremo e de un pasillo: un paso y medio adentro, hacia su centro.
+static void doorstep(const Cave *c, const CaveCorridor *cr, int e, int node, float *x, float *z) {
+    float cx, cz;
+    node_center(c, node, &cx, &cz);
+    float dx = cx - cr->px[e], dz = cz - cr->pz[e], l = sqrtf(dx * dx + dz * dz), k = l > 1e-3f ? fminf(1.5f, l) / l : 0.0f;
+    *x = cr->px[e] + dx * k, *z = cr->pz[e] + dz * k;
+}
+
+bool cave_route(const Cave *c, float x, float z, float tx, float tz, float *wx, float *wz) {
+    int wa = -1, wb = -1;
+    if (!cave_floor(c, x, z, NULL, &wa) || !cave_floor(c, tx, tz, NULL, &wb)) return false;
+    if (wa == wb && wa < CAVE_IN_CORRIDOR) { // en la misma sala: derecho
+        *wx = tx, *wz = tz;
+        return true;
+    }
+    if (wa == wb) { // en el mismo pasillo: por su eje
+        const CaveCorridor *cr = &c->corridors[wa - CAVE_IN_CORRIDOR];
+        int j = nearest_point(cr, x, z), jt = nearest_point(cr, tx, tz);
+        if (j - jt <= 1 && jt - j <= 1) *wx = tx, *wz = tz;
+        else *wx = cr->px[j + (jt > j ? 1 : -1)], *wz = cr->pz[j + (jt > j ? 1 : -1)];
+        return true;
+    }
+    int hops[CAVE_ROOMS_MAX + 1], g1, g2 = -1;
+    if (wb < CAVE_IN_CORRIDOR) g1 = route_node(c, wb);
+    else { // el destino en un pasillo: se llega por cualquiera de sus extremos (a la bajada, solo por arriba)
+        const CaveCorridor *m = &c->corridors[wb - CAVE_IN_CORRIDOR];
+        g1 = route_node(c, m->from);
+        if (!m->one_way) g2 = route_node(c, m->to);
+    }
+    route_hops(c, g1, g2, hops);
+    if (wa >= CAVE_IN_CORRIDOR) { // en un pasillo: por su eje, hacia el extremo por el que se llega antes
+        const CaveCorridor *cr = &c->corridors[wa - CAVE_IN_CORRIDOR];
+        int na = route_node(c, cr->from), nb = route_node(c, cr->to), ha = cr->one_way ? -1 : hops[na], hb = hops[nb];
+        if (ha < 0 && hb < 0) return false;
+        bool to_b = ha < 0 || (hb >= 0 && hb <= ha);
+        int j = nearest_point(cr, x, z), end = to_b ? CAVE_PATH_PTS - 1 : 0;
+        if (j == end) doorstep(c, cr, end, to_b ? nb : na, wx, wz);
+        else *wx = cr->px[j + (to_b ? 1 : -1)], *wz = cr->pz[j + (to_b ? 1 : -1)];
+        return true;
+    }
+    int a = route_node(c, wa), best = -1, end = 0;
+    if (hops[a] < 0) return false;
+    for (int k = 0; k < c->corridor_count && best < 0; k++) { // el pasillo que acerca (o el del destino)
+        const CaveCorridor *cr = &c->corridors[k];
+        int na = route_node(c, cr->from), nb = route_node(c, cr->to);
+        bool target = wb == CAVE_IN_CORRIDOR + k;
+        if (na == a && (target || hops[nb] == hops[a] - 1)) best = k, end = 0;
+        else if (nb == a && !cr->one_way && (target || hops[na] == hops[a] - 1)) best = k, end = CAVE_PATH_PTS - 1;
+    }
+    if (best < 0) return false;
+    const CaveCorridor *cr = &c->corridors[best];
+    float sx, sz; // primero al umbral, de frente a la abertura; desde alli, adentro del pasillo
+    doorstep(c, cr, end, a, &sx, &sz);
+    if (dist_xz(x, z, sx, sz) < 0.9f || dist_xz(x, z, cr->px[end], cr->pz[end]) < 1.0f)
+        *wx = cr->px[end ? CAVE_PATH_PTS - 2 : 1], *wz = cr->pz[end ? CAVE_PATH_PTS - 2 : 1];
+    else *wx = sx, *wz = sz;
+    return true;
 }
 
 // ---------------------------------------------------------------- botin y prisioneros

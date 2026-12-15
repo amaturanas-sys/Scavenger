@@ -52,6 +52,8 @@ typedef enum {
     ENEMY_ROYAL_ARCHER,   // arquero del reino
     ENEMY_CROSSBOWMAN,    // ballestero: tira lento y fuerte
     ENEMY_CHARIOT,        // carro de guerra: dos caballos, conductor y arquero; rapido en el llano
+    ENEMY_BEAST,          // la fiera de la guarida de una cueva (D8, docs/PLAN_CUEVAS_GRANDES.md): su nombre y sus numeros
+                          // salen de su especie (src/sim/animals.h); solo pelea adentro
     ENEMY_COUNT
 } EnemyKind;
 
@@ -83,6 +85,26 @@ typedef struct {
 int enemy_loot(EnemyKind k, bool armed, bool shield, Rng *rng, LootItem *out, int max);
 // Bono de un golpe a caballo segun la velocidad (m/s): 1 parado, hasta 1.8 al galope.
 float mounted_momentum(float speed);
+
+// El renombre del jugador (D8, docs/PLAN_CUEVAS_GRANDES.md): los combates ganados (todos los enemigos del encuentro
+// muertos, abatidos o idos) y la racha de los ganados seguidos, que vuelve a cero si el jugador cae. Cuenta adentro y
+// afuera de las cuevas y se guarda (GameActions.renown). Con renombre, quien lo enfrenta decide huir antes: sin
+// renombre, pelea hasta el final.
+typedef struct {
+    int wins;   // combates ganados
+    int streak; // los ganados seguidos
+    int best;   // la mejor racha
+} Renown;
+
+void renown_win(Renown *r);
+void renown_fall(Renown *r);
+// La fraccion de la vida bajo la que la amenaza huye: 0 sin renombre (a muerte); crece con la racha (5 % por combate)
+// y, mas despacio, con los ganados (1 %), hasta RENOWN_FEAR_MAX.
+#define RENOWN_FEAR_MAX 0.6f
+float renown_fear(const Renown *r);
+// Como te conocen: 0 nadie (sin combates ganados), 1 conocido, 2 temido (miedo desde 0,2), 3 leyenda (desde 0,45).
+int renown_rank(const Renown *r);
+const char *renown_rank_name(int rank); // UTF-8, para T()
 
 // Probabilidad de parar un golpe con escudo segun de donde viene
 // (facing: coseno entre el frente del defensor y la direccion al atacante).

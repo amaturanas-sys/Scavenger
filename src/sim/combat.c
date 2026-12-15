@@ -71,11 +71,36 @@ const EnemyDef *enemy_def(EnemyKind k) {
         [ENEMY_CHARIOT] = { N_("Carro de guerra"), "personaje.npc.lancero", false, 130.0f, 13.0f, 2.6f, 1.2f, 10.0f, 50.0f, WOUND_CUT, 0.2f,
                             "arma.distancia.arco_compuesto", { "armadura.casco.bronce", "armadura.torso.escamas_hierro", "armadura.hombreras.escamas_hierro" },
                             "arma.larga.lanza", NULL, 0.0f, true }, // dos caballos, el conductor y el arquero (vida: la de los dos)
+        // La fiera de la guarida (D8): estos numeros son los de una fiera mediana; el juego pone los de su especie.
+        [ENEMY_BEAST] = { N_("Fiera"), "animal.salvaje.oso", true, 120.0f, 16.0f, 1.6f, 1.4f, 6.0f, 22.0f, WOUND_BITE, 0.0f, NULL, { NULL }, NULL, NULL, 0.0f },
     };
     return &defs[(unsigned)k < ENEMY_COUNT ? k : 0];
 }
 
 float mounted_momentum(float speed) { return 1.0f + fminf(fmaxf(speed, 0.0f), 12.0f) / 15.0f; }
+
+// ---------------------------------------------------------------- el renombre (D8)
+void renown_win(Renown *r) {
+    r->wins++, r->streak++;
+    if (r->streak > r->best) r->best = r->streak;
+}
+
+void renown_fall(Renown *r) { r->streak = 0; }
+
+float renown_fear(const Renown *r) {
+    float f = 0.05f * (float)(r->streak > 0 ? r->streak : 0) + 0.01f * (float)(r->wins > 0 ? r->wins : 0);
+    return f < RENOWN_FEAR_MAX ? f : RENOWN_FEAR_MAX;
+}
+
+int renown_rank(const Renown *r) {
+    float f = renown_fear(r);
+    return r->wins <= 0 ? 0 : f < 0.2f ? 1 : f < 0.45f ? 2 : 3;
+}
+
+const char *renown_rank_name(int rank) {
+    static const char *names[] = { N_("nadie te conoce"), N_("te conocen"), N_("te temen"), N_("eres leyenda") };
+    return T(names[rank < 0 ? 0 : rank > 3 ? 3 : rank]);
+}
 
 float weapon_mounted_scale(const char *id, float speed) {
     WeaponStats w = weapon_stats(id);

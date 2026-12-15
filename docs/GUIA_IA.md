@@ -69,6 +69,8 @@ cada release sale revisada por quien conoce todo el proyecto, y nada se fusiona 
 - **Cada error nuevo que encuentre la verificación** se vuelve una regla (en el bloque común) o una
   guarda (en `tools/ci/guardas.py`), para que no se repita.
 - **Lo que Claude haga solo** (una fase grande, un arreglo) sigue el mismo flujo, con su PR.
+- **Sin tokens de Claude Code,** el usuario hace los pasos 3 y 4 por su cuenta, o se los pide a un agente (Freebuff,
+  Cline o Copilot): sección 4, «Sin Claude Code». Claude revisa después lo que se publicó.
 
 ## 3. El flujo en el Codespace
 
@@ -188,6 +190,23 @@ Lo que hace Claude con cada PR del Codespace, antes de publicar:
 7. **La release:** `gh workflow run release.yml --ref main` (o Actions → Release → Run workflow), y
    comprobar que tenga el ZIP de Windows y el APK.
 8. **Informar** al usuario: qué encontró, qué corrigió, los enlaces y lo pendiente.
+
+### Sin Claude Code: el PR y la release los hace el usuario
+
+Mientras Claude Code espera sus tokens, el usuario publica sin esperarlo, por su cuenta o pidiéndoselo a un agente
+(Freebuff, Cline o Copilot). Es la misma lista de arriba:
+
+1. **La rama:** lo último de Claude puede no estar en `main` (hoy, `claude/scavenger-meal-prep-3f4kri`, con las tareas
+   D1 a D8 de `docs/PLAN_CUEVAS_GRANDES.md`). A `claude/*` no se sube (`.githooks/pre-push`): se sigue en una rama
+   propia encima, `git switch -c freebuff/<tarea> origin/claude/scavenger-meal-prep-3f4kri` (o `cline/…`, `copilot/…`),
+   y el PR sale de ella.
+2. **Probar todo de cero** (sección 3, paso 4), con las guardas y las partidas de referencia, y mirar las capturas.
+3. **Versión y novedades:** `VERSION`, la sección «… (vX.Y.Z)» del `README.md` (con la versión exacta: la guarda la
+   busca), la línea del `docs/ROADMAP.md` y la sección 9 de esta guía.
+4. **El PR** a `main` con `.github/pull_request_template.md` y, con el CI verde, **squash merge**.
+5. **La release:** Actions → Release → Run workflow sobre `main` (o `gh workflow run release.yml --ref main`, o la
+   etiqueta: `git tag vX.Y.Z origin/main` y `git push origin vX.Y.Z`). Comprobar que tenga el APK y el ZIP de Windows.
+6. **El PR dice quién lo hizo y qué quedó sin revisar:** cuando Claude Code vuelve, lo lee y corrige en un PR propio.
 
 ### El entorno de Claude Code en la nube
 

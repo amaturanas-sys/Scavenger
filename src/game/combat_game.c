@@ -11,6 +11,8 @@
 #include "game/gems_game.h"
 #include "game/talents_game.h"
 #include "game/city_game.h"
+#include "game/cave_game.h"
+#include "game/cave_scene.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -69,6 +71,79 @@ static bool g_click_used; // ese clic eligio un objetivo: no es un golpe
 static V3 to_v3(Vector3 v) { return (V3){ v.x, v.y, v.z }; }
 static Vector3 to_vec(V3 v) { return (Vector3){ v.x, v.y, v.z }; }
 
+// ------------------------------------------------------------------- adentro de una cueva (D8)
+// Mientras el jugador esta adentro, el combate corre en las coordenadas de la cueva (cb_cave_enter): esto reemplaza al
+// terreno. Los de afuera esperan aparte (g_out) hasta cb_cave_leave.
+static const Cave *g_cave;        // la cueva (NULL: afuera)
+static const CaveDecor *g_cdecor; // su decorado: lo que tapa el paso
+static int g_cdecor_n;
+static const Player *g_cave_out;  // el jugador de afuera, en la boca: lo que lleva se cuenta con el
+static Combat g_out;              // mientras tanto, los enemigos, los tiros y las formaciones de afuera
+static bool g_death_pending;      // cayo muerto adentro: muere afuera, en la boca, al salir
+
+bool cb_in_cave(void) { return g_cave != NULL; }
+bool cb_cave_died(void) { return g_death_pending && g_cave; }
+
+// El suelo bajo (x, z): adentro, el de la roca (fuera del suelo, roca: muy alto); afuera, el terreno.
+static float ground_y(const Terrain *t, float x, float z) {
+    if (!g_cave) return terrain_height(t, x, z);
+    float y = 0.0f;
+    return cave_floor(g_cave, x, z, &y, NULL) ? y : 1e6f;
+}
+
+static float body_y(const Terrain *t, float x, float z) { return g_cave ? ground_y(t, x, z) : terrain_body_y(t, x, z); }
+
+// Adentro, un paso de (x0, z0) a (x, z): ni contra la roca, ni subiendo por la bajada, ni a traves de lo que tapa el paso.
+static bool cave_free(float x0, float z0, float x, float z) {
+    return cave_step_ok(g_cave, x0, z0, x, z) && !cave_decor_blocked(g_cdecor, g_cdecor_n, x, z);
+}
+
+// Si el paso da contra algo, de costado (45 y 90 grados, a cada lado); si tampoco, se queda donde estaba.
+static void cave_step(float x0, float z0, float *x, float *z) {
+    if (cave_free(x0, z0, *x, *z)) return;
+    float dx = *x - x0, dz = *z - z0;
+    static const float TURNS[4] = { 0.785f, -0.785f, 1.571f, -1.571f };
+    for (int i = 0; i < 4; i++) {
+        float c = cosf(TURNS[i]), s = sinf(TURNS[i]), nx = x0 + dx * c + dz * s, nz = z0 - dx * s + dz * c;
+        if (cave_free(x0, z0, nx, nz)) {
+            *x = nx, *z = nz;
+            return;
+        }
+    }
+    *x = x0, *z = z0;
+}
+
+// Un paso de alguien que camina: afuera vadea (y rodea los lagos); adentro, la roca.
+static void walk_step(const Terrain *t, float x0, float z0, float *x, float *z) {
+    if (g_cave) cave_step(x0, z0, x, z);
+    else terrain_wade_step(t, x0, z0, x, z);
+}
+
+static void dry_step(const Terrain *t, float x0, float z0, float *x, float *z) {
+    if (g_cave) cave_step(x0, z0, x, z);
+    else terrain_dry_step(t, x0, z0, x, z);
+}
+
+// Con quien se cuenta lo que lleva el jugador (las flechas, las hierbas): adentro, el de afuera, que quedo en la boca.
+static const Player *inv_p(const Player *p) { return g_cave && g_cave_out ? g_cave_out : p; }
+
+// Los numeros de un enemigo: los de su clase; los de la fiera de la guarida, los de su especie.
+static const EnemyDef *edef(const Enemy *e) {
+    if (e->kind != ENEMY_BEAST) return enemy_def(e->kind);
+    static EnemyDef defs[SPECIES_COUNT];
+    static bool ready[SPECIES_COUNT];
+    int s = e->species >= 0 && e->species < SPECIES_COUNT ? e->species : SPECIES_BEAR;
+    if (!ready[s]) {
+        const SpeciesDef *sd = species_def((Species)s);
+        defs[s] = *enemy_def(ENEMY_BEAST);
+        defs[s].name = sd->name, defs[s].model = sd->model, defs[s].wound = sd->wound;
+        defs[s].hp = sd->hp, defs[s].damage = sd->damage, defs[s].reach = sd->reach, defs[s].cooldown = sd->cooldown;
+        defs[s].speed = sd->speed * 0.8f, defs[s].sight = fmaxf(16.0f, sd->sense * 0.6f);
+        ready[s] = true;
+    }
+    return &defs[s];
+}
+
 void cb_init(Combat *cb, unsigned seed) {
     memset(cb, 0, sizeof(*cb));
     cb->seed = seed;
@@ -118,7 +193,7 @@ static Enemy *spawn_enemy(Combat *cb, EnemyKind kind, Vector3 pos, const Terrain
         const EnemyDef *def = enemy_def(kind);
         e->used = true;
         e->kind = kind;
-        e->pos = (Vector3){ pos.x, terrain_body_y(t, pos.x, pos.z), pos.z };
+        e->pos = (Vector3){ pos.x, body_y(t, pos.x, pos.z), pos.z };
         e->home = e->wander_to = e->pos;
         e->target = -1;
         if (def->beast) health_init_beast(&e->h, def->hp);
@@ -134,6 +209,63 @@ static Enemy *spawn_enemy(Combat *cb, EnemyKind kind, Vector3 pos, const Terrain
         return e;
     }
     return NULL;
+}
+
+// ------------------------------------------------------------------- la cueva (D8)
+static bool g_fighting;   // el renombre: hay una pelea en curso (alguno te busca)
+static int g_fight_falls; // y los que cayeron (muertos o abatidos) o huyeron malheridos desde que empezo
+
+void cb_cave_enter(Combat *cb, const Cave *c, const CaveDecor *d, int n, const Player *outside) {
+    if (g_cave) cb_cave_leave(cb);
+    g_out = *cb;
+    memset(cb->enemies, 0, sizeof(cb->enemies));
+    memset(cb->shots, 0, sizeof(cb->shots));
+    memset(cb->formations, 0, sizeof(cb->formations));
+    cb->target_lock = 0, cb->target_unseen = 0.0f, cb->hostage = 0, cb->loose_n = 0;
+    cb->aiming = false, cb->draw = 0.0f, cb->couch = 0.0f;
+    g_cave = c, g_cdecor = d, g_cdecor_n = n, g_cave_out = outside;
+    g_death_pending = g_fighting = false;
+}
+
+void cb_cave_leave(Combat *cb) {
+    if (!g_cave) return;
+    if (cb) { // (NULL: al cargar otra partida, que ya trae a los de afuera)
+        memcpy(cb->enemies, g_out.enemies, sizeof(cb->enemies));
+        memcpy(cb->shots, g_out.shots, sizeof(cb->shots));
+        memcpy(cb->formations, g_out.formations, sizeof(cb->formations));
+        cb->target_lock = g_out.target_lock, cb->target_unseen = 0.0f, cb->hostage = g_out.hostage;
+        cb->aiming = false, cb->draw = 0.0f;
+    } else {
+        g_death_pending = false;
+    }
+    g_cave = NULL, g_cdecor = NULL, g_cdecor_n = 0, g_cave_out = NULL;
+    g_fighting = false;
+}
+
+const Combat *cb_saved(const Combat *cb) {
+    if (!g_cave) return cb;
+    static Combat saved;
+    saved = *cb;
+    memcpy(saved.enemies, g_out.enemies, sizeof(saved.enemies));
+    memcpy(saved.shots, g_out.shots, sizeof(saved.shots));
+    memcpy(saved.formations, g_out.formations, sizeof(saved.formations));
+    saved.target_lock = g_out.target_lock, saved.target_unseen = 0.0f, saved.hostage = g_out.hostage;
+    saved.aiming = false, saved.draw = 0.0f;
+    return &saved;
+}
+
+int cb_cave_spawn(Combat *cb, int kind, int species, float x, float z, float yaw, bool asleep) {
+    Enemy *e = spawn_enemy(cb, (EnemyKind)kind, (Vector3){ x, 0.0f, z }, NULL);
+    if (!e) return -1;
+    e->species = species;
+    if (kind == ENEMY_BEAST) { // con la vida de su especie, sin arma ni escudo; echada, si duerme
+        health_init_beast(&e->h, edef(e)->hp);
+        e->armed = e->shield = false;
+        if (asleep) e->state = EN_SLEEP;
+    }
+    e->yaw = e->ride_yaw = yaw;
+    e->home = e->wander_to = e->pos;
+    return (int)(e - cb->enemies);
 }
 
 static void spawn_party(Combat *cb, const char *what, Vector3 c, float ang, const Terrain *t, const Vector3 *home, char *log,
@@ -348,7 +480,7 @@ static float enemy_lift(const Enemy *e) {
 
 // El pavés: de frente para casi todas las flechas (se clavan en la madera); en alto, mas.
 static bool pavise_blocks(Combat *cb, const Enemy *e, V3 d) {
-    const char *sh = enemy_def(e->kind)->shield;
+    const char *sh = edef(e)->shield;
     if (!e->shield || !sh || !strstr(sh, "paves") || e->knock > 0.0f || e->stagger > 0.0f || !standing(e)) return false;
     float l = sqrtf(d.x * d.x + d.z * d.z);
     if (l < 1e-4f) return false;
@@ -375,7 +507,9 @@ static void enemy_down_check(Combat *cb, Enemy *e) {
     e->blocking = false;
     if (cb->hostage == (int)(e - cb->enemies) + 1) cb->hostage = 0; // el rehen cae: se suelta
     if (e->mounted) unhorse(cb, e);
-    if (e->h.dead || down_is_lethal(&e->h) || e->state == EN_ICE) { // abatido en el agua helada, se ahoga
+    if (e->state != EN_DOWN) g_fight_falls++; // para el renombre: uno menos en pie
+    // Abatido en el agua helada, se ahoga; la fiera de la guarida que cae, muere (no se la toma prisionera).
+    if (e->h.dead || down_is_lethal(&e->h) || e->state == EN_ICE || e->kind == ENEMY_BEAST) {
         e->state = EN_DEAD;
         e->corpse = CORPSE_SECONDS;
     } else if (e->state != EN_DOWN) {
@@ -389,7 +523,7 @@ static void enemy_down_check(Combat *cb, Enemy *e) {
 #define ENEMY_ICE_SECONDS 12.0f // lo que tarda en salir, mas o menos
 #define ENEMY_ICE_COLD 2.0f     // vida por segundo que le quita el agua helada
 static void enemy_ice_roll(Combat *cb, Enemy *e, const Terrain *t, const Player *p, float dt, char *log, size_t len) {
-    if (e->state == EN_ICE || e->speed <= 0.0f || !standing(e)) return;
+    if (e->state == EN_ICE || e->speed <= 0.0f || !standing(e) || g_cave) return; // adentro no hay hielo
     if (terrain_water_step(t, e->pos.x, e->pos.z) != WSTEP_ICE) return; // sobre el hielo que aguanta
     float ice = terrain_ice(t, e->pos.x, e->pos.z);
     float load = e->kind == ENEMY_CHARIOT ? 4.0f : e->mounted ? 2.5f : 1.0f;
@@ -402,7 +536,7 @@ static void enemy_ice_roll(Combat *cb, Enemy *e, const Terrain *t, const Player 
     health_hit(&e->h, &cb->rng, 8.0f, WOUND_FROSTBITE, PART_RANDOM);
     char who[48];
     if (dist2(e->pos, p->pos) < 45.0f && !log[0])
-        snprintf(log, len, T("¡El hielo se rompe bajo un %s! Forcejea en el agua helada."), lower_name(T(enemy_def(e->kind)->name), who, sizeof(who)));
+        snprintf(log, len, T("¡El hielo se rompe bajo un %s! Forcejea en el agua helada."), lower_name(T(edef(e)->name), who, sizeof(who)));
 }
 
 // Los de cerca se enteran: van a por el jugador un rato aunque no lo vean.
@@ -511,7 +645,7 @@ static void release_hostage(Combat *cb, const Player *p, bool push, char *log, s
     e->target = 0;
     e->cooldown = 1.0f;
     char who[48];
-    lower_name(T(enemy_def(e->kind)->name), who, sizeof(who));
+    lower_name(T(edef(e)->name), who, sizeof(who));
     if (push) {
         e->pos.x += sinf(p->yaw) * 1.2f, e->pos.z += cosf(p->yaw) * 1.2f;
         e->knock = KNOCKDOWN_SECONDS;
@@ -545,7 +679,7 @@ static void player_backstab(Combat *cb, Player *p, Enemy *e, bool ring, char *lo
         if (stealth_hears_kill_with(d, ring) || (hostage && same_side(o->kind, e->kind) && d < 25.0f)) o->alert = 15.0f, o->shown = 6.0f, heard++;
     }
     char who[48];
-    lower_name(T(enemy_def(e->kind)->name), who, sizeof(who));
+    lower_name(T(edef(e)->name), who, sizeof(who));
     if (hostage) snprintf(log, len, T("Ejecutas al %s delante de los suyos."), who);
     else if (heard) snprintf(log, len, T("Por la espalda: el %s cae sin un grito... pero alguien lo oyó."), who);
     else snprintf(log, len, T("Por la espalda: el %s cae sin un grito."), who);
@@ -563,7 +697,7 @@ static void take_hostage(Combat *cb, Player *p, Enemy *e, char *log, size_t len)
     p->yaw = atan2f(e->pos.x - p->pos.x, e->pos.z - p->pos.z);
     char who[48];
     snprintf(log, len, T("Agarras al %s por el cuello: es tu rehén."),
-             lower_name(T(enemy_def(e->kind)->name), who, sizeof(who)));
+             lower_name(T(edef(e)->name), who, sizeof(who)));
 }
 
 void cb_test_back(Combat *cb, Player *p, bool hostage, char *log, size_t len) {
@@ -626,7 +760,7 @@ static Fighter fighter_player(const Combat *cb, const Player *p, const GameActio
     return f;
 }
 
-static const char *enemy_weapon(const Enemy *e) { return e->armed ? enemy_def(e->kind)->weapon : ""; }
+static const char *enemy_weapon(const Enemy *e) { return e->armed ? edef(e)->weapon : ""; }
 
 // El sonido de un golpe cuerpo a cuerpo en at (src/game/audio_game.c): el arma que corta el aire, la que da, la que
 // paran; el escudo que choca; el puño y la patada.
@@ -651,7 +785,7 @@ static void melee_sound(const MeleeResult *r, MeleeMove mv, const char *weapon, 
 }
 
 static Fighter fighter_enemy(const Enemy *e, Vector3 from) {
-    const EnemyDef *def = enemy_def(e->kind);
+    const EnemyDef *def = edef(e);
     Fighter f = { 0 };
     f.shield = e->shield;
     f.blocking = e->blocking;
@@ -724,13 +858,18 @@ static const char *move_verb(MeleeMove m) {
 }
 
 static void drop_item(Props *props, const char *id, Vector3 at) {
+    if (g_cave && id && id[0]) { // adentro queda en la cueva: F lo recoge
+        LootItem it = { id, 1, 1.0f };
+        cv_drop_loot(at, &it, 1);
+        return;
+    }
     if (props && id && id[0]) props_add(props, id, (Vector3){ at.x + 0.6f, at.y, at.z + 0.3f }, 0.7f);
 }
 
 // Aplica el resultado a un enemigo. attacker: 0 jugador (escribe el registro), >0 integrante.
 static void hit_enemy(Combat *cb, Enemy *e, MeleeMove m, const MeleeResult *r, Props *props, int attacker, char *log,
                       size_t len) {
-    const EnemyDef *def = enemy_def(e->kind);
+    const EnemyDef *def = edef(e);
     float absorbed = 0.0f;
     bool broke = false;
     int wi = -1;
@@ -857,7 +996,7 @@ static int target_cands(const Combat *cb, const GameActions *ga, TargetCand *c) 
     }
     for (int i = 0; ga && i < ga->animal_count && i < GA_MAX_ANIMALS; i++) {
         const Animal *a = &ga->animals[i];
-        c[CB_MAX_ENEMIES + i] = (TargetCand){ a->x, a->z, animal_targetable(a) };
+        c[CB_MAX_ENEMIES + i] = (TargetCand){ a->x, a->z, animal_targetable(a) && !g_cave }; // adentro no hay fauna
     }
     return CB_MAX_ENEMIES + (ga ? GA_MAX_ANIMALS : 0);
 }
@@ -878,7 +1017,7 @@ void cb_cycle_target(Combat *cb, const GameActions *ga, const Terrain *terrain, 
     cb->target_lock = next < CB_MAX_ENEMIES ? next + 1 : -(next - CB_MAX_ENEMIES) - 1;
     char who[48];
     if (next < CB_MAX_ENEMIES)
-        snprintf(log, len, T("Objetivo: %s."), lower_name(T(enemy_def(cb->enemies[next].kind)->name), who, sizeof(who)));
+        snprintf(log, len, T("Objetivo: %s."), lower_name(T(edef(&cb->enemies[next])->name), who, sizeof(who)));
     else if (ga) {
         const SpeciesDef *d = species_def(ga->animals[next - CB_MAX_ENEMIES].species);
         snprintf(log, len, T("Objetivo: %s."), lower_name(T(d->name), who, sizeof(who)));
@@ -888,6 +1027,15 @@ void cb_cycle_target(Combat *cb, const GameActions *ga, const Terrain *terrain, 
 // La linea de vision entre dos puntos: la tapan el relieve y las formaciones de roca (los voxeles), si
 // la linea pasa a menos de 3 m del suelo junto a ellas.
 static bool target_line_of_sight(const Terrain *t, Vector3 from, Vector3 to) {
+    if (g_cave) { // adentro, la roca: las paredes, la boveda y el techo de los pasillos
+        for (int i = 1; i < 10; i++) {
+            float k = (float)i / 10.0f, x = Lerp(from.x, to.x, k), z = Lerp(from.z, to.z, k), y = Lerp(from.y, to.y, k), fy = 0.0f;
+            int where = -1;
+            if (!cave_floor(g_cave, x, z, &fy, &where) || y < fy + 0.15f || y > cave_rock_above(g_cave, x, z, where, fy) - 0.1f)
+                return false;
+        }
+        return true;
+    }
     if (!t) return true;
     for (int i = 1; i < 8; i++) {
         float k = i / 8.0f;
@@ -960,7 +1108,7 @@ bool cb_pick_target(Combat *cb, const GameActions *ga, const Terrain *t, const P
     g_click_used = true;
     char who[48];
     if (best < CB_MAX_ENEMIES)
-        snprintf(log, len, T("Objetivo: %s."), lower_name(T(enemy_def(cb->enemies[best].kind)->name), who, sizeof(who)));
+        snprintf(log, len, T("Objetivo: %s."), lower_name(T(edef(&cb->enemies[best])->name), who, sizeof(who)));
     else
         snprintf(log, len, T("Objetivo: %s."), lower_name(T(species_def(ga->animals[best - CB_MAX_ENEMIES].species)->name), who, sizeof(who)));
     return true;
@@ -1014,7 +1162,7 @@ static void player_move(Combat *cb, Player *p, GameActions *ga, const Terrain *t
     Enemy *e = melee_target(cb, p, reach + 0.6f, &ed);
     // Un animal mas cerca que el enemigo: el golpe (o la patada) es para el.
     float ad;
-    int an = m == MOVE_GRAPPLE || m == MOVE_HOOK || m == MOVE_SHIELD_BASH ? -1 : fg_melee_target(ga, t, p->pos, p->yaw, reach, &ad);
+    int an = m == MOVE_GRAPPLE || m == MOVE_HOOK || m == MOVE_SHIELD_BASH || g_cave ? -1 : fg_melee_target(ga, t, p->pos, p->yaw, reach, &ad);
     if (an >= 0 && (!e || ad < ed)) {
         float base = m == MOVE_LIGHT || m == MOVE_HEAVY ? w.damage * (m == MOVE_HEAVY ? 1.8f : melee_combo_scale(step)) : md->damage;
         float dmg = combat_damage(base, hand * momentum * (1.0f + ig_stat(ga, STAT_MELEE)) * (1.0f - 0.35f * wg_clumsy(ga)), player_attack_scale(cb),
@@ -1023,7 +1171,7 @@ static void player_move(Combat *cb, Player *p, GameActions *ga, const Terrain *t
         return;
     }
     if (!e) {
-        if (m != MOVE_LIGHT && m != MOVE_HEAVY) return;
+        if ((m != MOVE_LIGHT && m != MOVE_HEAVY) || g_cave) return; // adentro, al aire (las vetas se pican con F)
         // Nada a quien golpear: un nido que se enfada o un pez en el agua.
         float rock_dmg = (m == MOVE_HEAVY ? 1.8f : 1.0f) * w.damage * (w.wound == WOUND_BRUISE ? 1.6f : 1.0f); // la maza parte mejor
         if (gems_hit_rock(ga, props, p, rock_dmg, w.reach, log, len)) return;
@@ -1055,7 +1203,7 @@ static void player_move(Combat *cb, Player *p, GameActions *ga, const Terrain *t
         char id[INV_ID_LEN], what[48];
         snprintf(id, sizeof(id), "%s", weapon); // weapon apunta a la mano: se copia antes de vaciarla
         const InvItem *it = inventory_find(ga->inv, id);
-        if (ig_use(ga, props, p, id, 1) < 1 && bag_take(&ga->armory, id, 1, NULL) < 1) stock_take(ga_stock(ga), id, 1);
+        if (ig_use(ga, props, inv_p(p), id, 1) < 1 && bag_take(&ga->armory, id, 1, NULL) < 1) stock_take(ga_stock(ga), id, 1);
         if (!strcmp(ga->hands.right.id, id)) hands_clear(&ga->hands, HAND_RIGHT);
         else if (!strcmp(ga->hands.left.id, id)) hands_clear(&ga->hands, HAND_LEFT);
         snprintf(log, len, T("¡Tu %s se quiebra en el golpe! El temple había salido mal."), lower_name(it ? T(it->name) : T("Arma"), what, sizeof(what)));
@@ -1102,7 +1250,7 @@ static void enemy_windup(Combat *cb, Enemy *e, Player *p, GameActions *ga, Troop
 
 // El golpe anunciado cae sobre quien sea ahora su objetivo, si sigue a tiro.
 static void enemy_strike(Combat *cb, Enemy *e, Player *p, GameActions *ga, Troop *troop, Props *props, char *log, size_t len) {
-    const EnemyDef *def = enemy_def(e->kind);
+    const EnemyDef *def = edef(e);
     MeleeMove mv = (MeleeMove)(e->windup_move - 1);
     e->windup_move = 0;
     Fighter me = fighter_enemy(e, p->pos), foe;
@@ -1151,7 +1299,7 @@ static Enemy *incoming(Combat *cb, const Player *p) {
     for (int i = 0; i < CB_MAX_ENEMIES; i++) {
         Enemy *e = &cb->enemies[i];
         if (!standing(e) || e->target != 0 || e->windup <= 0.0f) continue;
-        if (dist2(e->pos, p->pos) > enemy_def(e->kind)->reach + 0.6f) continue;
+        if (dist2(e->pos, p->pos) > edef(e)->reach + 0.6f) continue;
         if (!best || e->windup < best->windup) best = e;
     }
     return best;
@@ -1185,7 +1333,7 @@ static void player_parry(Combat *cb, Player *p, GameActions *ga, Props *props, c
     au_play(k == PARRY_GRAPPLE ? SND_PUNO : SND_PARRY, &e->pos, 1.0f);
     // El golpe del rival no llega a caer.
     e->windup = 0.0f, e->windup_move = 0;
-    e->cooldown = enemy_def(e->kind)->cooldown;
+    e->cooldown = edef(e)->cooldown;
     MeleeMove mv = k == PARRY_HOOK ? MOVE_HOOK : k == PARRY_GRAPPLE ? MOVE_GRAPPLE : k == PARRY_SHIELD ? MOVE_SHIELD_BASH : MOVE_DEFLECT;
     cb->move = (int)mv + 1;
     cb->attack_cd = 0.0f; // la contra: el rival queda abierto
@@ -1193,7 +1341,7 @@ static void player_parry(Combat *cb, Player *p, GameActions *ga, Props *props, c
     hit_enemy(cb, e, mv, &r, props, 0, log, len);
     if (r.landed && e->state != EN_DEAD && !r.disarmed && !r.shield_dropped && mv != MOVE_DEFLECT) {
         char who[48];
-        snprintf(log, len, T("¡Parry! El %s queda abierto."), lower_name(T(enemy_def(e->kind)->name), who, sizeof(who)));
+        snprintf(log, len, T("¡Parry! El %s queda abierto."), lower_name(T(edef(e)->name), who, sizeof(who)));
     }
 }
 
@@ -1255,7 +1403,7 @@ void cb_beast_strike(Combat *cb, Player *p, GameActions *ga, Troop *troop, int k
     if (e->state != before && (e->state == EN_DEAD || e->state == EN_DOWN) && dist2(e->pos, p->pos) < 40.0f) {
         char en[48];
         snprintf(log, len, e->state == EN_DEAD ? T("Un %s mata a un %s.") : T("Un %s tumba a un %s."), name,
-                 lower_name(T(enemy_def(e->kind)->name), en, sizeof(en)));
+                 lower_name(T(edef(e)->name), en, sizeof(en)));
     }
 }
 
@@ -1333,10 +1481,17 @@ static void pose_player(BodyPose *b, const Combat *cb, const Player *p, float ti
 }
 
 static void pose_enemy(BodyPose *b, const Enemy *e, float time, int i) {
+    if (e->kind == ENEMY_BEAST) { // la fiera de la guarida: el cuerpo de su especie (src/sim/animals.h)
+        Animal a;
+        memset(&a, 0, sizeof(a));
+        a.used = true, a.species = (Species)e->species, a.state = e->state == EN_DEAD ? ANIMAL_DEAD : ANIMAL_WILD;
+        animal_body(&a, b);
+        return;
+    }
     // Anunciando el golpe, el brazo sube; al darlo, baja.
     float attack = e->windup > 0.0f ? fmaxf(0.0f, 1.0f - e->windup / MELEE_WINDUP) : e->attack_anim / 0.45f;
     BodyPoseParams pp = { .walk_phase = time * 9.0f + (float)i, .walk = e->speed > 0.2f && !e->mounted ? 1.0f : 0.0f,
-                          .attack = attack, .aiming = enemy_def(e->kind)->ranged && e->target >= 0 && e->speed < 0.2f,
+                          .attack = attack, .aiming = edef(e)->ranged && e->target >= 0 && e->speed < 0.2f,
                           .down = e->state == EN_DEAD || e->state == EN_DOWN || e->knock > 0.0f, .scale = 1.0f,
                           .held = e->state == EN_HOSTAGE ? 1.0f : 0.0f };
     if (e->state == EN_ICE) pp.attack = 0.5f + 0.5f * sinf(time * 6.0f + (float)i); // en el agua helada: manotea
@@ -1384,6 +1539,12 @@ static void shot_hits_player(Combat *cb, Shot *s, int part, Player *p, const Gam
 static bool drop_javelin(Shot *s, Props *props, const Terrain *t) {
     if (!s->item[0]) return false;
     float x = s->p.pos.x, z = s->p.pos.z;
+    if (g_cave) { // adentro, al pie de donde dio (F la recoge)
+        LootItem it = { s->item, 1, 1.0f };
+        cv_drop_loot((Vector3){ x, s->p.pos.y, z }, &it, 1);
+        s->item[0] = '\0';
+        return false;
+    }
     bool sunk = terrain_deep_water(t, x, z, 0.25f);
     if (props && !sunk) props_add(props, s->item, (Vector3){ x, terrain_height(t, x, z), z }, atan2f(s->p.vel.x, s->p.vel.z));
     s->item[0] = '\0';
@@ -1422,8 +1583,8 @@ static void update_shots(Combat *cb, Player *p, GameActions *ga, Troop *troop, P
             int hp = body_raycast(&b, body_to_local(a, to_v3(p->pos), p->yaw), body_dir_to_local(d, p->yaw), 1.0f, &tt);
             if (hp >= 0 && tt < best_t) best_t = tt, kind = 0, part = hp;
         }
-        // Integrantes de la tribu (tambien pueden recibir flechas propias).
-        for (int k = 0; k < troop->count && k < TROOP_MAX; k++) {
+        // Integrantes de la tribu (tambien pueden recibir flechas propias). Adentro de una cueva no estan: se quedaron afuera.
+        for (int k = 0; k < troop->count && k < TROOP_MAX && !g_cave; k++) {
             const Npc *n = &ga->npcs[k];
             const Member *m = &troop->members[k];
             if (m->status != STATUS_ACTIVE || n->member_id != m->id || s->owner == m->id || ga_away(ga, m) || dist2(mid, n->pos) > reach) continue;
@@ -1445,8 +1606,8 @@ static void update_shots(Combat *cb, Player *p, GameActions *ga, Troop *troop, P
             int hp = body_raycast(&b, body_to_local(a, base, e->yaw), body_dir_to_local(d, e->yaw), 1.0f, &tt);
             if (hp >= 0 && tt < best_t) best_t = tt, kind = 2, idx = i, part = hp;
         }
-        // Animales.
-        {
+        // Animales (adentro de una cueva, ninguno).
+        if (!g_cave) {
             float tt;
             int ap = -1, ai = fg_raycast(ga, t, a, d, &tt, &ap);
             if (ai >= 0 && tt < best_t) best_t = tt, kind = 3, idx = ai, part = ap;
@@ -1464,7 +1625,7 @@ static void update_shots(Combat *cb, Player *p, GameActions *ga, Troop *troop, P
                 if (e->target < 0 && s->owner == 0) e->target = 0;
                 if (s->owner == 0) {
                     char who[48], what[32];
-                    lower_name(T(enemy_def(e->kind)->name), who, sizeof(who));
+                    lower_name(T(edef(e)->name), who, sizeof(who));
                     if (s->p.kind == PROJ_BOLT) snprintf(log, len, T("El virote se clava en el pavés del %s."), who);
                     else snprintf(log, len, T("La %s se clava en el pavés del %s."), lower_name(T(pd->name), what, sizeof(what)), who);
                 }
@@ -1502,9 +1663,9 @@ static void update_shots(Combat *cb, Player *p, GameActions *ga, Troop *troop, P
                 enemy_down_check(cb, e);
                 if (s->owner == 0) {
                     char dsc[128], who[48];
-                    lower_name(T(enemy_def(e->kind)->name), who, sizeof(who));
+                    lower_name(T(edef(e)->name), who, sizeof(who));
                     if (was_down && e->state == EN_DEAD) { // rematar de un flechazo tambien es rematar
-                        troop_finish_downed(troop);
+                        if (!g_cave) troop_finish_downed(troop); // adentro de una cueva la tribu no lo ve
                         snprintf(log, len, s->p.kind == PROJ_JAVELIN ? T("Rematas al %s de un lanzazo. Deja botín (F).")
                                                                      : T("Rematas al %s de un flechazo. Deja botín (F)."), who);
                     } else if (e->state == EN_DEAD) snprintf(log, len, T("¡Diana! Matas al %s (%s)."), who, part_name((BodyPart)part, e->h.beast));
@@ -1516,6 +1677,29 @@ static void update_shots(Combat *cb, Player *p, GameActions *ga, Troop *troop, P
                         snprintf(log, len, T("¡Disparo parto! %s"), said);
                     }
                 }
+            }
+            continue;
+        }
+        // Adentro de una cueva, la roca: contra la pared, la boveda o el techo de un pasillo se clava a ras, donde estaba; si
+        // no, en el suelo de la cueva. Ni muralla ni agua.
+        if (g_cave) {
+            float fy = 0.0f;
+            int where = -1;
+            bool floor = cave_floor(g_cave, s->p.pos.x, s->p.pos.z, &fy, &where);
+            bool rock = !floor || s->p.pos.y >= cave_rock_above(g_cave, s->p.pos.x, s->p.pos.z, where, fy);
+            if (rock || s->p.pos.y <= fy) {
+                float l = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+                s->dir = l > 1e-4f ? (V3){ d.x / l, d.y / l, d.z / l } : (V3){ 0, -1, 0 };
+                if (rock) s->p.pos = a;
+                else s->p.pos.y = fy;
+                Vector3 at = to_vec(s->p.pos);
+                au_play(SND_FLECHA, &at, 0.6f);
+                s->stuck = true;
+                s->life = 0.0f;
+                if (s->item[0]) s->p.alive = false, drop_javelin(s, props, t); // la lanza cae al pie (F la recoge)
+            } else if (s->life > SHOT_LIFE) {
+                s->p.alive = false;
+                drop_javelin(s, props, t);
             }
             continue;
         }
@@ -1594,7 +1778,7 @@ static void player_ranged(Combat *cb, Player *p, GameActions *ga, const Props *p
         cb->draw = 0.0f;
         return;
     }
-    int ammo_left = ig_count(ga, props, p, ammo); // lo que llevas encima (o tienes a mano)
+    int ammo_left = ig_count(ga, props, inv_p(p), ammo); // lo que llevas encima (o tienes a mano)
     cb->ammo_shown = ammo_left;
     if (pressed && ammo_left <= 0) {
         char what[32];
@@ -1614,7 +1798,7 @@ static void player_ranged(Combat *cb, Player *p, GameActions *ga, const Props *p
     if (shoot && cb->reload <= 0.0f && ammo_left > 0) {
         float charge = rd->draw_time > 0.0f ? fminf(1.0f, cb->draw / rd->draw_time) : 1.0f;
         aim_at_target(cb, ga, ga->terrain, p, rd, charge);
-        ig_use(ga, props, p, ammo, 1);
+        ig_use(ga, props, inv_p(p), ammo, 1);
         // Punteria (amuleto del aguila): menos dispersion. A caballo, la carrera la abre, y mas hacia
         // atras (el disparo parto); la monta la corrige y el arco compuesto reflejo no la sufre
         // (src/sim/riding.h). Borracho, torpe.
@@ -1668,7 +1852,7 @@ static void player_javelin(Combat *cb, Player *p, GameActions *ga, Props *props,
         Shot *sh = fire(cb, jd, aim_origin(p->pos, p->yaw), p->yaw, cb->aim_pitch, charge, 0, false, steady);
         if (sh) {
             snprintf(sh->item, sizeof(sh->item), "%s", id);
-            if (ig_use(ga, props, p, id, 1) < 1 && bag_take(&ga->armory, id, 1, NULL) < 1) stock_take(ga_stock(ga), id, 1);
+            if (ig_use(ga, props, inv_p(p), id, 1) < 1 && bag_take(&ga->armory, id, 1, NULL) < 1) stock_take(ga_stock(ga), id, 1);
             hands_clear(&ga->hands, HAND_RIGHT);
             g_throw_anim = 0.6f;
             snprintf(log, len, "%s", charge >= 0.95f ? T("¡Arrojas la lanza con todas tus fuerzas!") : T("Arrojas la lanza."));
@@ -1690,10 +1874,15 @@ static void drop_loot(Combat *cb, GameActions *ga, Enemy *e, const Player *p, ch
         if (!a->id[0] || a->durability <= 0.0f || rng_float(&cb->rng) >= 0.5f) continue;
         items[n++] = (LootItem){ a->id, 1, a->durability_max > 0.0f ? a->durability / a->durability_max : 1.0f };
     }
-    if (n <= 0 || !ig_drop_loot(ga, e->pos, items, n)) return;
+    if (e->kind == ENEMY_BEAST) { // la fiera de la guarida: su carne y su piel
+        const SpeciesDef *sd = species_def((Species)e->species);
+        items[n++] = (LootItem){ FRESH_MEAT_ID, sd->meat > 1 ? sd->meat / 2 : 1, 1.0f };
+        items[n++] = (LootItem){ HIDE_ID, sd->hide > 0 ? sd->hide : 1, 1.0f };
+    }
+    if (n <= 0 || !(g_cave ? cv_drop_loot(e->pos, items, n) : ig_drop_loot(ga, e->pos, items, n))) return;
     if (!log[0] && dist2(e->pos, p->pos) < 30.0f) {
         char who[48];
-        snprintf(log, len, T("El %s deja botín (F para recogerlo)."), lower_name(T(enemy_def(e->kind)->name), who, sizeof(who)));
+        snprintf(log, len, T("El %s deja botín (F para recogerlo)."), lower_name(T(edef(e)->name), who, sizeof(who)));
     }
 }
 
@@ -1709,7 +1898,7 @@ static void chariot_trample(Combat *cb, Enemy *e, Player *p, GameActions *ga, Tr
     MeleeResult r = { .landed = true, .damage = 12.0f * mounted_momentum(e->speed), .wound = WOUND_BRUISE, .knocked_down = true };
     if (!cb->player.down && cb->knock <= 0.0f && !ga->climbing && in_chariot_path(e, p->pos)) {
         char tmp[160];
-        hit_player(cb, ga, MOVE_RUN_KICK, &r, T(enemy_def(e->kind)->name), tmp, sizeof(tmp));
+        hit_player(cb, ga, MOVE_RUN_KICK, &r, T(edef(e)->name), tmp, sizeof(tmp));
         snprintf(log, len, "%s", T("¡El carro de guerra te arrolla!"));
         e->cooldown = 2.5f;
         return;
@@ -1806,7 +1995,7 @@ static void update_formations(Combat *cb, const Terrain *t, float dt) {
             alive++;
             if (e->slot < 0 || !standing(e)) continue;
             ranked++;
-            pace = fminf(pace, enemy_def(e->kind)->speed);
+            pace = fminf(pace, edef(e)->speed);
         }
         if (alive == 0) {
             f->used = false;
@@ -1840,7 +2029,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
     for (int i = 0; i < CB_MAX_ENEMIES; i++) {
         Enemy *e = &cb->enemies[i];
         if (!e->used) continue;
-        const EnemyDef *def = enemy_def(e->kind);
+        const EnemyDef *def = edef(e);
         e->attack_anim = fmaxf(0.0f, e->attack_anim - dt);
         e->hit_anim = fmaxf(0.0f, e->hit_anim - dt);
         e->shown = fmaxf(0.0f, e->shown - dt);
@@ -1864,6 +2053,19 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
         }
         e->alert = fmaxf(0.0f, e->alert - dt);
         e->spot_flash = fmaxf(0.0f, e->spot_flash - dt);
+        if (e->state == EN_SLEEP) { // la fiera echada (D8): la despiertan la antorcha cerca, el ruido o un golpe
+            float d = dist2(e->pos, p->pos);
+            bool torch = ga->torch_lit && !ga->hands.sheathed, quiet = !p->moving || p->sneaking || p->crouching;
+            float ear = quiet ? 0.0f : p->stance == STANCE_RUN ? 10.0f : 5.0f;
+            if (e->hit_anim > 0.0f || d < 2.0f || (torch && d < 9.0f) || d < ear) {
+                e->state = EN_CHASE, e->target = 0, e->alert = 30.0f, e->spotting = 99.0f, e->spot_flash = 1.5f;
+                char who[48];
+                if (!log[0]) snprintf(log, len, T("¡El %s despierta y se te echa encima!"), lower_name(T(def->name), who, sizeof(who)));
+            } else {
+                e->speed = 0.0f;
+                continue;
+            }
+        }
         if (e->state == EN_DOWN) { // abatido: en el suelo hasta despertar; despierta herido, huye y avisa a los suyos
             e->speed = 0.0f;
             if (down_tick(&e->timer, dt)) {
@@ -1890,7 +2092,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
                     snprintf(log, len, T("El %s se ahoga bajo el hielo."), lower_name(T(def->name), who, sizeof(who)));
             } else if ((e->timer -= dt) <= 0.0f) { // trepa al hielo por donde vino, helado, y se aleja
                 e->pos.x -= sinf(e->yaw) * 2.6f, e->pos.z -= cosf(e->yaw) * 2.6f;
-                e->pos.y = terrain_body_y(t, e->pos.x, e->pos.z);
+                e->pos.y = body_y(t, e->pos.x, e->pos.z);
                 e->state = EN_FLEE, e->timer = 6.0f;
             }
             continue;
@@ -1899,7 +2101,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
         if (e->state == EN_HOSTAGE) { // rehen: delante del jugador, sujeto por el cuello
             e->pos.x = p->pos.x + sinf(p->yaw) * HOSTAGE_AHEAD;
             e->pos.z = p->pos.z + cosf(p->yaw) * HOSTAGE_AHEAD;
-            e->pos.y = terrain_body_y(t, e->pos.x, e->pos.z);
+            e->pos.y = body_y(t, e->pos.x, e->pos.z);
             e->yaw = p->yaw;
             e->speed = p->moving ? 1.0f : 0.0f;
             continue;
@@ -1945,7 +2147,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
             } else if (recognized || (e->target == 0 && d < sight * 1.5f) || (e->alert > 0.0f && d < 60.0f))
                 best = d, target = 0, tpos = p->pos;
         }
-        for (int k = 0; k < troop->count && k < TROOP_MAX; k++) {
+        for (int k = 0; k < troop->count && k < TROOP_MAX && !g_cave; k++) {
             const Npc *n = &ga->npcs[k];
             const Member *m = &troop->members[k];
             // Cualquiera a la vista: la escolta, los guardias, los pobladores que no se escondieron.
@@ -1957,7 +2159,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
         float speed = 0.0f;
         Vector3 goal = e->pos;
         const RangedDef *rd = ranged_def(def->ranged);
-        bool swim = terrain_water_step(t, e->pos.x, e->pos.z) == WSTEP_SWIM; // nadando no tira (el cuerpo a cuerpo, si)
+        bool swim = !g_cave && terrain_water_step(t, e->pos.x, e->pos.z) == WSTEP_SWIM; // nadando no tira (el cuerpo a cuerpo, si)
         // Escarmiento: las pieles de depredador espantan. Al ver de cerca a quien las lleva puede
         // echarse atras un rato, y herido huye antes (los fanaticos del culto casi no se inmutan).
         float dread = target >= 0 ? ag_dread(ga, troop, target) * (e->kind == ENEMY_FANATIC ? 0.3f : 1.0f) : 0.0f;
@@ -1971,7 +2173,17 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
                     snprintf(log, len, T("El %s se espanta ante las pieles de fiera y retrocede."), lower_name(T(def->name), who, sizeof(who)));
             }
         }
-        if (target >= 0 && def->flee_at > 0.0f && e->h.hp < (def->flee_at + 0.6f * dread) * e->h.hp_max) e->state = EN_FLEE, e->timer = 8.0f;
+        // Malherido, huye. El renombre del jugador (src/sim/combat.h) lo asusta antes; adentro de una cueva (D8) es lo unico
+        // que lo hace huir: sin renombre pelea hasta el final, y si huye, va hacia la boca y se va (vuelve al dia siguiente).
+        float fear = target == 0 ? renown_fear(&ga->renown) : 0.0f;
+        float flee_at = g_cave ? fear + 0.6f * dread : def->flee_at > 0.0f ? def->flee_at + 0.6f * dread + fear : 0.0f;
+        if (target >= 0 && flee_at > 0.0f && e->h.hp < flee_at * e->h.hp_max) {
+            char who[48];
+            if (e->state != EN_FLEE) g_fight_falls++; // el que huye malherido tambien cuenta para el renombre
+            if (g_cave && e->state != EN_FLEE && !log[0])
+                snprintf(log, len, T("El %s, malherido, huye hacia la boca."), lower_name(T(def->name), who, sizeof(who)));
+            e->state = EN_FLEE, e->timer = g_cave ? 999.0f : 8.0f;
+        }
         // El jugador tiene de rehen a uno de los suyos: no se le acercan, no pegan, y el arquero no tira
         // si el rehen le tapa el blanco (y si tira, falla mas).
         const Enemy *hostage = hostage_of(cb);
@@ -1985,7 +2197,8 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
             if (e->timer <= 0.0f) e->state = EN_WANDER;
             Vector3 from = target >= 0 ? tpos : p->pos;
             Vector3 away = Vector3Normalize((Vector3){ e->pos.x - from.x, 0, e->pos.z - from.z });
-            goal = (Vector3){ e->pos.x + away.x * 5.0f, 0, e->pos.z + away.z * 5.0f };
+            goal = g_cave ? (Vector3){ 0.0f, 0.0f, 0.6f } // adentro, a la boca (cave_game lo despide alli)
+                          : (Vector3){ e->pos.x + away.x * 5.0f, 0, e->pos.z + away.z * 5.0f };
             speed = def->speed;
         } else if (target >= 0) {
             e->state = EN_CHASE;
@@ -2057,7 +2270,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
                 e->wander_to = (Vector3){ e->home.x + cosf(a) * r, 0, e->home.z + sinf(a) * r };
                 e->timer = 4.0f + rng_float(&cb->rng) * 5.0f;
             }
-            goal = e->wander_to;
+            goal = g_cave ? e->home : e->wander_to; // adentro, cada uno en su lugar (junto al fuego, de guardia)
             speed = def->speed * (dist2(e->pos, e->home) > 20.0f ? 0.7f : 0.3f); // lejos de su sitio (o yendo a asaltar), a paso firme
         }
         // En la formacion (fase 8b): no se aparta de su lugar mas de FORMATION_LEASH para pelear; sin
@@ -2080,7 +2293,12 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
                 if (ld > FORMATION_LEASH) goal.x = sx + lx / ld * FORMATION_LEASH, goal.z = sz + lz / ld * FORMATION_LEASH;
             }
         }
-        goal = ct_route(ga, t, e->pos, goal); // la muralla de una capital: por sus puertas
+        if (g_cave) { // adentro, de sala en sala por los pasillos (src/sim/caves.h)
+            float wx, wz;
+            if (cave_route(g_cave, e->pos.x, e->pos.z, goal.x, goal.z, &wx, &wz)) goal.x = wx, goal.z = wz;
+        } else {
+            goal = ct_route(ga, t, e->pos, goal); // la muralla de una capital: por sus puertas
+        }
         speed *= health_speed_scale(&e->h) * armor_speed_scale(&e->armor);
         float d = dist2(e->pos, goal);
         e->speed = 0.0f;
@@ -2088,7 +2306,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
             float step = fminf(speed * dt, d), x0 = e->pos.x, z0 = e->pos.z;
             e->pos.x += (goal.x - e->pos.x) / d * step;
             e->pos.z += (goal.z - e->pos.z) / d * step;
-            terrain_wade_step(t, x0, z0, &e->pos.x, &e->pos.z); // vadea y cruza un rio a nado; rodea los lagos
+            walk_step(t, x0, z0, &e->pos.x, &e->pos.z); // vadea y cruza un rio a nado; rodea los lagos
             if (e->state != EN_CHASE) e->yaw = atan2f(goal.x - e->pos.x, goal.z - e->pos.z);
             e->speed = speed;
             if (e->mounted) { // el caballo mira hacia donde va; el jinete, a su blanco
@@ -2100,7 +2318,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
         }
         if (e->mounted) e->ride_yaw = atan2f(sinf(e->ride_yaw), cosf(e->ride_yaw)); // en [-pi, pi]
         if (face_front && d < 1.0f) e->yaw = fm->yaw;
-        e->pos.y = terrain_body_y(t, e->pos.x, e->pos.z);
+        e->pos.y = body_y(t, e->pos.x, e->pos.z);
         enemy_ice_roll(cb, e, t, p, dt, log, len);
     }
 }
@@ -2181,7 +2399,7 @@ static void member_fight(Combat *cb, GameActions *ga, Troop *troop, Props *props
         n->move = (int)mv + 1;
         n->move_anim = 0.45f;
         char who[48];
-        lower_name(T(enemy_def(best->kind)->name), who, sizeof(who));
+        lower_name(T(edef(best)->name), who, sizeof(who));
         if (best->state == EN_DEAD) snprintf(log, len, T("%s mató a un %s."), m->name, who);
         else if (best->state == EN_DOWN && dist2(n->pos, p->pos) < 25.0f) snprintf(log, len, T("%s tumbó a un %s: queda abatido."), m->name, who);
         else if (r.knocked_down && dist2(n->pos, p->pos) < 25.0f) snprintf(log, len, T("%s: %s derriba al %s."), move_verb(mv), m->name, who);
@@ -2343,7 +2561,8 @@ static void update_companions(Combat *cb, GameActions *ga, Troop *troop, Props *
 
 // ----------------------------------------------------------------- vendajes
 static Npc *npc_near(GameActions *ga, Troop *troop, const Player *p, float range, bool want_down, Member **out) {
-    for (int k = 0; k < troop->count && k < TROOP_MAX; k++) {
+    for (int k = 0; k < troop->count && k < TROOP_MAX && !g_cave; k++) { // adentro de una cueva no hay nadie de la tribu
+
         Npc *n = &ga->npcs[k];
         Member *m = &troop->members[k];
         if (m->status != STATUS_ACTIVE || n->member_id != m->id || dist2(n->pos, p->pos) > range) continue;
@@ -2356,25 +2575,25 @@ static Npc *npc_near(GameActions *ga, Troop *troop, const Player *p, float range
 }
 
 static void bandage(Combat *cb, GameActions *ga, Troop *troop, const Props *props, const Player *p, char *log, size_t len) {
-    bool herbs = ig_count(ga, props, p, HERBS_ID) > 0; // las hierbas que llevas (o el acopio, en el campamento)
+    bool herbs = ig_count(ga, props, inv_p(p), HERBS_ID) > 0; // las hierbas que llevas (o el acopio, en el campamento)
     Member *m = NULL;
     // 1) Un companero abatido cerca: levantarlo (y vendarlo si hay hierbas).
     if (npc_near(ga, troop, p, 3.0f, true, &m)) {
         if (herbs) {
-            ig_use(ga, props, p, HERBS_ID, 1);
+            ig_use(ga, props, inv_p(p), HERBS_ID, 1);
             health_treat(&m->health);
         }
         health_revive(&m->health);
         snprintf(log, len, herbs ? T("Levantas y vendas a %s.") : T("Levantas a %s, pero sin hierbas sigue sangrando."), m->name);
         return;
     }
-    if (!herbs && ig_count(ga, props, p, "utileria.consumible.unguento") <= 0) {
+    if (!herbs && ig_count(ga, props, inv_p(p), "utileria.consumible.unguento") <= 0) {
         snprintf(log, len, "%s", T("No llevas hierbas curativas (I: inventario)."));
         return;
     }
     // 2) Tus propias heridas: con ungüento (si llevas), mejor que con hierbas.
-    if (health_untreated(&cb->player) > 0 && ig_count(ga, props, p, "utileria.consumible.unguento") > 0) {
-        ig_use(ga, props, p, "utileria.consumible.unguento", 1);
+    if (health_untreated(&cb->player) > 0 && ig_count(ga, props, inv_p(p), "utileria.consumible.unguento") > 0) {
+        ig_use(ga, props, inv_p(p), "utileria.consumible.unguento", 1);
         health_treat(&cb->player);
         cb->player.venom = 0.0f;
         cb->player.hp = fminf(cb->player.hp_max, cb->player.hp + cb->player.hp_max * 0.2f);
@@ -2382,20 +2601,20 @@ static void bandage(Combat *cb, GameActions *ga, Troop *troop, const Props *prop
         return;
     }
     if (health_untreated(&cb->player) > 0 && herbs) {
-        ig_use(ga, props, p, HERBS_ID, 1);
+        ig_use(ga, props, inv_p(p), HERBS_ID, 1);
         int n = health_treat(&cb->player);
         snprintf(log, len, T("Te vendas %d herida%s con hierbas curativas."), n, n == 1 ? "" : "s");
         return;
     }
     // 3) Un companero herido cerca.
     if (herbs && npc_near(ga, troop, p, 3.0f, false, &m)) {
-        ig_use(ga, props, p, HERBS_ID, 1);
+        ig_use(ga, props, inv_p(p), HERBS_ID, 1);
         health_treat(&m->health);
         snprintf(log, len, T("Vendas las heridas de %s."), m->name);
         return;
     }
     // 4) La fiebre de los espiritus del agua: las hierbas (src/game/water_game.c).
-    if (wg_take_herbs(ga, props, p, log, len)) return;
+    if (wg_take_herbs(ga, props, inv_p(p), log, len)) return;
     snprintf(log, len, "%s", T("No hay heridas que vendar."));
 }
 
@@ -2429,7 +2648,7 @@ static void player_dies(Combat *cb, Player *p, GameActions *ga, Troop *troop, co
 
 static void update_player(Combat *cb, Player *p, GameActions *ga, Troop *troop, const Terrain *t, Vector3 camp_fire,
                           float dt, char *log, size_t len) {
-    bool at_camp = dist2(p->pos, camp_fire) < CAMP_RADIUS;
+    bool at_camp = !g_cave && dist2(p->pos, camp_fire) < CAMP_RADIUS; // adentro de una cueva, lejos del curandero
     float healer = at_camp ? troop_healer_skill(troop) : 0.0f;
     // Aguante (amuletos del ciervo y del oso): se sana como si alguien atendiera.
     // Vida maxima: 100 mas lo que den tatuajes y joyas (se conserva la proporcion al cambiar).
@@ -2445,6 +2664,7 @@ static void update_player(Combat *cb, Player *p, GameActions *ga, Troop *troop, 
     case BREATH_EV_KNEEL:
         if (ga->mounted >= 0) ga->animals[ga->mounted].ridden = false, ga->mounted = -1; // cae del caballo
         cb->blocking = cb->aiming = false, cb->knock = cb->charge_timer = cb->draw = 0.0f;
+        renown_fall(&ga->renown); // caer corta la racha (D8)
         snprintf(log, len, "%s", T("Caes de rodillas: es tu último aliento. Nadie remata a quien está así; respira..."));
         break;
     case BREATH_EV_RISE: {
@@ -2465,6 +2685,11 @@ static void update_player(Combat *cb, Player *p, GameActions *ga, Troop *troop, 
         snprintf(log, len, "%s", T("Ya no te quedan fuerzas: caes."));
         break;
     case BREATH_EV_DEAD:
+        renown_fall(&ga->renown);
+        if (g_cave) { // adentro: cave_game lo saca a la boca y alli muere (cb_cave_died)
+            g_death_pending = true;
+            return;
+        }
         player_dies(cb, p, ga, troop, t, camp_fire, T("Caíste sin haber sanado de tu último aliento."), log, len);
         return;
     default: break;
@@ -2513,9 +2738,12 @@ static void player_finish(Combat *cb, Player *p, Troop *troop, Enemy *e, char *l
     e->h.down = e->h.dead = true;
     e->state = EN_DEAD;
     e->corpse = CORPSE_SECONDS;
-    troop_finish_downed(troop);
+    bool seen = !g_cave; // adentro de una cueva la tribu no lo ve (se quedo afuera)
+    if (seen) troop_finish_downed(troop);
     char who[48];
-    snprintf(log, len, T("Rematas al %s: deja botín (F). La tribu lo ve."), lower_name(T(enemy_def(e->kind)->name), who, sizeof(who)));
+    lower_name(T(edef(e)->name), who, sizeof(who));
+    if (seen) snprintf(log, len, T("Rematas al %s: deja botín (F). La tribu lo ve."), who);
+    else snprintf(log, len, T("Rematas al %s: deja botín (F)."), who);
 }
 
 // F junto a un abatido: lo ata y lo toma prisionero; lo que llevaba queda en el suelo, como botin.
@@ -2527,7 +2755,7 @@ void cb_request_capture(void) { g_capture_req = true; }
 static void capture(Combat *cb, GameActions *ga, Troop *troop, Player *p, char *log, size_t len) {
     Enemy *e = downed_near(cb, p->pos, CB_DOWNED_REACH);
     if (!e) return;
-    const EnemyDef *def = enemy_def(e->kind);
+    const EnemyDef *def = edef(e);
     char name[NAME_LEN], who[48];
     lower_name(T(def->name), who, sizeof(who));
     snprintf(name, sizeof(name), "%s %d", T(def->name), troop->next_id);
@@ -2634,7 +2862,7 @@ static void player_melee_input(Combat *cb, Player *p, GameActions *ga, Troop *tr
         // La carga lleva al jugador hacia adelante aunque no camine.
         float x0 = p->pos.x, z0 = p->pos.z, step = 5.5f * dt;
         p->pos.x += sinf(p->yaw) * step, p->pos.z += cosf(p->yaw) * step;
-        terrain_dry_step(t, x0, z0, &p->pos.x, &p->pos.z);
+        dry_step(t, x0, z0, &p->pos.x, &p->pos.z);
         float d;
         Enemy *e = cb->charge_hit ? NULL : enemy_in_front(cb, p->pos, p->yaw, 1.6f, &d);
         if (e) {
@@ -2674,7 +2902,7 @@ static void trample(Combat *cb, Player *p, GameActions *ga, Props *props, char *
     r.knocked_down = !e->mounted || rng_float(&cb->rng) < 0.3f;
     r.staggered = !r.knocked_down;
     char who[48];
-    lower_name(T(enemy_def(e->kind)->name), who, sizeof(who));
+    lower_name(T(edef(e)->name), who, sizeof(who));
     hit_enemy(cb, e, MOVE_RUN_KICK, &r, props, 0, NULL, 0);
     if (e->state == EN_DEAD) snprintf(log, len, T("Arrollas al %s con el caballo: queda en el suelo. Deja botín (F)."), who);
     else if (e->state == EN_DOWN) snprintf(log, len, T("Arrollas al %s con el caballo: queda abatido."), who);
@@ -2727,7 +2955,7 @@ static void lance_charge(Combat *cb, Player *p, GameActions *ga, const Terrain *
     bool heavy = w.mounted_only; // la lanza pesada
     if (r.landed) r.knocked_down = rng_float(&cb->rng) < (heavy ? heavy_lance_knock(speed, r.blocked) : lance_charge_knock(speed, r.blocked));
     char who[48];
-    lower_name(T(enemy_def(e->kind)->name), who, sizeof(who));
+    lower_name(T(edef(e)->name), who, sizeof(who));
     hit_enemy(cb, e, MOVE_HEAVY, &r, props, 0, NULL, 0);
     if (e->target < 0) e->target = 0;
     // Rompe la formacion: la carga sigue de largo, cada vez con la mitad de fuerza.
@@ -2819,6 +3047,10 @@ static void mouse_target_clicks(Combat *cb, const GameActions *ga, const Terrain
 void cb_update(Combat *cb, Player *p, GameActions *ga, Troop *troop, Props *props, const Terrain *t, Vector3 camp_fire,
                bool input_ok, bool night, bool winter, float cam_yaw, float cam_pitch, float dt, char *log, size_t log_len) {
     float time = (float)GetTime();
+    if (g_death_pending && !g_cave) { // cayo muerto adentro de una cueva (D8): muere aqui, en la boca
+        g_death_pending = false;
+        player_dies(cb, p, ga, troop, t, camp_fire, T("Caíste sin haber sanado de tu último aliento."), log, log_len);
+    }
     cb->attack_cd = fmaxf(0.0f, cb->attack_cd - dt);
     cb->attack_anim = fmaxf(0.0f, cb->attack_anim - dt);
     cb->hit_anim = fmaxf(0.0f, cb->hit_anim - dt);
@@ -2970,14 +3202,33 @@ void cb_update(Combat *cb, Player *p, GameActions *ga, Troop *troop, Props *prop
                                                                                              : "bandidos";
         cb_spawn_group(cb, ga, what, p, t, 14.0f, log, log_len);
     }
-    natural_spawns(cb, ga, p, t, camp_fire, night, dt, log, log_len);
+    if (!g_cave) natural_spawns(cb, ga, p, t, camp_fire, night, dt, log, log_len);
     (void)winter;
-    update_formations(cb, t, dt);
+    if (!g_cave) update_formations(cb, t, dt);
     update_enemies(cb, p, ga, troop, props, t, night, dt, log, log_len);
     update_shots(cb, p, ga, troop, props, t, time, dt, log, log_len);
-    update_companions(cb, ga, troop, props, p, t, dt, log, log_len);
-    if (!cb->player.down) dg_track_rest(ga, props, p->pos, camp_fire, dt);
+    if (!g_cave) update_companions(cb, ga, troop, props, p, t, dt, log, log_len);
+    if (!cb->player.down && !g_cave) dg_track_rest(ga, props, p->pos, camp_fire, dt);
     update_player(cb, p, ga, troop, t, camp_fire, dt, log, log_len);
+    // El renombre (D8): la pelea empieza cuando alguno te busca cerca y se gana cuando ya no queda nadie en pie que te
+    // busque, si alguno cayo o huyo malherido y tu sigues en pie (caer corta la racha: update_player).
+    int hunting = 0;
+    for (int i = 0; i < CB_MAX_ENEMIES; i++) {
+        const Enemy *e = &cb->enemies[i];
+        hunting += standing(e) && e->state != EN_FLEE && e->state != EN_SLEEP && e->target == 0 && dist2(e->pos, p->pos) < 40.0f;
+    }
+    if (hunting > 0 && !g_fighting) {
+        g_fighting = true, g_fight_falls = 0;
+    } else if (hunting == 0 && g_fighting) {
+        g_fighting = false;
+        if (g_fight_falls > 0 && !cb->player.down && !cb->player.dead) {
+            renown_win(&ga->renown);
+            const char *win = TextFormat(T("Ganas el combate (racha de %d): %s."), ga->renown.streak, renown_rank_name(renown_rank(&ga->renown)));
+            size_t l = strlen(log);
+            if (l == 0) snprintf(log, log_len, "%s", win);
+            else if (l + 2 < log_len) snprintf(log + l, log_len - l, " %s", win);
+        }
+    }
     // Animacion del jugador.
     ga->pl_down = cb->player.down;
     ga->pl_dead = cb->breath.phase == BREATH_DYING; // cae muerto (de rodillas, con el ultimo aliento: abatido)
@@ -3172,10 +3423,34 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
     for (int i = 0; i < CB_MAX_ENEMIES; i++) {
         const Enemy *e = &cb->enemies[i];
         if (!e->used) continue;
-        const EnemyDef *def = enemy_def(e->kind);
+        const EnemyDef *def = edef(e);
         const InvItem *it = inventory_find(ga->inv, def->model);
         if (!it) continue;
         bool dead = e->state == EN_DEAD, downed = e->state == EN_DOWN;
+        if (g_cave) props_set_tint(cs_shade(WHITE, (Vector3){ e->pos.x, e->pos.y + 1.0f, e->pos.z })); // adentro, su luz
+        if (e->kind == ENEMY_BEAST) { // la fiera de la guarida: el modelo de su especie, como la fauna (src/game/fauna_game.c)
+            static AnimTrack beast_tracks[CB_MAX_ENEMIES];
+            float tt = time + (float)i * 0.37f;
+            bool striking = e->attack_anim > 0.0f || e->windup > 0.0f;
+            const char *clip = e->state == EN_SLEEP ? ANIM_IDLE : anim_quadruped_fight(e->speed, striking, e->hit_anim > 0.0f, dead);
+            AnimTrack *tr = &beast_tracks[i];
+            if (dead) *tr = (AnimTrack){ clip, tt - (CORPSE_SECONDS - e->corpse), 1.0f, 0.0f };
+            if (props_has_model(props, it)) {
+                float fit = !strcmp(clip, "atacar") ? (e->windup > 0.0f ? e->windup + 0.45f : e->attack_anim) : 0.0f;
+                props_draw_item_track(props, it, e->pos, e->yaw - PI / 2.0f, clip, tt, fit, tr);
+            } else { // sin modelo: su cuerpo de capsulas
+                BodyPose b;
+                pose_enemy(&b, e, time, i);
+                Color fur = ColorTint((Color){ 120, 96, 70, 255 }, props_get_tint());
+                for (int s = 0; s < PART_COUNT; s++) {
+                    const BodySeg *sg = &b.seg[s];
+                    if (sg->radius <= 0.0f) continue;
+                    V3 wa = body_to_world(sg->a, to_v3(e->pos), e->yaw), wb = body_to_world(sg->b, to_v3(e->pos), e->yaw);
+                    DrawCapsule(to_vec(wa), to_vec(wb), sg->radius, 5, 2, e->hit_anim > 0.0f ? (Color){ 200, 90, 80, 255 } : fur);
+                }
+            }
+            continue;
+        }
         if (e->kind == ENEMY_CHARIOT) { // el carro, sus caballos y los dos que van en el
             draw_chariot(e, i, time + (float)i);
             continue;
@@ -3188,7 +3463,7 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
         // (el id, de su casa y su hueco), con sus colores. Si no hay, su modelo propio o el cuerpo estandar, como antes.
         uint32_t pid = (uint32_t)(int)floorf(e->home.x * 4.0f) * 73856093u ^ (uint32_t)(int)floorf(e->home.z * 4.0f) * 19349663u ^
                        (uint32_t)i * 83492791u ^ (uint32_t)e->kind * 2654435761u;
-        Region home = t && t->world ? world_region(t->world, e->home.x, e->home.z) : REGION_STEPPE;
+        Region home = g_cave ? (Region)g_cave->region : t && t->world ? world_region(t->world, e->home.x, e->home.z) : REGION_STEPPE;
         unsigned capas[GENTE_CAPAS];
         bool tinte = false;
         const InvItem *person = ga_person(props, ga->inv, pid, gente_rol_enemigo(e->kind), home, false, capas, &tinte);
@@ -3252,6 +3527,7 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
         if (e->shield && !dead && !downed && def->shield && strstr(def->shield, "paves")) draw_pavise_on(at, e->yaw, e->blocking);
         else if (e->shield && !dead) draw_shield_on(&b, at, e->yaw, (Color){ 168, 134, 84, 255 });
     }
+    if (g_cave) props_set_tint(WHITE);
     // El objetivo: un anillo dorado a sus pies, que late.
     const Enemy *te = cb_target(cb);
     if (te) {
@@ -3290,7 +3566,7 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
         int n = ballistic_trace(rd->projectile, to_v3(aim_origin(p->pos, p->yaw)), p->yaw, cb->aim_pitch,
                                 ranged_muzzle_speed(rd, charge), 0.04f, p->pos.y - 40.0f, pts, 90);
         for (int i = 1; i < n; i++) {
-            if (pts[i].y < terrain_height(t, pts[i].x, pts[i].z)) {
+            if (pts[i].y < ground_y(t, pts[i].x, pts[i].z)) {
                 DrawSphere(to_vec(pts[i]), 0.25f, (Color){ 214, 72, 52, 255 }); // donde cae
                 break;
             }
@@ -3352,7 +3628,7 @@ void cb_draw_overlay(const Combat *cb, const GameActions *ga, const Troop *troop
         Vector2 s = GetWorldToScreenEx((Vector3){ e->pos.x, e->pos.y + 2.25f, e->pos.z }, cam, w, h);
         ui_icon(ICON_DAGA, s.x - 8.0f, s.y - 8.0f, 16.0f, Fade(UI_GOLD_LIGHT, 0.75f + 0.25f * blink));
     }
-    for (int k = 0; k < troop->count && k < TROOP_MAX; k++) {
+    for (int k = 0; k < troop->count && k < TROOP_MAX && !g_cave; k++) { // adentro de una cueva, la tribu no esta
         const Member *m = &troop->members[k];
         const Npc *n = &ga->npcs[k];
         if (m->status != STATUS_ACTIVE || n->member_id != m->id) continue;

@@ -50,6 +50,7 @@
 #include "sim/armor.h"
 #include "sim/army.h"
 #include "sim/ballistics.h"
+#include "sim/caves.h"
 #include "sim/combat.h"
 #include "sim/health.h"
 #include "sim/riding.h"
@@ -70,6 +71,7 @@ typedef enum {
     EN_DOWN,    // abatido: en el suelo, vivo; despierta a los 30-90 s y huye (src/sim/stealth.h)
     EN_HOSTAGE, // rehen del jugador: sujeto por el cuello, delante de el
     EN_ICE,     // rompio el hielo (v0.11.2): forcejea en el agua helada sin pelear; sale con frio, o se ahoga
+    EN_SLEEP,   // la fiera de la guarida, echada (D8): ni ve ni oye hasta que la despiertan la luz, el ruido o un golpe
 } EnemyState;
 
 typedef struct {
@@ -109,6 +111,9 @@ typedef struct {
     // castigo en marcha (src/game/city_game.c cuenta sus bajas).
     int formation, slot;
     bool punitive;
+    // La fiera de la guarida de una cueva (ENEMY_BEAST, D8): su especie (src/sim/animals.h), de donde salen su nombre,
+    // su modelo y sus numeros.
+    int species;
 } Enemy;
 
 // Una formacion del ejercito de un reino (fase 8b): filas que marchan juntas detras de un muro de
@@ -189,6 +194,24 @@ typedef struct {
 } Combat;
 
 void cb_init(Combat *cb, unsigned seed);
+// El combate adentro de una cueva (D8, src/game/cave_game.c). Al entrar, cb_cave_enter aparta a los enemigos, los tiros
+// y las formaciones de afuera (y el objetivo y el rehen) y deja el combate vacio en las coordenadas de la cueva c, con su
+// decorado d (lo que tapa el paso); al salir, cb_cave_leave los devuelve. Mientras tanto cb_update y cb_draw_world corren
+// adentro, con el jugador de adentro: el suelo, el paso, la vista y los tiros salen de la roca y no del terreno; sin agua,
+// sin fauna, sin apariciones, sin la tribu (que se quedo afuera) y sin el lugar de descanso. outside: el jugador de
+// afuera (en la boca), con quien se cuenta lo que lleva. Lo que sueltan los de adentro queda en la cueva (cv_drop_loot).
+void cb_cave_enter(Combat *cb, const Cave *c, const CaveDecor *d, int n, const Player *outside);
+void cb_cave_leave(Combat *cb);
+bool cb_in_cave(void);
+// Para guardar la partida: adentro, el combate con los enemigos y los tiros de afuera (los de adentro no se guardan); afuera,
+// el mismo.
+const Combat *cb_saved(const Combat *cb);
+// Uno de los de adentro (cave_dwellers): de esa clase (la fiera, de su especie), en (x, z) mirando a yaw; la fiera, dormida
+// si asleep. Devuelve su indice, o -1.
+int cb_cave_spawn(Combat *cb, int kind, int species, float x, float z, float yaw, bool asleep);
+// Cayo muerto adentro (sin vida otra vez con el ultimo aliento): cave_game lo saca a la boca y alli muere (en el proximo
+// cb_update de afuera).
+bool cb_cave_died(void);
 // Un clic o un toque sobre un enemigo o animal lo elige como objetivo (y ese clic no es un golpe).
 // pointer: en la pantalla virtual de w x h. true si eligio a alguien.
 bool cb_pick_target(Combat *cb, const GameActions *ga, const Terrain *t, const Player *p,

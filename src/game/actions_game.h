@@ -28,6 +28,7 @@
 #include "game/dialog.h"
 #include "sim/camps.h"
 #include "sim/city.h"
+#include "sim/combat.h"
 #include "sim/gente.h"
 #include "sim/jewelry.h"
 #include "sim/loadout.h"
@@ -233,6 +234,14 @@ typedef struct {
     // que salieron sus guardias (0: nunca). Una partida vieja empieza con todo en su lugar.
     uint64_t cave_done[GA_CAVES];
     int cave_guards_day[GA_CAVES];
+    // El combate adentro (D8, docs/PLAN_CUEVAS_GRANDES.md), por cueva: los que viven alli (cave_dwellers, src/sim/caves.h)
+    // que murieron, un bit por cada uno (no vuelven), y los que huyeron, con el dia (clock_day) en que se fueron: vuelven al
+    // dia siguiente. Una partida vieja empieza con todos en su lugar.
+    uint16_t cave_dead[GA_CAVES];
+    uint16_t cave_fled[GA_CAVES];
+    int cave_fled_day[GA_CAVES];
+    // El renombre del jugador (src/sim/combat.h): los combates ganados y la racha. Con el, quien lo enfrenta huye antes.
+    Renown renown;
 } GameActions;
 
 void ga_init(GameActions *ga, const Inventory *inv, Props *props, const Terrain *t, unsigned seed);

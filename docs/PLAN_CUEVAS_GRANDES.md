@@ -518,4 +518,172 @@ Los hitos de versión son tres: v0.14.1 al terminar C4, v0.14.2 al terminar C10 
 | C13 Las escaleras talladas | hecha: en las del imperio, los pasillos de subida con más de 0,3 de pendiente (`cave_corridor_steps`) llevan escalones de piedra de 12 a 22 cm, con la huella de losas y la contrahuella más oscura; cada huella queda a la altura de su escalón (`cave_step_height`) y la rampa por la que se camina la cruza por su medio, así que el jugador no flota ni se hunde más de medio escalón (la prueba, en `test_cave_style`). Donde entran a una sala, el arco labrado (`CDEC_ARCH`, salvo donde va la puerta del calabozo, que la busca en otra abertura): las jambas con su imposta, nueve dovelas con la clave que sobresale y, alrededor, la pared labrada que tapa lo que la abertura tiene de más. Con piezas, no vóxeles. El lugar `arco` | la de Claude |
 | C14 La boca vista desde adentro | hecha: detrás de la abertura del vestíbulo, la roca de la boca en sombra y el hueco con la forma de un arco natural, de borde desparejo, encandilado de día (casi blanco, más cálido abajo y en los bordes) y azul oscuro de noche. Sumados a lo dibujado y sin escribir la profundidad (el jugador queda delante): el resplandor que se come los bordes de la abertura, cinco rayos que bajan hasta el suelo del vestíbulo y se mueven despacio, el charco de luz y, de día, el polvo que flota; de noche, la luna, apenas | la de Claude |
 | C15 El rendimiento | hecha: adentro de una cueva, el diagnóstico (Ctrl+D o `--diagnostico`) suma tres líneas de `cs_stats`: los trozos y las cosas del decorado dibujados en el último cuadro (de cuántos), los triángulos de roca de ese cuadro (de cuántos) y los modelos de vóxeles con sus triángulos, el mayor y lo que tardó la carga. En la PC con OpenGL por software (llvmpipe, 1280×720, sin el tope de 60), en la Cisterna, antes de los detalles de adentro (v0.18.3) y después de C14, dos tomas de cada una: imperio 61 y 57 → 54 y 59; forajidos 94 y 78 → 87 y 85; fieras 22 y 22 → 24 y 24 cuadros por segundo. No cambia más que el ruido; la más pesada sigue siendo la de las fieras, ya antes. `CS_VIEW` y los anillos quedan como estaban hasta medir en la tableta | la de Claude |
-| C16 Las capturas | hecha: en `tools/capturas.sh`, trece tomas más de los detalles de adentro (el cofre, una estalagmita, el derrumbe, la fuente, el lago, la osamenta, la antorcha de la pared, las celdas, la puerta del calabozo, la escalera y su arco, y la boca vista desde adentro de día y de noche) y su montaje, `cuevas_detalles.png`; el pasillo, el lago y la pintura ya estaban. Todas las `cueva_*` de adentro, de nuevo, y en `docs/CAPTURAS.md` el texto de cada una dice lo que se ve. Al rehacerlas apareció un error viejo: el lugar de `--cueva` se cortaba a 23 letras («forajidos:antorcha_pared» caía en la boca); ahora caben 47. El hito de versión (aquí, v0.14.3) lo publica Claude cuando el usuario lo pida | la de Claude |
+| C16 Las capturas | hecha: en `tools/capturas.sh`, trece tomas más de los detalles de adentro (el cofre, una estalagmita, el derrumbe, la fuente, el lago, la osamenta, la antorcha de la pared, las celdas, la puerta del calabozo, la escalera y su arco, y la boca vista desde adentro de día y de noche) y su montaje, `cuevas_detalles.png`; el pasillo, el lago y la pintura ya estaban. Todas las `cueva_*` de adentro, de nuevo, y en `docs/CAPTURAS.md` el texto de cada una dice lo que se ve. Al rehacerlas apareció un error viejo: el lugar de `--cueva` se cortaba a 23 letras («forajidos:antorcha_pared» caía en la boca); ahora caben 47. El hito de versión (aquí, v0.14.3) lo publica Claude cuando el usuario lo pida | la de Claude (#200, v0.18.4) |
+
+---
+
+## 6. La segunda tanda: más vida y más juego adentro (D1 a D12)
+
+Lo pidió el usuario el 6 de diciembre de 2026, con la v0.18.4 publicada: mejoras de las cuevas en su estética y en lo que
+se juega adentro. Hoy adentro se camina, se toma (cofres, ánforas, armas, botín, vetas, huesos, nidos), se encienden
+las antorchas apagadas, se miran las pinturas y se libera a los prisioneros; nada se mueve salvo el agua y las llamas, y
+nada amenaza (B3 de [PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md): el combate vive afuera). La idea:
+- **que se sienta viva:** el agua que gotea, los murciélagos, el humo, la niebla, lo verde donde llega la luz;
+- **que la antorcha decida:** con ella se ven las vetas, las trampas y la grieta de un escondite, y la fiera le teme;
+  sin ella se pasa sin despertar a nadie, pero a ciegas;
+- **que sirva de refugio:** el agua de sus fuentes y el abrigo de la roca en invierno;
+- **que adentro se pelee** (lo decidió el usuario: «Lo decidido», al final): con el combate de siempre, a muerte o
+  hasta que la amenaza, malherida, decide huir, y eso depende del renombre del jugador;
+- **que haya qué encontrar:** las trampas y los escondites, guardados en la partida.
+
+Las reglas son las de la sección 3. Las tareas, en este orden: primero lo que se ve (D1 a D5), después el agua y el
+abrigo (D6 y D7) y al final lo que se juega con riesgo (D8 a D10).
+
+### D1 — Las gotas
+- **Qué:** en las naturales (las de fieras y las abandonadas; en las de la tribu, pocas), de la punta de algunas
+  estalactitas (los racimos del decorado y las sueltas) cae una gota cada tanto: un trazo claro que baja y, al llegar,
+  un anillo que se abre en el suelo mojado o en el agua (los charcos, las pozas, el lago). Con la antorcha cerca, brilla.
+  Hasta 32 a la vez, en un arreglo fijo; el ritmo de cada estalactita sale de su número.
+- **Archivos:** `cave_scene.c` (y `cave_props.c`, las de las estalactitas sueltas).
+- **Se prueba:** `--cueva animal:racimo --antorcha` y `--cueva animal:lago --antorcha`.
+- **Hecho cuando:** se ve caer cada gota y su anillo, y el diagnóstico (C15) no cambia más que el ruido.
+
+### D2 — Los murciélagos
+- **Qué:** en las de fieras y las abandonadas, una colonia colgada de la bóveda de la Cisterna (`CDEC_BATS`, un decorado
+  de la bóveda como los racimos, lejos del agujero de la luz). Quietos, son manchas oscuras que se confunden con la roca;
+  si el jugador llega a menos de 8 m con la antorcha encendida, o corre cerca, se echan a volar: dan vueltas por la sala
+  y al rato vuelven a colgarse. Un cuerpo y dos alas que baten, sin estado por murciélago.
+- **Archivos:** `caves.c` y `.h` con su prueba (cuelgan de la bóveda, sobre el suelo de la sala, lejos de la luz),
+  `cave_scene.c` y `cave_game.c` (lo que los asusta).
+- **Se prueba:** `--cueva animal:murcielagos --antorcha` (el lugar `murcielagos`, en `DECOR_SPOTS`) y sin `--antorcha`.
+- **Hecho cuando:** sin luz siguen colgados; con la antorcha se van volando y vuelven.
+
+### D3 — El humo y la niebla
+- **Qué:** el humo de las antorchas, los braseros y los fogones sube en volutas y se junta bajo la bóveda (donde ya está
+  el hollín); en las de fieras y las abandonadas, una niebla baja a ras del suelo de las salas hondas, que se abre
+  alrededor del jugador. Manchas y planos translúcidos, sin escribir la profundidad, como la luz del agujero.
+- **Archivos:** `cave_scene.c`.
+- **Se prueba:** `--cueva forajidos:0 --antorcha` y `--cueva abandonada:claraboya`.
+- **Hecho cuando:** el humo sube y la niebla queda en el suelo, sin tapar al jugador ni lo que se toma.
+
+### D4 — Lo verde de la boca
+- **Qué:** donde llega la luz de afuera (el vestíbulo y el primer tramo de los pasillos de la boca), raíces que cuelgan
+  de la bóveda y helechos y musgo al pie de la pared; en las abandonadas, enredaderas. Se acaba hacia adentro, donde ya
+  no llega la luz. Solo se ve: sale de la cueva, sin decorado nuevo.
+- **Archivos:** `cave_scene.c`.
+- **Se prueba:** `--cueva abandonada:boca --dron 6 --camara 0.45` y `--cueva animal:boca`.
+- **Hecho cuando:** la boca se ve verde desde adentro y lo hondo sigue desnudo.
+
+### D5 — Las vetas que brillan
+- **Qué:** las vetas (`COBJ_VEIN`) llevan puntos de mineral que destellan cuando les llega la luz de la antorcha:
+  rojizos los del hierro, verdes los del cobre. Se encuentran recorriendo las paredes con la antorcha encendida; a
+  oscuras, apenas se ven.
+- **Archivos:** `cave_props.c`.
+- **Se prueba:** `--cueva abandonada:veta --antorcha` y sin `--antorcha`.
+- **Hecho cuando:** con la antorcha cerca, la veta brilla y se distingue del mineral que es.
+
+### D6 — El agua de adentro
+- **Qué:** frente a una fuente (`CDEC_SPRING`) o en la orilla del lago o de una poza, `L` llena el odre y `N` bebe, como
+  afuera. El agua de la fuente sale de la roca, limpia; la del lago y las pozas está quieta y es cruda (hay que hervirla),
+  como la de un río. El aviso dice cuál es: «L: llenar el odre (agua de la fuente)».
+- **Archivos:** `caves.c` y `.h` (`cave_water_at`: qué agua hay delante de un punto, con su prueba) y `cave_game.c` (las
+  teclas, como en `actions_game.c`).
+- **Se prueba:** `--cueva animal:fuente` y `L`; `--cueva animal:lago` y `L`.
+- **Hecho cuando:** el odre se llena con el agua que corresponde.
+
+### D7 — La cueva abriga
+- **Qué:** adentro no hay viento, ni lluvia, ni nieve, y la temperatura es la de la roca: unos 10 °C, algo más junto al
+  fuego de las habitadas, y hacia la boca se mezcla con la de afuera. El HUD la muestra («adentro · 10 °C») y el frío
+  deja de pesar. Una cueva es un refugio en invierno y en una tormenta.
+- **Archivos:** `caves.c` y `.h` (`cave_temperature`: por la distancia a la boca y a los fuegos, con su prueba),
+  `cave_game.c` y, de donde se calcula el frío del jugador, solo la entrada de esta temperatura.
+- **Se prueba:** `--cueva animal:1` en un día de invierno, con nieve afuera.
+- **Hecho cuando:** adentro el HUD dice la de la cueva y el abrigo no baja.
+
+### D8 — El combate adentro y el renombre
+- **Qué:** adentro se pelea con el combate de siempre (`src/game/combat_game.c`: las mismas armas, golpes, paradas,
+  heridas, tiros y botín), que mientras el jugador está adentro corre en las coordenadas de la cueva: el suelo, el paso y
+  lo que lo tapa salen de la cueva (`cave_floor`, `cave_step_ok`, `cave_decor_blocked`), no del terreno de afuera.
+  - **Quiénes:** en las de fieras, la fiera de la guarida (su especie, `Cave.animal_species`), que duerme junto al nido y
+    despierta con el ruido o con la luz; en las abandonadas, a veces una; en las habitadas, los que viven allí (los
+    forajidos con su arquero, los guerreros de la tribu, la guardia del imperio con su ballestero): unos alrededor del
+    fuego de la Cisterna y uno en el calabozo, que pelean al verte. Los guardias de la boca siguen como hasta ahora.
+  - **A muerte o hasta huir:** cada amenaza pelea hasta caer, o hasta que su vida baja de un umbral y decide huir (corre
+    hacia la boca y sale). Ese umbral depende del **renombre** del jugador: con más combates ganados seguidos (la racha),
+    huyen antes; sin renombre, pelean hasta el final.
+  - **El renombre** es nuevo y se guarda en la partida: los combates ganados (todos los enemigos del encuentro, muertos,
+    abatidos o idos) y la racha, que vuelve a cero si el jugador cae. Cuenta adentro y afuera.
+  - **Lo que queda:** los que mueren no vuelven (se guarda, por cueva); los que huyen vuelven al día siguiente.
+- **Archivos:** en `src/sim/`, el renombre y el umbral de la huida (en C puro, con sus pruebas), dónde está cada habitante
+  y la fiera (`caves.c`, con su prueba: en el suelo de su sala, lejos de las puertas); `combat_game.c` (el suelo y el paso
+  de la cueva cuando se está adentro), `cave_game.c` (quién aparece, despertar a la fiera, lo que se guarda),
+  `fauna`/`combat` para la fiera como enemigo, y el esquema de la partida (`tools/save/esquema.py`, su bloque y su
+  migración, `docs/PARTIDAS.md`).
+- **Se prueba:** `--cueva animal:nido --antorcha`, `--cueva forajidos:0 --antorcha` y `--cueva imperio:celda`, peleando y
+  viendo huir a uno malherido con renombre (`--renombre N`, para probar).
+- **Hecho cuando:** adentro se pelea como afuera, nadie atraviesa la roca ni el decorado que tapa el paso, la huida
+  depende del renombre y, al volver a entrar, los muertos no están.
+
+### D9 — Las trampas
+- **Qué:** en los pasillos del imperio y de las abandonadas, una o dos placas que se hunden (nunca en la bajada ni junto
+  a una sala), que ocupan la mitad del ancho: se pasa por el costado. Con la antorcha se ven (la losa más clara, su junta
+  y los agujeros de los dardos en la pared); a oscuras, no. Pisarla dispara los dardos: daño y un sangrado leve. `F`,
+  frente a ella, la traba con una piedra. **Se guarda en la partida** (decidido): la trabada queda trabada y la
+  disparada, vacía.
+- **Archivos:** `caves.c` y `.h` (dónde van, dejando el paso libre a un lado, con su prueba), `cave_game.c` (pisarla,
+  trabarla, lo que se guarda: un bit por trampa en su bloque, con su versión y su migración) y `cave_scene.c` (la placa,
+  los agujeros, los dardos).
+- **Se prueba:** `--cueva imperio:trampa --antorcha` (el lugar `trampa`) y sin `--antorcha`.
+- **Hecho cuando:** con la antorcha se ve y se esquiva; a oscuras se la pisa; al guardar y cargar, sigue como quedó.
+
+### D10 — Los escondites
+- **Qué:** en las abandonadas, las del imperio y las de los forajidos, una pared falsa en una recámara: una grieta por la
+  que corre el aire (el polvo se mueve y la llama de la antorcha se inclina hacia ella). `F`: «la pared suena hueca»;
+  otra vez, se rompe y queda un nicho con lo que alguien escondió (decidido): provisiones, municiones, armas, armaduras,
+  dinero, especias de valor y **trozos de mapa**, que al leerlos marcan en el mapa del mundo un lugar que no se conocía
+  (una ruina, una ciudad enterrada, otra cueva, un oasis). Lo de cada escondite sale de la semilla, según el tipo de la
+  cueva. **Se guarda en la partida:** un bit por cueva (abierto y vaciado), en su bloque, con su versión y su migración
+  (no es un objeto nuevo: regla 2).
+- **Archivos:** `caves.c` y `.h` (dónde va, en un tramo libre de la pared, y qué trae, con su prueba), `cave_game.c`,
+  `cave_scene.c`, los objetos nuevos en `assets/inventario.tsv` (el trozo de mapa, las especias que falten) con sus
+  íconos, y lo que marca el mapa.
+- **Se prueba:** `--cueva abandonada:escondite --antorcha` (el lugar `escondite`).
+- **Hecho cuando:** la corriente se nota con la antorcha, el nicho se abre y se vacía, el trozo de mapa marca su lugar y,
+  al guardar y cargar, el escondite sigue vacío.
+
+### D11 — Los sonidos de adentro (si hay con qué)
+- **Qué:** el eco de los pasos (los de piedra, con una cola más larga), las gotas (D1), el aleteo (D2), el gruñido (D8)
+  y los dardos (D9). En los paquetes de `arte/fuentes/sonidos` hoy solo está el bucle de la cueva: lo demás necesita
+  sonidos que suba el usuario, salvo las gotas, que se pueden sintetizar en `tools/sonido/sonidos.py`.
+- **Archivos:** `tools/sonido/sonidos.py`, `assets/sonidos/` (con sus créditos), `src/sim/sonido.c` y
+  `audio_game.c`.
+- **Hecho cuando:** cada cosa nueva se oye donde está y se apaga con la distancia.
+
+### D12 — Las capturas y los documentos
+- **Qué:** las tomas de cada tarea en `tools/capturas.sh` (solo líneas nuevas), `docs/CAPTURAS.md`, este plan y, en
+  [PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md), lo que cambie de B2 y B3.
+- **Hecho cuando:** cada captura está mirada y su texto dice lo que se ve. Al terminar, la versión la publica Claude.
+
+### Lo decidido (6 de diciembre de 2026)
+1. **Adentro hay combate** (cambia B3 de [PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md)): a muerte, o hasta que la
+   amenaza recibe daño suficiente para decidir huir; cuándo, depende de la reputación del jugador o de su racha de
+   combates ganados (D8).
+2. **Las trampas se guardan en la partida** (D9).
+3. **Los escondites traen objetos:** provisiones, municiones, armas, armaduras, dinero, especias de valor y trozos de
+   mapa que revelan dónde quedan lugares del mundo (D10).
+
+### Estado de la segunda tanda
+
+| Tarea | Estado |
+|---|---|
+| D1 Las gotas | hecha: de la punta de los racimos y de las estalactitas sueltas (de todas en las naturales, de una de cada tres en las de los forajidos y de la tribu), cada una con su ritmo, sin estado: el trazo que cae, más largo con la velocidad, y al llegar el anillo (en el agua, más grande y doble) o la salpicadura; con la luz de donde están |
+| D2 Los murciélagos | hecha: `CDEC_BATS`, una colonia en la bóveda de la Cisterna de las de fieras y de las abandonadas (`place_bats`, con su propio azar: lo demás sale igual), en la mitad de afuera y lejos de la luz del agujero (la prueba, en `test_cave_style`). Colgados son manchas del color de la roca; la antorcha a menos de 8 m, o correr a menos de 6, los espanta: veinte revolotean en ronda entre la colonia y quien los espantó, con las alas que baten, y a los 22 s vuelven a colgarse. En vez de salir por un pasillo, se quedan en la sala: así se los ve. El lugar `murcielagos` |
+| D3 El humo y la niebla | hecha: de cada llama encendida (las antorchas, las de la pared, los fogones, los braseros y las lámparas) suben seis volutas que crecen y se aclaran y, bajo la bóveda, se abren (manchas de frente a la cámara, con la luz de donde están); en la Cisterna de las de fieras y de las abandonadas, doce manchas de niebla a ras del suelo, azulada o verdosa, que se mueven despacio y se abren alrededor del jugador. Sin estado, sin escribir la profundidad, y el jugador queda delante |
+| D4 Lo verde de la boca | hecha: al pie de la pared del vestíbulo (no en sus aberturas), helechos en abanico con su mancha de musgo, más cerca de la boca, y en el primer tramo de los pasillos que salen de él; de la roca, cerca de la boca, cuelgan raíces y, en las abandonadas, enredaderas con sus hojas; en el imperio, menos. Con la luz de donde están: de noche apenas se ven. De paso, un arreglo de C14 (publicado en la v0.18.4): con la cámara en la boca mirando hacia adentro, el resplandor le quedaba delante y lavaba la imagen; ahora se enciende a medida que la cámara entra al vestíbulo |
+| D5 Las vetas que brillan | hecha: diez puntos de mineral sobre cada veta destellan (una cruz de luz que aparece y se va) cuando les llega luz, rojizos los del hierro y verdes los del cobre, y cambian al moverse quien mira; a oscuras, nada. Se encuentran recorriendo las paredes con la antorcha |
+| D6 El agua de adentro | hecha: frente a una fuente (a un paso de la pila, mirándola) o en la orilla del lago, la casilla del odre lo llena o bebe, y un aviso lo dice. La fuente da agua limpia, que no hace falta hervir; la del lago es cruda y trae el riesgo de siempre. La regla, `cave_water_at` en `src/sim/caves.c`, con su prueba |
+| D7 La cueva abriga | hecha: adentro no hay viento, ni lluvia, ni sol. Lejos de la boca, el aire es el de la roca, todo el año: 10 °C en la estepa, 16 en el desierto, 5 en el altiplano, 7 en los fiordos y 8 en el bosque; en los primeros 14 m desde la boca se mezcla con el de afuera, y junto a las llamas se entibia (la fogata, hasta 6 °C más; los braseros, 3; las lámparas y las antorchas, 1). Bajo el minimapa dice «adentro · 10 °C», y el calor del cuerpo no baja: se recupera si la ropa alcanza (junto al fuego, siempre), la ropa mojada se seca y el sofoco del desierto se va. La regla, `cave_temperature` en `src/sim/caves.c`, con su prueba; en el juego, `hz_update_cave` en lugar de `hz_update` |
+| D8 El combate adentro y el renombre | hecha: adentro corre el combate de siempre (`cb_cave_enter`: los de afuera esperan aparte y se guardan ellos; el suelo, el paso, la vista y los tiros salen de la roca). Viven alli (`cave_dwellers`, con su prueba) la fiera de la guarida junto al nido (`ENEMY_BEAST`, con el nombre, el modelo y los números de su especie; duerme hasta que la despiertan la antorcha a menos de 9 m, el ruido o un golpe), y en las habitadas de tres a cuatro alrededor del fuego, uno que tira, y uno de guardia en la sala de las celdas. Persiguen y huyen de sala en sala por los pasillos (`cave_route`, con su prueba). El renombre (`Renown` en `GameActions`: los ganados y la racha, que se corta al caer) es lo único que los hace huir adentro: sin él pelean a muerte; con él, malheridos, corren a la boca y se van hasta el día siguiente. Los muertos no vuelven (`cave_dead`). Lo que sueltan queda en bolsas que F recoge; caer muerto adentro te saca a la boca, donde mueres. `--renombre N` para probar |
+| D9 y D10 | pendientes |
+| D11 | espera los sonidos (las gotas se pueden sintetizar) |
+| D12 | pendiente |
