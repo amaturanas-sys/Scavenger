@@ -3,7 +3,7 @@
 > Generado por `tools/assets/inventario.py doc` a partir de [`assets/inventario.tsv`](../assets/inventario.tsv).
 > No editar a mano: edita el TSV y regenera.
 
-**804 objetos** · 433 con modelo · 371 pendientes.
+**805 objetos** · 433 con modelo · 372 pendientes.
 
 Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego lo carga solo y, mientras falte, dibuja un marcador con sus medidas. Convenciones de importación: [assets/models/README.md](../assets/models/README.md).
 
@@ -23,7 +23,7 @@ Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego
 | [Vestimenta (personalización)](#vestimenta) | 29 | 29 | 0 | 0 | 0 |
 | [Accesorios: amuletos, tatuajes, arreos y mensajes](#accesorio) | 33 | 32 | 0 | 1 | 0 |
 | [Maquinaria de asedio](#asedio) | 5 | 5 | 0 | 0 | 0 |
-| [Utilería y consumibles](#utileria) | 175 | 79 | 0 | 96 | 0 |
+| [Utilería y consumibles](#utileria) | 176 | 80 | 0 | 96 | 0 |
 | [Personajes y NPCs](#personaje) | 114 | 43 | 0 | 71 | 0 |
 
 ## Etiquetas
@@ -663,6 +663,7 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `utileria.objeto.telar` | Telar de fieltro | 1.5x1.2x1 | 150 | pendiente | `faccion:nomada` `material:madera` |  |
 | `utileria.objeto.tamboril_chaman` | Tambor chamánico | 0.5x0.1x0.5 | 100 | pendiente | `faccion:nomada` `material:cuero` |  |
 | `utileria.objeto.vela` | Velas de sebo | 0.05x0.15x0.05 | 20 | pendiente | `uso:recolectable` | De la grasa animal: luz para las noches largas y bien de trueque. |
+| `utileria.objeto.trozo_mapa` | Trozo de mapa | 0.25x0.01x0.2 | 20 | pendiente | `uso:recolectable` | Un pedazo de piel con trazos de tinta, de un escondite de las cuevas: al leerlo, marca en tu mapa un lugar que no conocías. |
 | `utileria.objeto.peine` | Peine de hueso | 0.1x0.02x0.08 | 20 | pendiente | `uso:recolectable` `material:hueso` | Labrado en hueso: bien de trueque. |
 | `utileria.objeto.aljaba` | Aljaba de cuero | 0.15x0.7x0.15 | 260 | importado | `uso:recolectable` `material:cuero` | Para las flechas; se paga bien en la estepa. Del patron (tools/modelos/patron.py): la malla aljaba de arte/fuentes/props/modelos, a la medida del inventario, con la textura de su render (aljaba-2); se lleva en los anclajes de src/world/anclajes.inc. |
 | `utileria.consumible.carne_seca` | Carne seca | 0.2x0.15x0.2 | 40 | pendiente | `uso:recolectable` `uso:consumible` |  |

@@ -278,6 +278,30 @@ int cave_traps(const Cave *c, CaveTrap *out, int max);
 void cave_trap_point(const CaveTrap *t, float a, float s, float *x, float *z);
 // Si (x, z) pisa la placa.
 bool cave_trap_under(const CaveTrap *t, float x, float z);
+// Los escondites (D10): en las abandonadas, las del imperio y las de los forajidos, una pared falsa en una recamara (no en
+// la Cisterna), en un tramo libre de la pared: sin puertas a menos de 1,5 m, sin nada colgado a menos de 1,4 m y con el
+// suelo de delante libre. Tiene una grieta por la que corre el aire; detras, un nicho con lo que alguien escondio
+// (cave_hideout_loot). Con su propio azar (lo demas de la cueva sale igual).
+typedef struct {
+    int room;
+    float a;       // el angulo de la pared, desde el centro de la sala
+    float x, z, y; // delante, en el suelo: donde se para quien la golpea (a un paso de la roca)
+} CaveHideout;
+bool cave_hideout(const Cave *c, const CaveDecor *d, int n, CaveHideout *out);
+// Lo que hay en el nicho (lo decidido: un trozo de mapa, plata, especias, provisiones, municiones, un arma y una armadura),
+// segun el tipo de la cueva y su azar: hasta max cosas, cada una con su id del inventario y cuantas; el trozo de mapa,
+// primero. Devuelve cuantas.
+#define CAVE_HIDEOUT_ITEMS 8
+#define CAVE_MAP_PIECE_ID "utileria.objeto.trozo_mapa"
+typedef struct {
+    const char *id;
+    int count;
+} CaveLoot;
+int cave_hideout_loot(const Cave *c, CaveLoot *out, int max);
+// Lo que marca el trozo de mapa de un escondite, por su azar (el lugar, world_map_piece_place en src/sim/world.h).
+typedef enum { MAP_PIECE_RUIN, MAP_PIECE_BURIED_CITY, MAP_PIECE_CAVE, MAP_PIECE_OASIS, MAP_PIECE_KINDS } MapPieceKind;
+MapPieceKind cave_map_piece_kind(const Cave *c);
+const char *cave_map_piece_name(MapPieceKind k); // UTF-8, para T(): «una ruina», «una ciudad enterrada»...
 
 // Lo que da un objeto al tomarlo (F): el id del inventario y cuantos; NULL si no se toma (un adorno,
 // una celda, una antorcha).

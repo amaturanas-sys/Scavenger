@@ -1322,6 +1322,7 @@ int main(int argc, char **argv) {
     int last_champion = -1;  // id del ultimo gran guerrero encontrado
     bool show_card = false;
     memmap_init(&g_memory);
+    cv_set_memory(&g_memory); // D10: lo que marcan los trozos de mapa de los escondites
     Minimap minimap;
     minimap_init(&minimap, MINIMAP_RADIUS, 3.0f); // 3 m por pixel: 150 m de radio
     char log[128] = "";

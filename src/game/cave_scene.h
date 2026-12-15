@@ -45,6 +45,10 @@ void cs_draw(const Cave *c, Vector3 eye, float world_time);
 // de los dardos en la pared de su lado y, si ya disparo, la mitad de los dardos clavados en la otra pared. Los dardos en el
 // aire (age[i]: s desde que disparo en esta visita; < 0, no), siempre. Sin descartar las caras de atras.
 void cs_draw_traps(const Cave *c, const CaveTrap *t, int n, unsigned bits, const float *age, bool torch, Vector3 eye);
+// El escondite (D10). Cerrado, con la antorcha encendida (torch) y a menos de 12 m de eye: la grieta de la pared falsa y el
+// polvo que la corriente lleva hacia ella. Abierto (open): el nicho oscuro en la roca, con su borde de piedras rotas y el
+// escombro en el suelo. Sin descartar las caras de atras.
+void cs_draw_hideout(const Cave *c, const CaveHideout *h, bool open, bool torch, Vector3 eye, float time);
 // Una mancha chata y despareja en el suelo (charcos, musgo, pieles), con la luz en cada punto si lit.
 void cs_blob(Vector3 at, float radius, int seed, Color in, Color edge, bool lit);
 // Piezas con sombra por cara (como la roca de las referencias, low poly), con la luz de este cuadro en su medio:

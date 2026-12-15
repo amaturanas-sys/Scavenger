@@ -304,6 +304,7 @@ utileria.objeto.yunque	Yunque	material:hierro	0.6x0.5x0.3	80	pendiente
 utileria.objeto.telar	Telar de fieltro	faccion:nomada,material:madera	1.5x1.2x1	150	pendiente	
 utileria.objeto.tamboril_chaman	Tambor chamánico	faccion:nomada,material:cuero	0.5x0.1x0.5	100	pendiente	
 utileria.objeto.vela	Velas de sebo	uso:recolectable	0.05x0.15x0.05	20	pendiente	De la grasa animal: luz para las noches largas y bien de trueque.
+utileria.objeto.trozo_mapa	Trozo de mapa	uso:recolectable	0.25x0.01x0.2	20	pendiente	Un pedazo de piel con trazos de tinta, de un escondite de las cuevas: al leerlo, marca en tu mapa un lugar que no conocías.
 utileria.objeto.peine	Peine de hueso	uso:recolectable,material:hueso	0.1x0.02x0.08	20	pendiente	Labrado en hueso: bien de trueque.
 utileria.objeto.aljaba	Aljaba de cuero	uso:recolectable,material:cuero	0.15x0.7x0.15	260	importado	Para las flechas; se paga bien en la estepa. Del patron (tools/modelos/patron.py): la malla aljaba de arte/fuentes/props/modelos, a la medida del inventario, con la textura de su render (aljaba-2); se lleva en los anclajes de src/world/anclajes.inc.
 utileria.consumible.carne_seca	Carne seca	uso:recolectable,uso:consumible	0.2x0.15x0.2	40	pendiente	

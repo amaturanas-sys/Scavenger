@@ -1987,6 +1987,120 @@ void cs_draw_traps(const Cave *c, const CaveTrap *t, int n, unsigned bits, const
     }
 }
 
+// ---------------------------------------------------------------- el escondite (D10)
+// La distancia del centro de una sala a su pared en el angulo a y a h sobre su suelo, como la arma build_room (la columna
+// de cada lado, con su roca que entra y sale, y la cuerda entre ellas).
+static float room_wall_at(const Cave *c, int room, float a, float h) {
+    const ClLook *lk = cl_look();
+    int segs = wall_columns(c->rooms[room].radius);
+    float step = 2.0f * PI / (float)segs, pf[3], ph[3];
+    for (int j = 0; j < 3; j++) cave_room_profile(c, room, j, &pf[j], &ph[j]);
+    const float wh[WALL_ROWS] = { ph[0], (ph[0] + ph[1]) * 0.5f, ph[1], (ph[1] + ph[2]) * 0.5f, ph[2] };
+    int i = 0;
+    while (i < WALL_ROWS - 2 && h > wh[i + 1]) i++;
+    float t = wh[i + 1] > wh[i] ? fminf(fmaxf((h - wh[i]) / (wh[i + 1] - wh[i]), 0.0f), 1.0f) : 0.0f;
+    float fa = fmodf(a, 2.0f * PI);
+    if (fa < 0.0f) fa += 2.0f * PI;
+    int k0 = (int)(fa / step) % segs;
+    float r[2];
+    for (int e = 0; e < 2; e++) {
+        int kk = (k0 + e) % segs;
+        float aa = (float)kk * step, wr = cave_wall_radius(c, room, aa);
+        float out[WALL_ROWS] = { 0.0f, 0.22f * (0.5f + 0.5f * rock_noise(room, 1, aa, kk)), 0.08f * rock_noise(room, 2, aa, kk),
+                                 0.35f * rock_noise(room, 3, aa, kk), -0.3f * (0.5f + 0.5f * rock_noise(room, 4, aa, kk)) };
+        r[e] = wr + (out[i] + (out[i + 1] - out[i]) * t) * lk->jag;
+    }
+    float a0 = (float)k0 * step, a1 = a0 + step, dx = sinf(a), dz = cosf(a);
+    float p0x = sinf(a0) * r[0], p0z = cosf(a0) * r[0], ex = sinf(a1) * r[1] - p0x, ez = cosf(a1) * r[1] - p0z;
+    float den = dx * ez - dz * ex, s = fabsf(den) > 1e-6f ? -(dx * p0z - dz * p0x) / den : 0.5f;
+    return dx * (p0x + s * ex) + dz * (p0z + s * ez);
+}
+
+// Un punto sobre la pared de la sala del escondite: off m hacia adentro de la roca, along m de costado y h sobre el suelo.
+static Vector3 hide_point(const Cave *c, const CaveHideout *hd, float along, float h, float off) {
+    const CaveRoom *r = &c->rooms[hd->room];
+    float a = hd->a + along / r->radius, d = room_wall_at(c, hd->room, a, h) - off;
+    return (Vector3){ r->x + sinf(a) * d, r->floor_y + h, r->z + cosf(a) * d };
+}
+
+static void quad_lit(Vector3 a, Vector3 b, Vector3 c2, Vector3 d, Color col) {
+    Color ca = cs_shade(col, a), cb = cs_shade(col, b), cc = cs_shade(col, c2), cd = cs_shade(col, d);
+    rlBegin(RL_TRIANGLES);
+    vtx(a, ca), vtx(b, cb), vtx(c2, cc);
+    vtx(a, ca), vtx(c2, cc), vtx(d, cd);
+    rlEnd();
+}
+
+void cs_draw_hideout(const Cave *c, const CaveHideout *hd, bool open, bool torch, Vector3 eye, float time) {
+    if (g_loaded < 0 || !hd || hd->room <= 0 || hd->room >= c->room_count) return;
+    const ClLook *lk = cl_look();
+    float dist = Vector3Distance(eye, (Vector3){ hd->x, hd->y, hd->z });
+    if (dist > CS_VIEW) return;
+    const CaveRoom *rm = &c->rooms[hd->room];
+    Vector3 out = { -sinf(hd->a), 0.0f, -cosf(hd->a) }, side = { cosf(hd->a), 0.0f, -sinf(hd->a) }; // hacia la sala; a lo largo
+    if (open) { // el nicho: el hueco oscuro, su borde de piedras rotas y el escombro delante
+        static const float RIM[10][2] = { { -0.46f, 0.3f }, { -0.5f, 0.62f }, { -0.44f, 0.98f }, { -0.3f, 1.3f }, { 0.0f, 1.38f },
+                                          { 0.28f, 1.31f }, { 0.45f, 1.0f }, { 0.5f, 0.64f }, { 0.44f, 0.3f }, { 0.0f, 0.26f } };
+        Vector3 ctr = hide_point(c, hd, 0.0f, 0.82f, 0.03f);
+        Color hole = { 14, 11, 10, 255 };
+        rlBegin(RL_TRIANGLES);
+        for (int k = 0; k < 10; k++) {
+            Vector3 p = hide_point(c, hd, RIM[k][0], RIM[k][1], 0.03f), q = hide_point(c, hd, RIM[(k + 1) % 10][0], RIM[(k + 1) % 10][1], 0.03f);
+            vtx(ctr, hole), vtx(p, hole), vtx(q, hole);
+        }
+        rlEnd();
+        Vector3 l0 = hide_point(c, hd, -0.4f, 0.3f, 0.035f), l1 = hide_point(c, hd, 0.4f, 0.3f, 0.035f); // el piso del nicho
+        quad_lit(l0, l1, Vector3Add(l1, (Vector3){ 0.0f, 0.07f, 0.0f }), Vector3Add(l0, (Vector3){ 0.0f, 0.07f, 0.0f }), ColorBrightness(lk->floor, -0.55f));
+        for (int k = 0; k < 10; k++) { // las piedras del borde, salidas de la roca
+            Vector3 p = hide_point(c, hd, RIM[k][0] * 1.12f, RIM[k][1] + (RIM[k][1] > 0.8f ? 0.06f : -0.03f), 0.06f);
+            float s = 0.1f + 0.06f * hash01(hd->room * 31 + k, 7);
+            cs_box(p, s * 1.3f, s, s, hd->a + 0.4f * hash01(k, 3), ColorBrightness(lk->wall, -0.1f + 0.2f * hash01(k, 5)));
+        }
+        for (int k = 0; k < 7; k++) { // el escombro, en el suelo
+            float al = (hash01(k, 11) - 0.5f) * 1.4f, fr = 0.25f + 0.7f * hash01(k, 13), s = 0.08f + 0.1f * hash01(k, 17);
+            Vector3 p = hide_point(c, hd, al, 0.0f, fr);
+            p.y = rm->floor_y + s * 0.4f;
+            cs_box(p, s * 1.4f, s * 0.8f, s, hash01(k, 19) * 6.28f, ColorBrightness(lk->wall, -0.15f + 0.25f * hash01(k, 23)));
+        }
+        return;
+    }
+    if (!torch || dist > 12.0f) return; // la grieta y el polvo, solo con la luz de la antorcha
+    enum { CRACK = 9 };
+    Vector3 lft[CRACK], rgt[CRACK];
+    for (int k = 0; k < CRACK; k++) { // la grieta: un trazo oscuro que zigzaguea, mas fino en las puntas
+        float h = 0.22f + 1.5f * (float)k / (float)(CRACK - 1), zig = 0.06f * sinf((float)k * 2.1f + (float)hd->room), w = 0.03f * sinf(PI * (float)k / (float)(CRACK - 1)) + 0.006f;
+        lft[k] = hide_point(c, hd, zig - w, h, 0.02f), rgt[k] = hide_point(c, hd, zig + w, h, 0.02f);
+    }
+    Color dark = { 12, 10, 9, 255 };
+    rlBegin(RL_TRIANGLES);
+    for (int k = 0; k + 1 < CRACK; k++) {
+        vtx(lft[k], dark), vtx(rgt[k], dark), vtx(rgt[k + 1], dark);
+        vtx(lft[k], dark), vtx(rgt[k + 1], dark), vtx(lft[k + 1], dark);
+    }
+    for (int b = 0; b < 3; b++) { // tres ramas cortas, que se afinan
+        int k = 2 + b * 2;
+        float h = 0.22f + 1.5f * (float)k / (float)(CRACK - 1), zig = 0.06f * sinf((float)k * 2.1f + (float)hd->room), dir = b & 1 ? -1.0f : 1.0f;
+        Vector3 r0 = hide_point(c, hd, zig, h + 0.02f, 0.02f), r1 = hide_point(c, hd, zig, h - 0.03f, 0.02f);
+        Vector3 tip = hide_point(c, hd, zig + dir * (0.14f + 0.06f * (float)b), h - 0.12f - 0.05f * (float)b, 0.02f);
+        vtx(r0, dark), vtx(r1, dark), vtx(tip, dark);
+    }
+    rlEnd();
+    // El polvo que la corriente lleva hacia la grieta: motas que se acercan y se meten en ella.
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    for (int k = 0; k < 18; k++) {
+        float ph = fmodf(time * 0.3f + (float)k * 0.137f, 1.0f), go = ph * ph;
+        Vector3 end = hide_point(c, hd, 0.06f * sinf((float)k), 0.4f + 1.1f * hash01(k, 41), 0.02f);
+        Vector3 from = Vector3Add(Vector3Add(end, Vector3Scale(out, 1.0f + 0.8f * hash01(k, 43))), Vector3Add(Vector3Scale(side, (hash01(k, 47) - 0.5f) * 1.6f), (Vector3){ 0.0f, (hash01(k, 53) - 0.5f) * 0.8f, 0.0f }));
+        Vector3 p = Vector3Lerp(from, end, go);
+        Color dc = cs_shade((Color){ 214, 200, 176, 255 }, p);
+        dc.a = (unsigned char)(200.0f * sinf(PI * ph));
+        DrawCube(p, 0.018f, 0.018f, 0.018f, dc);
+    }
+    rlDrawRenderBatchActive();
+    rlEnableDepthMask();
+}
+
 void cs_draw(const Cave *c, Vector3 eye, float world_time) {
     if (g_loaded < 0) return;
     float time = (float)GetTime();

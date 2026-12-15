@@ -589,6 +589,7 @@ Trinchera	Trench
 Trineo	Sled
 Tronco	Log
 Troncos	Logs
+Trozo de mapa	Map fragment
 Tumba helada del padre	Father's frozen tomb
 Turquesa	Turquoise
 Témpano de hielo	Ice floe
@@ -941,9 +942,11 @@ F: deshacer el nido (%s)	F: pull apart the nest (%s)
 F: encender la antorcha de la pared	F: light the wall torch
 F: encender la fogata	F: light the fire
 F: explorar la cueva	F: explore the cave
+F: golpear la pared (el aire pasa por una grieta)	F: knock on the wall (air flows through a crack)
 F: juntar los huesos	F: gather the bones
 F: mirar las pinturas	F: look at the paintings
 F: recoger el botín	F: pick up the loot
+F: romper la pared falsa	F: break the false wall
 F: tomar del depósito de armas (%s)	F: take from the weapon rack (%s)
 F: tomar el arma abandonada (%s)	F: take the abandoned weapon (%s)
 F: tomar el botín de la fiera (%s)	F: take the beast's hoard (%s)
@@ -955,6 +958,9 @@ Hay antorchas al fondo: alguien vive aquí.	Torches burn further in: someone liv
 Hay enemigos en pie junto a la boca: no te dejan entrar.	Enemies stand by the mouth: they won't let you in.
 Huele a fiera.	It smells of beasts.
 La bajada es demasiado empinada para subirla: busca otra salida por las recámaras.	The slope down is too steep to climb: find another way out through the chambers.
+La pared suena hueca.	The wall sounds hollow.
+Lees el trozo de mapa: lo que marca ya lo conocías.	You read the map fragment: you already knew the place it marks.
+Lees el trozo de mapa: marca %s a %s al %s (M).	You read the map fragment: it marks %s, %s to the %s (M).
 Marcas de los forajidos: rayas por cada caravana asaltada.	Outlaw marks: a stroke for every caravan they raided.
 Me agarraron con mis ovejas. Sácame de aquí y te seguiré a donde vayas.	They took me with my sheep. Get me out of here and I'll follow you anywhere.
 Me tienen forjando sus armas. Libérame y forjaré las tuyas.	They keep me forging their weapons. Free me and I'll forge yours.
@@ -968,6 +974,8 @@ Recoges el botín: %s y más.	You pick up the loot: %s and more.
 Recoges el botín: %s.	You pick up the loot: %s.
 Recoges lo que cabe del botín (%s...): el resto queda en la bolsa.	You take what fits of the loot (%s...): the rest stays in the bag.
 Romper las cadenas	Break the chains
+Rompes la pared falsa y vacías el nicho: plata, armas y un trozo de mapa.	You break the false wall and empty the niche: silver, weapons and a map fragment.
+Rompes la pared falsa: plata, armas, un trozo de mapa... Lo que no cabe queda ahí.	You break the false wall: silver, weapons, a map fragment... What does not fit stays there.
 Sale huyendo por la boca: volverá otro día.	It runs out through the mouth: it will be back another day.
 Sales de la cueva.	You leave the cave.
 Se lo ve sincero.	He seems sincere.
@@ -2246,9 +2254,13 @@ cueva abandonada	abandoned cave
 cueva de fieras	beasts' cave
 forajido	outlaw
 herrero	smith
+otra cueva	another cave
 pastor	herder
 refugio de forajidos	outlaws' hideout
 refugio de una tribu	tribal refuge
+un oasis	an oasis
+una ciudad enterrada	a buried city
+una ruina	a ruin
 # --- src/sim/champion.c
 Acero Rizado	Rippled Steel
 Arco de Cuerno	Horn Bow

@@ -23,6 +23,11 @@
 // Las trampas (D9): en los pasillos del imperio y de las abandonadas, las placas de cave_traps. Se ven con la antorcha
 // encendida; pisarla dispara los dardos (un corte que sangra un poco) y F, delante, la traba con una piedra. Como quedo
 // cada una, en GameActions.cave_traps, que se guarda.
+//
+// Los escondites (D10): en las abandonadas, las del imperio y las de los forajidos, la pared falsa de cave_hideout. Con la
+// antorcha se ve su grieta (y la llama se inclina hacia ella); F la golpea (suena hueca) y, otra vez, la rompe: lo del nicho
+// pasa a lo que se lleva y el trozo de mapa marca un lugar en el mapa de memoria (cv_set_memory). Abierto, en
+// GameActions.cave_hideouts, que se guarda.
 #ifndef ESTEPA_CAVE_GAME_H
 #define ESTEPA_CAVE_GAME_H
 
@@ -33,6 +38,7 @@
 #include "game/combat_game.h"
 #include "game/player.h"
 #include "raylib.h"
+#include "sim/memory_map.h"
 #include "sim/troop.h"
 #include "world/props.h"
 #include "world/terrain.h"
@@ -61,6 +67,9 @@ bool cv_claimed_interact(void);
 
 // Al cargar una partida o empezar otra: afuera, con la luz de siempre.
 void cv_reset(void);
+// El mapa de memoria del jugador (src/sim/memory_map.h), donde el trozo de mapa de un escondite marca su lugar (D10). Una
+// vez, al empezar.
+void cv_set_memory(MemoryMap *m);
 // Cada cuadro, despues de player_update (afuera) o en su lugar (adentro). Afuera: los guardias de las cuevas
 // habitadas cercanas y, en la boca, F para explorar. Adentro: moverse, F, el dialogo con un prisionero y salir.
 // cam_yaw: el de la camara (al entrar mira adentro; al salir, afuera).
@@ -79,7 +88,8 @@ void cv_draw_hud(const GameActions *ga, int w, int h);
 // ante un objeto (celda, dialogo: y le habla, nido, huevos, presa, botin, arma, cofre, anfora, deposito, pintura, fogata,
 // antorcha, veta, columna, estalactita, estalagmita, huesos) o del decorado (roca), o a 5 m de la fiera de la guarida
 // (fiera) o del primero que vive alli (habitante), de frente y con la camara de costado; o a un paso de la primera trampa,
-// mirandola (trampa), o encima, que se dispara (trampa_encima). false si no hay de ese tipo.
+// mirandola (trampa), o encima, que se dispara (trampa_encima); o delante de la pared falsa del escondite (escondite).
+// false si no hay de ese tipo.
 bool cv_test_enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, const char *spec, float *cam_yaw, float world_time);
 // Pruebas (--explorar): se para en la boca de la cueva mas cercana (a menos de 30 m) y pulsa F; false si no hay.
 bool cv_test_explore(Player *p, const Terrain *t);

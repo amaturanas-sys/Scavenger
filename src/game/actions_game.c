@@ -1560,6 +1560,21 @@ static bool body_drawn(const GameActions *ga, Props *props) {
 
 static void draw_held_model(const GameActions *ga, Props *props, const Player *p, float time, Color light);
 
+// La llama de la antorcha que se lleva: si tira el aire (la grieta de un escondite, D10), se inclina hacia alla y le sale
+// una lengua.
+static float g_draft_x, g_draft_z;
+void ga_set_flame_draft(float dx, float dz) { g_draft_x = dx, g_draft_z = dz; }
+
+static void torch_flame(Vector3 tip, float time) {
+    float r = 0.11f * (0.8f + 0.2f * sinf(time * 17.0f)), pull = sqrtf(g_draft_x * g_draft_x + g_draft_z * g_draft_z);
+    DrawSphere((Vector3){ tip.x + g_draft_x * 0.05f, tip.y, tip.z + g_draft_z * 0.05f }, r, (Color){ 250, 160, 50, 255 });
+    if (pull > 0.05f) {
+        float k = 0.9f + 0.1f * sinf(time * 23.0f);
+        DrawSphere((Vector3){ tip.x + g_draft_x * 0.15f * k, tip.y + 0.03f, tip.z + g_draft_z * 0.15f * k }, r * 0.62f, (Color){ 255, 206, 96, 255 });
+        DrawSphere((Vector3){ tip.x + g_draft_x * 0.24f * k, tip.y + 0.05f, tip.z + g_draft_z * 0.24f * k }, r * 0.34f, (Color){ 255, 232, 150, 255 });
+    }
+}
+
 void ga_draw_held(const GameActions *ga, Props *props, const Player *p, float time, Color light) {
     // Lo que el jugador tiene en las manos: con el modelo del protagonista, en sus manos (draw_held_model).
     if (!body_drawn(ga, props)) draw_held_model(ga, props, p, time, light);
@@ -1782,7 +1797,7 @@ static void draw_held_model(const GameActions *ga, Props *props, const Player *p
     if (l && l_out && l->hands != INV_HANDS_SHIELD && ga->torch_lit) { // la llama, en la punta de lo que lleva
         Matrix m = props_socket_matrix(props, body, pos, my, &g_player_track, g_player_time, GEAR_HAND_LEFT);
         Vector3 tip = Vector3Transform((Vector3){ 0, fmaxf(l->h, 0.3f) * 0.75f, 0 }, m);
-        DrawSphere(tip, 0.11f * (0.8f + 0.2f * sinf(time * 17.0f)), (Color){ 250, 160, 50, 255 });
+        torch_flame(tip, time);
     }
 }
 
@@ -1799,7 +1814,7 @@ void ga_draw_held_body(const GameActions *ga, Props *props, const BodyPose *b, V
         held_item(props, r, held_frame(body_point((V3){ 0.2f, 0.95f, 0.12f }, pos, yaw), left, body_dir((V3){ 0, -0.55f, -1.0f }, yaw)), light);
     if (l && l_out && l->hands != INV_HANDS_SHIELD) { // la antorcha o un arma corta (el escudo en el brazo: combat_game.c)
         Vector3 tip = held_in_hand(props, l, &b->seg[PART_FOREARM_L], pos, yaw, light);
-        if (ga->torch_lit) DrawSphere(tip, 0.11f * (0.8f + 0.2f * sinf(time * 17.0f)), (Color){ 250, 160, 50, 255 });
+        if (ga->torch_lit) torch_flame(tip, time);
     } else if (l && !l_out && l->hands == INV_HANDS_SHIELD) // a la espalda, mirando atras
         held_item(props, l, held_frame(body_point((V3){ 0, 1.15f, -0.2f }, pos, yaw), back, up), light);
     else if (l && !l_out) // al cinto, del lado derecho

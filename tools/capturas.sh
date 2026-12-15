@@ -152,6 +152,9 @@ montage "$OUT"/cueva_{gotas,murcielagos,pelea,veta,odre,abrigo,fiera,botin}.png 
 shot cueva_trampa 25 --cueva imperio:trampa --antorcha --camara 0.75 --dron 2.4
 shot cueva_trampa_oscura 25 --cueva imperio:trampa --camara 0.75 --dron 2.4
 shot cueva_trampa_pisada 30 --cueva imperio:trampa_encima --antorcha --camara 0.8 --dron 3
+# Los escondites (D10): la grieta de la pared falsa, con el polvo y la llama que tira hacia ella, y el nicho ya abierto.
+shot cueva_escondite 30 --cueva abandonada:escondite --antorcha --camara 0.3 --dron 3
+shot cueva_escondite_abierto 90 --cueva abandonada:escondite --antorcha --camara 0.3 --dron 3 --tecla f 20 --tecla f 50
 # El mundo (docs/MUNDO.md): a pie en cada sitio (verano, mediodia) y la vista orbital.
 for p in estepa meandro arroyo bosque altiplano trenzado hielo cumbre mar desierto muro canal capital aldea guarida tribu rival kurgan caravasar ovoo ciudad \
          asentamiento lago desborde cascada lengua; do

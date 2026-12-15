@@ -7539,6 +7539,33 @@ static void test_caves(void) {
             CHECK(memcmp(c, &b.caves[i], sizeof(Cave)) == 0); // determinista
             CHECK(cave_layout_valid(c));
             test_cave_style(c);
+            // Los escondites (D10): en las abandonadas, las del imperio y las de los forajidos, uno en una recamara, delante
+            // de un tramo libre de la pared, siempre el mismo; lo que trae existe (el trozo de mapa, primero), y el trozo marca
+            // un lugar que no es la cueva misma (con ese ya marcado, otro, a mas de 60 m).
+            {
+                static CaveDecor dd[CAVE_DECOR_MAX];
+                int nd = cave_decor(c, dd, CAVE_DECOR_MAX), nl = 0;
+                CaveHideout h, h2;
+                CaveLoot lt[CAVE_HIDEOUT_ITEMS];
+                bool want = c->kind == CAVE_ABANDONED || c->kind == CAVE_EMPIRE || c->kind == CAVE_BANDITS, has = cave_hideout(c, dd, nd, &h);
+                nl = cave_hideout_loot(c, lt, CAVE_HIDEOUT_ITEMS);
+                CHECK(has == want && (want ? nl == 7 : nl == 0));
+                if (has) {
+                    int where = -1;
+                    CHECK(cave_hideout(c, dd, nd, &h2) && memcmp(&h, &h2, sizeof(h)) == 0);
+                    CHECK(h.room >= 1 && h.room < c->room_count && cave_floor(c, h.x, h.z, NULL, &where) && where == h.room &&
+                          !cave_decor_blocked(dd, nd, h.x, h.z) && h.y == c->rooms[h.room].floor_y);
+                    for (int j = -3; j <= 3; j++) CHECK(!cave_door_at(c, h.room, h.a + (float)j * 0.5f / c->rooms[h.room].radius));
+                    CHECK(!strcmp(lt[0].id, CAVE_MAP_PIECE_ID));
+                    for (int j = 0; j < nl; j++) CHECK(lt[j].count > 0 && inventory_find(&inv, lt[j].id) != NULL);
+                    float px = 0.0f, pz = 0.0f, qx = 0.0f, qz = 0.0f;
+                    MapPieceKind pk = MAP_PIECE_KINDS;
+                    CHECK(world_map_piece_place(&a, i, NULL, 0, &px, &pz, &pk) && pk < MAP_PIECE_KINDS && cave_map_piece_name(pk)[0] != '?');
+                    CHECK(sqrtf((px - c->x) * (px - c->x) + (pz - c->z) * (pz - c->z)) > 1.0f);
+                    float skip[2] = { px, pz };
+                    if (world_map_piece_place(&a, i, skip, 1, &qx, &qz, NULL)) CHECK(sqrtf((qx - px) * (qx - px) + (qz - pz) * (qz - pz)) >= 60.0f);
+                }
+            }
             for (int k = 0; k < c->corridor_count; k++) stairs += cave_corridor_steps(c, k, NULL) > 0;
             CHECK(c->x == a.dens[i].x && c->z == a.dens[i].z);
             CHECK(world_water(&a, c->x, c->z, 0.0f, NULL) < world_height(&a, c->x, c->z) - 0.5f); // la boca, en seco
