@@ -6,6 +6,8 @@ El sistema táctico y las cuevas (las hojas del usuario, 2 de noviembre de 2026:
 
 Herramientas de generación (edificios con un kit de piezas, animaciones desde videos con GRAIL o alternativas, modelos desde imágenes con TRELLIS.2): [PLAN_HERRAMIENTAS_IA.md](PLAN_HERRAMIENTAS_IA.md).
 
+Lo que se toma de otros motores (WickedEngine, Effekseer, JoltPhysics, Terrain3D, Material Maker, Recast/Detour, ozz-animation, meshoptimizer y FastNoise Lite: el suelo, las animaciones, el rendimiento, los caminos y los choques): [PLAN_MOTOR_PRESTADO.md](PLAN_MOTOR_PRESTADO.md).
+
 Enfoque: **rebanadas verticales**. Cada fase deja algo jugable y verificado, en vez de construir todos los sistemas a medias.
 
 ## Fase 0 — Fundaciones (hecha)

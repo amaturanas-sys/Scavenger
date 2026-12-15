@@ -1,0 +1,242 @@
+# Lo que tomamos de otros motores
+
+El 15/12 el usuario pidió revisar nueve repositorios de GitHub para mejorar:
+- las texturas y las animaciones de las personas;
+- la textura del suelo y la geografía;
+- el rendimiento del juego.
+
+Los nueve: WickedEngine, Effekseer, JoltPhysics, Terrain3D, Material Maker, Recast/Detour, ozz-animation,
+meshoptimizer y FastNoise Lite. La idea es tomar de ellos lo que sirva e incorporarlo al motor.
+
+**Las reglas no cambian** (`docs/ARQUITECTURA.md`; las skills `estepa` y `mundo`):
+- C11 y raylib 5.5, a 640x360: GL 3.3 en escritorio y GLES 2 y 3 en Android.
+- `src/sim` es C puro, sin raylib, con sus pruebas en `tests/test_main.c`.
+- Sin memoria por cuadro: arreglos fijos.
+- El mundo sale de la semilla. Lo que cambie la altura, los ríos o los lugares cambia los mundos de las partidas
+  guardadas.
+- Todo shader va en GLSL 330 y en ES 100, con un respaldo sin shader.
+
+Por eso, de casi todos se toma **la idea** (el algoritmo, escrito en C), no el código:
+- siete son de C++;
+- WickedEngine, además, no tiene GL ni GLES.
+
+Pueden entrar tal cual:
+- FastNoise Lite, un encabezado de C99;
+- meshoptimizer, en la tubería de modelos (fuera del juego).
+
+Lo marcado *(sin confirmar)* no se pudo comprobar en esta revisión. Algunas documentaciones no abrieron, como la de
+ozz-animation.
+
+## Lo hecho: las manchas de color de la gente
+
+El usuario vio que las personas tenían manchas de colores que les arruinaban el diseño.
+
+**La causa:**
+- El juego tiñe cada capa de la textura con un color de la persona: la piel, el pelo, el tocado, dos ropas, el
+  cuero, el metal y las pieles.
+- La capa de cada texel salía de su propio color y de lo rugoso de la imagen.
+- Una misma túnica quedaba partida texel por texel en ropa 1, ropa 2, cuero y pieles, y salía teñida a motas de
+  rojo, amarillo y beige.
+
+**El arreglo** (`capas_por_prendas`, en `tools/modelos/personajes.py`), las capas por prendas:
+- el cuerpo, en regiones del mismo color sobre los vecinos en 3D de cada texel (Felzenszwalb y Huttenlocher, 2004);
+- las regiones de color parecido forman una prenda, y la prenda entera es de una capa;
+- el material (cuero, pieles o metal) va solo con mayoría; si no, es ropa.
+
+Las 67 personas se rehicieron. El detalle está en `docs/PLAN_BIBLIOTECAS_Y_MONTURA.md`, «Lo hecho en la fase 3».
+
+## Cómo está hoy
+
+| | Hoy | Dónde | Lo que le falta |
+|---|---|---|---|
+| El suelo | Un atlas de 4x4 texturas de 32 px. Cada triángulo lleva una sola, según su región, su altura y su pendiente; el color y la luz van horneados en los vértices. Usa el shader de raylib por defecto | `src/world/terrain.c`: `ground_tex`, `ground_color`, `push_tri`, `build_chunk` | No mezcla texturas: el borde entre dos triángulos cambia de golpe. Cada textura se repite igual cada 8 m. Lo lejano es una sola malla, sin niveles intermedios |
+| El ruido | Ruido de valor y fbm. Las crestas se hacen a mano | `src/sim/noise.c`: `noise2d`, `fbm2d`. Las crestas, en `region_detail` (`world.c`) | No tiene simplex, celular (Worley) ni deformación del dominio. Las cuevas tienen su propio Worley, en `cave_look.c` |
+| La animación | Toma el cuadro más cercano del clip, sin interpolar. Cambia de clip de golpe. La piel se calcula en la CPU, por cada persona dibujada | `src/world/props.c`: `anim_frame`, `animate`, `skin_normals`, `person_pose` | No funde clips, no tiene capas ni IK: los pies no siguen la pendiente |
+| Los efectos | Humo, chispas, lluvia, gotas y murciélagos, cada uno escrito a mano en arreglos fijos | `hearth.c`, `weather.c`, `cave_scene.c`, `swarms.c` | No hay sangre ni polvo de pasos. Cada efecto nuevo es código nuevo |
+| Los caminos | En línea recta hacia la meta. Del agua honda se sale probando 8 rumbos | `npc_walk` (`actions_game.c`), `move_towards` (`animals.c`). Grafos chicos: `city_route` y `cave_route` | No rodean rocas, árboles ni casas, y no se esquivan entre sí |
+| Los choques | El jugador se empuja fuera de círculos (troncos, rocas). Contra las casas prueba rumbos girados | `collide_player` (`main.c`), `terrain_collide`, `obra_ahead` | No hay barrido de cápsula, deslizamiento general ni límite de pendiente |
+| El costo de dibujo | Los árboles tienen 3 niveles de detalle y los edificios de vóxeles, 2. La gente y los animales van siempre enteros | `trees.c`, `voxstruct.c`. `lowres.py` reduce cada modelo una sola vez, al importarlo | No hay niveles de detalle de personas y animales, ni instancias (`DrawMeshInstanced`), ni recorte general por la cámara |
+
+## Los nueve, uno por uno
+
+### Terrain3D (MIT; Godot, C++ y GLSL)
+- **Qué se toma:** las ideas de su shader del suelo, en un shader nuestro (GLSL 330 y ES 100):
+  - **la mezcla por alturas:** en el borde entre dos texturas gana la de más relieve en cada punto, no un degradé.
+    La grava asoma entre las juntas y la hierba tapa lo bajo. El peso es `exp2(nitidez · log2(peso + alto))`;
+  - **el auto-shader:** la roca, por la pendiente de la normal en cada píxel, no por triángulo;
+  - **sin repetición** (detiling): cada celda de la textura, girada y corrida por un hash y mezclada en sus bordes, y
+    una segunda escala para lo lejano;
+  - **la variación macro:** un ruido grande que aclara u oscurece el suelo.
+- **Cuidado:** GLES 2 (ES 100) no tiene arreglos de texturas ni `textureGrad`.
+  - El atlas sigue siendo un atlas, con el borde de cada celda, como hoy.
+  - Sigue sin mipmaps: el filtro al más cercano es el estilo.
+- **Lo que no se toma:** su malla (un clipmap con geomorfismo). La nuestra va por trozos de 48 m; un nivel intermedio
+  de detalle puede venir más adelante.
+- **Prioridad:** alta. Es lo que más se ve.
+
+### ozz-animation (MIT; C++17)
+- **Qué es:** un motor de animación sin dibujo. Muestrea, mezcla y hace IK de dos huesos y de mira (la IK, *sin
+  confirmar*).
+- **Qué se toma:** las ideas, en C, en `props.c`:
+  - **interpolar** entre los dos cuadros vecinos. Hoy salta al más cercano: a 59 cuadros por segundo casi no se nota,
+    pero sí en los clips estirados (los golpes) y en cámara lenta;
+  - **fundir** al cambiar de clip: de 0,15 a 0,25 s, mezclando las rotaciones de los dos;
+  - **la IK de dos huesos** para los pies en la pendiente, y la mira de la cabeza (más adelante).
+- **Por qué no el código:**
+  - es C++17, sin API de C;
+  - nuestra gente comparte los clips de su clase, a su medida (`person_pose`), y ozz no hace eso solo.
+- **Prioridad:** alta para el fundido; media para la IK.
+
+### meshoptimizer (MIT; C y C++, con gltfpack)
+- **Qué se toma:** en la tubería de modelos (Python, fuera del juego):
+  - `simplify` con atributos: un segundo nivel de detalle de cada persona y cada animal, con un tercio de los
+    triángulos;
+  - ordenar los vértices para la caché.
+- **Cómo:** gltfpack (`-si`) como programa aparte, o su módulo de Python *(sin confirmar)*.
+  - La compresión (`-c`) no se usa: raylib no la lee *(sin confirmar)*.
+  - Ordenar para menos sobredibujo rinde poco en las GPU por mosaicos de los teléfonos.
+- **En el juego:**
+  - a más de cierta distancia, la malla reducida;
+  - la piel se calcula menos seguido (ver «El rendimiento»).
+- **Prioridad:** alta, con el rendimiento.
+
+### FastNoise Lite (MIT; un encabezado de C99)
+- **Qué se toma:** el código: `C/FastNoiseLite.h`, con `#define FNL_IMPL` en un solo `.c`. Trae:
+  - OpenSimplex2 y celular (Worley);
+  - fbm, crestas y ping-pong;
+  - deformación del dominio.
+- **Para qué:** lo nuevo que no es el mundo:
+  - las texturas de las cuevas, en vez del Worley propio de `cave_look.c`;
+  - las nubes y el viento;
+  - las texturas generadas del suelo;
+  - el detalle del shader nuevo.
+- **Lo que no:** cambiar `world_height` ni la dispersión de la flora, porque cambiaría los mundos de las partidas
+  guardadas. Si algún día cambia la geografía, va con una versión de mundo (`docs/PARTIDAS.md`) y su prueba.
+- **Cuidado:** no promete el mismo resultado en todas las plataformas (coma flotante) *(sin confirmar)*. Lo que se
+  guarda o decide reglas sigue con `noise.c`.
+- **Prioridad:** media.
+
+### Material Maker (MIT; una aplicación de Godot)
+- **Qué se toma:** la herramienta, fuera del juego, para hacer con nodos las texturas del suelo y de las cuevas
+  (tierra, grava, losas, roca) y exportarlas a PNG.
+- **Cómo:**
+  - el archivo `.ptex` va a `arte/fuentes/`;
+  - el PNG va al atlas (`assets/terrain/texturas.png`), a 32 px por celda y con la paleta del juego
+    (`docs/ESTILO_VISUAL.md`);
+  - `tools/assets/texturas_terreno.py` sigue para lo que hace hoy.
+- **Prioridad:** media. Va con el shader nuevo del suelo.
+
+### Recast/Detour (zlib; C++98)
+- **Qué es:**
+  - Recast arma una malla de navegación a partir de la geometría;
+  - Detour busca caminos en ella;
+  - DetourCrowd hace que muchos agentes se esquiven entre sí;
+  - DetourTileCache maneja obstáculos que se mueven.
+- **Qué se toma:**
+  - **en las cuevas:** pasillos y salas ya forman un grafo (`cave_route`). Falta un camino por dentro de cada sala,
+    armado una vez por cueva, en memoria fija;
+  - **afuera:** un A* en C sobre una grilla gruesa alrededor de cada pueblo (casas, muros, árboles), con lo esencial
+    de DetourCrowd: cada uno esquiva a los demás con velocidades recíprocas (RVO).
+- **Por qué no el código, por ahora:**
+  - es C++98, sin API de C;
+  - el mundo es enorme y se genera por trozos.
+
+  Si los caminos en C no alcanzan, Detour entra como un módulo de C++ aparte (el NDK de Android lo compila).
+- **Prioridad:** media. Toca la jugabilidad: tropas, bandidos y animales que rodean los obstáculos.
+
+### JoltPhysics (MIT; C++17)
+- **Qué se toma:** la idea de su personaje virtual (CharacterVirtual), moverse barriendo y deslizando (collide and
+  slide):
+  - hasta 3 rebotes por cuadro;
+  - sube escalones bajos;
+  - no sube pendientes de más de cierto ángulo;
+  - no atraviesa nada aunque vaya rápido.
+- **Cómo:** en C, en `src/sim/` y con sus pruebas, sobre las formas que ya hay:
+  - los círculos de los troncos y las rocas;
+  - las cajas de las casas y los muros;
+  - la altura del suelo.
+
+  Reemplaza el empuje de `terrain_collide` y los rumbos girados de `obra_ahead`.
+- **Por qué no el código:**
+  - es C++17;
+  - una física completa sobra para lo que el juego necesita.
+
+  Hay versiones con API de C (joltc, JoltC) por si algún día hace falta: carros, cuerpos que caen.
+- **Prioridad:** media.
+
+### Effekseer (MIT; C++, con su editor)
+- **Qué se toma:** la idea de que los efectos sean datos y no código:
+  - un emisor dice cuántas partículas, de dónde, a qué velocidad, y su color y su tamaño al nacer y al morir;
+  - un núcleo sin dibujo las mueve, y un dibujante aparte las dibuja.
+- **Cómo:** un sistema de partículas en C (un arreglo fijo, sin memoria por cuadro), con los emisores en una tabla
+  (`assets/efectos.tsv`):
+  - la sangre al herir;
+  - el polvo de los pasos y de los cascos;
+  - las chispas en el yunque y en los golpes;
+  - las hojas.
+
+  Se dibujan todas juntas, como carteles que miran a la cámara.
+- **Por qué no el código:**
+  - es C++;
+  - su soporte de GLES y Android *(sin confirmar)*.
+- **Prioridad:** media.
+
+### WickedEngine (MIT; C++17; DX12, Vulkan y Metal)
+- **No entra:** no tiene GL ni GLES.
+- **Ideas para más adelante:**
+  - los huesos con resorte: capas, mantos, pelo largo y colas;
+  - el redireccionado humanoide (ya lo hacemos a mano en `person_pose`);
+  - su generador de terreno, con erosión;
+  - las tareas en varios hilos;
+  - el recorte por oclusión.
+- **Prioridad:** baja: son ideas.
+
+## El rendimiento
+
+Lo más caro, según el código (sin medir todavía):
+- **la piel de cada persona y cada animal,** calculada en la CPU en cada cuadro (`animate`: `UpdateModelAnimation` y
+  `skin_normals`, con la subida de los vértices);
+- la hierba, rehecha en cada cuadro (`vegetation_draw`);
+- cada objeto, dibujado uno por uno, sin instancias.
+
+Lo que se propone, en orden:
+1. **Medir primero:** un `--perf` que diga los milisegundos de cada parte (la piel, el suelo, la hierba, los
+   efectos), en un pueblo y en una batalla, en escritorio y en Android.
+2. **La piel, menos seguido lejos:**
+   - a más de 30 m, cada 2 o 3 cuadros;
+   - a más de 60 m, con la malla reducida (meshoptimizer) y cada 4 cuadros.
+3. **La piel en la GPU,** con respaldo en la CPU:
+   - raylib 5.5 la trae *(sin confirmar)*;
+   - en ES 2, los 56 huesos pueden no entrar en los uniformes.
+4. **Instancias** para la hierba y los decorados repetidos, donde GLES las permita.
+
+## El orden
+
+| Paso | Qué | De dónde | Prioridad |
+|---|---|---|---|
+| 1 | El shader del suelo: mezcla por alturas, roca por pendiente, sin repetición, variación macro | Terrain3D | alta |
+| 2 | Fundir los clips e interpolar los cuadros | ozz-animation | alta |
+| 3 | Medir, y bajar el costo de la piel: cada N cuadros lejos, malla reducida | meshoptimizer | alta |
+| 4 | Moverse barriendo y deslizando | JoltPhysics | media |
+| 5 | Partículas por datos: sangre, polvo, chispas | Effekseer | media |
+| 6 | Caminos: A* y esquivarse | Recast/Detour | media |
+| 7 | Ruido nuevo para las cuevas, las nubes y las texturas | FastNoise Lite | media |
+| 8 | Las texturas del suelo y las cuevas, con nodos | Material Maker | media |
+| 9 | La IK de los pies y los huesos con resorte | ozz-animation, WickedEngine | baja |
+
+Cada paso va en su propio commit, con:
+- las capturas de antes y después (`docs/CAPTURAS.md`);
+- si toca `src/sim`, sus pruebas.
+
+## Lo que decide el usuario
+- **¿C++ en el juego?** Detour, Jolt, ozz y Effekseer solo entrarían tal cual con un módulo de C++. CMake y el NDK
+  de Android lo compilan, pero el juego deja de ser solo C. Mientras no se pida, todo va en C.
+- **¿Cambiar la geografía?** La erosión, unos ríos más naturales u otro ruido en la altura cambian los mundos de las
+  partidas que ya existen. Van con una versión de mundo y su migración.
+
+## Créditos y licencias
+- **Si entra código:**
+  - va a `third_party/<nombre>/`, con su licencia (MIT o zlib);
+  - lleva su línea en `docs/FUENTES_ASSETS.md`.
+- **Si entra una idea:** el comentario del código dice de dónde viene, como `capas_por_prendas` cita a Felzenszwalb y
+  Huttenlocher.

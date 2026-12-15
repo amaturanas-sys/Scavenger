@@ -565,6 +565,14 @@ traba.
     las torres con la cuerda como tirolesa.
   - **Lo que espera material del usuario** (PLAN_HERRAMIENTAS_IA.md): las imágenes de la D.2 y los
     cuerpos riggeados y los videos de la C.1.
+  - **Lo que se toma de otros motores** ([PLAN_MOTOR_PRESTADO.md](PLAN_MOTOR_PRESTADO.md)): nueve repositorios
+    revisados el 15/12, con el orden propuesto:
+    - el shader del suelo (Terrain3D);
+    - el fundido de los clips (ozz-animation);
+    - el costo de la piel (meshoptimizer);
+    - el barrido y deslizamiento (Jolt), las partículas por datos (Effekseer) y los caminos (Recast/Detour).
+
+    Ya está hecho lo primero: las capas de color por prendas, sin manchas.
 
 ## 10. Cómo informar al usuario
 
