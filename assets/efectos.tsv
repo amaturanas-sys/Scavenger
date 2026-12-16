@@ -1,0 +1,15 @@
+# Los efectos de partículas (src/sim/particles.h; docs/PLAN_MOTOR_PRESTADO.md, paso 5: la idea de Effekseer).
+# Una fila por efecto, con sus 17 columnas separadas por tabuladores:
+# nombre, cuantas (nacen en cada disparo), vida y vida± (s), velocidad y velocidad± (m/s), abertura (grados alrededor
+# de la dirección: 0, un chorro; 180, para todos lados), arriba (m/s que se suman hacia arriba), gravedad (m/s²; negativa,
+# suben), freno (1/s, el del aire), tam0 y tam1 (m, al nacer y al morir), color0 y color1 (RRGGBBAA, al nacer y al morir),
+# radio (m: nacen en ese radio alrededor del punto), se_pega (1: al tocar el suelo se quedan, como la sangre; 0: se
+# arrastran) y estela (s: se estiran hacia atrás lo que recorren en ese tiempo, como las chispas; 0: redondas). Las usa
+# src/game/fx_game.c; para verlas, --efecto <nombre> (docs/GUIA_IA.md, sección 7).
+#
+# nombre	cuantas	vida	vida±	velocidad	velocidad±	abertura	arriba	gravedad	freno	tam0	tam1	color0	color1	radio	se_pega	estela
+sangre	14	2.0	0.5	2.2	1.0	55	0.8	9.8	0.8	0.06	0.05	7a0c0cff	3a0606a0	0.06	1	0
+chispas	12	0.35	0.1	4.5	1.5	70	0.5	9.8	1.5	0.06	0.025	ffd84aff	ff6a1000	0.03	0	0.04
+polvo	6	0.7	0.2	0.6	0.3	70	0.3	-0.3	2.5	0.12	0.35	a89a7a90	a89a7a00	0.12	0	0
+nieve	6	0.6	0.2	0.8	0.3	60	0.4	1.5	2.0	0.08	0.2	f4f6faa0	f4f6fa00	0.12	0	0
+arena	6	0.8	0.2	0.7	0.3	70	0.3	-0.2	2.0	0.12	0.4	d8b47c90	d8b47c00	0.12	0	0

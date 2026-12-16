@@ -9,6 +9,7 @@
 #include "../src/sim/pose.h"
 #include "../src/sim/skin.h"
 #include "../src/sim/sweep.h"
+#include "../src/sim/particles.h"
 #include "../src/sim/animals.h"
 #include "../src/sim/coats.h"
 #include "../src/sim/gente.h"
@@ -3159,6 +3160,83 @@ static void test_sweep_field(void) {
     // Sin nada que lo pare, todo el paso.
     x = 0.0f, z = 0.0f;
     CHECK(sweep_move_field(sweep_test_door, NULL, r, &x, &z, 2.0f, -3.0f) == 0 && fabsf(x - 2.0f) < 1e-4f && fabsf(z + 3.0f) < 1e-4f);
+}
+
+// ---------------------------------------------------------------- las particulas (src/sim/particles.h)
+static void test_particles(void) {
+    FxSystem fx;
+    fx_init(&fx, 7u);
+    const char *table = "# comentario\n"
+                        "chispa\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0.03\n"
+                        "\n"
+                        "gota\t10\t1.0\t0.2\t2\t0.5\t60\t1\t9.8\t0.3\t0.06\t0.04\t8a1010ff\t4a080880\t0.05\t1\t0\r\n";
+    CHECK(fx_parse(&fx, table) == 2);
+    CHECK(fx_find(&fx, "gota") == 1 && fx_find(&fx, "nada") == -1);
+    CHECK(fx.def[0].count == 5 && fabsf(fx.def[0].spread - 30.0f * 3.14159265f / 180.0f) < 1e-5f && fx.def[1].sticks && !fx.def[0].sticks);
+    CHECK(fx.def[1].color0[0] == 0x8a && fx.def[1].color1[3] == 0x80);
+    CHECK(fabsf(fx.def[0].trail - 0.03f) < 1e-6f && fx.def[1].trail == 0.0f); // la estela: las chispas se estiran
+    // Lo mal escrito dice su linea: faltan columnas, un color que no es hexadecimal, una vida negativa, una estela
+    // negativa, y una fila sin la estela (las 16 columnas de antes).
+    FxSystem bad;
+    fx_init(&bad, 1u);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\n") == -1);
+    CHECK(fx_parse(&bad, "# c\nx\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tzzcc66ff\tff440000\t0.02\t0\t0\n") == -2);
+    CHECK(fx_parse(&bad, "x\t5\t-1\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0\n") == -1);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t-0.1\n") == -1);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\n") == -1);
+    // Un disparo de chispas hacia +x: nacen las 5, cerca del punto, dentro del cono de 30 grados.
+    int k = fx_find(&fx, "chispa");
+    CHECK(fx_emit(&fx, k, 0.0f, 1.0f, 0.0f, 2.0f, 0.0f, 0.0f, 0.0f) == 5 && fx.count == 5);
+    for (int i = 0; i < fx.count; i++) {
+        const FxParticle *p = &fx.p[i];
+        float v = sqrtf(p->vx * p->vx + p->vy * p->vy + p->vz * p->vz);
+        CHECK(v > 1.9f && v < 4.1f && p->vx / v > cosf(30.0f * 3.14159265f / 180.0f) - 1e-4f);
+        CHECK(fabsf(p->x) <= 0.02f && fabsf(p->y - 1.0f) <= 0.02f && fabsf(p->z) <= 0.02f);
+    }
+    // Al moverlas, avanzan y la gravedad las baja; cumplida su vida (0,5 s, mas o menos 0,1), se van.
+    float x0 = fx.p[0].x;
+    fx_update(&fx, 0.1f);
+    CHECK(fx.count == 5 && fx.p[0].x > x0 && fx.p[0].vy < 0.0f);
+    for (int i = 0; i < 12; i++) fx_update(&fx, 0.05f);
+    CHECK(fx.count == 0);
+    // Las gotas caen y se quedan en el suelo, quietas; ninguna lo atraviesa.
+    int g = fx_find(&fx, "gota");
+    fx_emit(&fx, g, 0.0f, 1.2f, 0.0f, 0.0f, 1.0f, 0.0f, 0.25f);
+    for (int i = 0; i < 15; i++) fx_update(&fx, 0.05f);
+    int landed = 0;
+    for (int i = 0; i < fx.count; i++) {
+        CHECK(fx.p[i].y >= 0.25f);
+        if (!fx.p[i].landed) continue;
+        landed++;
+        CHECK(fx.p[i].vx == 0.0f && fx.p[i].vy == 0.0f && fx.p[i].y == 0.25f);
+    }
+    CHECK(fx.count == 10 && landed >= 1);
+    // Como se ve: a mitad de su vida, el tamaño y el color de en medio.
+    FxParticle q = { .kind = (unsigned char)g, .age = 0.5f, .life = 1.0f };
+    float size;
+    unsigned char c[4];
+    fx_look(&fx, &q, &size, c);
+    CHECK(fabsf(size - 0.05f) < 1e-5f && c[0] == (0x8a + 0x4a) / 2 && c[3] == 192);
+    // Lo que no cabe no nace: nunca mas de FX_MAX.
+    for (int i = 0; i < 200; i++) fx_emit(&fx, g, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
+    CHECK(fx.count == FX_MAX && fx_emit(&fx, g, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f) == 0);
+    // La misma semilla, las mismas particulas.
+    FxSystem a, b;
+    fx_init(&a, 99u), fx_init(&b, 99u);
+    fx_parse(&a, table), fx_parse(&b, table);
+    fx_emit(&a, 0, 1.0f, 2.0f, 3.0f, 0.0f, 0.0f, 1.0f, 0.0f), fx_emit(&b, 0, 1.0f, 2.0f, 3.0f, 0.0f, 0.0f, 1.0f, 0.0f);
+    fx_update(&a, 0.2f), fx_update(&b, 0.2f);
+    CHECK(a.count == b.count && memcmp(a.p, b.p, sizeof(FxParticle) * (size_t)a.count) == 0);
+    // La tabla del juego se lee entera, con los efectos que usa src/game/fx_game.c.
+    char *text = read_file(ESTEPA_SOURCE_DIR "/assets/efectos.tsv");
+    CHECK(text != NULL);
+    if (!text) return;
+    FxSystem game;
+    fx_init(&game, 1u);
+    CHECK(fx_parse(&game, text) >= 5);
+    static const char *USED[] = { "sangre", "chispas", "polvo", "nieve", "arena" };
+    for (size_t i = 0; i < sizeof USED / sizeof USED[0]; i++) CHECK(fx_find(&game, USED[i]) >= 0);
+    free(text);
 }
 
 static void test_hand_crafting_and_repairs(void) {
@@ -8012,6 +8090,7 @@ int main(void) {
     RUN(test_skin_map_matches_direct);
     RUN(test_sweep_shapes);
     RUN(test_sweep_field);
+    RUN(test_particles);
     RUN(test_inventory_repo_file_is_valid);
     RUN(test_clock_seasonal_day_night);
     RUN(test_climate_seasons_and_weather);

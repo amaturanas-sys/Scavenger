@@ -2,6 +2,7 @@
 #include "sim/riding.h"
 
 #include "game/camp_game.h"
+#include "game/fx_game.h"
 #include "game/inventory_game.h"
 
 #define FODDER_ID "utileria.consumible.forraje"
@@ -289,6 +290,10 @@ void fg_hurt(GameActions *ga, int idx, float dmg, WoundKind w, int part, int att
     const SpeciesDef *d = species_def(a->species);
     bool was_strong = !a->weakened;
     int wi = animal_hurt(ga->animals, ga->animal_count, idx, &ga->rng, dmg, w, part, attacker >= 0, human_index_of(attacker));
+    if (wi >= 0 && w != WOUND_BURN && ga->terrain) { // la sangre, de la herida hacia arriba (las quemaduras no sangran)
+        float ground = terrain_height(ga->terrain, a->x, a->z) + a->alt;
+        fxg_blood((Vector3){ a->x, ground + d->size * 0.5f, a->z }, (Vector3){ 0.0f, 0.0f, 0.0f }, ground);
+    }
     if (attacker != 0 || !log) return;
     char who[48], dsc[96];
     lower(T(d->name), who, sizeof(who));

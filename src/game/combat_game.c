@@ -13,6 +13,7 @@
 #include "game/city_game.h"
 #include "game/cave_game.h"
 #include "game/cave_scene.h"
+#include "game/fx_game.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -876,6 +877,8 @@ static void hit_enemy(Combat *cb, Enemy *e, MeleeMove m, const MeleeResult *r, P
     if (r->damage > 0.5f)
         wi = combat_apply_strike(&e->h, &e->armor, &cb->rng, r->damage, r->wound, PART_RANDOM, r->pierce, r->crush, &absorbed, &broke);
     if (r->landed) e->hit_anim = 0.3f, e->shown = 6.0f;
+    if (r->landed) // la sangre o las chispas: el golpe le llega de delante (mira a quien pelea)
+        fxg_strike((Vector3){ e->pos.x + sinf(e->yaw), e->pos.y, e->pos.z + cosf(e->yaw) }, e->pos, r->blocked, wi >= 0);
     if (r->staggered) e->stagger = STAGGER_SECONDS, e->blocking = false;
     if (r->knocked_down) e->knock = KNOCKDOWN_SECONDS, e->blocking = false;
     bool unhorsed = false, chariot = e->kind == ENEMY_CHARIOT;
@@ -1288,6 +1291,7 @@ static void enemy_strike(Combat *cb, Enemy *e, Player *p, GameActions *ga, Troop
     e->move = (int)mv + 1;
     e->move_anim = 0.45f;
     if (r.attacker_staggered) e->stagger = STAGGER_SECONDS;
+    if (r.landed) fxg_strike(e->pos, at, r.blocked, !r.blocked && r.damage > 0.5f); // la sangre o las chispas
     if (m) hit_member(cb, ga, troop, m, &r, log, len);
     else hit_player(cb, ga, mv, &r, T(def->name), log, len);
     (void)props;
@@ -1373,6 +1377,7 @@ void cb_beast_strike(Combat *cb, Player *p, GameActions *ga, Troop *troop, int k
         float absorbed = 0.0f;
         bool broke = false;
         int wi = combat_apply_hit(&cb->player, &cb->armor, &cb->rng, dmg, wound, PART_RANDOM, false, &absorbed, &broke);
+        fxg_strike(from, p->pos, false, !blocked && wi >= 0); // la mordedura que pasa sangra
         // El veneno entra si la mordedura paso la armadura.
         if (!blocked && wi >= 0) health_poison(&cb->player, venom);
         cb->hit_anim = 0.3f;
@@ -1386,16 +1391,16 @@ void cb_beast_strike(Combat *cb, Player *p, GameActions *ga, Troop *troop, int k
     if (kind == 1) {
         Member *m = troop_find(troop, id);
         if (!m || m->status != STATUS_ACTIVE || m->health.down) return;
-        if (combat_apply_hit(&m->health, &m->armor, &cb->rng, dmg, wound, PART_RANDOM, false, NULL, NULL) >= 0)
-            health_poison(&m->health, venom);
+        bool wounded = combat_apply_hit(&m->health, &m->armor, &cb->rng, dmg, wound, PART_RANDOM, false, NULL, NULL) >= 0;
+        if (wounded) health_poison(&m->health, venom);
         for (int i = 0; i < troop->count && i < TROOP_MAX; i++)
-            if (ga->npcs[i].member_id == m->id) ga->npcs[i].hurt_anim = 0.3f;
+            if (ga->npcs[i].member_id == m->id) ga->npcs[i].hurt_anim = 0.3f, fxg_strike(from, ga->npcs[i].pos, false, wounded);
         if (m->health.down) snprintf(log, len, T("¡Un %s derriba a %s! Acércate y pulsa B."), name, m->name);
         return;
     }
     if (id < 0 || id >= CB_MAX_ENEMIES || !cb->enemies[id].used || cb->enemies[id].state == EN_DEAD) return;
     Enemy *e = &cb->enemies[id];
-    combat_apply_hit(&e->h, &e->armor, &cb->rng, dmg, wound, PART_RANDOM, false, NULL, NULL);
+    fxg_strike(from, e->pos, false, combat_apply_hit(&e->h, &e->armor, &cb->rng, dmg, wound, PART_RANDOM, false, NULL, NULL) >= 0);
     e->hit_anim = 0.3f;
     e->shown = 6.0f;
     EnemyState before = e->state;
@@ -1527,6 +1532,7 @@ static void shot_hits_player(Combat *cb, Shot *s, int part, Player *p, const Gam
     bool broke = false;
     int wi = combat_apply_hit(&cb->player, &cb->armor, &cb->rng, dmg, pd->wound, part, true, &absorbed, &broke);
     cb->hit_anim = 0.3f;
+    if (wi >= 0) fxg_blood(to_vec(s->p.pos), (Vector3){ s->p.vel.x, 0.0f, s->p.vel.z }, p->pos.y); // donde entro
     if (hostage_jolted(dmg, false, false, player_ring(ga))) g_jolt = true; // un flechazo fuerte suelta al rehen
     char d[128], what[32];
     describe_hit(&cb->player, wi, absorbed, broke, d, sizeof(d));
@@ -1641,7 +1647,8 @@ static void update_shots(Combat *cb, Player *p, GameActions *ga, Troop *troop, P
                 shot_hits_player(cb, s, part, p, ga, log, len);
             } else if (kind == 1) {
                 Member *m = &troop->members[idx];
-                combat_apply_hit(&m->health, &m->armor, &cb->rng, dmg, pd->wound, part, true, NULL, NULL);
+                if (combat_apply_hit(&m->health, &m->armor, &cb->rng, dmg, pd->wound, part, true, NULL, NULL) >= 0) // si hiere, sangra donde entra
+                    fxg_blood(hit_at, (Vector3){ d.x, 0.0f, d.z }, ga->npcs[idx].pos.y);
                 ga->npcs[idx].hurt_anim = 0.3f;
                 char what[32];
                 if (s->p.kind == PROJ_BOLT) snprintf(log, len, T("Un virote alcanza a %s en %s."), m->name, part_name((BodyPart)part, false));
@@ -1656,6 +1663,7 @@ static void update_shots(Combat *cb, Player *p, GameActions *ga, Troop *troop, P
                 float absorbed = 0.0f;
                 bool broke = false;
                 int wi = combat_apply_hit(&e->h, &e->armor, &cb->rng, dmg, pd->wound, part, true, &absorbed, &broke);
+                if (wi >= 0) fxg_blood(hit_at, (Vector3){ d.x, 0.0f, d.z }, e->pos.y); // si hiere, sangra donde entra
                 e->hit_anim = 0.3f;
                 e->shown = 6.0f;
                 if (s->owner == 0 && e->target < 0) e->target = 0;

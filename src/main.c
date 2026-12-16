@@ -80,6 +80,7 @@
 #include "world/perf.h"
 #include "game/death_game.h"
 #include "game/hud_game.h"
+#include "game/fx_game.h"
 #include "world/gallery.h"
 #include "world/sky.h"
 #include "world/clouds.h"
@@ -1098,6 +1099,7 @@ int main(int argc, char **argv) {
     float start_cam_turn = 0.0f;      // --giro-camara grados: la camara girada respecto del jinete (--montado) o del jugador (90: de lado)
     bool start_breed = false;         // --cria: en el campamento inicial, una yegua por parir, un semental y un potro por crecer
     const char *start_hare = NULL;    // --liebre paso|galope: una liebre que cruza de lado delante de la camara (fg_test_hare)
+    const char *start_effect = NULL;  // --efecto <nombre>: ese efecto de assets/efectos.tsv delante del jugador, cada 15 cuadros
     bool start_forge = false;         // --forja: la forja movil, hierro, carbon y un sable fragil empuñado; pica la veta y hace puntas
     const char *start_migrate = NULL; // --migrar: marcha (levanta el campamento inicial y camina) o plantar (y lo planta a 170 m)
     bool start_diag = false;          // --diagnostico: el panel de Ctrl+D abierto
@@ -1233,6 +1235,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--giro-camara") && i + 1 < argc) start_cam_turn = (float)atof(argv[++i]);
         else if (!strcmp(argv[i], "--cria")) start_breed = true;
         else if (!strcmp(argv[i], "--liebre") && i + 1 < argc) start_hare = argv[++i];
+        else if (!strcmp(argv[i], "--efecto") && i + 1 < argc) start_effect = argv[++i];
         else if (!strcmp(argv[i], "--forja")) start_forge = true; // con --ir veta, la pica
         else if (!strcmp(argv[i], "--migrar") && i + 1 < argc) start_migrate = argv[++i];
         else if (!strcmp(argv[i], "--hablar") && i + 1 < argc) {
@@ -1340,6 +1343,7 @@ int main(int argc, char **argv) {
         inventory_parse(&g_inventory, inv_text);
         UnloadFileText(inv_text);
     }
+    fxg_init(); // las particulas: assets/efectos.tsv
     props_init(&g_props, &g_inventory);
     ga_set_player_armor(&g_combat.armor); // lo que lleva puesto el protagonista (sobre su modelo)
     trees_init(&g_inventory); // los arboles del mundo: su .vox y su alto, del inventario
@@ -1755,9 +1759,29 @@ int main(int argc, char **argv) {
             if (!g_actions.climbing && !cave) player_update(&player, &terrain, in, rig.yaw, dt);
             if (!g_actions.climbing && !cave) collide_player(&terrain, &camp, before_move, &player, g_actions.mounted >= 0); // troncos, rocas, decorado y obras
             if (!cave) wd_keep_out_of_rock(&terrain, &player.pos); // el peñasco de la boca de una cueva no se atraviesa
+            if (!cave) { // el polvo de los pasos al correr, y de los cascos al trote y al galope (src/game/fx_game.h)
+                bool mounted = g_actions.mounted >= 0;
+                bool kicking = player.moving && player.grounded && !g_hazards.wading && !g_hazards.swimming &&
+                               (mounted ? g_actions.animals[g_actions.mounted].speed > 5.0f : player.stance == STANCE_RUN);
+                FxgGround ground = g_climate.snow_cover > 0.5f ? FXG_SNOW
+                                   : terrain_region(&terrain, player.pos.x, player.pos.z) == REGION_DESERT ? FXG_SAND
+                                                                                                           : FXG_DUST;
+                fxg_steps(player.pos, player.yaw, kicking, mounted, ground);
+            }
+            if (start_effect && frame >= 20 && frame % 15 == 0) { // prueba: el efecto a 2 m delante y 1 m a la derecha, a la altura del pecho
+                const Player *pp = cave && cv_player() ? cv_player() : &player; // adentro, el de la cueva
+                float fx = sinf(pp->yaw), fz = cosf(pp->yaw);
+                Vector3 at = { pp->pos.x + fx * 2.0f - fz, pp->pos.y + 1.2f, pp->pos.z + fz * 2.0f + fx };
+                if (!fxg_fire(start_effect, at, (Vector3){ fx * 0.3f, 1.0f, fz * 0.3f }, pp->pos.y)) {
+                    printf("--efecto: %s no esta en assets/efectos.tsv\n", start_effect);
+                    start_effect = NULL;
+                }
+            }
+            fxg_update(dt);
             if (in.toggle_sneak && !cave) ga_toggle_cover(&g_actions, &g_props, &terrain, &player); // C: junto a un obstaculo, cobertura
             cv_update(&g_actions, &g_combat, &troop, &g_props, &player, &terrain, in, &rig.yaw, world_time,
                       !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), dt, log, sizeof(log)); // la boca: entrar y salir
+            if (cv_inside() != cave) fxg_clear(); // adentro es un espacio aparte: lo que volaba afuera no entra
             cave = cv_inside();
             if (!cave && world_clamp(terrain.world, &player.pos.x, &player.pos.z)) { // la frontera invisible del gran circulo
                 static float told = -100.0f;
@@ -2035,6 +2059,7 @@ int main(int argc, char **argv) {
             BeginMode3D(cam);
             perf_begin(PERF_CAVE);
             cv_draw(&g_actions, &g_combat, &g_props, &terrain, world_time, (float)GetTime());
+            fxg_draw(cam, cs_shade); // la sangre y las chispas de adentro, con la luz de las llamas
             perf_end(PERF_CAVE);
             EndMode3D();
             cb_draw_overlay(&g_combat, &g_actions, &troop, cam, VIRTUAL_W, VIRTUAL_H); // las barras de los de adentro (D8)
@@ -2119,6 +2144,7 @@ int main(int argc, char **argv) {
         hearth_draw_smoke(cam, (float)GetTime(), climate.wind, gallery_mode ? 1.0f : clock_light(world_time)); // el humo, oscurecido de noche como todo
         if (gallery_mode) hearth_draw_flames((float)GetTime(), climate.wind);
         if (!gallery_mode) hz_draw_world(&g_hazards, &terrain, &g_actions, &troop, (float)GetTime());
+        if (!gallery_mode) fxg_draw(cam, NULL); // las particulas: la sangre, las chispas y el polvo
         if (!gallery_mode) clouds_draw(&terrain, cam, world_time, climate.clouds, climate.wind, sky_clear_color(climate.clouds));
         EndMode3D();
         if (!gallery_mode) { // la galeria se ve siempre de dia
@@ -2304,6 +2330,7 @@ int main(int argc, char **argv) {
             }
             printf("Jugador: (%.2f, %.2f, %.2f)%s\n", player.pos.x, player.pos.y, player.pos.z,
                    g_hazards.swimming ? ", nadando" : g_hazards.wading ? ", vadeando" : ""); // (las colisiones, al caminar)
+            printf("Particulas: %d vivas (assets/efectos.tsv)\n", fxg_alive());
             if (g_perf) { // --perf: ms de CPU por cuadro, desde el cuadro 10
                 PerfStats ps = perf_total();
                 char sl[400] = "";
@@ -2327,6 +2354,7 @@ int main(int argc, char **argv) {
     menu_unload(&menu);
     if (gallery_mode) gallery_unload(&gallery);
     props_unload(&g_props);
+    fxg_unload();
     inventory_free(&g_inventory);
     minimap_unload(&minimap);
     memmap_free(&g_memory);
