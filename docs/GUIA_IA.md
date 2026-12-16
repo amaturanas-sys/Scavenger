@@ -553,7 +553,11 @@ traba.
     imperio con su arco, la boca vista desde adentro y las cifras de la escena en el diagnóstico;
   - las cuevas vivas (v0.18.5): las gotas, los murciélagos, el humo y la niebla, lo verde de la boca, las vetas que
     destellan, el agua de adentro para el odre, el aire de la roca que abriga y el combate adentro con el renombre; y
-    la excepción para publicar sin Claude Code (sección 4).
+    la excepción para publicar sin Claude Code (sección 4);
+  - lo que tomamos de otros motores, las trampas y los escondites (v0.18.6): las losas que se hunden y las paredes
+    falsas con su nicho y su trozo de mapa (guardadas en la partida), los sonidos de adentro, la gente sin manchas de
+    color, y los nueve pasos de [PLAN_MOTOR_PRESTADO.md](PLAN_MOTOR_PRESTADO.md) (el suelo, la animación, moverse, los
+    caminos, las partículas, el ruido de FastNoise Lite, las texturas con nodos, los pies y las colas).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -564,9 +568,9 @@ traba.
     personas en las caravanas, las ciudades, las tribus y las cuevas, los niños a su escala y los legendarios en el
     mundo; los props como armas y armaduras, el cofre en los camellos y el pez en los cardúmenes.
   - **Lo que queda de las cuevas grandes** ([PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), sección 6): la segunda
-    tanda está hecha en la rama (D9, las trampas; D10, los escondites con su trozo de mapa; D11, los sonidos de adentro;
-    D12, sus capturas y documentos) y espera su versión. Falta el gruñido de la fiera, que espera un sonido que suba el
-    usuario, y comparar cada tipo con las referencias de Perchance cuando el usuario las genere.
+    tanda salió en la v0.18.6 (D9, las trampas; D10, los escondites con su trozo de mapa; D11, los sonidos de adentro;
+    D12, sus capturas y documentos). Falta el gruñido de la fiera, que espera un sonido que suba el usuario, y comparar
+    cada tipo con las referencias de Perchance cuando el usuario las genere.
   - **Lo que queda de las hojas** ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md)): las bestias
     terribles (el tipo B de cueva), la comida desde la barra (cuando el jugador tenga hambre) y el gancho en
     las torres con la cuerda como tirolesa.
