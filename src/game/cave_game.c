@@ -717,6 +717,7 @@ static void outside(GameActions *ga, Combat *cb, const Props *props, Player *p, 
 const Player *cv_player(void) { return g_cave >= 0 ? &g_in : NULL; }
 bool cv_inside(void) { return g_cave >= 0; }
 int cv_cave(void) { return g_cave; }
+bool cv_floor(float x, float z, float *y) { return g_cave >= 0 && g_cur && cave_floor(g_cur, x, z, y, NULL); }
 
 int cv_water(void) {
     if (g_cave < 0 || !g_cur) return CAVE_WATER_NONE;

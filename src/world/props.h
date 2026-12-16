@@ -98,6 +98,12 @@ void props_draw_item_track(Props *p, const InvItem *item, Vector3 pos, float yaw
 // guardada en su propio buffer (docs/PLAN_MOTOR_PRESTADO.md, paso 3). Sin llamarla, como siempre: en cada cuadro.
 #define PROPS_FAR_SKIN 30.0f
 void props_frame(Vector3 eye);
+// El suelo bajo los pies (docs/PLAN_MOTOR_PRESTADO.md, paso 9): su altura en (x, z), o false si alli no hay. Con el,
+// quien camina parado en el suelo (props_draw_item_track) pisa la ladera o el escalon con cada pie: la pelvis baja lo que
+// hace falta y cada pierna se dobla (la IK de dos huesos, src/sim/ik.h). Cada cuadro, antes de dibujar: el terreno, o el
+// piso de la cueva. NULL: los pies, como en el clip.
+typedef bool (*PropsGround)(void *ctx, float x, float z, float *y);
+void props_set_ground(PropsGround ground, void *ctx);
 // Los colores de las capas (src/sim/gente.h: GENTE_CAPAS, de gente_colores) de las personas que se dibujen hasta
 // props_set_colors(NULL): sin ellos, los de su imagen.
 void props_set_colors(const unsigned *colors);

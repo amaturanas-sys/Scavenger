@@ -50,6 +50,9 @@ int cv_water(void);
 // y en fire el calor de la llama mas cercana; afuera, outside y 0.
 float cv_air(float outside, float *fire);
 int cv_cave(void); // la cueva en la que esta (indice de World.caves), o -1
+// La altura del piso de la cueva en (x, z) (cave_floor): false si alli no hay piso o si no esta adentro. Los pies de los
+// que caminan adentro pisan con el (props_set_ground).
+bool cv_floor(float x, float z, float *y);
 // El jugador de adentro, para el combate (src/game/combat_game.c: adentro, cb_update corre con el, D8), o NULL afuera.
 Player *cv_player_mut(void);
 // Lo que sueltan los de adentro (D8: el botin de un muerto, el arma o el escudo que se le arranca, la lanza arrojada): una

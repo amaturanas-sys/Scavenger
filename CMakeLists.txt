@@ -82,7 +82,8 @@ add_library(estepa_sim STATIC
   src/sim/skin.c
   src/sim/sweep.c
   src/sim/particles.c
-  src/sim/nav.c)
+  src/sim/nav.c
+  src/sim/ik.c)
 target_include_directories(estepa_sim PUBLIC src)
 target_compile_options(estepa_sim PRIVATE ${ESTEPA_WARNINGS})
 if(NOT MSVC)

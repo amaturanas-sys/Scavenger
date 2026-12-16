@@ -9,6 +9,7 @@
 #include "platform.h"
 #include "sim/anim_index.h"
 #include "sim/gente.h"
+#include "sim/ik.h"
 #include "sim/pose.h"
 #include "sim/skin.h"
 #include "model_light.h"
@@ -224,9 +225,191 @@ static struct {
     const ModelAnimation *a, *fa;
     float t, ft, k;
     const Transform *pose;
+    // Y la de despues (pose_post): de quien, donde, girado cuanto y en que cuadro.
+    const Transform *post;
+    const void *owner;
+    Vector3 at;
+    float yaw;
+    unsigned frame;
 } g_pose_last;
 
-static void pose_forget(void) { memset(&g_pose_last, 0, sizeof g_pose_last); }
+static unsigned g_frame = 1; // los cuadros, de props_frame
+static Vector3 g_eye;        // el ojo de este cuadro (props_frame)
+static bool g_eye_set;
+
+// ---------------------------------------------------------------- los pies en el suelo y las colas (src/sim/ik.h)
+// Despues del clip (docs/PLAN_MOTOR_PRESTADO.md, paso 9), en la pose que comparten el cuerpo, lo puesto y lo empunado:
+// - los pies: si quien camina esta parado en el suelo (no en la silla, ni saltando, ni nadando) y el suelo bajo cada pie
+//   no esta a la altura del de su centro (una ladera, un escalon de la cueva), la pelvis baja lo que el pie de abajo
+//   necesita y cada pierna (la IK de dos huesos) lleva su pie a su suelo, con la planta como en el clip;
+// - las colas (tail_*, Tail_*, cola*): se mecen con retraso al arrancar, frenar o girar, con su resorte.
+// Lejos no se nota: hasta IK_NEAR y TAIL_NEAR m del ojo.
+#define IK_NEAR 30.0f
+#define IK_REACH 0.45f // m: lo que mas sube o baja un pie para pisar
+#define TAIL_NEAR 40.0f
+#define TAIL_STIFF 80.0f // el resorte de la cola (1/s^2), su freno (1/s) y lo que cuelga (m/s^2)
+#define TAIL_DAMP 7.0f
+#define TAIL_SAG 3.0f
+static PropsGround g_ground;
+static void *g_ground_ctx;
+static PoseXf g_pose_post[POSE_BONES]; // la pose con los pies y la cola
+
+void props_set_ground(PropsGround ground, void *ctx) { g_ground = ground, g_ground_ctx = ctx; }
+
+// Lo de cada esqueleto, buscado una vez por modelo: las piernas (muslo, pantorrilla y pie; -1 si no es bipedo), la
+// pelvis y la cola (de la raiz a la punta).
+typedef struct {
+    const Model *model;
+    int leg[2][3], pelvis;
+    int tail[SPRING_JOINTS], ntail;
+} RigInfo;
+#define RIG_INFOS 64
+static RigInfo g_rig[RIG_INFOS];
+static int g_rigs;
+
+static int bone_named(const Model *m, const char *name) {
+    for (int i = 0; i < m->boneCount; i++)
+        if (!strcmp(m->bones[i].name, name)) return i;
+    return -1;
+}
+
+static const RigInfo *rig_info(const Model *m) {
+    for (int i = 0; i < g_rigs; i++)
+        if (g_rig[i].model == m) return &g_rig[i];
+    RigInfo *r = &g_rig[g_rigs < RIG_INFOS ? g_rigs++ : RIG_INFOS - 1];
+    memset(r, 0, sizeof *r);
+    r->model = m;
+    static const char *LEG[2][3] = { { "thigh_l", "calf_l", "foot_l" }, { "thigh_r", "calf_r", "foot_r" } };
+    for (int s = 0; s < 2; s++)
+        for (int j = 0; j < 3; j++) r->leg[s][j] = bone_named(m, LEG[s][j]);
+    r->pelvis = bone_named(m, "pelvis");
+    // Las colas de los tres esqueletos de los animales (el de 56 huesos, el de 49 y el de 26): cada hueso, hijo del de antes.
+    static const char *TAILS[3][6] = { { "tail_1", "tail_2", "tail_3", "tail_4", "tail_leaf", NULL },
+                                       { "Tail_Base", "Tail_Mid", "Tail_Mid001", "Tail_End", "Tail_Tip", NULL },
+                                       { "cola", "cola_2", "cola_punta", NULL, NULL, NULL } };
+    for (int k = 0; k < 3 && r->ntail == 0; k++) {
+        int n = 0;
+        for (; n < 6 && TAILS[k][n]; n++) {
+            r->tail[n] = bone_named(m, TAILS[k][n]);
+            if (r->tail[n] < 0 || (n > 0 && m->bones[r->tail[n]].parent != r->tail[n - 1])) break;
+        }
+        if (n >= 2 && (n == 6 || !TAILS[k][n])) r->ntail = n;
+    }
+    return r;
+}
+
+// Del espacio del modelo m (dibujado en pos, girado yaw) al mundo, y del mundo al modelo (inv: la inversa de su
+// transform). dir_model: una direccion (sin correr).
+static Vector3 to_world(const Model *m, Vector3 pos, float yaw, const float p[3]) {
+    Vector3 q = Vector3Transform((Vector3){ p[0], p[1], p[2] }, m->transform);
+    return Vector3Add(Vector3RotateByAxisAngle(q, (Vector3){ 0, 1, 0 }, yaw), pos);
+}
+static Vector3 to_model(const Matrix *inv, Vector3 pos, float yaw, Vector3 w) {
+    return Vector3Transform(Vector3RotateByAxisAngle(Vector3Subtract(w, pos), (Vector3){ 0, 1, 0 }, -yaw), *inv);
+}
+static Vector3 dir_model(const Matrix *inv, Vector3 d) { return Vector3Subtract(Vector3Transform(d, *inv), Vector3Transform(Vector3Zero(), *inv)); }
+
+static bool feet_on_ground(const Model *m, const RigInfo *r, int n, const Matrix *inv, Vector3 pos, float yaw) {
+    float g0, dy[2];
+    if (!g_ground(g_ground_ctx, pos.x, pos.z, &g0) || fabsf(pos.y - g0) > 0.25f) return false; // en el aire o en la silla
+    for (int s = 0; s < 2; s++) {
+        Vector3 w = to_world(m, pos, yaw, g_pose_post[r->leg[s][2]].t);
+        float g;
+        if (!g_ground(g_ground_ctx, w.x, w.z, &g)) g = g0;
+        dy[s] = Clamp(g - g0, -IK_REACH, IK_REACH);
+    }
+    if (fabsf(dy[0]) < 0.01f && fabsf(dy[1]) < 0.01f) return false; // llano
+    float drop = fminf(fminf(dy[0], dy[1]), 0.0f);
+    Vector3 d = dir_model(inv, (Vector3){ 0.0f, drop, 0.0f }), pole = Vector3Normalize(dir_model(inv, (Vector3){ 0.0f, 0.0f, 1.0f }));
+    pose_move_branch(g_pose_parent, n, g_pose_post, r->pelvis, (const float[3]){ d.x, d.y, d.z });
+    for (int s = 0; s < 2; s++) {
+        Vector3 lift = dir_model(inv, (Vector3){ 0.0f, dy[s] - drop, 0.0f });
+        ik_leg(g_pose_parent, n, g_pose_post, r->leg[s][0], r->leg[s][1], r->leg[s][2], (const float[3]){ lift.x, lift.y, lift.z },
+               (const float[3]){ pole.x, pole.y, pole.z });
+    }
+    return true;
+}
+
+// La cola de quien (owner: su AnimTrack), un paso por cuadro aunque su pose se pida varias veces.
+typedef struct {
+    const void *owner;
+    const Model *model;
+    SpringChain chain;
+    unsigned frame;
+    double t;
+} TailSlot;
+#define TAIL_SLOTS 48
+static TailSlot g_tail[TAIL_SLOTS];
+
+static TailSlot *tail_slot(const void *owner, const Model *m) {
+    int free_at = -1, oldest = -1;
+    for (int i = 0; i < TAIL_SLOTS; i++) {
+        if (g_tail[i].owner == owner) {
+            if (g_tail[i].model != m) g_tail[i].model = m, g_tail[i].chain.ok = false, g_tail[i].t = 0.0;
+            return &g_tail[i];
+        }
+        if (!g_tail[i].owner && free_at < 0) free_at = i;
+        else if (g_tail[i].owner && g_tail[i].frame != g_frame && (oldest < 0 || g_tail[i].frame < g_tail[oldest].frame)) oldest = i;
+    }
+    int k = free_at >= 0 ? free_at : oldest;
+    if (k < 0) return NULL;
+    memset(&g_tail[k], 0, sizeof g_tail[k]);
+    g_tail[k].owner = owner, g_tail[k].model = m;
+    return &g_tail[k];
+}
+
+static bool tail_spring(const Model *m, const RigInfo *r, int n, const Matrix *inv, Vector3 pos, float yaw, const void *owner) {
+    TailSlot *s = tail_slot(owner, m);
+    if (!s) return false;
+    if (s->frame != g_frame) {
+        float anim[SPRING_JOINTS][3];
+        for (int i = 0; i < r->ntail; i++) {
+            Vector3 w = to_world(m, pos, yaw, g_pose_post[r->tail[i]].t);
+            anim[i][0] = w.x, anim[i][1] = w.y, anim[i][2] = w.z;
+        }
+        double now = GetTime();
+        spring_chain_step(&s->chain, (const float(*)[3])anim, r->ntail, s->t > 0.0 ? (float)(now - s->t) : 1.0f, TAIL_STIFF,
+                          TAIL_DAMP, TAIL_SAG);
+        s->frame = g_frame, s->t = now;
+    }
+    if (!s->chain.ok || s->chain.n != r->ntail) return false;
+    for (int k = 0; k + 1 < r->ntail; k++) { // de la raiz a la punta: cada hueso, hacia donde quedo su punta
+        int b = r->tail[k], c = r->tail[k + 1];
+        Vector3 at = { g_pose_post[b].t[0], g_pose_post[b].t[1], g_pose_post[b].t[2] };
+        Vector3 cur = Vector3Subtract((Vector3){ g_pose_post[c].t[0], g_pose_post[c].t[1], g_pose_post[c].t[2] }, at);
+        Vector3 tip = { s->chain.p[k + 1][0], s->chain.p[k + 1][1], s->chain.p[k + 1][2] };
+        Vector3 want = Vector3Subtract(to_model(inv, pos, yaw, tip), at);
+        if (Vector3Length(cur) < 1e-5f || Vector3Length(want) < 1e-5f) continue;
+        Quaternion q = QuaternionFromVector3ToVector3(Vector3Normalize(cur), Vector3Normalize(want));
+        pose_turn_branch(g_pose_parent, n, g_pose_post, b, (const float[3]){ at.x, at.y, at.z }, (const float[4]){ q.x, q.y, q.z, q.w });
+    }
+    return true;
+}
+
+// La pose del clip con los pies en el suelo y la cola con su resorte (en g_pose_post), o la del clip tal cual.
+static const Transform *pose_post(const Model *m, const ModelAnimation *a, const Transform *pose, Vector3 pos, float yaw,
+                                  const void *owner) {
+    int n = a ? a->boneCount : 0;
+    if (!pose || !m || n <= 0 || n > POSE_BONES || n != m->boneCount) return pose;
+    float far2 = g_eye_set ? Vector3DistanceSqr(g_eye, pos) : 0.0f;
+    const RigInfo *r = rig_info(m);
+    bool legs = g_ground && r->leg[0][2] >= 0 && r->leg[1][2] >= 0 && r->pelvis >= 0 && far2 < IK_NEAR * IK_NEAR;
+    bool tail = r->ntail >= 2 && owner && far2 < TAIL_NEAR * TAIL_NEAR;
+    if (!legs && !tail) return pose;
+    memcpy(g_pose_post, pose, sizeof(PoseXf) * (size_t)n);
+    for (int b = 0; b < n; b++) g_pose_parent[b] = a->bones[b].parent;
+    Matrix inv = MatrixInvert(m->transform);
+    bool changed = false;
+    if (legs) changed = feet_on_ground(m, r, n, &inv, pos, yaw) || changed;
+    if (tail) changed = tail_spring(m, r, n, &inv, pos, yaw, owner) || changed;
+    return changed ? (const Transform *)g_pose_post : pose;
+}
+
+static void pose_forget(void) {
+    memset(&g_pose_last, 0, sizeof g_pose_last);
+    g_rigs = 0; // los modelos se descargan: sus punteros pueden volver con otro
+    memset(g_tail, 0, sizeof g_tail);
+}
 
 // La pose del clip a a los t segundos de su arranque: entre los dos cuadros vecinos (loops: en vuelta; si no, quieta en
 // el ultimo), en out; o el cuadro tal cual, si cae justo en uno o el esqueleto no cabe en POSE_BONES. NULL si no tiene
@@ -244,10 +427,10 @@ static const Transform *clip_pose(const ModelAnimation *a, float t, bool loops, 
 }
 
 // La pose de body con su track a los time segundos (lo que dibuja props_draw_item_track): la del clip y, mientras se
-// funde, la del clip de antes mezclada con ella. *clip: el clip (NULL si no esta animado); *bm, su modelo. NULL si
-// body no esta animado.
-static const Transform *track_pose(Props *p, const InvItem *body, const AnimTrack *track, float time, Model **bm,
-                                   ModelAnimation **clip) {
+// funde, la del clip de antes mezclada con ella; dibujado en pos y girado yaw, con los pies en el suelo y la cola con su
+// resorte (pose_post). *clip: el clip (NULL si no esta animado); *bm, su modelo. NULL si body no esta animado.
+static const Transform *track_pose(Props *p, const InvItem *body, const AnimTrack *track, float time, Vector3 pos, float yaw,
+                                   Model **bm, ModelAnimation **clip) {
     *bm = body ? cached_model(p, body) : NULL;
     ModelAnimation *a = *bm && track && track->clip ? anim_clip(p, body, track->clip, bm) : NULL;
     *clip = a;
@@ -262,18 +445,25 @@ static const Transform *track_pose(Props *p, const InvItem *body, const AnimTrac
     }
     float ft = fa ? (time - track->from_start) * track->from_rate : 0.0f;
     if (!fa) k = 1.0f;
-    if (a == g_pose_last.a && fa == g_pose_last.fa && t == g_pose_last.t && ft == g_pose_last.ft && k == g_pose_last.k)
-        return g_pose_last.pose;
-    const Transform *pose = clip_pose(a, t, anim_loops(a->name), g_pose);
-    const Transform *was = pose && fa ? clip_pose(fa, ft, anim_loops(fa->name), g_pose_from) : NULL;
-    if (was) {
-        for (int b = 0; b < a->boneCount; b++) g_pose_parent[b] = a->bones[b].parent;
-        pose_blend(g_pose_parent, a->boneCount, (const PoseXf *)was, (const PoseXf *)pose, k, g_pose_mix);
-        pose = (const Transform *)g_pose_mix;
+    const Transform *pose;
+    if (a == g_pose_last.a && fa == g_pose_last.fa && t == g_pose_last.t && ft == g_pose_last.ft && k == g_pose_last.k) {
+        if (g_pose_last.frame == g_frame && g_pose_last.owner == track && g_pose_last.yaw == yaw && Vector3Equals(g_pose_last.at, pos))
+            return g_pose_last.post; // el cuerpo, lo puesto y lo empunado de uno, en el mismo cuadro
+        pose = g_pose_last.pose;
+    } else {
+        pose = clip_pose(a, t, anim_loops(a->name), g_pose);
+        const Transform *was = pose && fa ? clip_pose(fa, ft, anim_loops(fa->name), g_pose_from) : NULL;
+        if (was) {
+            for (int b = 0; b < a->boneCount; b++) g_pose_parent[b] = a->bones[b].parent;
+            pose_blend(g_pose_parent, a->boneCount, (const PoseXf *)was, (const PoseXf *)pose, k, g_pose_mix);
+            pose = (const Transform *)g_pose_mix;
+        }
+        g_pose_last.a = a, g_pose_last.fa = fa, g_pose_last.t = t, g_pose_last.ft = ft, g_pose_last.k = k;
+        g_pose_last.pose = pose;
     }
-    g_pose_last.a = a, g_pose_last.fa = fa, g_pose_last.t = t, g_pose_last.ft = ft, g_pose_last.k = k;
-    g_pose_last.pose = pose;
-    return pose;
+    g_pose_last.post = pose_post(*bm, a, pose, pos, yaw, track);
+    g_pose_last.frame = g_frame, g_pose_last.owner = track, g_pose_last.yaw = yaw, g_pose_last.at = pos;
+    return g_pose_last.post;
 }
 
 // ---------------------------------------------------------------- la piel, en la CPU
@@ -337,9 +527,6 @@ typedef struct {
     bool ready;             // la copia tiene una piel suya
 } FarSkin;
 static FarSkin g_far[FAR_SLOTS];
-static unsigned g_frame = 1; // los cuadros, de props_frame
-static Vector3 g_eye;
-static bool g_eye_set;
 static FarSkin *g_skin_into; // donde sube la piel skin_mesh: el lugar de quien se dibuja, o NULL (el buffer de la malla)
 
 void props_frame(Vector3 eye) {
@@ -565,7 +752,7 @@ void props_draw_item_track(Props *p, const InvItem *item, Vector3 pos, float yaw
         perf_skin_kept();
     } else {
         ModelAnimation *ta;
-        const Transform *pose = track_pose(p, body, track, time, &m, &ta);
+        const Transform *pose = track_pose(p, body, track, time, pos, yaw, &m, &ta);
         bool skinned = false;
         g_skin_into = f; // la piel de este, a su copia
         if (klass) {
@@ -608,7 +795,7 @@ bool props_bone_point(Props *p, const InvItem *item, Vector3 pos, float yaw, con
     const InvItem *klass = person_class(p, item);
     Model *m;
     ModelAnimation *a;
-    const Transform *pose = track_pose(p, klass ? klass : item, track, time, &m, &a); // la que dibuja (fundida)
+    const Transform *pose = track_pose(p, klass ? klass : item, track, time, pos, yaw, &m, &a); // la que dibuja (fundida)
     if (!pose) return false;
     Model *pm = klass ? cached_model(p, item) : m; // una persona: sus huesos, con el clip de su clase
     if (!pm || (klass && !person_pose(pm, m, pose, a->boneCount))) return false;
@@ -712,7 +899,7 @@ bool props_draw_worn(Props *p, const InvItem *wear, const InvItem *body, Vector3
     Model *wm = &p->cache[slot].model;
     Model *bm;
     ModelAnimation *a;
-    const Transform *pose = track_pose(p, body, track, time, &bm, &a); // la del cuerpo (fundida)
+    const Transform *pose = track_pose(p, body, track, time, pos, yaw, &bm, &a); // la del cuerpo (fundida)
     // El mismo esqueleto que el cuerpo (si no, UpdateModelAnimation no puede: los 56 huesos de humanoide.py).
     bool same = pose && wm->meshCount > 0 && wm->meshes[0].boneMatrices && wm->meshes[0].boneCount == a->boneCount;
     if (same) animate_pose(wm, a->bones, a->boneCount, pose);
@@ -729,7 +916,7 @@ Matrix props_socket_matrix(Props *p, const InvItem *body, Vector3 pos, float yaw
     const GearSocketDef *d = &GEAR_SOCKETS[gear_body(klass ? klass : body)][socket];
     Model *bm;
     ModelAnimation *a;
-    const Transform *pose = track_pose(p, klass ? klass : body, track, time, &bm, &a); // la del cuerpo (fundida)
+    const Transform *pose = track_pose(p, klass ? klass : body, track, time, pos, yaw, &bm, &a); // la del cuerpo (fundida)
     Model *pm = klass ? cached_model(p, body) : NULL;
     bool person = pm && pose && person_pose(pm, bm, pose, a->boneCount);
     Matrix bone = MatrixIdentity(), body_t = person ? pm->transform : bm ? bm->transform : MatrixIdentity();

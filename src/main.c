@@ -240,6 +240,16 @@ static bool obra_solid(void *ctx, float x, float z) {
     return false;
 }
 
+// El suelo de los pies (props_set_ground): afuera, el terreno; adentro de una cueva, su piso.
+static bool feet_world(void *ctx, float x, float z, float *y) {
+    *y = terrain_height((const Terrain *)ctx, x, z);
+    return true;
+}
+static bool feet_cave(void *ctx, float x, float z, float *y) {
+    (void)ctx;
+    return cv_floor(x, z, y);
+}
+
 #define COLLIDE_SHAPES 192
 static void collide_player(const Terrain *t, const Camp *camp, Vector3 from, Player *p, bool mounted) {
     float radius = mounted ? 0.55f : 0.35f, reach = p->grounded ? 0.5f : 1.9f; // saltando, se trepa una roca
@@ -2049,6 +2059,7 @@ int main(int argc, char **argv) {
         perf_end(PERF_SIM);
         perf_begin(PERF_DRAW);
         props_frame(cam.position); // la piel de lo lejano, menos seguido (props.h)
+        props_set_ground(cv_inside() ? feet_cave : feet_world, &terrain); // los pies en el suelo (la IK, props.h)
         BeginTextureMode(lowres);
         ClearBackground(sky_clear_color(climate.clouds));
         if (in_game && orbital) { // el mundo entero desde lo alto

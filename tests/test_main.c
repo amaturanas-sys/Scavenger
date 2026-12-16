@@ -11,6 +11,7 @@
 #include "../src/sim/sweep.h"
 #include "../src/sim/particles.h"
 #include "../src/sim/nav.h"
+#include "../src/sim/ik.h"
 #include "../src/sim/animals.h"
 #include "../src/sim/coats.h"
 #include "../src/sim/gente.h"
@@ -3381,6 +3382,100 @@ static void test_nav_avoid(void) {
     }
     CHECK(closest >= 0.78f && side > 0.0f);
     CHECK(p[0].x > 2.0f && p[1].x < -2.0f);
+}
+
+// ---------------------------------------------------------------- la IK de los pies y las colas (src/sim/ik.h)
+static float dist3(const float a[3], const float b[3]) { return sqrtf((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2])); }
+
+// Una pierna de pie: el muslo en la cadera (0, 1, 0), la rodilla un poco adelante (+z) o derecha, el pie en el suelo y
+// los dedos adelante. Los giros, sin girar (el del pie, uno cualquiera: debe quedar).
+static void leg_pose(PoseXf *p, float knee_z) {
+    memset(p, 0, sizeof(PoseXf) * 4);
+    const float at[4][3] = { { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.52f, knee_z }, { 0.0f, 0.08f, 0.0f }, { 0.0f, 0.0f, 0.14f } };
+    for (int i = 0; i < 4; i++) {
+        memcpy(p[i].t, at[i], sizeof at[i]);
+        p[i].q[3] = 1.0f, p[i].s[0] = p[i].s[1] = p[i].s[2] = 1.0f;
+    }
+    p[2].q[0] = 0.0998f, p[2].q[3] = 0.995f; // el pie, un poco girado
+    p[3].q[0] = 0.0998f, p[3].q[3] = 0.995f;
+}
+
+static void test_ik_legs(void) {
+    const int parent[4] = { -1, 0, 1, 2 };
+    const float pole[3] = { 0.0f, 0.0f, 1.0f };
+    PoseXf p[4];
+    // El pie sube 25 cm (la pendiente, del lado de arriba): llega, los huesos no cambian de largo, la rodilla se dobla
+    // hacia adelante y el pie (con los dedos) queda con el giro del clip.
+    leg_pose(p, 0.04f);
+    float a0 = dist3(p[0].t, p[1].t), b0 = dist3(p[1].t, p[2].t), toe0 = dist3(p[2].t, p[3].t);
+    float q0[4];
+    memcpy(q0, p[2].q, sizeof q0);
+    float lift[3] = { 0.0f, 0.25f, 0.0f }, goal[3] = { p[2].t[0], p[2].t[1] + 0.25f, p[2].t[2] };
+    CHECK(ik_leg(parent, 4, p, 0, 1, 2, lift, pole));
+    CHECK(dist3(p[2].t, goal) < 1e-3f);
+    CHECK(fabsf(dist3(p[0].t, p[1].t) - a0) < 1e-4f && fabsf(dist3(p[1].t, p[2].t) - b0) < 1e-4f);
+    CHECK(p[1].t[2] > 0.1f); // la rodilla, adelante
+    CHECK(fabsf(fabsf(p[2].q[0] * q0[0] + p[2].q[1] * q0[1] + p[2].q[2] * q0[2] + p[2].q[3] * q0[3]) - 1.0f) < 1e-4f);
+    CHECK(fabsf(dist3(p[2].t, p[3].t) - toe0) < 1e-4f && fabsf(p[3].t[2] - p[2].t[2] - 0.14f) < 0.03f);
+    CHECK(p[0].t[1] == 1.0f && p[0].t[0] == 0.0f); // la cadera no se mueve
+    // La pierna derecha (sin plano): se dobla hacia pole.
+    leg_pose(p, 0.0f);
+    CHECK(ik_leg(parent, 4, p, 0, 1, 2, lift, pole));
+    CHECK(dist3(p[2].t, goal) < 1e-3f && p[1].t[2] > 0.1f);
+    // La meta, lejos (un metro mas abajo): la pierna se estira hacia ella, sin romperse.
+    leg_pose(p, 0.04f);
+    float down[3] = { 0.0f, -1.0f, 0.0f };
+    CHECK(ik_leg(parent, 4, p, 0, 1, 2, down, pole));
+    CHECK(fabsf(dist3(p[0].t, p[2].t) - (a0 + b0)) < 0.01f && p[2].t[1] < 0.08f && isfinite(p[1].t[2]));
+    // Un hueso de largo cero: no se toca.
+    leg_pose(p, 0.04f);
+    memcpy(p[1].t, p[0].t, sizeof p[1].t);
+    CHECK(!ik_leg(parent, 4, p, 0, 1, 2, lift, pole));
+    // Girar una rama: el padre queda, los hijos giran alrededor del punto.
+    leg_pose(p, 0.04f);
+    const float half[4] = { 0.0f, 0.70710678f, 0.0f, 0.70710678f }; // un cuarto de vuelta alrededor de y
+    float o[3] = { 0.0f, 0.08f, 0.0f };
+    pose_turn_branch(parent, 4, p, 2, o, half);
+    CHECK(p[1].t[1] == 0.52f && fabsf(p[3].t[0] - 0.14f) < 1e-4f && fabsf(p[3].t[2]) < 1e-4f);
+    // Correr una rama (bajar la pelvis): la rodilla y lo de abajo bajan, el muslo no.
+    leg_pose(p, 0.04f);
+    const float down10[3] = { 0.0f, -0.1f, 0.0f };
+    pose_move_branch(parent, 4, p, 1, down10);
+    CHECK(p[0].t[1] == 1.0f && fabsf(p[1].t[1] - 0.42f) < 1e-6f && fabsf(p[3].t[1] + 0.1f) < 1e-6f);
+}
+
+static void test_spring_tails(void) {
+    // Una cola de tres huesos que cuelga de la grupa, hacia atras y abajo.
+    float anim[4][3] = { { 0.0f, 1.2f, -0.5f }, { 0.0f, 1.0f, -0.62f }, { 0.0f, 0.8f, -0.7f }, { 0.0f, 0.6f, -0.74f } };
+    SpringChain s;
+    memset(&s, 0, sizeof s);
+    spring_chain_step(&s, (const float(*)[3])anim, 4, 1.0f / 60.0f, 120.0f, 9.0f, 0.0f);
+    CHECK(s.ok && s.n == 4 && dist3(s.p[3], anim[3]) < 1e-6f); // la primera vez, donde dice el clip
+    // Quieta: se queda con el clip.
+    for (int i = 0; i < 120; i++) spring_chain_step(&s, (const float(*)[3])anim, 4, 1.0f / 60.0f, 120.0f, 9.0f, 0.0f);
+    CHECK(dist3(s.p[3], anim[3]) < 0.01f);
+    // El animal arranca hacia +z: la punta se queda atras un momento, sin que los huesos cambien de largo, y despues lo
+    // alcanza.
+    float lag = 0.0f;
+    for (int i = 0; i < 60; i++) {
+        for (int j = 0; j < 4; j++) anim[j][2] += 0.1f; // 6 m/s
+        spring_chain_step(&s, (const float(*)[3])anim, 4, 1.0f / 60.0f, 120.0f, 9.0f, 0.0f);
+        lag = fmaxf(lag, anim[3][2] - s.p[3][2]);
+        for (int j = 1; j < 4; j++) CHECK(fabsf(dist3(s.p[j], s.p[j - 1]) - dist3(anim[j], anim[j - 1])) < 1e-4f);
+    }
+    CHECK(lag > 0.05f && dist3(s.p[0], anim[0]) < 1e-6f);
+    for (int i = 0; i < 180; i++) spring_chain_step(&s, (const float(*)[3])anim, 4, 1.0f / 60.0f, 120.0f, 9.0f, 0.0f);
+    CHECK(dist3(s.p[3], anim[3]) < 0.01f);
+    // Con gravedad, cuelga un poco mas que en el clip.
+    for (int i = 0; i < 180; i++) spring_chain_step(&s, (const float(*)[3])anim, 4, 1.0f / 60.0f, 120.0f, 9.0f, 9.8f);
+    CHECK(s.p[3][1] < anim[3][1] - 0.01f);
+    // Un salto (cargar una partida, un animal que aparece lejos): arranca de nuevo, donde dice el clip.
+    for (int j = 0; j < 4; j++) anim[j][0] += 30.0f;
+    spring_chain_step(&s, (const float(*)[3])anim, 4, 1.0f / 60.0f, 120.0f, 9.0f, 9.8f);
+    CHECK(dist3(s.p[3], anim[3]) < 1e-6f);
+    // Un cuadro largo (mas de un cuarto de segundo), lo mismo; uno de 0,2 s, en pasos, sin dispararse.
+    spring_chain_step(&s, (const float(*)[3])anim, 4, 0.2f, 120.0f, 9.0f, 9.8f);
+    CHECK(isfinite(s.p[3][1]) && dist3(s.p[3], anim[3]) < 0.3f);
 }
 
 static void test_hand_crafting_and_repairs(void) {
@@ -8237,6 +8332,8 @@ int main(void) {
     RUN(test_particles);
     RUN(test_nav_paths);
     RUN(test_nav_avoid);
+    RUN(test_ik_legs);
+    RUN(test_spring_tails);
     RUN(test_inventory_repo_file_is_valid);
     RUN(test_clock_seasonal_day_night);
     RUN(test_climate_seasons_and_weather);

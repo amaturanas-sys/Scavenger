@@ -302,13 +302,41 @@ el atlas (`assets/terrain/texturas.png`) con su guía.
 - **Para verlo:** la guía (`assets/terrain/texturas_guia.png`); en el juego, `--ir desierto`, `--ir altiplano`,
   `--ir trenzado` o `--ir mar`, con `--dia 11 --minuto 7 --vista media`.
 
+## Lo hecho: los pies en el suelo y las colas (paso 9)
+
+Las ideas de ozz-animation (IKTwoBoneJob) y de WickedEngine (los huesos con resorte), en C: el núcleo en
+`src/sim/ik.c`, con sus pruebas, y en el juego `pose_post` (`src/world/props.c`). Van sobre la pose del clip, en la
+que comparten el cuerpo, lo puesto (las botas, la coraza) y lo empuñado: todo sigue a la pierna o a la cola.
+- **Los pies de la gente** (los esqueletos con `thigh`, `calf` y `foot` de cada lado):
+  - el suelo bajo cada pie se mide con el que da el juego en cada cuadro (`props_set_ground`): afuera, el terreno;
+    adentro de una cueva, su piso (con sus rampas y escalones);
+  - si el suelo de un pie está más bajo que el del centro, la pelvis baja eso (el cuerpo entero, también las manos y
+    lo que llevan); después cada pierna lleva su pie a su suelo: la rodilla se dobla en el plano en que ya estaba (o
+    hacia adelante, si estaba derecha) y la cadera gira para que el pie llegue. La planta queda con el giro del clip;
+  - a lo sumo 45 cm por pie. Si quien camina no está parado en el suelo (en la silla, saltando, nadando, sobre un
+    tablero), los pies van como en el clip. Lo mismo a más de 30 m del ojo, donde no se nota;
+  - la gente de la ficha (`personaje.gente.pNN`) toma la pose de su clase con la IK ya puesta, a su medida.
+- **Las colas** de los animales (los tres esqueletos: `tail_1` a `tail_leaf`, `Tail_Base` a `Tail_Tip`, `cola` a
+  `cola_punta`): cada punta busca donde la pone el clip con un resorte (80/s²) y un freno (7/s) contra lo que se mueve
+  respecto del cuerpo, y cuelga un poco (3 m/s²). Al trote parejo va como en el clip; al arrancar, frenar, girar o
+  saltar, se mece con retraso. Los huesos no se estiran: cada punta queda a su largo de la de arriba. Un paso por cuadro
+  aunque la pose se pida varias veces (el cuerpo, la silla); en pasos de 1/60 s; arranca de nuevo tras un salto de más
+  de 2 m o un cuadro de más de 0,25 s. Hasta 40 m del ojo, 48 a la vez.
+- **El costo:** en una pelea en la ladera (`--enemigos bandidos`), la gente costó 6,9 ms antes y 6,7 después (dentro
+  de lo que varía de una corrida a otra).
+- **Lo que no se hizo:** las patas de los animales siguen el clip (cuatro patas, otros nombres de huesos); las orejas y
+  las crines no tienen resorte; la planta no se inclina con la ladera.
+- **Para verlo:** `--pos 114 -1.5 --rumbo 37 --vista media --camara 0.2` (la semilla 1206, de través en una ladera de
+  17°: el pie de arriba sube con la rodilla doblada, el de abajo se estira y la pelvis baja); las colas, con
+  `--montado galope --giro-camara 90 --vista media --frames 70 --secuencia 8 3`.
+
 ## Cómo está hoy
 
 | | Hoy | Dónde | Lo que le falta |
 |---|---|---|---|
 | El suelo | Un atlas de 4x4 texturas de 32 px, cada una un grafo de nodos: alturas que se iluminan (paso 8). Cada triángulo lleva una, según su región, su altura y su pendiente, y su shader la mezcla por alturas con la del vecino y la toma dos veces, para que no se repita (paso 1). El color va por vértice, promediado; la luz, por cara | `src/world/terrain.c`: `ground_tex`, `paint_chunk`, `build_chunk`, `GROUND_GLSL_FS`; `arte/fuentes/texturas/terreno.json`, `tools/assets/nodos.py` | Lo lejano es una sola malla, sin niveles intermedios |
 | El ruido | El mundo y las reglas, con ruido de valor y fbm; las crestas se hacen a mano. Lo que solo se ve (las manchas del suelo, las nubes, la roca de las cuevas), con FastNoise Lite: OpenSimplex2 con el dominio torcido (paso 7) | `src/sim/noise.c`: `noise2d`, `fbm2d`; las crestas, en `region_detail` (`world.c`). `src/world/fastnoise.c` y `third_party/fastnoise/` | Las texturas de 128 px de las cuevas siguen con su ruido y su Worley periódicos (`cave_look.c`): FastNoise Lite no se repite en mosaico |
-| La animación | Dibuja la pose de en medio entre dos cuadros y funde los clips en 0,2 s (paso 2). La piel se calcula en la CPU, por cada persona dibujada, en una pasada sobre las posiciones y normales únicas; lejos, cada 2 o 4 cuadros, con la guardada entre medio (paso 3) | `src/sim/pose.c`, `src/sim/skin.c`; `src/world/props.c`: `clip_pose`, `track_pose`, `animate`, `skin_mesh`, `person_pose`, `far_slot` | No tiene capas ni IK: los pies no siguen la pendiente |
+| La animación | Dibuja la pose de en medio entre dos cuadros y funde los clips en 0,2 s (paso 2). La piel se calcula en la CPU, por cada persona dibujada, en una pasada sobre las posiciones y normales únicas; lejos, cada 2 o 4 cuadros, con la guardada entre medio (paso 3) | `src/sim/pose.c`, `src/sim/skin.c`, `src/sim/ik.c`; `src/world/props.c`: `clip_pose`, `track_pose`, `pose_post`, `animate`, `skin_mesh`, `person_pose`, `far_slot` | No tiene capas (la parte de arriba de un clip con la de abajo de otro). Los pies de la gente pisan la ladera y las colas se mecen (paso 9); las patas de los animales siguen el clip |
 | Los efectos | La sangre, las chispas de los golpes y del yunque, las esquirlas de la veta, el polvo de los pasos y las hojas de otoño son filas de una tabla, con su viento (paso 5). El humo, las chispas del fogón, la lluvia, las gotas y los murciélagos siguen escritos a mano, en arreglos fijos | `src/sim/particles.c`, `src/game/fx_game.c`, `assets/efectos.tsv`; `hearth.c`, `weather.c`, `cave_scene.c`, `swarms.c` | Los herreros de la tribu no martillan |
 | Los caminos | La tropa, la escolta y los enemigos rodean troncos, rocas, decorado, yurtas y lo puesto (A* en una grilla de 1 m) y se esquivan entre sí y con el jugador (paso 6). Del agua honda se sale probando 8 rumbos | `src/sim/nav.c`, `src/game/nav_game.c`; `npc_walk` (`actions_game.c`), `move_towards` (`animals.c`). Grafos chicos: `city_route` y `cave_route` | Los animales van derecho; en las cuevas, sin camino por dentro de cada sala; las casas de vóxeles no están en la grilla |
 | Los choques | El jugador barre y desliza contra círculos, cápsulas y cajas, y contra las obras de vóxeles punto por punto (paso 4) | `collide_player` (`main.c`), `terrain_obstacles`, `src/sim/sweep.c` | No hay límite de pendiente. Los demás (la tropa, los animales) no chocan |
@@ -483,7 +511,7 @@ Lo que se propone, en orden:
 | 6 | Caminos: A* y esquivarse (hecho afuera; faltan las salas de las cuevas y los animales) | Recast/Detour | media |
 | 7 | Ruido nuevo para las cuevas, las nubes y las manchas del suelo (hecho; las texturas de mosaico siguen con su ruido periódico) | FastNoise Lite | media |
 | 8 | Las texturas del suelo y las cuevas, con nodos (hecho el suelo; las cuevas siguen con su pintor en C) | Material Maker | media |
-| 9 | La IK de los pies y los huesos con resorte | ozz-animation, WickedEngine | baja |
+| 9 | La IK de los pies y los huesos con resorte (hecho: los pies de la gente y las colas de los animales) | ozz-animation, WickedEngine | baja |
 
 Cada paso va en su propio commit, con:
 - las capturas de antes y después (`docs/CAPTURAS.md`);

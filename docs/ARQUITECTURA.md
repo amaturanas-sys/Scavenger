@@ -56,6 +56,7 @@ src/
     loadout.*    amuletos (y tatuajes) con sus efectos
     anim_index.* que clip de animacion corresponde a cada estado
     pose.*       las poses del esqueleto: la de en medio entre dos cuadros y el fundido de dos clips (en el espacio de cada hueso, sin estirarlos), y cuanto va del fundido
+    ik.*         lo de despues del clip: la IK de dos huesos (la idea del IKTwoBoneJob de ozz-animation; la pierna que lleva el pie a su suelo, con la planta como en el clip) y las cadenas con resorte (los spring bones de WickedEngine: las colas que se mecen con retraso)
     skin.*       la piel en la CPU: cada vertice movido por sus huesos, con el mapa de las posiciones y normales unicas de cada malla (la idea del remapeo de meshoptimizer)
     sweep.*      moverse barriendo y deslizando (la idea del CharacterVirtual de JoltPhysics): un circulo contra circulos, capsulas y cajas en la planta, o contra lo que solo se pregunta punto por punto (las obras de voxeles)
     nav.*        los caminos (las ideas de Recast/Detour): una grilla de 48 x 48 casillas de 1 m con los obstaculos de sweep.h inflados por el radio de quien camina, A* con ocho vecinos y el camino tirado como una cuerda; y esquivarse con velocidades reciprocas (la idea de DetourCrowd)
