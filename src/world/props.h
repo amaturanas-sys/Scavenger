@@ -72,12 +72,21 @@ bool props_has_model(Props *p, const InvItem *item);
 void props_draw_item_anim(Props *p, const InvItem *item, Vector3 pos, float yaw, const char *clip, float time);
 // El clip que esta jugando un personaje y desde cuando: un golpe empieza en su primer cuadro y, si no se repite
 // (anim_loops), queda en el ultimo. Uno por personaje (el jugador, cada uno de la tropa, cada enemigo).
+// Al cambiar de clip, el nuevo se funde con el de antes en POSE_FADE s (src/sim/pose.h; docs/PLAN_MOTOR_PRESTADO.md,
+// paso 2), que sigue andando mientras se va. Quien arma un track a mano ({ clip, arranque, ritmo, 0 }) no lo funde: from
+// queda en NULL.
 typedef struct {
     const char *clip;
     float start, rate; // desde cuando y a que velocidad (1, o la que hace caber el golpe en su ventana)
     float left;        // la ventana que quedaba en el cuadro anterior: si crece, es otro golpe con el mismo clip
+    const char *from;  // el clip de antes, que se funde (NULL: ninguno)
+    float from_start, from_rate, fade_at; // su arranque, su ritmo y cuando cambio
 } AnimTrack;
-// Como props_draw_item_anim, con el arranque del clip en track (si cambia de clip, empieza de cero). fit: los
+// El track como lo deja props_draw_item_track al pedir clip en time (sin golpe): si cambia de clip, el nuevo empieza de
+// cero y se funde con el de antes. Para saber donde va un hueso antes de dibujar (la pelvis del jinete en la montura).
+AnimTrack anim_track_next(const AnimTrack *track, const char *clip, float time);
+// Como props_draw_item_anim, con el arranque del clip en track (si cambia de clip, empieza de cero, fundido con el de
+// antes). Entre dos cuadros del clip, la pose de en medio. fit: los
 // segundos que le quedan al golpe en curso (anim_is_stroke), para que el clip quepa entero; 0, a su ritmo.
 // Una persona (personaje.gente.pNN, src/sim/gente.h) no trae clips: lleva los del cuerpo de su clase (el comun o el de
 // la mujer) a su medida, y lo mismo vale para props_bone_point, props_socket_matrix y props_clip_seconds. Lo puesto

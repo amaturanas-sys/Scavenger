@@ -6,6 +6,7 @@
 
 #include "../src/sim/actions.h"
 #include "../src/sim/anim_index.h"
+#include "../src/sim/pose.h"
 #include "../src/sim/animals.h"
 #include "../src/sim/coats.h"
 #include "../src/sim/gente.h"
@@ -2929,6 +2930,76 @@ static void test_anim_index_names_exist(void) {
         }
     }
     free(text);
+}
+
+// ---------------------------------------------------------------- las poses (src/sim/pose.h)
+static float pose_gap(const PoseXf *a, const PoseXf *b) {
+    float dx = a->t[0] - b->t[0], dy = a->t[1] - b->t[1], dz = a->t[2] - b->t[2];
+    return sqrtf(dx * dx + dy * dy + dz * dz);
+}
+
+static bool pose_same(const PoseXf *a, const PoseXf *b, float eps) {
+    for (int c = 0; c < 3; c++)
+        if (fabsf(a->t[c] - b->t[c]) > eps || fabsf(a->s[c] - b->s[c]) > eps) return false;
+    float d = 0.0f; // el mismo giro (q y -q tambien)
+    for (int c = 0; c < 4; c++) d += a->q[c] * b->q[c];
+    return fabsf(fabsf(d) - 1.0f) < eps;
+}
+
+static void test_pose_blend_keeps_bones(void) {
+    // Un brazo: el hombro en el origen, el codo a 30 cm y la mano a 25 cm del codo. En a, recto; en b, el codo doblado
+    // un cuarto de vuelta (alrededor de z). En el espacio del modelo, como raylib.
+    const float h = sqrtf(0.5f);
+    const int parent[3] = { -1, 0, 1 };
+    PoseXf a[3] = { { { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } }, { { 0.3f, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } },
+                    { { 0.55f, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } } };
+    PoseXf b[3] = { { { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } }, { { 0.3f, 0, 0 }, { 0, 0, h, h }, { 1, 1, 1 } },
+                    { { 0.3f, 0.25f, 0 }, { 0, 0, h, h }, { 1, 1, 1 } } };
+    PoseXf m[3];
+    pose_blend(parent, 3, a, b, 0.0f, m); // los extremos, tal cual
+    for (int i = 0; i < 3; i++) CHECK(pose_same(&m[i], &a[i], 1e-4f));
+    pose_blend(parent, 3, a, b, 1.0f, m);
+    for (int i = 0; i < 3; i++) CHECK(pose_same(&m[i], &b[i], 1e-4f));
+    // A la mitad, la mano a 25 cm del codo, girada 45 grados (en linea, en el espacio del modelo, quedaria a 18 cm).
+    pose_blend(parent, 3, a, b, 0.5f, m);
+    CHECK(fabsf(pose_gap(&m[2], &m[1]) - 0.25f) < 1e-4f);
+    CHECK(fabsf(m[2].t[0] - (0.3f + 0.25f * h)) < 1e-4f && fabsf(m[2].t[1] - 0.25f * h) < 1e-4f);
+    CHECK(fabsf(pose_gap(&m[1], &m[0]) - 0.3f) < 1e-4f);
+    // Una raiz que se mueve: en linea, y los hijos la siguen con sus largos.
+    b[0].t[1] = b[1].t[1] = 1.0f, b[2].t[1] = 1.25f;
+    pose_blend(parent, 3, a, b, 0.5f, m);
+    CHECK(fabsf(m[0].t[1] - 0.5f) < 1e-4f);
+    CHECK(fabsf(pose_gap(&m[2], &m[1]) - 0.25f) < 1e-4f && fabsf(pose_gap(&m[1], &m[0]) - 0.3f) < 1e-4f);
+}
+
+static void test_pose_frames_and_fade(void) {
+    int f0, f1;
+    float fr;
+    pose_frames(10, 10.0f, 0.25f, true, &f0, &f1, &fr); // entre el 2 y el 3, a la mitad
+    CHECK(f0 == 2 && f1 == 3 && fabsf(fr - 0.5f) < 1e-3f);
+    pose_frames(10, 10.0f, 0.95f, true, &f0, &f1, &fr); // del ultimo vuelve al primero
+    CHECK(f0 == 9 && f1 == 0 && fabsf(fr - 0.5f) < 1e-3f);
+    pose_frames(10, 10.0f, 2.5f, true, &f0, &f1, &fr); // la tercera vuelta
+    CHECK(f0 == 5 && f1 == 6 && fr < 1e-3f);
+    pose_frames(10, 10.0f, 0.85f, false, &f0, &f1, &fr); // uno que no se repite: entre el 8 y el 9...
+    CHECK(f0 == 8 && f1 == 9 && fabsf(fr - 0.5f) < 1e-3f);
+    pose_frames(10, 10.0f, 3.0f, false, &f0, &f1, &fr); // ...y despues, quieto en el ultimo
+    CHECK(f0 == 9 && f1 == 9 && fr == 0.0f);
+    pose_frames(10, 10.0f, -1.0f, true, &f0, &f1, &fr); // antes de empezar, el primero
+    CHECK(f0 == 0 && f1 == 1 && fr == 0.0f);
+    pose_frames(0, 10.0f, 1.0f, true, &f0, &f1, &fr); // un clip vacio no se sale del arreglo
+    CHECK(f0 == 0 && f1 == 0);
+    // El fundido: de 0 a 1 en POSE_FADE, suave en los extremos y a la mitad en la mitad.
+    CHECK(pose_fade(0.0f, POSE_FADE) == 0.0f && pose_fade(POSE_FADE, POSE_FADE) == 1.0f);
+    CHECK(fabsf(pose_fade(POSE_FADE * 0.5f, POSE_FADE) - 0.5f) < 1e-5f);
+    CHECK(pose_fade(POSE_FADE * 0.25f, POSE_FADE) < 0.25f && pose_fade(POSE_FADE * 0.75f, POSE_FADE) > 0.75f);
+    CHECK(pose_fade(1.0f, 0.0f) == 1.0f && pose_fade(-0.1f, POSE_FADE) == 0.0f);
+    float last = -1.0f;
+    for (int k = 0; k <= 20; k++) {
+        float f = pose_fade(POSE_FADE * (float)k / 20.0f, POSE_FADE);
+        CHECK(f >= last);
+        last = f;
+    }
 }
 
 static void test_hand_crafting_and_repairs(void) {
@@ -7777,6 +7848,8 @@ int main(void) {
     RUN(test_inventory_parses_and_maps_paths);
     RUN(test_anim_index_states);
     RUN(test_anim_index_names_exist);
+    RUN(test_pose_blend_keeps_bones);
+    RUN(test_pose_frames_and_fade);
     RUN(test_inventory_repo_file_is_valid);
     RUN(test_clock_seasonal_day_night);
     RUN(test_climate_seasons_and_weather);

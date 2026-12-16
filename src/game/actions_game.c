@@ -1872,8 +1872,7 @@ bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector
     const char *clip = anim_humanoid(&hs);
     float my = p->yaw - PI / 2.0f;
     if (hs.mounted && seat) { // la pelvis en el asiento de la montura (fg_mount_seat): sube y baja con su lomo
-        AnimTrack tr = g_player_track;
-        if (!tr.clip || strcmp(tr.clip, clip) != 0) tr = (AnimTrack){ clip, time, 1.0f, 0.0f };
+        AnimTrack tr = anim_track_next(&g_player_track, clip, time); // como props_draw_item_track: fundida
         Vector3 pelvis;
         if (props_bone_point(props, body, (Vector3){ 0.0f, 0.0f, 0.0f }, my, &tr, time, "pelvis", &pelvis)) {
             pos = Vector3Subtract(*seat, pelvis);

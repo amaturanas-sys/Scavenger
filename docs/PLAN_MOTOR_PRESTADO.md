@@ -59,13 +59,33 @@ Las ideas de Terrain3D, en `src/world/terrain.c`. El detalle está en `docs/MUND
 - **Va en GLSL 330 y ES 100.** El CI busca las dos en el log, con OpenGL por software y con OpenGL ES 2.0. Sin shader,
   o con `--sin-shader`, el atlas va tal cual, como antes.
 
+## Lo hecho: el fundido de los clips (paso 2)
+
+Las ideas de ozz-animation, en C: las cuentas en `src/sim/pose.c`, con sus pruebas, y su uso en `src/world/props.c`.
+- **Entre dos cuadros:** la pose sale de los dos cuadros vecinos del clip, mezclados. Las rotaciones van por el arco
+  más corto (slerp); las posiciones y las escalas, en línea recta. Los clips que se repiten pasan del último cuadro al
+  primero; los de una vez quedan quietos en el último.
+- **El fundido:** al cambiar de clip, el nuevo se mezcla con el de antes durante 0,2 s (`POSE_FADE`), con una curva
+  suave. El de antes sigue andando mientras se va. Un golpe que se repite con el mismo clip sale del final del
+  anterior.
+- **Sin estirar los huesos:** raylib guarda cada cuadro en el espacio del modelo. La mezcla se hace en el espacio de
+  cada hueso, respecto de su padre, y después se vuelve a armar el esqueleto.
+- **Todo lo que sigue al cuerpo usa la misma pose:**
+  - las prendas y lo que va en la mano;
+  - la pelvis del jinete en la silla;
+  - la gente, que lleva los clips de su clase (`person_pose`).
+- **El costo:** una mezcla de 56 huesos tarda unos 3 µs en escritorio. El cuerpo, cada prenda y cada arma de uno
+  piden la misma pose una tras otra, así que se guarda la última y se calcula una sola vez.
+- **Sin fundir:** los muertos, que quedan en su último cuadro, y la liebre, que elige el cuadro de cada salto
+  (`anim_hop_frame`). Su track se arma a mano.
+
 ## Cómo está hoy
 
 | | Hoy | Dónde | Lo que le falta |
 |---|---|---|---|
-| El suelo | Un atlas de 4x4 texturas de 32 px. Cada triángulo lleva una sola, según su región, su altura y su pendiente; el color y la luz van horneados en los vértices. Usa el shader de raylib por defecto | `src/world/terrain.c`: `ground_tex`, `ground_color`, `push_tri`, `build_chunk` | No mezcla texturas: el borde entre dos triángulos cambia de golpe. Cada textura se repite igual cada 8 m. Lo lejano es una sola malla, sin niveles intermedios |
+| El suelo | Un atlas de 4x4 texturas de 32 px. Cada triángulo lleva una, según su región, su altura y su pendiente, y su shader la mezcla por alturas con la del vecino y la toma dos veces, para que no se repita (paso 1). El color va por vértice, promediado; la luz, por cara | `src/world/terrain.c`: `ground_tex`, `paint_chunk`, `build_chunk`, `GROUND_GLSL_FS` | Lo lejano es una sola malla, sin niveles intermedios |
 | El ruido | Ruido de valor y fbm. Las crestas se hacen a mano | `src/sim/noise.c`: `noise2d`, `fbm2d`. Las crestas, en `region_detail` (`world.c`) | No tiene simplex, celular (Worley) ni deformación del dominio. Las cuevas tienen su propio Worley, en `cave_look.c` |
-| La animación | Toma el cuadro más cercano del clip, sin interpolar. Cambia de clip de golpe. La piel se calcula en la CPU, por cada persona dibujada | `src/world/props.c`: `anim_frame`, `animate`, `skin_normals`, `person_pose` | No funde clips, no tiene capas ni IK: los pies no siguen la pendiente |
+| La animación | Dibuja la pose de en medio entre dos cuadros y funde los clips en 0,2 s (paso 2). La piel se calcula en la CPU, por cada persona dibujada | `src/sim/pose.c`; `src/world/props.c`: `clip_pose`, `track_pose`, `animate`, `skin_normals`, `person_pose` | No tiene capas ni IK: los pies no siguen la pendiente |
 | Los efectos | Humo, chispas, lluvia, gotas y murciélagos, cada uno escrito a mano en arreglos fijos | `hearth.c`, `weather.c`, `cave_scene.c`, `swarms.c` | No hay sangre ni polvo de pasos. Cada efecto nuevo es código nuevo |
 | Los caminos | En línea recta hacia la meta. Del agua honda se sale probando 8 rumbos | `npc_walk` (`actions_game.c`), `move_towards` (`animals.c`). Grafos chicos: `city_route` y `cave_route` | No rodean rocas, árboles ni casas, y no se esquivan entre sí |
 | Los choques | El jugador se empuja fuera de círculos (troncos, rocas). Contra las casas prueba rumbos girados | `collide_player` (`main.c`), `terrain_collide`, `obra_ahead` | No hay barrido de cápsula, deslizamiento general ni límite de pendiente |
@@ -229,7 +249,7 @@ Lo que se propone, en orden:
 | Paso | Qué | De dónde | Prioridad |
 |---|---|---|---|
 | 1 | El shader del suelo: mezcla por alturas, roca por pendiente, sin repetición, variación macro (hecho) | Terrain3D | alta |
-| 2 | Fundir los clips e interpolar los cuadros | ozz-animation | alta |
+| 2 | Fundir los clips e interpolar los cuadros (hecho) | ozz-animation | alta |
 | 3 | Medir, y bajar el costo de la piel: cada N cuadros lejos, malla reducida | meshoptimizer | alta |
 | 4 | Moverse barriendo y deslizando | JoltPhysics | media |
 | 5 | Partículas por datos: sangre, polvo, chispas | Effekseer | media |

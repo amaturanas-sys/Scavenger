@@ -8,6 +8,7 @@
 #include "platform.h"
 #include "sim/anim_index.h"
 #include "sim/gente.h"
+#include "sim/pose.h"
 #include "model_light.h"
 #include "raymath.h"
 #include "rlgl.h"
@@ -28,7 +29,10 @@ const char *props_season_suffix(int season) {
     return season >= 0 && season < 4 ? names[season] : NULL;
 }
 
+static void pose_forget(void);
+
 void props_unload(Props *p) {
+    pose_forget(); // la ultima pose puede ser un cuadro de un clip que se va
     for (int i = 0; i < p->cached; i++) {
         if (p->cache[i].anims) UnloadModelAnimations(p->cache[i].anims, p->cache[i].anim_count);
         if (p->cache[i].loaded) UnloadModel(p->cache[i].model);
@@ -197,10 +201,71 @@ static ModelAnimation *anim_clip(Props *p, const InvItem *item, const char *clip
     return chosen->frameCount > 0 ? chosen : NULL;
 }
 
-// El cuadro a los t segundos del clip: los que se repiten, en vuelta; los de una vez, quietos en el ultimo.
-static int anim_frame(const ModelAnimation *a, float t) {
-    int f = (int)(fmaxf(t, 0.0f) * ANIM_FPS);
-    return anim_loops(a->name) ? f % a->frameCount : (f < a->frameCount ? f : a->frameCount - 1);
+// ---------------------------------------------------------------- las poses (src/sim/pose.h)
+// Cada pose, como un cuadro de raylib (ModelAnimation.framePoses: el espacio del modelo), en arreglos fijos: la del clip
+// entre sus dos cuadros vecinos y, al cambiar de clip, fundida con la del de antes (AnimTrack, POSE_FADE). raylib la pone
+// en la piel con un clip de un cuadro (animate_pose), como a la gente.
+_Static_assert(sizeof(PoseXf) == sizeof(Transform), "PoseXf tiene la forma del Transform de raylib");
+#define POSE_BONES 64 // los esqueletos del juego: de 26 a 57 huesos
+static PoseXf g_pose[POSE_BONES], g_pose_from[POSE_BONES], g_pose_mix[POSE_BONES]; // los de track_pose
+static PoseXf g_pose_item[POSE_BONES];                                             // el de props_draw_item_anim
+static int g_pose_parent[POSE_BONES];
+// La ultima pose de track_pose y de que sale: el cuerpo, cada prenda y cada arma de uno la piden igual, una tras otra,
+// y la mezcla se hace una vez. Apunta a g_pose, g_pose_mix o un cuadro del clip (props_unload la olvida).
+static struct {
+    const ModelAnimation *a, *fa;
+    float t, ft, k;
+    const Transform *pose;
+} g_pose_last;
+
+static void pose_forget(void) { memset(&g_pose_last, 0, sizeof g_pose_last); }
+
+// La pose del clip a a los t segundos de su arranque: entre los dos cuadros vecinos (loops: en vuelta; si no, quieta en
+// el ultimo), en out; o el cuadro tal cual, si cae justo en uno o el esqueleto no cabe en POSE_BONES. NULL si no tiene
+// cuadros.
+static const Transform *clip_pose(const ModelAnimation *a, float t, bool loops, PoseXf *out) {
+    int n = a->boneCount;
+    if (n <= 0 || a->frameCount <= 0) return NULL;
+    int f0, f1;
+    float frac;
+    pose_frames(a->frameCount, ANIM_FPS, t, loops, &f0, &f1, &frac);
+    if (frac <= 0.0f || f0 == f1 || n > POSE_BONES) return a->framePoses[f0];
+    for (int b = 0; b < n; b++) g_pose_parent[b] = a->bones[b].parent;
+    pose_blend(g_pose_parent, n, (const PoseXf *)a->framePoses[f0], (const PoseXf *)a->framePoses[f1], frac, out);
+    return (const Transform *)out;
+}
+
+// La pose de body con su track a los time segundos (lo que dibuja props_draw_item_track): la del clip y, mientras se
+// funde, la del clip de antes mezclada con ella. *clip: el clip (NULL si no esta animado); *bm, su modelo. NULL si
+// body no esta animado.
+static const Transform *track_pose(Props *p, const InvItem *body, const AnimTrack *track, float time, Model **bm,
+                                   ModelAnimation **clip) {
+    *bm = body ? cached_model(p, body) : NULL;
+    ModelAnimation *a = *bm && track && track->clip ? anim_clip(p, body, track->clip, bm) : NULL;
+    *clip = a;
+    if (!a) return NULL;
+    float t = (time - track->start) * track->rate;
+    float k = track->from ? pose_fade(time - track->fade_at, POSE_FADE) : 1.0f;
+    ModelAnimation *fa = NULL;
+    if (k < 1.0f && a->boneCount <= POSE_BONES) {
+        Model *fm;
+        fa = anim_clip(p, body, track->from, &fm);
+        if (fa && fa->boneCount != a->boneCount) fa = NULL; // otro esqueleto: sin fundir
+    }
+    float ft = fa ? (time - track->from_start) * track->from_rate : 0.0f;
+    if (!fa) k = 1.0f;
+    if (a == g_pose_last.a && fa == g_pose_last.fa && t == g_pose_last.t && ft == g_pose_last.ft && k == g_pose_last.k)
+        return g_pose_last.pose;
+    const Transform *pose = clip_pose(a, t, anim_loops(a->name), g_pose);
+    const Transform *was = pose && fa ? clip_pose(fa, ft, anim_loops(fa->name), g_pose_from) : NULL;
+    if (was) {
+        for (int b = 0; b < a->boneCount; b++) g_pose_parent[b] = a->bones[b].parent;
+        pose_blend(g_pose_parent, a->boneCount, (const PoseXf *)was, (const PoseXf *)pose, k, g_pose_mix);
+        pose = (const Transform *)g_pose_mix;
+    }
+    g_pose_last.a = a, g_pose_last.fa = fa, g_pose_last.t = t, g_pose_last.ft = ft, g_pose_last.k = k;
+    g_pose_last.pose = pose;
+    return pose;
 }
 
 // raylib 5.5 mueve la normal de la piel con la matriz entera del hueso, con su traslacion (UpdateModelAnimation): la
@@ -235,6 +300,18 @@ static void animate(Model *m, const ModelAnimation *a, int frame) {
     skin_normals(m);
 }
 
+// La piel de m con una pose (como un cuadro: el espacio del modelo) del esqueleto bones, en un clip de un cuadro.
+static void animate_pose(Model *m, BoneInfo *bones, int count, const Transform *pose) {
+    Transform *frames[1] = { (Transform *)pose };
+    ModelAnimation one;
+    memset(&one, 0, sizeof one);
+    one.boneCount = count;
+    one.frameCount = 1;
+    one.bones = bones;
+    one.framePoses = frames;
+    animate(m, &one, 0);
+}
+
 // ---------------------------------------------------------------- la gente (src/sim/gente.h)
 // Las personas (personaje.gente.pNN, de tools/modelos/personajes.py) no traen clips: llevan los del cuerpo de su clase
 // (el comun o el de la mujer) a su medida, como posar de personajes.py. Cada hueso gira lo que gira el de la clase desde
@@ -242,7 +319,6 @@ static void animate(Model *m, const ModelAnimation *a, int frame) {
 // altura. La pose va en un clip de un cuadro, en arreglos fijos (nada se pide por cuadro), y raylib la pone en su piel.
 #define PERSON_BONES 64
 static Transform g_person_pose[PERSON_BONES];
-static Transform *g_person_frames[1] = { g_person_pose };
 static Quaternion g_person_turn[PERSON_BONES];
 static const unsigned *g_person_colors; // las capas de la que se dibuja (props_set_colors), o NULL: las de su imagen
 
@@ -270,13 +346,13 @@ static const InvItem *person_class(Props *p, const InvItem *it) {
     return clase[gente_malla(n).mujer ? 1 : 0];
 }
 
-// La pose de la persona pm en el cuadro frame del clip a de su clase cm, en g_person_pose. false si el esqueleto no es
-// el mismo (los 56 huesos del maniqui, en el mismo orden: los padres antes que los hijos).
-static bool person_pose(const Model *pm, const Model *cm, const ModelAnimation *a, int frame) {
+// La pose de la persona pm con la pose pose (de bones huesos: track_pose) de su clase cm, en g_person_pose. false si
+// el esqueleto no es el mismo (los 56 huesos del maniqui, en el mismo orden: los padres antes que los hijos).
+static bool person_pose(const Model *pm, const Model *cm, const Transform *pose, int bones) {
     int n = pm->boneCount;
-    if (n <= 0 || n > PERSON_BONES || n != cm->boneCount || n != a->boneCount || !pm->bindPose || !cm->bindPose) return false;
+    if (!pose || n <= 0 || n > PERSON_BONES || n != cm->boneCount || n != bones || !pm->bindPose || !cm->bindPose) return false;
     for (int b = 0; b < n; b++) {
-        Transform pb = pm->bindPose[b], cb = cm->bindPose[b], fr = a->framePoses[frame][b];
+        Transform pb = pm->bindPose[b], cb = cm->bindPose[b], fr = pose[b];
         Quaternion turn = QuaternionMultiply(fr.rotation, QuaternionInvert(cb.rotation));
         int up = pm->bones[b].parent;
         Vector3 t = pb.translation;
@@ -296,44 +372,56 @@ static bool person_pose(const Model *pm, const Model *cm, const ModelAnimation *
 }
 
 // La piel de pm con la pose de g_person_pose.
-static void person_apply(Model *pm) {
-    ModelAnimation one;
-    memset(&one, 0, sizeof one);
-    one.boneCount = pm->boneCount;
-    one.frameCount = 1;
-    one.bones = pm->bones;
-    one.framePoses = g_person_frames;
-    animate(pm, &one, 0);
-}
+static void person_apply(Model *pm) { animate_pose(pm, pm->bones, pm->boneCount, g_person_pose); }
 
 void props_draw_item_anim(Props *p, const InvItem *item, Vector3 pos, float yaw, const char *clip, float time) {
     Model *m;
     ModelAnimation *a = anim_clip(p, item, clip, &m);
-    if (a) animate(m, a, (int)(time * ANIM_FPS) % a->frameCount);
+    const Transform *pose = a ? clip_pose(a, time, true, g_pose_item) : NULL; // en vuelta, aunque sea un golpe
+    if (pose) animate_pose(m, a->bones, a->boneCount, pose);
     props_draw_item(p, item, pos, yaw, 1.0f);
+}
+
+// El cambio de clip: el nuevo, desde time a rate; el de antes (si habia), se funde mientras sigue a su ritmo.
+static void track_switch(AnimTrack *t, const char *clip, float time, float rate) {
+    if (t->clip && clip) t->from = t->clip, t->from_start = t->start, t->from_rate = t->rate, t->fade_at = time;
+    else t->from = NULL;
+    t->clip = clip, t->start = time, t->rate = rate;
+}
+
+AnimTrack anim_track_next(const AnimTrack *track, const char *clip, float time) {
+    AnimTrack t = *track;
+    if (!t.clip || !clip || strcmp(t.clip, clip) != 0) {
+        track_switch(&t, clip, time, 1.0f);
+        t.left = 0.0f;
+    }
+    return t;
 }
 
 void props_draw_item_track(Props *p, const InvItem *item, Vector3 pos, float yaw, const char *clip, float time, float fit,
                            AnimTrack *track) {
     const InvItem *klass = person_class(p, item); // una persona: con los clips de su clase
+    const InvItem *body = klass ? klass : item;
     Model *m;
-    ModelAnimation *a = anim_clip(p, klass ? klass : item, clip, &m);
+    ModelAnimation *a = anim_clip(p, body, clip, &m);
     bool again = fit > track->left + 0.05f; // otro golpe con el mismo clip (la lanza, el mismo golpe de la serie)
     track->left = fit;
     if (again || !track->clip || !clip || strcmp(track->clip, clip) != 0) {
-        track->clip = clip, track->start = time, track->rate = 1.0f;
+        track_switch(track, clip, time, 1.0f);
         // Un golpe entero en lo que el juego le da (0,4 s el del jugador; los clips duran de 0,5 a 2 s).
         if (a && fit > 0.0f && !anim_loops(a->name)) track->rate = Clamp((float)a->frameCount / ANIM_FPS / fit, 0.5f, 5.0f);
     }
+    ModelAnimation *ta;
+    const Transform *pose = track_pose(p, body, track, time, &m, &ta);
     if (klass) {
         Model *pm = cached_model(p, item);
-        if (pm && a && person_pose(pm, m, a, anim_frame(a, (time - track->start) * track->rate))) person_apply(pm);
+        if (pm && pose && person_pose(pm, m, pose, ta->boneCount)) person_apply(pm);
         if (g_person_colors) model_light_layers(g_person_colors, gente_base(person_number(item)));
         props_draw_item(p, item, pos, yaw, 1.0f);
         if (g_person_colors) model_light_layers(NULL, NULL);
         return;
     }
-    if (a) animate(m, a, anim_frame(a, (time - track->start) * track->rate));
+    if (pose) animate_pose(m, ta->bones, ta->boneCount, pose);
     props_draw_item(p, item, pos, yaw, 1.0f);
 }
 
@@ -347,7 +435,8 @@ float props_clip_seconds(Props *p, const InvItem *item, const char *clip) {
 void anim_track_rate(AnimTrack *track, const char *clip, float time, float rate) {
     if (!clip || rate <= 0.0f) return;
     if (!track->clip || strcmp(track->clip, clip) != 0) {
-        *track = (AnimTrack){ clip, time, rate, 0.0f };
+        track_switch(track, clip, time, rate); // la marcha nueva, fundida con la de antes
+        track->left = 0.0f;
         return;
     }
     if (fabsf(rate - track->rate) < 1e-3f) return;
@@ -360,14 +449,14 @@ bool props_bone_point(Props *p, const InvItem *item, Vector3 pos, float yaw, con
                       Vector3 *out) {
     const InvItem *klass = person_class(p, item);
     Model *m;
-    ModelAnimation *a = track && track->clip ? anim_clip(p, klass ? klass : item, track->clip, &m) : NULL;
-    if (!a) return false;
-    int frame = anim_frame(a, (time - track->start) * track->rate);
+    ModelAnimation *a;
+    const Transform *pose = track_pose(p, klass ? klass : item, track, time, &m, &a); // la que dibuja (fundida)
+    if (!pose) return false;
     Model *pm = klass ? cached_model(p, item) : m; // una persona: sus huesos, con el clip de su clase
-    if (!pm || (klass && !person_pose(pm, m, a, frame))) return false;
+    if (!pm || (klass && !person_pose(pm, m, pose, a->boneCount))) return false;
     for (int b = 0; b < pm->boneCount && b < a->boneCount; b++) {
         if (strcmp(pm->bones[b].name, bone) != 0) continue;
-        Transform t = klass ? g_person_pose[b] : a->framePoses[frame][b];
+        Transform t = klass ? g_person_pose[b] : pose[b];
         Vector3 q = Vector3RotateByAxisAngle(Vector3Transform(t.translation, pm->transform), (Vector3){ 0, 1, 0 }, yaw);
         *out = Vector3Add(q, pos);
         return true;
@@ -432,15 +521,6 @@ static float helmet_fit(const InvItem *item, int body) {
     return 1.0f;
 }
 
-// El clip de body y su cuadro ahora (los de props_draw_item_track con ese track), o NULL si no esta animado.
-static ModelAnimation *track_frame(Props *p, const InvItem *body, const AnimTrack *track, float time, Model **bm, int *frame) {
-    *bm = body ? cached_model(p, body) : NULL;
-    *frame = 0;
-    ModelAnimation *a = *bm && track && track->clip ? anim_clip(p, body, track->clip, bm) : NULL;
-    if (a) *frame = anim_frame(a, (time - track->start) * track->rate);
-    return a;
-}
-
 // La matriz de la piel de un hueso que va del reposo in a la pose out: la misma cuenta que UpdateModelAnimationBones
 // (raylib 5.5), para que lo rigido siga al hueso igual que la piel.
 static Matrix skin_matrix(Transform in, Transform out) {
@@ -451,11 +531,6 @@ static Matrix skin_matrix(Transform in, Transform out) {
     Quaternion r = QuaternionMultiply(out.rotation, inv_r);
     Vector3 s = Vector3Multiply(out.scale, inv_s);
     return MatrixMultiply(MatrixMultiply(QuaternionToMatrix(r), MatrixTranslate(t.x, t.y, t.z)), MatrixScale(s.x, s.y, s.z));
-}
-
-// La del hueso b de m en el cuadro frame del clip a.
-static Matrix bone_matrix(const Model *m, const ModelAnimation *a, int frame, int b) {
-    return skin_matrix(m->bindPose[b], a->framePoses[frame][b]);
 }
 
 // Una prenda sin animar (su cuerpo no lo esta): de vuelta a su reposo, que la malla guarda la pose del ultimo que la
@@ -478,11 +553,11 @@ bool props_draw_worn(Props *p, const InvItem *wear, const InvItem *body, Vector3
     if (slot < 0 || !p->cache[slot].loaded) return false;
     Model *wm = &p->cache[slot].model;
     Model *bm;
-    int frame;
-    ModelAnimation *a = track_frame(p, body, track, time, &bm, &frame);
+    ModelAnimation *a;
+    const Transform *pose = track_pose(p, body, track, time, &bm, &a); // la del cuerpo (fundida)
     // El mismo esqueleto que el cuerpo (si no, UpdateModelAnimation no puede: los 56 huesos de humanoide.py).
-    bool same = a && wm->meshCount > 0 && wm->meshes[0].boneMatrices && wm->meshes[0].boneCount == a->boneCount;
-    if (same) animate(wm, a, frame);
+    bool same = pose && wm->meshCount > 0 && wm->meshes[0].boneMatrices && wm->meshes[0].boneCount == a->boneCount;
+    if (same) animate_pose(wm, a->bones, a->boneCount, pose);
     else rest_pose(wm);
     DrawModelEx(*wm, pos, (Vector3){ 0, 1, 0 }, yaw * RAD2DEG, (Vector3){ 1, 1, 1 }, g_tint);
     return true;
@@ -495,14 +570,14 @@ Matrix props_socket_matrix(Props *p, const InvItem *body, Vector3 pos, float yaw
     const InvItem *klass = person_class(p, body);
     const GearSocketDef *d = &GEAR_SOCKETS[gear_body(klass ? klass : body)][socket];
     Model *bm;
-    int frame;
-    ModelAnimation *a = track_frame(p, klass ? klass : body, track, time, &bm, &frame);
+    ModelAnimation *a;
+    const Transform *pose = track_pose(p, klass ? klass : body, track, time, &bm, &a); // la del cuerpo (fundida)
     Model *pm = klass ? cached_model(p, body) : NULL;
-    bool person = pm && a && person_pose(pm, bm, a, frame);
+    bool person = pm && pose && person_pose(pm, bm, pose, a->boneCount);
     Matrix bone = MatrixIdentity(), body_t = person ? pm->transform : bm ? bm->transform : MatrixIdentity();
-    for (int b = 0; a && b < bm->boneCount && b < a->boneCount; b++) {
+    for (int b = 0; pose && b < bm->boneCount && b < a->boneCount; b++) {
         if (strcmp(bm->bones[b].name, d->bone) != 0) continue;
-        bone = person ? skin_matrix(bm->bindPose[b], g_person_pose[b]) : bone_matrix(bm, a, frame, b);
+        bone = skin_matrix(bm->bindPose[b], person ? g_person_pose[b] : pose[b]);
         break;
     }
     Matrix world = MatrixMultiply(MatrixRotate((Vector3){ 0, 1, 0 }, yaw), MatrixTranslate(pos.x, pos.y, pos.z));

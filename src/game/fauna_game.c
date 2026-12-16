@@ -1014,7 +1014,7 @@ static void hop_draw(const Animal *a, int i, Props *props, const InvItem *it, co
         g_hop_cycle[i] += a->speed * dt / HOP_STRIDE;
         g_hop_cycle[i] -= floorf(g_hop_cycle[i]);
         HopFrame f = anim_hop_frame(g_hop_cycle[i], a->speed, secs);
-        *tr = (AnimTrack){ clip, tt - f.clip * secs, 1.0f, 0.0f }; // ese cuadro (props_draw_item_track)
+        *tr = (AnimTrack){ .clip = clip, .start = tt - f.clip * secs, .rate = 1.0f }; // ese cuadro, sin fundir
         g_hop_ahead[i] = f.ahead;
     } else {
         g_hopping[i] = false;
@@ -1031,8 +1031,7 @@ static void hop_draw(const Animal *a, int i, Props *props, const InvItem *it, co
 static bool animal_seat(Props *props, const InvItem *it, const Animal *a, Vector3 at, float tt, const AnimTrack *last,
                         Vector3 *seat) {
     const char *clip = anim_animal(a);
-    AnimTrack tr = *last;
-    if (!tr.clip || strcmp(tr.clip, clip) != 0) tr = (AnimTrack){ clip, tt, 1.0f, 0.0f };
+    AnimTrack tr = anim_track_next(last, clip, tt); // fundida, como al dibujarlo
     return props_bone_point(props, it, at, a->yaw - PI / 2.0f, &tr, tt, "asiento", seat);
 }
 
@@ -1082,7 +1081,7 @@ void fg_draw_world(const GameActions *ga, Props *props, const Terrain *t, float 
             const char *clip = anim_animal(a);
             float tt = time + (float)i * 0.37f;
             AnimTrack *tr = &g_animal_track[i];
-            if (a->state == ANIMAL_DEAD) *tr = (AnimTrack){ clip, tt - a->corpse, 1.0f, 0.0f };
+            if (a->state == ANIMAL_DEAD) *tr = (AnimTrack){ .clip = clip, .start = tt - a->corpse, .rate = 1.0f };
             // Montado, la marcha va al ritmo de su velocidad (mount_follow la mide): los cascos no patinan.
             else if (a->ridden) anim_track_rate(tr, clip, tt, mount_gait_rate(clip, a->speed, top));
             Vector3 at = { pos.x, pos.y + a->alt, pos.z };

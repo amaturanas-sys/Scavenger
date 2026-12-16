@@ -572,7 +572,8 @@ traba.
     - el costo de la piel (meshoptimizer);
     - el barrido y deslizamiento (Jolt), las partículas por datos (Effekseer) y los caminos (Recast/Detour).
 
-    Ya están hechas las capas de color por prendas (sin manchas) y el paso 1, el shader del suelo (`docs/MUNDO.md`).
+    Ya están hechas las capas de color por prendas (sin manchas), el paso 1, el shader del suelo (`docs/MUNDO.md`), y
+    el paso 2, el fundido de los clips (`src/sim/pose.c`).
 
 ## 10. Cómo informar al usuario
 

@@ -3311,8 +3311,7 @@ static bool draw_enemy_mount(Props *props, const GameActions *ga, const Enemy *e
     float yaw = e->ride_yaw - PI / 2.0f, tt = time + (float)i * 0.53f; // el modelo mira a +X
     AnimTrack *tr = &tracks[i % CB_MAX_ENEMIES];
     if (e->speed > 0.2f) anim_track_rate(tr, gait, tt, mount_gait_rate(gait, e->speed, horse->h)); // los cascos no patinan
-    AnimTrack now = *tr;
-    if (!now.clip || strcmp(now.clip, gait) != 0) now = (AnimTrack){ gait, tt, 1.0f, 0.0f }; // como props_draw_item_track
+    AnimTrack now = anim_track_next(tr, gait, tt); // como props_draw_item_track: fundida
     if (!props_bone_point(props, horse, e->pos, yaw, &now, tt, "asiento", seat)) return false;
     props_draw_item_track(props, horse, e->pos, yaw, gait, tt, 0.0f, tr);
     fg_draw_saddle(ga, props, *seat, yaw);
@@ -3434,7 +3433,7 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             bool striking = e->attack_anim > 0.0f || e->windup > 0.0f;
             const char *clip = e->state == EN_SLEEP ? ANIM_IDLE : anim_quadruped_fight(e->speed, striking, e->hit_anim > 0.0f, dead);
             AnimTrack *tr = &beast_tracks[i];
-            if (dead) *tr = (AnimTrack){ clip, tt - (CORPSE_SECONDS - e->corpse), 1.0f, 0.0f };
+            if (dead) *tr = (AnimTrack){ .clip = clip, .start = tt - (CORPSE_SECONDS - e->corpse), .rate = 1.0f };
             if (props_has_model(props, it)) {
                 float fit = !strcmp(clip, "atacar") ? (e->windup > 0.0f ? e->windup + 0.45f : e->attack_anim) : 0.0f;
                 props_draw_item_track(props, it, e->pos, e->yaw - PI / 2.0f, clip, tt, fit, tr);
@@ -3491,8 +3490,7 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             static AnimTrack tracks[CB_MAX_ENEMIES]; // el arranque del clip de cada uno (morir queda en su ultimo cuadro)
             float tt = time + (float)i * 0.31f;
             if (seated) { // la pelvis en el asiento, como el jugador (ga_draw_player): sube y baja con el lomo
-                AnimTrack tr = tracks[i % CB_MAX_ENEMIES];
-                if (!tr.clip || strcmp(tr.clip, clip) != 0) tr = (AnimTrack){ clip, tt, 1.0f, 0.0f };
+                AnimTrack tr = anim_track_next(&tracks[i % CB_MAX_ENEMIES], clip, tt); // fundida, como al dibujarlo
                 Vector3 pelvis;
                 if (props_bone_point(props, own ? it : base, (Vector3){ 0.0f, 0.0f, 0.0f }, e->yaw - PI / 2.0f, &tr, tt, "pelvis", &pelvis))
                     at = Vector3Subtract(seat, pelvis);

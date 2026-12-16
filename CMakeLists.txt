@@ -77,7 +77,8 @@ add_library(estepa_sim STATIC
   src/sim/decor.c
   src/sim/ancient.c
   src/sim/buildkit.c
-  src/sim/sonido.c)
+  src/sim/sonido.c
+  src/sim/pose.c)
 target_include_directories(estepa_sim PUBLIC src)
 target_compile_options(estepa_sim PRIVATE ${ESTEPA_WARNINGS})
 if(NOT MSVC)

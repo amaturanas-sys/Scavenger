@@ -55,6 +55,7 @@ src/
     storage.*    contenedores: bolsillos, mochila, alforjas, carreta, acopio; peso y estado de las piezas
     loadout.*    amuletos (y tatuajes) con sus efectos
     anim_index.* que clip de animacion corresponde a cada estado
+    pose.*       las poses del esqueleto: la de en medio entre dos cuadros y el fundido de dos clips (en el espacio de cada hueso, sin estirarlos), y cuanto va del fundido
     save_format.* partida por bloques con esquema: escribir, leer y convertir campo por campo
   world/    Mundo (raylib)
     terrain.*    chunks con streaming, altura consultable

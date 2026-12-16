@@ -12,6 +12,8 @@
   esqueleto del cuerpo: no llevan clips propios, se mueven con los del cuerpo.
 - **Obligatoria:** el juego la usa ya o en la fase siguiente. **Opcional:** mejora, pero tiene sustituto.
 - El juego elige el clip según el estado (`src/sim/anim_index.c`); si el modelo no lo trae, usa `idle`.
+- Entre dos cuadros del clip, el juego dibuja la pose de en medio. Al cambiar de clip, funde el nuevo con el
+  de antes en 0,2 s (`src/sim/pose.c`).
 - Validación: `python3 tools/assets/animaciones.py check` (también en CI). Un modelo `importado` o
   `refinado` sin sus clips obligatorios es un error.
 

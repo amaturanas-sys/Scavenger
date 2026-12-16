@@ -201,7 +201,8 @@ Decisión: el port de Android replica la experiencia de PC y se juega con **tecl
 - [x] Validador y documento generado (`tools/assets/animaciones.py`); comprueba los nombres de los clips dentro de los GLB importados. En CI.
 - [x] El juego elige el clip según el estado (`src/sim/anim_index.*`, con tests) y lo reproduce en cuanto el modelo exista (jugador, NPCs, animales).
 - [ ] Importar los modelos animados (cuerpos base, protagonista, monturas, fauna).
-- [ ] Mezcla entre clips y capas (parte superior del cuerpo para empuñar mientras se camina).
+- [x] Mezcla entre clips: el nuevo se funde con el de antes en 0,2 s, y entre dos cuadros va la pose de en medio (`src/sim/pose.*`, con tests; [PLAN_MOTOR_PRESTADO.md](PLAN_MOTOR_PRESTADO.md), paso 2).
+- [ ] Capas (parte superior del cuerpo para empuñar mientras se camina).
 
 ## Herramientas
 - **Assets 3D:** inventario en `assets/inventario.tsv`; importación en [assets/models/README.md](../assets/models/README.md); Kiln (`tools/assets/*.kiln.js`) y text-to-cad para crear y refinar.
