@@ -116,6 +116,28 @@ meshoptimizer (`meshopt_generateVertexRemap`):
 - **la oveja y la liebre** tienen 5000 triángulos, como un caballo. Bajar su `tris_max` las aliviaría, pero eso lo
   decide el inventario.
 
+## Lo hecho: barrer y deslizar (paso 4)
+
+La idea del CharacterVirtual de JoltPhysics, en C y en la planta: `src/sim/sweep.c`, con sus pruebas. La usan las
+colisiones del jugador y su montura (`collide_player`, `src/main.c`); el detalle está en `docs/MUNDO.md`, «Las
+colisiones».
+- **Barre:** el círculo del jugador va de donde estaba a donde quiere ir y se para en el primer toque. Al galope (un
+  metro por cuadro) no atraviesa un tronco fino; antes se empujaba afuera después de moverse, y podía pasar al otro lado.
+- **Desliza:** lo que le queda del paso sigue por la tangente de lo que tocó, hasta 3 rebotes por cuadro. Lo que lo
+  haría volver para atrás (una esquina) lo para. De frente contra algo redondo lo rodea; de frente contra una pared,
+  se queda.
+- **Las formas** son las de antes:
+  - los troncos y el fogón, círculos; las rocas y el decorado, círculos o cápsulas; las cosas del campamento, cajas
+    con su giro (`terrain_obstacles`, `src/world/terrain.c`);
+  - de cada roca frena solo lo que pasa del alcance (50 cm a pie, 1,9 m saltando); lo demás se trepa.
+- **Las obras de vóxeles** solo se pueden preguntar punto por punto. Ahí mira el frente del cuerpo a un radio
+  (derecho y a 50° de cada lado; con un solo punto, llegando en ángulo, el costado se metía en la pared). Al chocar,
+  la normal sale de lo que hay alrededor del punto tocado. Reemplaza los rumbos girados de `obra_ahead`.
+- **Lejos del centro:** a 5 km, un float va de a medio milímetro. Lo que ya está tocando (hasta 4 mm) y va hacia
+  adentro cuenta como choque, y lo que toca queda a 2 mm. La prueba de la esquina corre también a 4,5 km.
+- **Lo que no se hizo:** el límite de pendiente de Jolt. Cambiaría por dónde se puede ir (las agujas del altiplano,
+  la costa de los fiordos), y eso es del diseño del juego, no del motor.
+
 ## Cómo está hoy
 
 | | Hoy | Dónde | Lo que le falta |
@@ -125,7 +147,7 @@ meshoptimizer (`meshopt_generateVertexRemap`):
 | La animación | Dibuja la pose de en medio entre dos cuadros y funde los clips en 0,2 s (paso 2). La piel se calcula en la CPU, por cada persona dibujada, en una pasada sobre las posiciones y normales únicas (paso 3) | `src/sim/pose.c`, `src/sim/skin.c`; `src/world/props.c`: `clip_pose`, `track_pose`, `animate`, `skin_mesh`, `person_pose` | No tiene capas ni IK: los pies no siguen la pendiente |
 | Los efectos | Humo, chispas, lluvia, gotas y murciélagos, cada uno escrito a mano en arreglos fijos | `hearth.c`, `weather.c`, `cave_scene.c`, `swarms.c` | No hay sangre ni polvo de pasos. Cada efecto nuevo es código nuevo |
 | Los caminos | En línea recta hacia la meta. Del agua honda se sale probando 8 rumbos | `npc_walk` (`actions_game.c`), `move_towards` (`animals.c`). Grafos chicos: `city_route` y `cave_route` | No rodean rocas, árboles ni casas, y no se esquivan entre sí |
-| Los choques | El jugador se empuja fuera de círculos (troncos, rocas). Contra las casas prueba rumbos girados | `collide_player` (`main.c`), `terrain_collide`, `obra_ahead` | No hay barrido de cápsula, deslizamiento general ni límite de pendiente |
+| Los choques | El jugador barre y desliza contra círculos, cápsulas y cajas, y contra las obras de vóxeles punto por punto (paso 4) | `collide_player` (`main.c`), `terrain_obstacles`, `src/sim/sweep.c` | No hay límite de pendiente. Los demás (la tropa, los animales) no chocan |
 | El costo de dibujo | Los árboles tienen 3 niveles de detalle y los edificios de vóxeles, 2. La gente y los animales van siempre enteros | `trees.c`, `voxstruct.c`. `lowres.py` reduce cada modelo una sola vez, al importarlo | No hay niveles de detalle de personas y animales, ni instancias (`DrawMeshInstanced`), ni recorte general por la cámara |
 
 ## Los nueve, uno por uno
@@ -227,7 +249,8 @@ meshoptimizer (`meshopt_generateVertexRemap`):
   - las cajas de las casas y los muros;
   - la altura del suelo.
 
-  Reemplaza el empuje de `terrain_collide` y los rumbos girados de `obra_ahead`.
+  Reemplaza el empuje de `terrain_collide` y los rumbos girados de `obra_ahead` (hecho en el paso 4: «Lo hecho:
+  barrer y deslizar»).
 - **Por qué no el código:**
   - es C++17;
   - una física completa sobra para lo que el juego necesita.
@@ -287,7 +310,7 @@ Lo que se propone, en orden:
 | 1 | El shader del suelo: mezcla por alturas, roca por pendiente, sin repetición, variación macro (hecho) | Terrain3D | alta |
 | 2 | Fundir los clips e interpolar los cuadros (hecho) | ozz-animation | alta |
 | 3 | Medir, y bajar el costo de la piel: cada N cuadros lejos, malla reducida (hecho: la medida y la piel en una pasada; falta lo de lejos) | meshoptimizer | alta |
-| 4 | Moverse barriendo y deslizando | JoltPhysics | media |
+| 4 | Moverse barriendo y deslizando (hecho) | JoltPhysics | media |
 | 5 | Partículas por datos: sangre, polvo, chispas | Effekseer | media |
 | 6 | Caminos: A* y esquivarse | Recast/Detour | media |
 | 7 | Ruido nuevo para las cuevas, las nubes y las texturas | FastNoise Lite | media |

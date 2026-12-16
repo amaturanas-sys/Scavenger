@@ -234,10 +234,15 @@ Para mirarlo: `--ir puente`, `--ir muelle` y `--sin-decorado`, para comparar ant
 
 ## Las colisiones
 
-Lo más sencillo posible (v0.15.0): sin física, círculos y cápsulas en el suelo, y solo para el jugador (y su
-montura). Cada cuadro mira los nueve trozos de alrededor.
+Sin física: círculos, cápsulas y cajas en el suelo, y solo para el jugador (y su montura). Cada cuadro mira los
+nueve trozos de alrededor. Desde el paso 4 de `docs/PLAN_MOTOR_PRESTADO.md`, el jugador **barre y desliza**
+(`src/sim/sweep.c`, la idea del CharacterVirtual de JoltPhysics):
+- el paso no atraviesa nada, aunque vaya al galope (un metro por cuadro);
+- al tocar algo, sigue a lo largo (hasta 3 rebotes por cuadro);
+- de frente contra algo redondo, lo rodea; de frente contra una pared, se queda;
+- si aparece metido en algo, sale por el lado más corto.
 
-- **Lo que está en el suelo lo empuja afuera** (`terrain_collide`, `src/world/terrain.c`):
+- **Lo que está en el suelo** (`terrain_obstacles`, `src/world/terrain.c`):
   - el tronco de los árboles;
   - las rocas de 60 cm o más (cada trozo anota las suyas al armarse);
   - el decorado que choca (`decor_collider`, `src/sim/decor.h`): un círculo para el tronco de los árboles, dos postes
@@ -246,22 +251,23 @@ montura). Cada cuadro mira los nueve trozos de alrededor.
 
   Lo que no pasa de las rodillas (45 cm) se pisa: los hongos, las ramas, las raíces, las tablas y la cerca caída.
 - **Las obras lo frenan** (`collide_player`, `src/main.c`): los edificios, las ruinas y las formaciones de vóxeles
-  dibujados cerca (su ocupación, `voxs_solid_at`) y las estructuras del campamento.
-  - Se miran a la altura de las rodillas y del pecho, un radio por delante.
-  - Si el paso choca, prueba girado a uno y otro lado (y más corto), así se desliza a lo largo de la pared o rodea
-    lo redondo; si nada pasa, se queda.
+  dibujados cerca (su ocupación, `voxs_solid_at`) y las estructuras del campamento. Solo se pueden preguntar punto
+  por punto (`sweep_move_field`):
+  - se miran a la altura de las rodillas y del pecho, el frente del cuerpo a un radio: derecho y a 50° de cada lado;
+  - si el paso choca, la normal sale de lo que hay alrededor del punto tocado y sigue a lo largo de la pared; si por
+    ahí tampoco pasa, se queda.
 - **Lo que se camina** (`terrain_ground`): el puente, los muelles y la tarima son suelo para quien viene a su altura
   (hasta 60 cm por debajo). Sobre ellos no se nada, y por debajo se puede pasar a nado.
 - **Las rocas se trepan** (v0.15.1): cada roca (las del trozo y el decorado de `decor_climbable`, de la cresta a la
-  roca baja) es una cúpula sobre su huella, un círculo o una cápsula a lo largo del modelo. Empuja afuera solo si su
-  superficie, junto al jugador, pasa de su alcance: 50 cm en el suelo (un paso) y 1,9 m en el aire (toma el borde al
-  saltar). Si no, es suelo (`terrain_ground`).
-- **Los árboles chocan:** el tronco de los pinos y los demás árboles del trozo empuja afuera con un radio de
-  0,3 m + 0,15 m por su escala.
+  roca baja) es una cúpula sobre su huella, un círculo o una cápsula a lo largo del modelo. Frena solo la parte de la
+  cúpula que pasa del alcance del jugador: 50 cm en el suelo (un paso) y 1,9 m en el aire (toma el borde al saltar).
+  Lo demás es suelo (`terrain_ground`).
+- **Los árboles chocan:** el tronco de los pinos y los demás árboles del trozo es un círculo de 0,3 m + 0,15 m por su
+  escala.
 - **Lo que crece se atraviesa** (v0.15.3): las hierbas, los pastos, las matas, la hierba alta del campamento
   (`mapa.vegetacion.*`) y el arbusto seco del decorado no chocan.
 - **El campamento inicial choca** (v0.15.2, `collide_player`): el tronco de sus pinos, sus yurtas (a una yurta no se
-  entra desde afuera), el fogón y sus cosas de 50 cm o más (la caja de sus medidas, con su giro) lo empujan afuera.
+  entra desde afuera), el fogón (círculos) y sus cosas de 50 cm o más (la caja de sus medidas, con su giro).
 - **Las transiciones de lo que se ve** (v0.15.3, `world_region_weights_soft`): el suelo, la vegetación, las rocas, el
   decorado y la vista orbital usan pesos con el paso de la estepa de 520 m (festoneado con ruido) y 11° entre las
   regiones de afuera. El relieve, el agua y los lugares siguen con `world_region_weights` (140 m y 7°): suavizar el

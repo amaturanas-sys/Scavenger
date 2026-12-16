@@ -57,6 +57,7 @@ src/
     anim_index.* que clip de animacion corresponde a cada estado
     pose.*       las poses del esqueleto: la de en medio entre dos cuadros y el fundido de dos clips (en el espacio de cada hueso, sin estirarlos), y cuanto va del fundido
     skin.*       la piel en la CPU: cada vertice movido por sus huesos, con el mapa de las posiciones y normales unicas de cada malla (la idea del remapeo de meshoptimizer)
+    sweep.*      moverse barriendo y deslizando (la idea del CharacterVirtual de JoltPhysics): un circulo contra circulos, capsulas y cajas en la planta, o contra lo que solo se pregunta punto por punto (las obras de voxeles)
     save_format.* partida por bloques con esquema: escribir, leer y convertir campo por campo
   world/    Mundo (raylib)
     terrain.*    chunks con streaming, altura consultable

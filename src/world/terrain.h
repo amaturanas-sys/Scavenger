@@ -10,6 +10,7 @@
 #include "raylib.h"
 #include "sim/hazards.h"
 #include "sim/decor.h"
+#include "sim/sweep.h"
 #include "sim/world.h"
 
 #define CHUNK_SIZE 48.0f   // metros por lado
@@ -59,7 +60,7 @@ typedef struct {
     unsigned char biome;       // la region de mas peso: la variante de las rocas (props_draw_item_biome)
 } ChunkDecor;
 
-// Las rocas de cada chunk que se alzan (de 60 cm o mas, de prop_slot): para las colisiones (terrain_collide).
+// Las rocas de cada chunk que se alzan (de 60 cm o mas, de prop_slot): para las colisiones (terrain_obstacles).
 #define CHUNK_ROCKS 96
 typedef struct {
     float x, y, z, r, top; // el centro (y: su base), el radio que choca y el alto de la punta
@@ -161,13 +162,16 @@ void terrain_decor_census(const Terrain *t, int per_kind[DECOR_KINDS], int why[D
 // El primer puente (pier: muelle) del decorado, de pueblo en pueblo: su lugar y su direccion (--ir puente, muelle).
 bool terrain_find_water_decor(const Terrain *t, bool pier, float *x, float *z, float *dx, float *dz);
 bool terrain_near_feature(const Terrain *t, float x, float z, float margin);
-// Las colisiones, lo mas sencillo posible: circulos y capsulas en el suelo, sin fisica. Saca a (x, z) (un cuerpo de
-// radius m con los pies a y) de los troncos de los arboles, las rocas que se alzan y el decorado que choca
-// (decor_collider, src/sim/decor.h) de los trozos cargados de alrededor. Lo que no pasa de las rodillas (45 cm sobre
-// los pies) se pisa. Las obras de voxeles (edificios, ruinas, formaciones) frenan aparte: voxs_solid_at (src/main.c).
-// reach: lo que sube de un paso (caminando) o, saltando, el borde que alcanza a agarrar: las rocas mas bajas que eso se
-// trepan (terrain_ground lo sube encima); las mas altas lo frenan.
-void terrain_collide(const Terrain *t, float *x, float *z, float y, float radius, float reach);
+// Las colisiones, sin fisica: los obstaculos del suelo a menos de range de (x, z), como formas en la planta para
+// barrer y deslizar (src/sim/sweep.h; docs/PLAN_MOTOR_PRESTADO.md, paso 4). Para un cuerpo con los pies a y:
+// - el tronco de los arboles (circulos);
+// - las rocas que se alzan: de cada una, lo que pasa de reach sobre los pies (lo que sube de un paso caminando o,
+//   saltando, el borde que alcanza a agarrar). Lo mas bajo se trepa (terrain_ground lo sube encima);
+// - el decorado que choca (decor_collider, src/sim/decor.h): circulos, dos postes o una capsula a lo largo. Lo que no
+//   pasa de las rodillas (45 cm sobre los pies) se pisa.
+// Las obras de voxeles (edificios, ruinas, formaciones) frenan aparte: voxs_solid_at (src/main.c). Devuelve cuantas
+// formas puso en out (a lo sumo max).
+int terrain_obstacles(const Terrain *t, float x, float z, float y, float range, float reach, SweepShape *out, int max);
 // El suelo que se pisa en (x, z): el terreno o, si alli hay un tablero (el puente, un muelle, la tarima) y quien
 // camina venia a su altura (y_hint, sus pies: a lo sumo 60 cm por debajo), el tablero.
 // Tambien las rocas (las de prop_slot y las del decorado que se trepan): una cupula sobre su planta, para quien llega a

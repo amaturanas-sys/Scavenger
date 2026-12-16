@@ -177,26 +177,6 @@ static bool in_prop(const Prop *pr, Vector3 q, bool flat) {
     return fabsf(lx) < it->l * 0.5f && fabsf(lz) < it->w * 0.5f && (flat || (q.y > pr->pos.y - 0.5f && q.y < pr->pos.y + it->h));
 }
 
-// Empuja q afuera del circulo (cx, cz, r), en la planta.
-static void push_circle(Vector3 *q, float cx, float cz, float r) {
-    float dx = q->x - cx, dz = q->z - cz, d2 = dx * dx + dz * dz;
-    if (d2 >= r * r) return;
-    float d = sqrtf(d2);
-    if (d < 1e-4f) dx = 1.0f, dz = 0.0f, d = 1.0f;
-    q->x = cx + dx / d * r, q->z = cz + dz / d * r;
-}
-// Empuja q afuera de la caja de pr (sus medidas, con su giro) mas radius, por el lado mas cercano.
-static void push_box(Vector3 *q, const Prop *pr, float radius) {
-    float dx = q->x - pr->pos.x, dz = q->z - pr->pos.z;
-    if (fabsf(dx) > 8.0f || fabsf(dz) > 8.0f) return;
-    float c = cosf(pr->yaw), s = sinf(pr->yaw);
-    float lx = dx * c - dz * s, lz = dx * s + dz * c; // como in_prop
-    float px = pr->item->l * 0.5f + radius - fabsf(lx), pz = pr->item->w * 0.5f + radius - fabsf(lz);
-    if (px <= 0.0f || pz <= 0.0f) return;
-    if (px < pz) lx += copysignf(px, lx);
-    else lz += copysignf(pz, lz);
-    q->x = pr->pos.x + lx * c + lz * s, q->z = pr->pos.z - lx * s + lz * c;
-}
 
 // Lo que puede tapar la camara en este cuadro: las yurtas del campamento inicial, las estructuras del inventario
 // puestas en el mundo a menos de 25 m del jugador (salvo la que lo tiene adentro: se puede entrar en una yurta, y la
@@ -233,58 +213,71 @@ static bool structure_at(const Blockers *b, Vector3 q) {
     return b->vox && voxs_solid_at(q, b->who);
 }
 
-// Las colisiones del jugador (y su montura), lo mas sencillo posible: lo que esta en el suelo (los troncos, las rocas,
-// el decorado: terrain_collide) lo empuja afuera; las obras (los edificios, las ruinas y las formaciones de voxeles
-// dibujadas cerca, y las estructuras del campamento) lo frenan a la altura de las rodillas y del pecho, un radio por
-// delante: se desliza a lo largo de ellas (el paso, girado) o se queda donde estaba. El campamento inicial (sus pinos,
-// sus yurtas, el fogon y sus cosas) lo empuja afuera: a una yurta no se entra desde afuera (v0.15.2).
-static bool obra_ahead(const Blockers *b, Vector3 from, Vector3 to, float ux, float uz, float radius) {
-    Vector3 q = { to.x + ux * radius, to.y, to.z + uz * radius };
-    for (int i = 0; i < b->np; i++)
-        if (in_prop(b->prop[i], q, true) && !in_prop(b->prop[i], from, true)) return true;
-    for (int k = 0; b->vox && k < 2; k++) {
+// Las colisiones del jugador (y su montura): barre y desliza (src/sim/sweep.h; docs/PLAN_MOTOR_PRESTADO.md, paso 4).
+// - Lo que esta en el suelo (los troncos, las rocas que no se trepan, el decorado: terrain_obstacles) y el campamento
+//   inicial (v0.15.2: el tronco de sus pinos, sus yurtas, el fogon y sus cosas de 50 cm o mas, la caja de sus medidas
+//   con su giro) son formas en la planta: el paso no los atraviesa aunque vaya al galope, y sigue a lo largo de lo
+//   que toca. A una yurta no se entra desde afuera; las hierbas, los pastos y las matas se atraviesan (v0.15.3).
+// - Las obras (los edificios, las ruinas y las formaciones de voxeles dibujadas cerca, y las estructuras del
+//   campamento) solo se preguntan punto por punto (obra_solid): a la altura de las rodillas y del pecho, el frente del
+//   cuerpo a un radio; al chocar, sigue a lo largo de la pared, o se queda.
+typedef struct {
+    const Blockers *b;
+    Vector3 from;
+} ObraCtx;
+
+static bool obra_solid(void *ctx, float x, float z) {
+    const ObraCtx *o = ctx;
+    Vector3 q = { x, o->from.y, z };
+    for (int i = 0; i < o->b->np; i++)
+        if (in_prop(o->b->prop[i], q, true) && !in_prop(o->b->prop[i], o->from, true)) return true;
+    for (int k = 0; o->b->vox && k < 2; k++) {
         float lift = k ? 1.3f : 0.5f;
-        if (voxs_solid_at((Vector3){ q.x, q.y + lift, q.z }, (Vector3){ from.x, from.y + lift, from.z })) return true;
+        if (voxs_solid_at((Vector3){ x, o->from.y + lift, z }, (Vector3){ o->from.x, o->from.y + lift, o->from.z })) return true;
     }
     return false;
 }
 
+#define COLLIDE_SHAPES 192
 static void collide_player(const Terrain *t, const Camp *camp, Vector3 from, Player *p, bool mounted) {
-    float radius = mounted ? 0.55f : 0.35f;
-    terrain_collide(t, &p->pos.x, &p->pos.z, p->pos.y, radius, p->grounded ? 0.5f : 1.9f); // saltando, se trepa una roca
-    // El campamento inicial (v0.15.2): el tronco de sus pinos, sus yurtas (de afuera no se entra), el fogon y sus cosas
-    // de 50 cm o mas (cajas, carros, bancos: la caja de sus medidas, con su giro) lo empujan afuera; las hierbas, los
-    // pastos y las matas no (v0.15.3).
-    for (int i = 0; i < camp->tree_count; i++) push_circle(&p->pos, camp->trees[i].x, camp->trees[i].z, 0.3f + 0.05f * camp->tree_h[i] + radius);
-    for (int i = 0; i < camp->yurt_count; i++)
-        if (!in_yurt(camp->yurts[i], from, true)) push_circle(&p->pos, camp->yurts[i].x, camp->yurts[i].z, 2.25f + radius);
-    push_circle(&p->pos, camp->fire.x, camp->fire.z, 0.5f + radius);
-    for (int i = 0; i < g_props.count; i++) {
-        const Prop *pr = &g_props.items[i];
-        if (!pr->flying && pr->item->h >= 0.5f && strncmp(pr->item->id, "estructura.", 11) != 0 &&
-            strncmp(pr->item->id, "mapa.vegetacion.", 16) != 0) // la hierba alta y las matas se atraviesan (v0.15.3)
-            push_box(&p->pos, pr, radius);
+    float radius = mounted ? 0.55f : 0.35f, reach = p->grounded ? 0.5f : 1.9f; // saltando, se trepa una roca
+    float dx = p->pos.x - from.x, dz = p->pos.z - from.z, range = sqrtf(dx * dx + dz * dz) + radius + 1.0f;
+    SweepShape sh[COLLIDE_SHAPES];
+    int n = terrain_obstacles(t, from.x, from.z, from.y, range, reach, sh, COLLIDE_SHAPES);
+    for (int i = 0; i < camp->tree_count && n < COLLIDE_SHAPES; i++) {
+        float r = 0.3f + 0.05f * camp->tree_h[i];
+        if (Vector2Distance((Vector2){ camp->trees[i].x, camp->trees[i].z }, (Vector2){ from.x, from.z }) < range + r)
+            sh[n++] = (SweepShape){ SWEEP_CIRCLE, camp->trees[i].x, camp->trees[i].z, 1.0f, 0.0f, 0.0f, 0.0f, r };
     }
-    float dx = p->pos.x - from.x, dz = p->pos.z - from.z, len = sqrtf(dx * dx + dz * dz);
-    if (len > 1e-4f) {
-        Blockers b;
-        blockers_near(&b, camp, &g_props, from);
-        Vector3 to = p->pos;
-        if ((b.np || b.vox) && obra_ahead(&b, from, to, dx / len, dz / len, radius)) {
-            // Se desliza: el paso, girado a uno y otro lado (cada vez mas) y mas corto, lo que avanzaria a lo largo de
-            // la pared; si nada pasa, se queda.
-            static const float TURN[] = { 0.5f, -0.5f, 1.0f, -1.0f, 1.4f, -1.4f };
-            p->pos.x = from.x, p->pos.z = from.z;
-            for (int k = 0; k < 6; k++) {
-                float c = cosf(TURN[k]), sn = sinf(TURN[k]), ux = (dx * c - dz * sn) / len, uz = (dx * sn + dz * c) / len, step = len * c;
-                Vector3 q = { from.x + ux * step, to.y, from.z + uz * step };
-                if (!obra_ahead(&b, from, q, ux, uz, radius)) {
-                    p->pos.x = q.x, p->pos.z = q.z;
-                    break;
-                }
-            }
+    for (int i = 0; i < camp->yurt_count && n < COLLIDE_SHAPES; i++)
+        if (!in_yurt(camp->yurts[i], from, true) &&
+            Vector2Distance((Vector2){ camp->yurts[i].x, camp->yurts[i].z }, (Vector2){ from.x, from.z }) < range + 2.25f)
+            sh[n++] = (SweepShape){ SWEEP_CIRCLE, camp->yurts[i].x, camp->yurts[i].z, 1.0f, 0.0f, 0.0f, 0.0f, 2.25f };
+    if (n < COLLIDE_SHAPES && Vector2Distance((Vector2){ camp->fire.x, camp->fire.z }, (Vector2){ from.x, from.z }) < range + 0.5f)
+        sh[n++] = (SweepShape){ SWEEP_CIRCLE, camp->fire.x, camp->fire.z, 1.0f, 0.0f, 0.0f, 0.0f, 0.5f };
+    for (int i = 0; i < g_props.count && n < COLLIDE_SHAPES; i++) {
+        const Prop *pr = &g_props.items[i];
+        float ex = pr->pos.x - from.x, ez = pr->pos.z - from.z, far = range + 0.5f * (pr->item->l + pr->item->w);
+        if (pr->flying || pr->item->h < 0.5f || !strncmp(pr->item->id, "estructura.", 11) || ex * ex + ez * ez > far * far ||
+            !strncmp(pr->item->id, "mapa.vegetacion.", 16)) // la hierba alta y las matas se atraviesan (v0.15.3)
+            continue;
+        sh[n++] = (SweepShape){ SWEEP_BOX, pr->pos.x, pr->pos.z, cosf(pr->yaw), -sinf(pr->yaw), pr->item->l * 0.5f, pr->item->w * 0.5f, 0.0f };
+    }
+    float x = from.x, z = from.z;
+    sweep_move(sh, n, radius, &x, &z, dx, dz);
+    // Las obras, por el mismo camino; si lo frenaron y lo corrieron, que no quede metido en lo de antes.
+    Blockers b;
+    if (x != from.x || z != from.z) blockers_near(&b, camp, &g_props, from);
+    else b.np = 0, b.vox = false;
+    if (b.np || b.vox) {
+        ObraCtx ctx = { &b, from };
+        float ox = from.x, oz = from.z;
+        if (sweep_move_field(obra_solid, &ctx, radius, &ox, &oz, x - from.x, z - from.z)) {
+            x = ox, z = oz;
+            sweep_move(sh, n, radius, &x, &z, 0.0f, 0.0f);
         }
     }
+    p->pos.x = x, p->pos.z = z;
     if (p->grounded) p->pos.y = terrain_ground(t, p->pos.x, p->pos.z, p->pos.y, 0.5f);
 }
 

@@ -8,6 +8,7 @@
 #include "../src/sim/anim_index.h"
 #include "../src/sim/pose.h"
 #include "../src/sim/skin.h"
+#include "../src/sim/sweep.h"
 #include "../src/sim/animals.h"
 #include "../src/sim/coats.h"
 #include "../src/sim/gente.h"
@@ -3060,6 +3061,104 @@ static void test_skin_map_matches_direct(void) {
     skin_map_free(&s);
     // Lo que no se puede mapear: vacia, o mas de 65535 vertices (va vertice por vertice).
     CHECK(!skin_map_build(&s, 0, pos, nor, ids, w) && !skin_map_build(&s, 70000, pos, nor, ids, w) && s.npos == 0);
+}
+
+// ---------------------------------------------------------------- barrer y deslizar (src/sim/sweep.h)
+static void test_sweep_shapes(void) {
+    const float r = 0.35f; // el jugador a pie
+    // Un tronco de 0,45 m a 10 m: al galope, 20 m de un saque, no lo atraviesa. De frente la tangente no deja nada: lo
+    // rodea por un costado, sin trabarse, a 0,8 m del eje o mas.
+    const SweepShape tree = { SWEEP_CIRCLE, 10.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.45f };
+    float x = 0.0f, z = 0.0f;
+    CHECK(sweep_move(&tree, 1, r, &x, &z, 20.0f, 0.0f) == 1);
+    CHECK(fabsf(x - 9.2f) < 0.01f && z > 1.0f);
+    // Caminando contra el, de frente, cuadro a cuadro: lo rodea y sigue, sin meterse nunca.
+    x = 0.0f, z = 0.0f;
+    bool inside = false;
+    for (int f = 0; f < 60; f++) {
+        sweep_move(&tree, 1, r, &x, &z, 0.4f, 0.0f);
+        inside = inside || (x - 10.0f) * (x - 10.0f) + z * z < 0.8f * 0.8f - 1e-4f;
+    }
+    CHECK(x > 11.0f && !inside);
+    // Un poco de costado lo rodea: sigue por la tangente, sin meterse.
+    x = 0.0f, z = 0.3f;
+    sweep_move(&tree, 1, r, &x, &z, 20.0f, 0.0f);
+    CHECK(x > 10.0f && z > 0.3f);
+    // Metido en el (aparecio ahi), sale por el lado mas corto.
+    x = 10.2f, z = 0.0f;
+    sweep_move(&tree, 1, r, &x, &z, 0.0f, 0.0f);
+    CHECK(fabsf(x - 10.8f) < 0.01f && fabsf(z) < 1e-4f);
+    // Una pared larga (una caja de 20 x 1 m a lo largo de x, de z = 5 a 6): en diagonal, se desliza por ella con todo
+    // lo que tenia a lo largo.
+    const SweepShape wall = { SWEEP_BOX, 0.0f, 5.5f, 1.0f, 0.0f, 10.0f, 0.5f, 0.0f };
+    x = 0.0f, z = 0.0f;
+    CHECK(sweep_move(&wall, 1, r, &x, &z, 6.0f, 6.0f) >= 1);
+    CHECK(fabsf(z - (5.0f - r)) < 0.01f && fabsf(x - 6.0f) < 0.01f);
+    // De frente contra la pared, se queda: no la rodea como a un tronco.
+    x = 0.0f, z = 0.0f;
+    sweep_move(&wall, 1, r, &x, &z, 0.0f, 6.0f);
+    CHECK(fabsf(z - (5.0f - r)) < 0.01f && fabsf(x) < 1e-4f);
+    // Una esquina en L (las dos paredes a la vez): se para en ella, sin meterse en ninguna. Igual a 4,5 km del centro,
+    // donde un float va de a medio milimetro.
+    for (int far = 0; far < 2; far++) {
+        float o = far ? 4500.0f : 0.0f;
+        const SweepShape corner[2] = { { SWEEP_BOX, o, o + 5.5f, 1.0f, 0.0f, 10.0f, 0.5f, 0.0f },
+                                       { SWEEP_BOX, o + 5.5f, o, 1.0f, 0.0f, 0.5f, 10.0f, 0.0f } };
+        x = o, z = o;
+        for (int f = 0; f < 30; f++) sweep_move(corner, 2, r, &x, &z, 0.5f, 0.5f); // 30 cuadros empujando
+        CHECK(fabsf(x - (o + 5.0f - r)) < 0.01f && fabsf(z - (o + 5.0f - r)) < 0.01f);
+        for (int k = 0; k < 2; k++) {
+            float depth, nx, nz;
+            CHECK(!sweep_overlap(&corner[k], x, z, r, &depth, &nx, &nz));
+        }
+    }
+    // Una caja de 2 x 1 m girada 30 grados: yendo derecho hacia ella, toca su cara larga, con la normal de esa cara
+    // (-sin 30, -cos 30), a 3,02 m.
+    float t, nx, nz, c30 = cosf(0.5235988f), s30 = sinf(0.5235988f);
+    const SweepShape crate = { SWEEP_BOX, 0.0f, 4.0f, c30, -s30, 1.0f, 0.5f, 0.0f };
+    CHECK(sweep_cast(&crate, 0.0f, 0.0f, 0.0f, 5.0f, r, &t, &nx, &nz));
+    CHECK(fabsf(nx + s30) < 1e-3f && fabsf(nz + c30) < 1e-3f && fabsf(t * 5.0f - 3.019f) < 0.01f);
+    // Una cerca a 45 grados (una capsula de 4 m y 10 cm de radio): la toca de costado, con la normal de costado...
+    const SweepShape fence = { SWEEP_CAPSULE, 0.0f, 3.0f, 0.70710678f, -0.70710678f, 2.0f, 0.0f, 0.1f };
+    CHECK(sweep_cast(&fence, 0.0f, 0.0f, 0.0f, 6.0f, r, &t, &nx, &nz));
+    CHECK(fabsf(nx + 0.70710678f) < 1e-3f && fabsf(nz + 0.70710678f) < 1e-3f && fabsf(t - 0.394f) < 0.01f);
+    // ...y pasando lejos de su punta, no.
+    CHECK(!sweep_cast(&fence, 5.0f, 0.0f, 0.0f, 6.0f, r, &t, &nx, &nz));
+    // Alejandose de lo que toca (o a lo largo), no lo toca.
+    x = 9.2f - SWEEP_SKIN, z = 0.0f;
+    CHECK(!sweep_cast(&tree, x, z, -1.0f, 0.0f, r, &t, &nx, &nz) && !sweep_cast(&tree, x, z, 0.0f, 1.0f, r, &t, &nx, &nz));
+}
+
+// Las obras de voxeles, punto por punto: una pared (todo z > 5), y una pared de 40 cm en z = 5 con una puerta de 2 m.
+static bool sweep_test_wall(void *ctx, float x, float z) {
+    (void)ctx, (void)x;
+    return z > 5.0f;
+}
+static bool sweep_test_door(void *ctx, float x, float z) {
+    (void)ctx;
+    return z > 5.0f && z < 5.4f && (x < -1.0f || x > 1.0f);
+}
+
+static void test_sweep_field(void) {
+    const float r = 0.35f;
+    // De frente a la pared, se queda pegado a ella (a menos de un paso), sin pasarla.
+    float x = 0.0f, z = 0.0f;
+    CHECK(sweep_move_field(sweep_test_wall, NULL, r, &x, &z, 0.0f, 10.0f) >= 1);
+    CHECK(z > 4.4f && z <= 5.0f - r && fabsf(x) < 1e-4f);
+    // En diagonal, se desliza a lo largo de ella, sin meterse (el costado del frente la mira).
+    x = 0.0f, z = 0.0f;
+    sweep_move_field(sweep_test_wall, NULL, r, &x, &z, 6.0f, 6.0f);
+    CHECK(z > 4.4f && z <= 5.0f - r + 0.005f && x > 5.5f);
+    // Derecho por la puerta, pasa; contra la pared de al lado, no.
+    x = 0.0f, z = 0.0f;
+    sweep_move_field(sweep_test_door, NULL, r, &x, &z, 0.0f, 10.0f);
+    CHECK(fabsf(z - 10.0f) < 1e-3f);
+    x = 3.0f, z = 0.0f;
+    sweep_move_field(sweep_test_door, NULL, r, &x, &z, 0.0f, 10.0f);
+    CHECK(z < 5.0f && fabsf(x - 3.0f) < 1e-4f);
+    // Sin nada que lo pare, todo el paso.
+    x = 0.0f, z = 0.0f;
+    CHECK(sweep_move_field(sweep_test_door, NULL, r, &x, &z, 2.0f, -3.0f) == 0 && fabsf(x - 2.0f) < 1e-4f && fabsf(z + 3.0f) < 1e-4f);
 }
 
 static void test_hand_crafting_and_repairs(void) {
@@ -7911,6 +8010,8 @@ int main(void) {
     RUN(test_pose_blend_keeps_bones);
     RUN(test_pose_frames_and_fade);
     RUN(test_skin_map_matches_direct);
+    RUN(test_sweep_shapes);
+    RUN(test_sweep_field);
     RUN(test_inventory_repo_file_is_valid);
     RUN(test_clock_seasonal_day_night);
     RUN(test_climate_seasons_and_weather);

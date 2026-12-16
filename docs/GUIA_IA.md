@@ -574,8 +574,9 @@ traba.
     - el barrido y deslizamiento (Jolt), las partículas por datos (Effekseer) y los caminos (Recast/Detour).
 
     Ya están hechas las capas de color por prendas (sin manchas), el paso 1, el shader del suelo (`docs/MUNDO.md`),
-    el paso 2, el fundido de los clips (`src/sim/pose.c`), y el paso 3, la medida (`--perf` y Ctrl+D) y la piel en
-    una pasada (`src/sim/skin.c`). Del paso 3 queda la piel de lo lejano.
+    el paso 2, el fundido de los clips (`src/sim/pose.c`), el paso 3, la medida (`--perf` y Ctrl+D) y la piel en
+    una pasada (`src/sim/skin.c`), y el paso 4, moverse barriendo y deslizando (`src/sim/sweep.c`). Del paso 3 queda
+    la piel de lo lejano.
 
 ## 10. Cómo informar al usuario
 

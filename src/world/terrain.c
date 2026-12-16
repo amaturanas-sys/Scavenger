@@ -919,15 +919,6 @@ bool terrain_near_feature(const Terrain *t, float x, float z, float margin) {
     }
     return false;
 }
-// Saca a (*x, *z) de un circulo de radio r alrededor de (cx, cz).
-static void push_out(float *x, float *z, float cx, float cz, float r) {
-    float dx = *x - cx, dz = *z - cz, d2 = dx * dx + dz * dz;
-    if (d2 >= r * r) return;
-    float d = sqrtf(d2);
-    if (d < 1e-4f) dx = 1.0f, dz = 0.0f, d = 1.0f; // justo en el centro: hacia +x
-    *x = cx + dx / d * r, *z = cz + dz / d * r;
-}
-
 // Las rocas de un trozo como cupulas sobre su planta: las de prop_slot (circulos) y las del decorado que se trepan
 // (capsulas a lo largo de su X), de su base a su punta.
 typedef struct {
@@ -962,46 +953,58 @@ static float rock_axis(const RockShape *s, float x, float z, float *ax, float *a
 }
 
 
-void terrain_collide(const Terrain *t, float *x, float *z, float y, float radius, float reach) {
-    int ccx = (int)floorf(*x / CHUNK_SIZE), ccz = (int)floorf(*z / CHUNK_SIZE);
+// Una forma mas para terrain_obstacles, si cabe y si su contorno (de extent alrededor de su centro) llega a menos de
+// range de (x, z).
+static void add_obstacle(SweepShape *out, int *n, int max, SweepShape s, float extent, float x, float z, float range) {
+    float dx = s.x - x, dz = s.z - z, near = range + extent;
+    if (*n >= max || dx * dx + dz * dz > near * near) return;
+    out[(*n)++] = s;
+}
+
+int terrain_obstacles(const Terrain *t, float x, float z, float y, float range, float reach, SweepShape *out, int max) {
+    int ccx = (int)floorf(x / CHUNK_SIZE), ccz = (int)floorf(z / CHUNK_SIZE), n = 0;
     RockShape rs[ROCK_SHAPES_MAX];
-    for (int pass = 0; pass < 2; pass++) // dos vueltas: salir de una cosa puede meter en otra
-        for (int i = 0; i < CHUNK_SLOTS; i++) {
-            const Chunk *ch = &t->slots[i];
-            if (!ch->loaded || abs(ch->cx - ccx) > 1 || abs(ch->cz - ccz) > 1) continue;
-            for (int k = 0; k < ch->tree_count; k++) { // el tronco
-                const ChunkTree *tr = &ch->trees[k];
-                if (fabsf(tr->x - *x) < 2.0f && fabsf(tr->z - *z) < 2.0f) push_out(x, z, tr->x, tr->z, 0.3f + 0.15f * tr->scale + radius);
-            }
-            // Las rocas: si lo que el cuerpo tiene delante sube mas de lo que alcanza, lo frena; si no, se trepa.
-            int n = rock_shapes(ch, rs);
-            for (int k = 0; k < n; k++) {
-                const RockShape *s = &rs[k];
-                float span = s->half + s->r + radius, ax, az;
-                if (fabsf(s->cx - *x) > span || fabsf(s->cz - *z) > span) continue;
-                float d = rock_axis(s, *x, *z, &ax, &az);
-                if (d < s->r + radius && rock_height(s, fmaxf(d - radius, 0.0f)) - y > reach) push_out(x, z, ax, az, s->r + radius);
-            }
-            for (int k = 0; k < ch->decor_count; k++) {
-                const ChunkDecor *d = &ch->decor[k];
-                float r, half;
-                if (decor_climbable((DecorKind)d->kind)) continue; // (las rocas, arriba)
-                DecorHit hit = decor_collider((DecorKind)d->kind, &r, &half);
-                if (hit == DECOR_HIT_NONE || d->y + decor_norm((DecorKind)d->kind)->height * d->scale < y + 0.45f) continue;
-                r *= d->scale, half *= d->scale * d->stretch;
-                float span = half + r + radius;
-                if (fabsf(d->x - *x) > span || fabsf(d->z - *z) > span) continue;
-                float ux = cosf(d->yaw), uz = -sinf(d->yaw); // su X en el mundo
-                if (hit == DECOR_HIT_POSTS) {
-                    push_out(x, z, d->x + ux * half, d->z + uz * half, r + radius);
-                    push_out(x, z, d->x - ux * half, d->z - uz * half, r + radius);
-                    continue;
+    for (int i = 0; i < CHUNK_SLOTS; i++) {
+        const Chunk *ch = &t->slots[i];
+        if (!ch->loaded || abs(ch->cx - ccx) > 1 || abs(ch->cz - ccz) > 1) continue;
+        for (int k = 0; k < ch->tree_count; k++) { // el tronco
+            const ChunkTree *tr = &ch->trees[k];
+            float r = 0.3f + 0.15f * tr->scale;
+            add_obstacle(out, &n, max, (SweepShape){ SWEEP_CIRCLE, tr->x, tr->z, 1.0f, 0.0f, 0.0f, 0.0f, r }, r, x, z, range);
+        }
+        // Las rocas: lo que de su cupula pasa de reach sobre los pies, una planta mas chica (rock_height a esa altura);
+        // lo demas se trepa. Con la cupula entera por debajo, nada.
+        int nr = rock_shapes(ch, rs);
+        for (int k = 0; k < nr; k++) {
+            const RockShape *s = &rs[k];
+            float top = y + reach;
+            if (top >= s->top) continue;
+            float q = (top - s->base) / fmaxf(s->top - s->base, 1e-3f), r = top <= s->base ? s->r : s->r * sqrtf(1.0f - q * q);
+            if (r < 0.01f) continue;
+            SweepShape sh = { s->half > 0.0f ? SWEEP_CAPSULE : SWEEP_CIRCLE, s->cx, s->cz, s->ux, s->uz, s->half, 0.0f, r };
+            add_obstacle(out, &n, max, sh, s->half + r, x, z, range);
+        }
+        for (int k = 0; k < ch->decor_count; k++) {
+            const ChunkDecor *d = &ch->decor[k];
+            float r, half;
+            if (decor_climbable((DecorKind)d->kind)) continue; // (las rocas, arriba)
+            DecorHit hit = decor_collider((DecorKind)d->kind, &r, &half);
+            if (hit == DECOR_HIT_NONE || d->y + decor_norm((DecorKind)d->kind)->height * d->scale < y + 0.45f) continue;
+            r *= d->scale, half *= d->scale * d->stretch;
+            float ux = cosf(d->yaw), uz = -sinf(d->yaw); // su X en el mundo
+            if (hit == DECOR_HIT_POSTS) { // dos postes, en las puntas de su X
+                for (int e = -1; e <= 1; e += 2) {
+                    SweepShape post = { SWEEP_CIRCLE, d->x + ux * half * (float)e, d->z + uz * half * (float)e, 1.0f, 0.0f, 0.0f, 0.0f, r };
+                    add_obstacle(out, &n, max, post, r, x, z, range);
                 }
-                float along = (*x - d->x) * ux + (*z - d->z) * uz;
-                along = hit == DECOR_HIT_CIRCLE ? 0.0f : fminf(fmaxf(along, -half), half);
-                push_out(x, z, d->x + ux * along, d->z + uz * along, r + radius);
+            } else if (hit == DECOR_HIT_CIRCLE) {
+                add_obstacle(out, &n, max, (SweepShape){ SWEEP_CIRCLE, d->x, d->z, 1.0f, 0.0f, 0.0f, 0.0f, r }, r, x, z, range);
+            } else {
+                add_obstacle(out, &n, max, (SweepShape){ SWEEP_CAPSULE, d->x, d->z, ux, uz, half, 0.0f, r }, half + r, x, z, range);
             }
         }
+    }
+    return n;
 }
 
 float terrain_ground(const Terrain *t, float x, float z, float y_hint, float reach) {
