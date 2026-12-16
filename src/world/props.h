@@ -93,6 +93,11 @@ AnimTrack anim_track_next(const AnimTrack *track, const char *clip, float time);
 // (props_draw_worn) no: la gente lleva su ropa en su malla.
 void props_draw_item_track(Props *p, const InvItem *item, Vector3 pos, float yaw, const char *clip, float time, float fit,
                            AnimTrack *track);
+// Cada cuadro, antes de dibujar: donde esta el ojo. Con el, la piel de quien esta lejos (props_draw_item_track) se rehace
+// menos seguido: a mas de PROPS_FAR_SKIN m, cada 2 cuadros; a mas del doble, cada 4. Entre medio se dibuja la ultima,
+// guardada en su propio buffer (docs/PLAN_MOTOR_PRESTADO.md, paso 3). Sin llamarla, como siempre: en cada cuadro.
+#define PROPS_FAR_SKIN 30.0f
+void props_frame(Vector3 eye);
 // Los colores de las capas (src/sim/gente.h: GENTE_CAPAS, de gente_colores) de las personas que se dibujen hasta
 // props_set_colors(NULL): sin ellos, los de su imagen.
 void props_set_colors(const unsigned *colors);

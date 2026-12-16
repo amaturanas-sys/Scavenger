@@ -2026,7 +2026,7 @@ Más allá solo hay mar abierto: la tropa no se aventura.	Beyond lies only open 
 Partida cargada (hueco %d).	Game loaded (slot %d).
 Partida cargada (hueco %d): donde estabas ahora hay agua y apareces en la orilla.	Game loaded (slot %d): there is water where you stood now, so you appear on the shore.
 Partida guardada en el hueco %d.	Game saved in slot %d.
-Piel %.1f ms · %.0f pieles · %.1f mil vértices (%.1f mil calculados)	Skin %.1f ms · %.0f skins · %.1fk vertices (%.1fk computed)
+Piel %.1f ms · %.0f pieles (%.0f guardadas) · %.1f mil vértices (%.1f mil calculados)	Skin %.1f ms · %.0f skins (%.0f kept) · %.1fk vertices (%.1fk computed)
 Puntería x%.2f  Monta x%.2f	Aim x%.2f  Riding x%.2f
 Puntería x%.2f  Monta x%.2f  Sanación %.0f%%	Aim x%.2f  Riding x%.2f  Healing %.0f%%
 Quitaste la marca.	You removed the mark.

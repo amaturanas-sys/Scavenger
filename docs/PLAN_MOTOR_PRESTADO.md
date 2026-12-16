@@ -108,9 +108,28 @@ meshoptimizer (`meshopt_generateVertexRemap`):
 | El rebaño (`--pos -12 17 --rumbo 319 --dron 7 --camara 0.55 --dia 10`) | 6,93 ms | 2,91 ms | de 607 000 a 141 000 |
 | La capital (`--ir capital`) | 4,31 ms | 1,66 ms | de 384 000 a 73 000 |
 
+**La piel de lo lejano** (hecha después, a pedido del usuario): las mallas animadas de un modelo tienen un solo buffer en
+la GPU, que rehace cada uno que se dibuja con ese modelo. Ahora quien está a más de 30 m del ojo (`props_frame`)
+guarda su piel en un lugar propio: una copia en la GPU de las mallas animadas de su modelo, de sus posiciones, normales,
+textura, colores e índices. La rehace cada 2 cuadros, o cada 4 a más de 60 m, y entre medio dibuja la guardada:
+- **los lugares:** 32 en un arreglo fijo, de a uno por personaje (su `AnimTrack`). Se arman cuando alguien lejos los
+  pide por primera vez y se reusan. Con el mismo modelo la copia sirve tal cual; con otro, se rehace. Si no queda
+  ninguno libre en el cuadro, la piel va como siempre;
+- **las pieles se reparten:** cada lugar rehace la suya corrido según su número, para que no caigan todas en el mismo
+  cuadro;
+- **cuánto ocupa:** unos 36 bytes por vértice: 32 personas de 4400 vértices son 5 MB de la GPU;
+- **cómo se ve:** la gente y los animales de lejos se mueven a 30 o 15 cuadros por segundo. A esa distancia no se
+  nota, y en las capturas de la capital, el rebaño y la aldea no se ve ninguna diferencia;
+- **cómo se mide:** `--perf` y el panel de Ctrl+D dicen las guardadas por cuadro (`guardadas`). La versión ES2 dibuja
+  las copias igual (Mesa, GLES).
+
+| Escena | La piel antes | Después | Pieles por cuadro: rehechas + guardadas |
+|---|---|---|---|
+| La capital (`--ir capital`) | 1,70 ms | 0,71 ms | de 31 a 10 + 21 |
+| El rebaño (`--pos -12 17 --rumbo 319 --dron 7 --camara 0.55 --dia 10`) | 3,00 ms | 2,59 ms | de 46 a 30 + 16 |
+| Una batalla (`--enemigos bandidos --vista cerca`) | 2,32 ms | 1,88 ms | de 39 a 26 + 13 |
+
 **Lo que queda del paso 3**, para cuando el panel lo pida en la tableta:
-- **la piel cada 2 a 4 cuadros, lejos:** necesita un buffer por personaje. Hoy los que comparten modelo comparten
-  también el buffer, y cada uno lo rehace;
 - **la malla reducida para lo lejano:** con `simplify` de meshoptimizer, o con `fast_simplification`, que ya usa
   `lowres.py`, llevando los pesos de los huesos. Para Python, meshoptimizer solo está como fuente alfa;
 - **la oveja y la liebre** tienen 5000 triángulos, como un caballo. Bajar su `tris_max` las aliviaría, pero eso lo
@@ -188,7 +207,7 @@ La idea de Effekseer, en C: cada efecto es una fila de `assets/efectos.tsv`, no 
 |---|---|---|---|
 | El suelo | Un atlas de 4x4 texturas de 32 px. Cada triángulo lleva una, según su región, su altura y su pendiente, y su shader la mezcla por alturas con la del vecino y la toma dos veces, para que no se repita (paso 1). El color va por vértice, promediado; la luz, por cara | `src/world/terrain.c`: `ground_tex`, `paint_chunk`, `build_chunk`, `GROUND_GLSL_FS` | Lo lejano es una sola malla, sin niveles intermedios |
 | El ruido | Ruido de valor y fbm. Las crestas se hacen a mano | `src/sim/noise.c`: `noise2d`, `fbm2d`. Las crestas, en `region_detail` (`world.c`) | No tiene simplex, celular (Worley) ni deformación del dominio. Las cuevas tienen su propio Worley, en `cave_look.c` |
-| La animación | Dibuja la pose de en medio entre dos cuadros y funde los clips en 0,2 s (paso 2). La piel se calcula en la CPU, por cada persona dibujada, en una pasada sobre las posiciones y normales únicas (paso 3) | `src/sim/pose.c`, `src/sim/skin.c`; `src/world/props.c`: `clip_pose`, `track_pose`, `animate`, `skin_mesh`, `person_pose` | No tiene capas ni IK: los pies no siguen la pendiente |
+| La animación | Dibuja la pose de en medio entre dos cuadros y funde los clips en 0,2 s (paso 2). La piel se calcula en la CPU, por cada persona dibujada, en una pasada sobre las posiciones y normales únicas; lejos, cada 2 o 4 cuadros, con la guardada entre medio (paso 3) | `src/sim/pose.c`, `src/sim/skin.c`; `src/world/props.c`: `clip_pose`, `track_pose`, `animate`, `skin_mesh`, `person_pose`, `far_slot` | No tiene capas ni IK: los pies no siguen la pendiente |
 | Los efectos | La sangre, las chispas de los golpes y del yunque, las esquirlas de la veta, el polvo de los pasos y las hojas de otoño son filas de una tabla, con su viento (paso 5). El humo, las chispas del fogón, la lluvia, las gotas y los murciélagos siguen escritos a mano, en arreglos fijos | `src/sim/particles.c`, `src/game/fx_game.c`, `assets/efectos.tsv`; `hearth.c`, `weather.c`, `cave_scene.c`, `swarms.c` | Los herreros de la tribu no martillan |
 | Los caminos | En línea recta hacia la meta. Del agua honda se sale probando 8 rumbos | `npc_walk` (`actions_game.c`), `move_towards` (`animals.c`). Grafos chicos: `city_route` y `cave_route` | No rodean rocas, árboles ni casas, y no se esquivan entre sí |
 | Los choques | El jugador barre y desliza contra círculos, cápsulas y cajas, y contra las obras de vóxeles punto por punto (paso 4) | `collide_player` (`main.c`), `terrain_obstacles`, `src/sim/sweep.c` | No hay límite de pendiente. Los demás (la tropa, los animales) no chocan |
@@ -340,9 +359,9 @@ Lo más caro, según el código (el paso 3 midió la piel: «Lo hecho: el costo 
 
 Lo que se propone, en orden:
 1. **Medir primero** (hecho: `--perf` y el panel de Ctrl+D). Falta medir en Android, con el panel.
-2. **La piel, menos seguido lejos:**
-   - a más de 30 m, cada 2 o 3 cuadros;
-   - a más de 60 m, con la malla reducida (meshoptimizer) y cada 4 cuadros.
+2. **La piel, menos seguido lejos** (hecho: «La piel de lo lejano», en el paso 3):
+   - a más de 30 m, cada 2 cuadros;
+   - a más de 60 m, cada 4 cuadros. Falta la malla reducida (meshoptimizer).
 3. **La piel en la GPU,** con respaldo en la CPU:
    - raylib 5.5 la trae: `UpdateModelAnimationBones` y el uniforme `boneMatrices` del shader (está en `rmodels.c`);
    - en ES 2, los 56 huesos (224 vectores) pueden no entrar en los uniformes: el mínimo garantizado es 128.
@@ -354,7 +373,7 @@ Lo que se propone, en orden:
 |---|---|---|---|
 | 1 | El shader del suelo: mezcla por alturas, roca por pendiente, sin repetición, variación macro (hecho) | Terrain3D | alta |
 | 2 | Fundir los clips e interpolar los cuadros (hecho) | ozz-animation | alta |
-| 3 | Medir, y bajar el costo de la piel: cada N cuadros lejos, malla reducida (hecho: la medida y la piel en una pasada; falta lo de lejos) | meshoptimizer | alta |
+| 3 | Medir, y bajar el costo de la piel: cada N cuadros lejos, malla reducida (hecho: la medida, la piel en una pasada y la de lejos, menos seguido; falta la malla reducida) | meshoptimizer | alta |
 | 4 | Moverse barriendo y deslizando (hecho) | JoltPhysics | media |
 | 5 | Partículas por datos: sangre, polvo, chispas, yunque y hojas (hecho) | Effekseer | media |
 | 6 | Caminos: A* y esquivarse | Recast/Detour | media |

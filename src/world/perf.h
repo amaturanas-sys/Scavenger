@@ -25,6 +25,8 @@ void perf_begin(PerfPart p);
 void perf_end(PerfPart p);
 // Una piel calculada (dentro de PERF_SKIN): sus vertices y lo que se calculo de ellos (src/world/props.c, skin_mesh).
 void perf_skin(int vertices, int moved);
+// Una piel que no se rehizo: la guardada de alguien lejos (props_frame, src/world/props.h).
+void perf_skin_kept(void);
 // Al terminar cada cuadro.
 void perf_frame(void);
 // El promedio de perf_total, desde aca (despues de cargar).
@@ -35,6 +37,7 @@ typedef struct {
     float skins;          // pieles por cuadro
     float vertices;       // sus vertices por cuadro
     float moved;          // lo que se calculo de ellos (posiciones y normales unicas)
+    float kept;           // las pieles guardadas que se dibujaron sin rehacerlas, por cuadro
     int frames;
 } PerfStats;
 PerfStats perf_recent(void); // el ultimo medio segundo

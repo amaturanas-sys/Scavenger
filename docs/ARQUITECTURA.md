@@ -71,7 +71,7 @@ src/
     sky.*        cielo, tinte de noche, estrellas y brillo de los fuegos
     weather.*    lluvia, nieve, ventisca, relampagos y bruma
     body_draw.*  dibuja el cuerpo articulado con su armadura (body_set_tint: teñido con la luz del lugar, en una cueva)
-    props.*      objetos sueltos en el mundo (modelo, el kit para las obras de la tribu, o marcador; props_set_tint: la luz del lugar)
+    props.*      objetos sueltos en el mundo (modelo, el kit para las obras de la tribu, o marcador; props_set_tint: la luz del lugar), y lo animado con su piel: la de quien esta lejos, guardada en su propia copia y rehecha cada 2 o 4 cuadros (props_frame)
     perf.*       lo que tarda cada parte del cuadro en la CPU: el panel de Ctrl+D y --perf
   game/     Jugador e input
     player.*

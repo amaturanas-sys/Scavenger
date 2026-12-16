@@ -963,7 +963,7 @@ static void draw_diagnostics(bool has_keyboard) {
         y += 12;
         ui_text(TextFormat(T("Gente %.1f · lugares %.1f · fauna %.1f"), ms[PERF_PEOPLE], ms[PERF_PLACES], ms[PERF_FAUNA]), 14, y, 10, UI_BONE);
         y += 12;
-        ui_text(TextFormat(T("Piel %.1f ms · %.0f pieles · %.1f mil vértices (%.1f mil calculados)"), ms[PERF_SKIN], ps.skins, ps.vertices / 1000.0f, ps.moved / 1000.0f), 14, y, 10, UI_BONE);
+        ui_text(TextFormat(T("Piel %.1f ms · %.0f pieles (%.0f guardadas) · %.1f mil vértices (%.1f mil calculados)"), ms[PERF_SKIN], ps.skins, ps.kept, ps.vertices / 1000.0f, ps.moved / 1000.0f), 14, y, 10, UI_BONE);
         y += 12;
     }
     if (cave) {
@@ -2043,6 +2043,7 @@ int main(int argc, char **argv) {
 
         perf_end(PERF_SIM);
         perf_begin(PERF_DRAW);
+        props_frame(cam.position); // la piel de lo lejano, menos seguido (props.h)
         BeginTextureMode(lowres);
         ClearBackground(sky_clear_color(climate.clouds));
         if (in_game && orbital) { // el mundo entero desde lo alto
@@ -2339,8 +2340,9 @@ int main(int argc, char **argv) {
                 for (int i = 0, n = 0; i < PERF_PARTS; i++)
                     if (i != PERF_SKIN && i != PERF_DRAW && ps.ms[i] >= 0.005f)
                         n += snprintf(sl + n, sizeof(sl) - (size_t)n, "%s%s %.2f", n ? ", " : "", perf_name((PerfPart)i), ps.ms[i]);
-                printf("Rendimiento: %d cuadros; ms de CPU por cuadro: dibujo %.2f (%s); piel %.2f (%.1f pieles, %.0f vertices, %.0f calculados)\n",
-                       ps.frames, ps.ms[PERF_DRAW], sl, ps.ms[PERF_SKIN], ps.skins, ps.vertices, ps.moved);
+                printf("Rendimiento: %d cuadros; ms de CPU por cuadro: dibujo %.2f (%s); piel %.2f (%.1f pieles, %.0f vertices, %.0f calculados; "
+                       "%.1f guardadas)\n",
+                       ps.frames, ps.ms[PERF_DRAW], sl, ps.ms[PERF_SKIN], ps.skins, ps.vertices, ps.moved, ps.kept);
             }
             if (g_actions.mounted >= 0) { // --montado: la marcha de la montura (mount_follow y anim_quadruped)
                 const Animal *m = &g_actions.animals[g_actions.mounted];

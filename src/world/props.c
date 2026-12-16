@@ -34,10 +34,12 @@ const char *props_season_suffix(int season) {
 static void pose_forget(void);
 static void skin_prepare(Model *m);
 static void skin_forget(void);
+static void far_forget(void);
 
 void props_unload(Props *p) {
     pose_forget(); // la ultima pose puede ser un cuadro de un clip que se va
     skin_forget(); // y las pieles, de mallas que se van
+    far_forget();  // y las de lo lejano, copias de esas mallas
     for (int i = 0; i < p->cached; i++) {
         if (p->cache[i].anims) UnloadModelAnimations(p->cache[i].anims, p->cache[i].anim_count);
         if (p->cache[i].loaded) UnloadModel(p->cache[i].model);
@@ -319,9 +321,106 @@ static const SkinMap *skin_find(const Mesh *me) {
     return NULL;
 }
 
-// La piel de una malla con las matrices de sus huesos (boneMatrices): sus posiciones y, con la luz en el shader, sus
-// normales, subidas una vez. Devuelve cuanto se movio (posiciones y normales).
-static int skin_mesh(Mesh *me, bool lit) {
+// ---------------------------------------------------------------- la piel de lo lejano (props_frame)
+// Las mallas animadas de un modelo tienen un solo buffer en la GPU, que rehace cada uno que se dibuja con ese modelo.
+// Quien esta lejos guarda la suya en un lugar propio (FarSkin: una copia en la GPU de las mallas animadas de su modelo),
+// la rehace cada 2 o 4 cuadros y entre medio dibuja la guardada. Hay FAR_SLOTS lugares, de a uno por personaje (su
+// AnimTrack); si no queda ninguno libre en este cuadro, la piel va como siempre. Se arman cuando alguien lejos los pide
+// por primera vez y se reusan: al cambiar de dueño con el mismo modelo, la copia sirve tal cual; con otro, se rehace.
+#define FAR_SLOTS 32
+#define FAR_MESHES 4 // las mallas animadas de un modelo que se copian (la gente y los animales tienen una)
+typedef struct {
+    const void *owner;      // su AnimTrack
+    const Model *model;     // el modelo que copia: el que se dibuja
+    Mesh gpu[FAR_MESHES];   // de cada malla animada, solo sus buffers (vaoId y vboId; vboId NULL: no se copio)
+    unsigned skinned, used; // el cuadro de su ultima piel y el de su ultimo dibujo
+    bool ready;             // la copia tiene una piel suya
+} FarSkin;
+static FarSkin g_far[FAR_SLOTS];
+static unsigned g_frame = 1; // los cuadros, de props_frame
+static Vector3 g_eye;
+static bool g_eye_set;
+static FarSkin *g_skin_into; // donde sube la piel skin_mesh: el lugar de quien se dibuja, o NULL (el buffer de la malla)
+
+void props_frame(Vector3 eye) {
+    g_eye = eye, g_eye_set = true;
+    g_frame++;
+}
+
+static void far_free(FarSkin *f) {
+    for (int i = 0; i < FAR_MESHES; i++)
+        if (f->gpu[i].vboId) UnloadMesh(f->gpu[i]); // solo la GPU: la copia no tiene arreglos propios
+    memset(f, 0, sizeof *f);
+}
+
+static void far_forget(void) {
+    for (int i = 0; i < FAR_SLOTS; i++) far_free(&g_far[i]);
+}
+
+// La copia de las mallas animadas de m: sus posiciones y normales (que cambian) y, para dibujarla sola, su textura, sus
+// colores y sus indices. Sin los huesos: la piel se hace en la CPU.
+static void far_build(FarSkin *f, const Model *m) {
+    for (int i = 0; i < m->meshCount && i < FAR_MESHES; i++) {
+        const Mesh *me = &m->meshes[i];
+        if (!me->animVertices || !me->boneIds || me->vertexCount <= 0) continue; // lo quieto, con su buffer de siempre
+        Mesh c = { 0 };
+        c.vertexCount = me->vertexCount, c.triangleCount = me->triangleCount;
+        c.vertices = me->animVertices, c.normals = me->animNormals ? me->animNormals : me->normals;
+        c.texcoords = me->texcoords, c.colors = me->colors, c.indices = me->indices;
+        UploadMesh(&c, true);
+        f->gpu[i] = (Mesh){ .vertexCount = c.vertexCount, .vaoId = c.vaoId, .vboId = c.vboId };
+    }
+    f->model = m;
+}
+
+// Cada cuantos cuadros rehace su piel quien esta en pos: 1 cerca; lejos, 2; mas lejos, 4.
+static int far_every(Vector3 pos) {
+    float d = g_eye_set ? Vector3Distance(pos, g_eye) : 0.0f;
+    return d > 2.0f * PROPS_FAR_SKIN ? 4 : d > PROPS_FAR_SKIN ? 2 : 1;
+}
+
+// El lugar de owner con el modelo m, si esta lejos; NULL si esta cerca o no queda lugar en este cuadro.
+static FarSkin *far_slot(const void *owner, const Model *m, int every) {
+    if (every <= 1 || !owner || !m) return NULL;
+    int k = -1, oldest = -1;
+    for (int i = 0; i < FAR_SLOTS; i++) {
+        FarSkin *f = &g_far[i];
+        if (f->owner == owner) {
+            if (f->model == m) return f;
+            k = i; // el mismo con otro modelo: se rehace aca
+            break;
+        }
+        if (!f->owner) {
+            if (k < 0) k = i;
+        } else if (f->used != g_frame && (oldest < 0 || f->used < g_far[oldest].used)) {
+            oldest = i; // el que hace mas que no se dibuja (no uno de este cuadro)
+        }
+    }
+    if (k < 0) k = oldest;
+    if (k < 0) return NULL;
+    FarSkin *f = &g_far[k];
+    if (f->model != m) far_free(f), far_build(f, m);
+    f->owner = owner, f->ready = false, f->used = g_frame;
+    f->skinned = g_frame - (unsigned)(k % every); // la proxima piel, corrida segun el lugar: no todos en el mismo cuadro
+    return f;
+}
+
+// Dibuja item con la piel guardada de f: las mallas de su modelo, un momento con los buffers de la copia.
+static void far_draw(Props *p, const InvItem *item, Vector3 pos, float yaw, FarSkin *f) {
+    Model *m = (Model *)f->model;
+    unsigned vao[FAR_MESHES];
+    unsigned *vbo[FAR_MESHES];
+    for (int i = 0; i < m->meshCount && i < FAR_MESHES; i++) {
+        vao[i] = m->meshes[i].vaoId, vbo[i] = m->meshes[i].vboId;
+        if (f->gpu[i].vboId) m->meshes[i].vaoId = f->gpu[i].vaoId, m->meshes[i].vboId = f->gpu[i].vboId;
+    }
+    props_draw_item(p, item, pos, yaw, 1.0f);
+    for (int i = 0; i < m->meshCount && i < FAR_MESHES; i++) m->meshes[i].vaoId = vao[i], m->meshes[i].vboId = vbo[i];
+}
+
+// La piel de una malla (la index de su modelo) con las matrices de sus huesos (boneMatrices): sus posiciones y, con la
+// luz en el shader, sus normales, subidas una vez (a la copia de g_skin_into, si hay). Devuelve cuanto se movio.
+static int skin_mesh(Mesh *me, int index, bool lit) {
     int n = me->vertexCount;
     if (!me->boneMatrices || !me->animVertices || !me->boneIds || !me->boneWeights || n <= 0) return 0;
     const float *bones = (const float *)me->boneMatrices;
@@ -330,8 +429,10 @@ static int skin_mesh(Mesh *me, bool lit) {
     int moved = s ? skin_map_apply(s, bones, me->animVertices, normals ? me->animNormals : NULL)
                   : skin_apply(n, bones, me->vertices, normals ? me->normals : NULL, me->boneIds, me->boneWeights,
                                me->animVertices, normals ? me->animNormals : NULL);
-    rlUpdateVertexBuffer(me->vboId[0], me->animVertices, n * 3 * (int)sizeof(float), 0);
-    if (normals) rlUpdateVertexBuffer(me->vboId[2], me->animNormals, n * 3 * (int)sizeof(float), 0);
+    const unsigned *vbo = me->vboId;
+    if (g_skin_into && index < FAR_MESHES && g_skin_into->gpu[index].vboId) vbo = g_skin_into->gpu[index].vboId;
+    rlUpdateVertexBuffer(vbo[0], me->animVertices, n * 3 * (int)sizeof(float), 0);
+    if (normals && vbo[2]) rlUpdateVertexBuffer(vbo[2], me->animNormals, n * 3 * (int)sizeof(float), 0);
     return moved;
 }
 
@@ -340,7 +441,7 @@ static void animate(Model *m, const ModelAnimation *a, int frame) {
     UpdateModelAnimationBones(*m, *a, frame); // las matrices de los huesos, en cada malla
     bool lit = model_light_ready();
     int verts = 0, moved = 0;
-    for (int i = 0; i < m->meshCount; i++) verts += m->meshes[i].vertexCount, moved += skin_mesh(&m->meshes[i], lit);
+    for (int i = 0; i < m->meshCount; i++) verts += m->meshes[i].vertexCount, moved += skin_mesh(&m->meshes[i], i, lit);
     perf_skin(verts, moved);
     perf_end(PERF_SKIN);
 }
@@ -456,18 +557,30 @@ void props_draw_item_track(Props *p, const InvItem *item, Vector3 pos, float yaw
         // Un golpe entero en lo que el juego le da (0,4 s el del jugador; los clips duran de 0,5 a 2 s).
         if (a && fit > 0.0f && !anim_loops(a->name)) track->rate = Clamp((float)a->frameCount / ANIM_FPS / fit, 0.5f, 5.0f);
     }
-    ModelAnimation *ta;
-    const Transform *pose = track_pose(p, body, track, time, &m, &ta);
-    if (klass) {
-        Model *pm = cached_model(p, item);
-        if (pm && pose && person_pose(pm, m, pose, ta->boneCount)) person_apply(pm);
-        if (g_person_colors) model_light_layers(g_person_colors, gente_base(person_number(item)));
-        props_draw_item(p, item, pos, yaw, 1.0f);
-        if (g_person_colors) model_light_layers(NULL, NULL);
-        return;
+    // Lejos, su piel guardada mientras no le toque rehacerla (props_frame).
+    int every = far_every(pos);
+    Model *drawn = cached_model(p, item); // el que se dibuja: el de la persona, o el del modelo animado
+    FarSkin *f = far_slot(track, drawn, every);
+    if (f && f->ready && g_frame - f->skinned < (unsigned)every) {
+        perf_skin_kept();
+    } else {
+        ModelAnimation *ta;
+        const Transform *pose = track_pose(p, body, track, time, &m, &ta);
+        bool skinned = false;
+        g_skin_into = f; // la piel de este, a su copia
+        if (klass) {
+            if (drawn && pose && person_pose(drawn, m, pose, ta->boneCount)) person_apply(drawn), skinned = true;
+        } else if (pose) {
+            animate_pose(m, ta->bones, ta->boneCount, pose), skinned = true;
+        }
+        g_skin_into = NULL;
+        if (f && skinned) f->ready = true, f->skinned = g_frame;
     }
-    if (pose) animate_pose(m, ta->bones, ta->boneCount, pose);
-    props_draw_item(p, item, pos, yaw, 1.0f);
+    if (f) f->used = g_frame;
+    if (klass && g_person_colors) model_light_layers(g_person_colors, gente_base(person_number(item)));
+    if (f && f->ready) far_draw(p, item, pos, yaw, f);
+    else props_draw_item(p, item, pos, yaw, 1.0f);
+    if (klass && g_person_colors) model_light_layers(NULL, NULL);
 }
 
 float props_clip_seconds(Props *p, const InvItem *item, const char *clip) {

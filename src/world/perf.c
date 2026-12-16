@@ -7,7 +7,7 @@
 // Las sumas de un tramo de cuadros: el medio segundo en curso, o todo desde perf_restart.
 typedef struct {
     double ms[PERF_PARTS];
-    double skins, vertices, moved;
+    double skins, vertices, moved, kept;
     int frames;
 } PerfSum;
 
@@ -28,6 +28,8 @@ void perf_skin(int vertices, int moved) {
     g_all.skins += 1.0, g_all.vertices += vertices, g_all.moved += moved;
 }
 
+void perf_skin_kept(void) { g_now.kept += 1.0, g_all.kept += 1.0; }
+
 static PerfStats average(const PerfSum *s) {
     PerfStats r;
     memset(&r, 0, sizeof r);
@@ -35,6 +37,7 @@ static PerfStats average(const PerfSum *s) {
     if (s->frames <= 0) return r;
     for (int i = 0; i < PERF_PARTS; i++) r.ms[i] = (float)(s->ms[i] / s->frames);
     r.skins = (float)(s->skins / s->frames), r.vertices = (float)(s->vertices / s->frames), r.moved = (float)(s->moved / s->frames);
+    r.kept = (float)(s->kept / s->frames);
     return r;
 }
 
