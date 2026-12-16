@@ -1,15 +1,20 @@
 # Los efectos de partículas (src/sim/particles.h; docs/PLAN_MOTOR_PRESTADO.md, paso 5: la idea de Effekseer).
-# Una fila por efecto, con sus 17 columnas separadas por tabuladores:
+# Una fila por efecto, con sus 19 columnas separadas por tabuladores:
 # nombre, cuantas (nacen en cada disparo), vida y vida± (s), velocidad y velocidad± (m/s), abertura (grados alrededor
 # de la dirección: 0, un chorro; 180, para todos lados), arriba (m/s que se suman hacia arriba), gravedad (m/s²; negativa,
-# suben), freno (1/s, el del aire), tam0 y tam1 (m, al nacer y al morir), color0 y color1 (RRGGBBAA, al nacer y al morir),
-# radio (m: nacen en ese radio alrededor del punto), se_pega (1: al tocar el suelo se quedan, como la sangre; 0: se
-# arrastran) y estela (s: se estiran hacia atrás lo que recorren en ese tiempo, como las chispas; 0: redondas). Las usa
-# src/game/fx_game.c; para verlas, --efecto <nombre> (docs/GUIA_IA.md, sección 7).
+# suben), freno (1/s, el del aire: cuanto más frena, más las lleva el viento), tam0 y tam1 (m, al nacer y al morir),
+# color0 y color1 (RRGGBBAA, al nacer y al morir), radio (m: nacen en ese radio alrededor del punto), se_pega (1: al tocar
+# el suelo se quedan, como la sangre; 0: se arrastran), estela (s: se estiran hacia atrás lo que recorren en ese tiempo,
+# como las chispas; 0: redondas), vaiven (m/s: van de lado a lado al caer, como las hojas; 0: derechas) y apagar (la parte
+# final de la vida en la que se vuelven transparentes: 1, de a poco toda la vida; 0.3, enteras hasta el último 30 %).
+# Las usa src/game/fx_game.c; para verlas, --efecto <nombre> (docs/GUIA_IA.md, sección 7).
 #
-# nombre	cuantas	vida	vida±	velocidad	velocidad±	abertura	arriba	gravedad	freno	tam0	tam1	color0	color1	radio	se_pega	estela
-sangre	14	2.0	0.5	2.2	1.0	55	0.8	9.8	0.8	0.06	0.05	7a0c0cff	3a0606a0	0.06	1	0
-chispas	12	0.35	0.1	4.5	1.5	70	0.5	9.8	1.5	0.06	0.025	ffd84aff	ff6a1000	0.03	0	0.04
-polvo	6	0.7	0.2	0.6	0.3	70	0.3	-0.3	2.5	0.12	0.35	a89a7a90	a89a7a00	0.12	0	0
-nieve	6	0.6	0.2	0.8	0.3	60	0.4	1.5	2.0	0.08	0.2	f4f6faa0	f4f6fa00	0.12	0	0
-arena	6	0.8	0.2	0.7	0.3	70	0.3	-0.2	2.0	0.12	0.4	d8b47c90	d8b47c00	0.12	0	0
+# nombre	cuantas	vida	vida±	velocidad	velocidad±	abertura	arriba	gravedad	freno	tam0	tam1	color0	color1	radio	se_pega	estela	vaiven	apagar
+sangre	14	2.0	0.5	2.2	1.0	55	0.8	9.8	0.8	0.06	0.05	7a0c0cff	3a060600	0.06	1	0	0	0.35
+chispas	12	0.35	0.1	4.5	1.5	70	0.5	9.8	1.5	0.06	0.025	ffd84aff	ff6a1000	0.03	0	0.04	0	1
+polvo	6	0.7	0.2	0.6	0.3	70	0.3	-0.3	2.5	0.12	0.35	a89a7a90	a89a7a00	0.12	0	0	0	1
+nieve	6	0.6	0.2	0.8	0.3	60	0.4	1.5	2.0	0.08	0.2	f4f6faa0	f4f6fa00	0.12	0	0	0	1
+arena	6	0.8	0.2	0.7	0.3	70	0.3	-0.2	2.0	0.12	0.4	d8b47c90	d8b47c00	0.12	0	0	0	1
+yunque	16	0.45	0.15	3.0	1.2	75	1.0	9.8	1.0	0.05	0.02	ffcf5aff	ff4a0a00	0.04	0	0.035	0	1
+esquirlas	6	0.7	0.2	2.5	1.0	60	0.8	9.8	0.5	0.05	0.04	6b5a4aff	4a3e3200	0.05	0	0	0	0.4
+hojas_arce	1	7.0	1.5	0.4	0.2	80	0	2.5	2.2	0.14	0.12	c4462aff	8a3a2200	0.3	1	0	0.6	0.25

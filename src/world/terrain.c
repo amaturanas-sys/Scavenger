@@ -2543,6 +2543,26 @@ void terrain_draw_trees(const Terrain *t, Camera3D cam) {
     }
 }
 
+int terrain_shedding_trees(const Terrain *t, float x, float z, float radius, TreeCrown *out, int max) {
+    if (flora_tree_season(t->look.greenness, t->look.autumn, t->look.snow_cover) != TREES_AUTUMN) return 0;
+    int n = 0;
+    float r2 = radius * radius;
+    for (int i = 0; i < CHUNK_SLOTS && n < max; i++) {
+        const Chunk *ch = &t->slots[i];
+        if (!ch->loaded) continue;
+        for (int k = 0; k < ch->tree_count && n < max; k++) {
+            const ChunkTree *tr = &ch->trees[k];
+            // Solo el arce: el pino y el sauce son perennes (trees.c). Y como se dibuja: ni nevado ni seco.
+            if (tr->kind != TREE_MAPLE || tr->state != TREES_SUMMER || tr->y > t->look.snowline - 4.0f) continue;
+            float dx = tr->x - x, dz = tr->z - z;
+            if (dx * dx + dz * dz > r2) continue;
+            float h = trees_height((TreeKind)tr->kind) * tr->scale; // la copa: de la mitad para arriba
+            out[n++] = (TreeCrown){ { tr->x, tr->y + h * 0.65f, tr->z }, h * 0.22f, tr->kind };
+        }
+    }
+    return n;
+}
+
 void terrain_unload(Terrain *t) {
     for (int i = 0; i < CHUNK_SLOTS; i++) {
         if (t->slots[i].loaded) free_chunk(&t->slots[i]);

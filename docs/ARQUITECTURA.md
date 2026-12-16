@@ -58,7 +58,7 @@ src/
     pose.*       las poses del esqueleto: la de en medio entre dos cuadros y el fundido de dos clips (en el espacio de cada hueso, sin estirarlos), y cuanto va del fundido
     skin.*       la piel en la CPU: cada vertice movido por sus huesos, con el mapa de las posiciones y normales unicas de cada malla (la idea del remapeo de meshoptimizer)
     sweep.*      moverse barriendo y deslizando (la idea del CharacterVirtual de JoltPhysics): un circulo contra circulos, capsulas y cajas en la planta, o contra lo que solo se pregunta punto por punto (las obras de voxeles)
-    particles.*  las particulas por datos (la idea de Effekseer): lee los efectos de assets/efectos.tsv, los dispara en un cono y los mueve (gravedad, freno del aire, el suelo que las para o donde se pegan), en un arreglo fijo
+    particles.*  las particulas por datos (la idea de Effekseer): lee los efectos de assets/efectos.tsv, los dispara en un cono y los mueve (gravedad, freno del aire hacia el viento, el vaiven de las hojas, el suelo que las para o donde se pegan), en un arreglo fijo
     save_format.* partida por bloques con esquema: escribir, leer y convertir campo por campo
   world/    Mundo (raylib)
     terrain.*    chunks con streaming, altura consultable
@@ -84,7 +84,7 @@ src/
     hazards_game.*  peligros en el juego: calor corporal, hielo, socavones, escolta, rescates
     combat_game.*   combate (a pie y montado), enemigos (y el ejercito de los reinos: la formacion cerrada, el pavés que para flechas, el carro de guerra que hace pasadas y arrolla), botin, vendajes, salud de la tribu y del jugador
     fauna_game.*    fauna en el mundo: aparicion por bioma (y las fieras de las guaridas de animales y abandonadas), ataques, K (comer, despiezar, ordeñar)
-    fx_game.*       las particulas en el juego: la sangre al herir, las chispas al parar un golpe y el polvo de los pasos y los cascos (src/sim/particles.c), dibujadas juntas como carteles que miran a la camara (un disco suave; las de estela, estiradas a lo largo de su velocidad)
+    fx_game.*       las particulas en el juego: la sangre al herir, las chispas al parar un golpe, el polvo de los pasos y los cascos, las chispas del yunque y las esquirlas de la veta (en el golpe del martillo) y las hojas de los arces de otoño (src/sim/particles.c), dibujadas juntas como carteles que miran a la camara (un disco suave, de 2,5 px o mas; las de estela, estiradas a lo largo de su velocidad)
     world_game.*    los pueblos, las tribus, las estructuras y las guaridas del mundo al verlos (al mapa); la boca de cada cueva desde afuera (la roca de voxstruct, el tunel oscuro y lo de cada tipo delante: escaleras, salientes, estacada, estandartes, la fachada de las abandonadas), sus antorchas de noche, y la camara y quien camina, que no se meten en la roca
     cave_game.*     adentro de una cueva: explorar desde la boca (F) y salir por ella, moverse por cave_floor (y el decorado), la camara bajo la boveda, F (tomar, encender, mirar, liberar), el dialogo con un prisionero, los guardias de las habitadas y el plano
     cave_scene.*    la escena de una cueva, que se carga al explorar y se libera al salir: las mallas de la roca (el vestibulo, las salas y los pasillos, en trozos), el decorado, la luz por vertice (solo en lo que esta cerca, con las llamas que lo alcanzan) y la boca vista desde adentro

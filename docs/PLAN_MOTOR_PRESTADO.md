@@ -145,6 +145,9 @@ La idea de Effekseer, en C: cada efecto es una fila de `assets/efectos.tsv`, no 
   - lee la tabla y dispara cada efecto en un cono, parejo sobre el casquete;
   - mueve las partículas con la gravedad, el freno del aire y el suelo: las que lo tocan se quedan (la sangre) o se
     arrastran (el polvo);
+  - el aire frena hacia la velocidad del viento (`fx_set_wind`): lleva más a lo que frena más (las hojas, el polvo)
+    que a lo pesado (la sangre). Con `vaiven`, van de lado a lado al caer, cada una a su ritmo; con `apagar`, se ven
+    enteras y se vuelven transparentes solo al final de su vida (la hoja caída, la gota en el suelo);
   - usa un arreglo fijo de 512, sin memoria por cuadro: lo que no cabe no nace. El azar es suyo, de su semilla.
 - **El dibujo** (`src/game/fx_game.c`):
   - todas juntas, después de lo opaco, como carteles que miran a la cámara y sin escribir la profundidad;
@@ -152,6 +155,8 @@ La idea de Effekseer, en C: cada efecto es una fila de `assets/efectos.tsv`, no 
     su color. Con cuadrados lisos, el polvo parecía baldosas;
   - con `estela`, se estiran hacia atrás a lo largo de su velocidad. Las chispas, redondas, eran puntos de 2 px que
     no se veían; estiradas y doradas, se ven;
+  - ninguna mide menos de 2,5 px en la imagen: de lejos, una hoja de 14 cm a 20 m quedaba en 3 px con el borde
+    difuso, y no se veía;
   - la luz: afuera, el tinte de la noche las oscurece como a todo; en una cueva, cada una toma la luz de las llamas en
     su punto (`cs_shade`), y sin ella la sangre brillaba en lo oscuro. Al entrar o salir se borran: adentro es otro
     espacio.
@@ -160,11 +165,20 @@ La idea de Effekseer, en C: cada efecto es una fila de `assets/efectos.tsv`, no 
     cuevas. Las gotas caen y quedan en el suelo unos 2 s;
   - **las chispas** (`chispas`): al parar un golpe, medio paso delante de quien para, a la altura del pecho;
   - **el polvo de los pasos** (`polvo`; `nieve` o `arena`, según el suelo): al correr, uno cada 1,1 m; al trote y al
-    galope, de los cascos de atrás y de adelante, cada 1,4 m. Nada en el agua ni en las cuevas.
+    galope, de los cascos de atrás y de adelante, cada 1,4 m. Nada en el agua ni en las cuevas;
+  - **el yunque** (`yunque`): al forjar lo que pide una estación (la forja móvil, los hornos o el taller), el jugador
+    martilla con el clip `forjar`, que hasta ahora no se usaba. En cada golpe saltan las chispas y suena el martillo
+    (`SND_MARTILLO`, que tampoco sonaba). El golpe es cuando la mano derecha baja al menos 12 cm y vuelve a subir, así
+    va con el clip a cualquier ritmo (`hammer_watch`, `src/game/actions_game.c`);
+  - **las esquirlas** (`esquirlas`): al picar una veta, con el mismo clip, salta la piedra con unas chispas del hierro;
+  - **las hojas** (`hojas_arce`): los arces de otoño a menos de 24 m sueltan hojas (`terrain_shedding_trees`), más con
+    viento y más de los cercanos, desde el borde de abajo de la copa. Caen con vaivén, el viento las lleva y quedan en
+    el suelo hasta apagarse; a lo sumo 140 a la vez, para que el resto quede para la pelea. El sauce no suelta: es
+    perenne, como el pino.
 - **Para afinarlos:** se cambia la fila y se mira con `--efecto <nombre>` (`docs/GUIA_IA.md`, sección 7). La captura
   dice cuántas hay vivas (`Particulas: N vivas`).
 - **Lo que no se hizo:**
-  - las chispas del yunque y las hojas que caen: falta dispararlas desde la forja y los árboles;
+  - los herreros de la tribu no martillan: solo el jugador;
   - el humo, la lluvia, las gotas y los murciélagos siguen escritos a mano. Andan bien, y pasarlos a la tabla no
     cambiaría nada que se vea.
 
@@ -175,7 +189,7 @@ La idea de Effekseer, en C: cada efecto es una fila de `assets/efectos.tsv`, no 
 | El suelo | Un atlas de 4x4 texturas de 32 px. Cada triángulo lleva una, según su región, su altura y su pendiente, y su shader la mezcla por alturas con la del vecino y la toma dos veces, para que no se repita (paso 1). El color va por vértice, promediado; la luz, por cara | `src/world/terrain.c`: `ground_tex`, `paint_chunk`, `build_chunk`, `GROUND_GLSL_FS` | Lo lejano es una sola malla, sin niveles intermedios |
 | El ruido | Ruido de valor y fbm. Las crestas se hacen a mano | `src/sim/noise.c`: `noise2d`, `fbm2d`. Las crestas, en `region_detail` (`world.c`) | No tiene simplex, celular (Worley) ni deformación del dominio. Las cuevas tienen su propio Worley, en `cave_look.c` |
 | La animación | Dibuja la pose de en medio entre dos cuadros y funde los clips en 0,2 s (paso 2). La piel se calcula en la CPU, por cada persona dibujada, en una pasada sobre las posiciones y normales únicas (paso 3) | `src/sim/pose.c`, `src/sim/skin.c`; `src/world/props.c`: `clip_pose`, `track_pose`, `animate`, `skin_mesh`, `person_pose` | No tiene capas ni IK: los pies no siguen la pendiente |
-| Los efectos | La sangre, las chispas de los golpes y el polvo de los pasos son filas de una tabla (paso 5). El humo, las chispas del fogón, la lluvia, las gotas y los murciélagos siguen escritos a mano, en arreglos fijos | `src/sim/particles.c`, `src/game/fx_game.c`, `assets/efectos.tsv`; `hearth.c`, `weather.c`, `cave_scene.c`, `swarms.c` | Faltan las chispas del yunque y las hojas que caen |
+| Los efectos | La sangre, las chispas de los golpes y del yunque, las esquirlas de la veta, el polvo de los pasos y las hojas de otoño son filas de una tabla, con su viento (paso 5). El humo, las chispas del fogón, la lluvia, las gotas y los murciélagos siguen escritos a mano, en arreglos fijos | `src/sim/particles.c`, `src/game/fx_game.c`, `assets/efectos.tsv`; `hearth.c`, `weather.c`, `cave_scene.c`, `swarms.c` | Los herreros de la tribu no martillan |
 | Los caminos | En línea recta hacia la meta. Del agua honda se sale probando 8 rumbos | `npc_walk` (`actions_game.c`), `move_towards` (`animals.c`). Grafos chicos: `city_route` y `cave_route` | No rodean rocas, árboles ni casas, y no se esquivan entre sí |
 | Los choques | El jugador barre y desliza contra círculos, cápsulas y cajas, y contra las obras de vóxeles punto por punto (paso 4) | `collide_player` (`main.c`), `terrain_obstacles`, `src/sim/sweep.c` | No hay límite de pendiente. Los demás (la tropa, los animales) no chocan |
 | El costo de dibujo | Los árboles tienen 3 niveles de detalle y los edificios de vóxeles, 2. La gente y los animales van siempre enteros | `trees.c`, `voxstruct.c`. `lowres.py` reduce cada modelo una sola vez, al importarlo | No hay niveles de detalle de personas y animales, ni instancias (`DrawMeshInstanced`), ni recorte general por la cámara |
@@ -299,8 +313,8 @@ La idea de Effekseer, en C: cada efecto es una fila de `assets/efectos.tsv`, no 
   - las chispas en el yunque y en los golpes;
   - las hojas.
 
-  Se dibujan todas juntas, como carteles que miran a la cámara (hecho en el paso 5, salvo el yunque y las hojas:
-  «Lo hecho: las partículas por datos»).
+  Se dibujan todas juntas, como carteles que miran a la cámara (hecho en el paso 5: «Lo hecho: las partículas por
+  datos»).
 - **Por qué no el código:**
   - es C++;
   - su soporte de GLES y Android *(sin confirmar)*.
@@ -342,7 +356,7 @@ Lo que se propone, en orden:
 | 2 | Fundir los clips e interpolar los cuadros (hecho) | ozz-animation | alta |
 | 3 | Medir, y bajar el costo de la piel: cada N cuadros lejos, malla reducida (hecho: la medida y la piel en una pasada; falta lo de lejos) | meshoptimizer | alta |
 | 4 | Moverse barriendo y deslizando (hecho) | JoltPhysics | media |
-| 5 | Partículas por datos: sangre, polvo, chispas (hecho; faltan el yunque y las hojas) | Effekseer | media |
+| 5 | Partículas por datos: sangre, polvo, chispas, yunque y hojas (hecho) | Effekseer | media |
 | 6 | Caminos: A* y esquivarse | Recast/Detour | media |
 | 7 | Ruido nuevo para las cuevas, las nubes y las texturas | FastNoise Lite | media |
 | 8 | Las texturas del suelo y las cuevas, con nodos | Material Maker | media |

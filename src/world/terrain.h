@@ -204,6 +204,16 @@ void terrain_draw(const Terrain *t);
 // Los arboles de los chunks cargados, en su estacion (despues de terrain_draw, dentro de BeginMode3D): los de cerca con
 // todo su detalle y solo los que caen delante de la camara (src/world/trees.h).
 void terrain_draw_trees(const Terrain *t, Camera3D cam);
+// La copa de un arbol que suelta hojas: su centro, su radio y su clase (TreeKind).
+typedef struct {
+    Vector3 at;
+    float radius;
+    int kind;
+} TreeCrown;
+// Los arboles a menos de radius de (x, z) que sueltan hojas ahora: los arces de otoño (el pino y el sauce son perennes),
+// como se dibujan (ni los nevados al pie del glaciar ni los secos o muertos del borde del desierto). Hasta max, en out;
+// devuelve cuantos.
+int terrain_shedding_trees(const Terrain *t, float x, float z, float radius, TreeCrown *out, int max);
 // Color de la bruma del horizonte (el del cielo); recolorea si cambio.
 void terrain_set_haze(Terrain *t, Color haze);
 void terrain_unload(Terrain *t);

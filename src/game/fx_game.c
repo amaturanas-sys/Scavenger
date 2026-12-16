@@ -9,6 +9,11 @@
 
 static FxSystem g_fx;
 static int g_blood = -1, g_sparks = -1, g_ground[3] = { -1, -1, -1 };
+static int g_anvil = -1, g_chips = -1, g_leaf = -1;
+static float g_wind;                         // [0, 1], el del clima (fxg_wind)
+static const Vector2 WIND_DIR = { 0.86f, 0.5f }; // el mismo viento que la lluvia y el pasto (weather.c, vegetation.c)
+#define FX_IMAGE_H 360.0f                        // el alto de la imagen del juego (VIRTUAL_H, src/main.c)
+#define FX_MIN_PX 2.5f                           // el tamaño mas chico de una particula en la imagen, en pixeles
 static float g_walked;      // lo andado desde el ultimo polvo
 static Vector3 g_last_feet; // donde estaban los pies en el cuadro anterior
 static bool g_have_feet;
@@ -33,6 +38,74 @@ void fxg_init(void) {
     if (text) UnloadFileText(text);
     g_blood = fx_find(&g_fx, "sangre"), g_sparks = fx_find(&g_fx, "chispas");
     g_ground[FXG_DUST] = fx_find(&g_fx, "polvo"), g_ground[FXG_SNOW] = fx_find(&g_fx, "nieve"), g_ground[FXG_SAND] = fx_find(&g_fx, "arena");
+    g_anvil = fx_find(&g_fx, "yunque"), g_chips = fx_find(&g_fx, "esquirlas");
+    g_leaf = fx_find(&g_fx, "hojas_arce");
+}
+
+void fxg_anvil(Vector3 at, float floor, bool ore) {
+    if (ore) { // el pico en la veta: la piedra salta y el hierro chispea
+        fx_emit(&g_fx, g_chips, at.x, at.y, at.z, 0.0f, 1.0f, 0.0f, floor);
+        fx_emit(&g_fx, g_sparks, at.x, at.y, at.z, 0.0f, 1.0f, 0.0f, floor);
+    } else {
+        fx_emit(&g_fx, g_anvil >= 0 ? g_anvil : g_sparks, at.x, at.y, at.z, 0.0f, 1.0f, 0.0f, floor);
+    }
+}
+
+void fxg_wind(float wind) {
+    g_wind = wind > 0.0f ? fminf(wind, 1.0f) : 0.0f;
+    float speed = g_wind > 0.0f ? 0.6f + 5.0f * g_wind : 0.0f; // m/s: de la brisa al viento fuerte
+    fx_set_wind(&g_fx, WIND_DIR.x * speed, WIND_DIR.y * speed);
+}
+
+// Las hojas: las copas cercanas que sueltan hojas, revisadas cada medio segundo, y las que se deben.
+#define LEAF_TREES 32
+#define LEAF_ALIVE 140
+#define LEAF_RANGE 24.0f // m: mas lejos no se ven (ni con FX_MIN_PX)
+static TreeCrown g_crowns[LEAF_TREES];
+static int g_ncrowns;
+static float g_crowns_age = 1e9f, g_leaf_due;
+static uint32_t g_leaf_seed = 0x1EAF5EEDu;
+
+static float leaf_rand(void) { // [0, 1): el azar de donde nace cada hoja (no importa que sea siempre el mismo)
+    uint32_t s = g_leaf_seed;
+    s ^= s << 13, s ^= s >> 17, s ^= s << 5;
+    g_leaf_seed = s;
+    return (float)(s >> 8) / 16777216.0f;
+}
+
+void fxg_leaves(const Terrain *t, Vector3 around, float dt) {
+    if (g_leaf < 0) return;
+    g_crowns_age += dt;
+    if (g_crowns_age >= 0.5f) g_crowns_age = 0.0f, g_ncrowns = terrain_shedding_trees(t, around.x, around.z, LEAF_RANGE, g_crowns, LEAF_TREES);
+    if (g_ncrowns <= 0) {
+        g_leaf_due = 0.0f;
+        return;
+    }
+    int alive = 0;
+    for (int i = 0; i < g_fx.count; i++) alive += g_fx.p[i].kind == g_leaf;
+    g_leaf_due += dt * (float)g_ncrowns * (0.3f + 1.0f * g_wind); // hojas por segundo de cada arbol: mas con viento
+    while (g_leaf_due >= 1.0f) {
+        g_leaf_due -= 1.0f;
+        if (alive >= LEAF_ALIVE) continue;
+        // De dos copas al azar, la mas cercana: caen mas donde se las ve.
+        const TreeCrown *c = &g_crowns[(int)(leaf_rand() * (float)g_ncrowns) % g_ncrowns];
+        const TreeCrown *o = &g_crowns[(int)(leaf_rand() * (float)g_ncrowns) % g_ncrowns];
+        if (Vector2Distance((Vector2){ o->at.x, o->at.z }, (Vector2){ around.x, around.z }) <
+            Vector2Distance((Vector2){ c->at.x, c->at.z }, (Vector2){ around.x, around.z }))
+            c = o;
+        int kind = g_leaf;
+        // Del borde de abajo de la copa (de adentro no se verian hasta salir de las hojas).
+        float a = leaf_rand() * 2.0f * PI, r = (0.7f + 0.3f * leaf_rand()) * c->radius;
+        Vector3 at = { c->at.x + cosf(a) * r, c->at.y - (0.2f + 0.5f * leaf_rand()) * c->radius, c->at.z + sinf(a) * r };
+        // Donde va a caer: lo que tarda en bajar (con lo que la frena el aire) por lo que la lleva el viento.
+        const FxDef *d = &g_fx.def[kind];
+        float base = terrain_height(t, at.x, at.z), sink = d->drag > 0.0f && d->gravity > 0.0f ? d->gravity / d->drag : 1.0f;
+        float fall = fmaxf(at.y - base, 0.0f) / sink;
+        float floor = terrain_height(t, at.x + g_fx.wind_x * fall, at.z + g_fx.wind_z * fall);
+        if (floor >= at.y - 0.3f) continue; // cae en una cuesta arriba: no
+        fx_emit(&g_fx, kind, at.x, at.y, at.z, 0.0f, -1.0f, 0.0f, floor);
+        alive++;
+    }
 }
 
 void fxg_blood(Vector3 at, Vector3 away, float floor) {
@@ -96,6 +169,9 @@ void fxg_draw(Camera3D cam, Color (*shade)(Color base, Vector3 at)) {
     // De frente a la camara: su derecha y su arriba (las de la vista, como DrawBillboardPro).
     Matrix view = MatrixLookAt(cam.position, cam.target, cam.up);
     Vector3 right = { view.m0, view.m4, view.m8 }, up = { view.m1, view.m5, view.m9 };
+    // Lo que mide un pixel a 1 m de la camara (la imagen tiene FX_IMAGE_H de alto): ninguna se dibuja mas chica que
+    // FX_MIN_PX, o de lejos las hojas y las chispas desaparecen entre los pixeles.
+    float px_per_m = cam.projection == CAMERA_PERSPECTIVE ? 2.0f * tanf(cam.fovy * 0.5f * DEG2RAD) / FX_IMAGE_H : 0.0f;
     rlDrawRenderBatchActive();
     rlDisableDepthMask(); // translucidas: no tapan lo que viene despues
     rlSetTexture(g_puff.id ? g_puff.id : rlGetTextureIdDefault());
@@ -106,6 +182,10 @@ void fxg_draw(Camera3D cam, Color (*shade)(Color base, Vector3 at)) {
         unsigned char c[4];
         fx_look(&g_fx, p, &size, c);
         if (c[3] == 0 || size <= 0.0f) continue;
+        if (px_per_m > 0.0f) {
+            float dx = p->x - cam.position.x, dy = p->y - cam.position.y, dz = p->z - cam.position.z;
+            size = fmaxf(size, FX_MIN_PX * px_per_m * sqrtf(dx * dx + dy * dy + dz * dz));
+        }
         float h = size * 0.5f, trail = g_fx.def[p->kind].trail;
         Vector3 ax = right, ay = up, at = { p->x, p->y, p->z }; // los ejes del cartel: el largo y el ancho
         float back = 0.0f;                                       // lo que se estira hacia atras

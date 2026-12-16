@@ -49,6 +49,7 @@ const char *anim_for_action(ActionId a) {
     case ACTION_SADDLE: return "ensillar";
     case ACTION_FILL_WATER:
     case ACTION_BOIL: return "agacharse_trabajar";
+    case ACTION_MINE: return "forjar"; // el pico sobre la veta, golpe a golpe como el martillo en el yunque
     default: return ANIM_IDLE;
     }
 }

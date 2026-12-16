@@ -13,6 +13,8 @@
 #include "game/trade_game.h"
 #include "game/forge_game.h"
 #include "game/city_game.h"
+#include "game/audio_game.h"
+#include "game/fx_game.h"
 #include "sim/riding.h"
 
 #include <math.h>
@@ -1852,6 +1854,42 @@ int ga_lights(const GameActions *ga, const Props *props, const Troop *troop, con
     return n;
 }
 
+// El martillo (el clip forjar: al forjar y al picar una veta). Cuando la mano derecha baja al menos 12 cm y vuelve a
+// subir, dio el golpe: las chispas del yunque (o las esquirlas de la veta) y su sonido, donde dio la cabeza del martillo,
+// un poco delante de la mano. Asi van con el clip, sea cual sea su ritmo.
+static struct {
+    bool valid, falling;
+    float y, top; // la altura de la mano en el cuadro anterior y la mas alta desde el ultimo golpe
+    Vector3 low;  // donde estaba al bajar
+} g_hammer;
+
+static void hammer_watch(GameActions *ga, Props *props, const InvItem *body, const Player *p, Vector3 pos, float my,
+                         const char *clip, float time) {
+    Vector3 hand;
+    if (strcmp(clip, "forjar") != 0 || !props_bone_point(props, body, pos, my, &g_player_track, time, "hand_r", &hand)) {
+        g_hammer.valid = false;
+        return;
+    }
+    if (!g_hammer.valid) {
+        g_hammer.valid = true, g_hammer.falling = false, g_hammer.y = g_hammer.top = hand.y, g_hammer.low = hand;
+        return;
+    }
+    if (hand.y < g_hammer.y - 1e-4f) {
+        g_hammer.falling = true, g_hammer.low = hand;
+    } else if (hand.y > g_hammer.y + 1e-4f) {
+        if (g_hammer.falling && g_hammer.top - g_hammer.y > 0.12f) { // dio
+            float fx = sinf(p->yaw), fz = cosf(p->yaw);
+            Vector3 at = { g_hammer.low.x + fx * 0.22f, g_hammer.low.y - 0.04f, g_hammer.low.z + fz * 0.22f };
+            fxg_anvil(at, fminf(p->pos.y, at.y), ga->doing == ACTION_MINE);
+            au_play(SND_MARTILLO, &at, 1.0f);
+            g_hammer.top = hand.y;
+        }
+        g_hammer.falling = false;
+        g_hammer.top = fmaxf(g_hammer.top, hand.y);
+    }
+    g_hammer.y = hand.y;
+}
+
 bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector3 *seat, float time) {
     const InvItem *body = inventory_find(ga->inv, "personaje.narrativo.protagonista");
     g_seat_lift = -1.0f;
@@ -1862,6 +1900,8 @@ bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector
         .hidden = ga->hidden, .climbing = ga->climbing, .climb_top = ga->climbing && ga->climb_t > 1.6f,
         .mounted = ga->mounted >= 0, .carrying = ga->hands.carried[0] != '\0', .sheathed = drawn.sheathed,
         .grip = hands_grip(&drawn), .doing = ga->doing, .building = -1,
+        // Quieto, martilla en el yunque: lo que pide una estacion (la forja movil, los hornos o el taller), aunque no un oficio.
+        .forging = ga->crafting >= 0 && craft_def((CraftId)ga->crafting)->building != NULL,
         .down = ga->pl_down, .hit = ga->pl_hit, .attacking = ga->pl_attacking, .spear = ga->pl_spear,
         .blocking = ga->pl_blocking, .limping = ga->pl_limping, .ranged = ga->pl_ranged, .move = ga->pl_move, .holding = ga->pl_holding,
         .knocked = ga->pl_knocked, .swapping = ga->swap_anim > 0.0f,
@@ -1882,6 +1922,7 @@ bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector
     g_player_time = time;
     g_player_at = pos;
     props_draw_item_track(props, body, pos, my, clip, time, anim_is_stroke(clip) ? ga->pl_stroke : 0.0f, &g_player_track);
+    hammer_watch(ga, props, body, p, pos, my, clip, time);
     return true;
 }
 

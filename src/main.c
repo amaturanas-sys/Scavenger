@@ -1767,7 +1767,9 @@ int main(int argc, char **argv) {
                                    : terrain_region(&terrain, player.pos.x, player.pos.z) == REGION_DESERT ? FXG_SAND
                                                                                                            : FXG_DUST;
                 fxg_steps(player.pos, player.yaw, kicking, mounted, ground);
+                fxg_leaves(&terrain, player.pos, dt); // las hojas de los arces de otoño
             }
+            fxg_wind(cave ? 0.0f : g_climate.wind); // el viento que las lleva (en la cueva, el aire quieto)
             if (start_effect && frame >= 20 && frame % 15 == 0) { // prueba: el efecto a 2 m delante y 1 m a la derecha, a la altura del pecho
                 const Player *pp = cave && cv_player() ? cv_player() : &player; // adentro, el de la cueva
                 float fx = sinf(pp->yaw), fz = cosf(pp->yaw);

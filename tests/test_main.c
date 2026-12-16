@@ -3167,23 +3167,29 @@ static void test_particles(void) {
     FxSystem fx;
     fx_init(&fx, 7u);
     const char *table = "# comentario\n"
-                        "chispa\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0.03\n"
+                        "chispa\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0.03\t0\t1\n"
                         "\n"
-                        "gota\t10\t1.0\t0.2\t2\t0.5\t60\t1\t9.8\t0.3\t0.06\t0.04\t8a1010ff\t4a080880\t0.05\t1\t0\r\n";
+                        "gota\t10\t1.0\t0.2\t2\t0.5\t60\t1\t9.8\t0.3\t0.06\t0.04\t8a1010ff\t4a080880\t0.05\t1\t0\t0\t1\r\n";
     CHECK(fx_parse(&fx, table) == 2);
     CHECK(fx_find(&fx, "gota") == 1 && fx_find(&fx, "nada") == -1);
     CHECK(fx.def[0].count == 5 && fabsf(fx.def[0].spread - 30.0f * 3.14159265f / 180.0f) < 1e-5f && fx.def[1].sticks && !fx.def[0].sticks);
     CHECK(fx.def[1].color0[0] == 0x8a && fx.def[1].color1[3] == 0x80);
     CHECK(fabsf(fx.def[0].trail - 0.03f) < 1e-6f && fx.def[1].trail == 0.0f); // la estela: las chispas se estiran
+    CHECK(fx.def[0].sway == 0.0f && fx.def[0].fade == 1.0f);
     // Lo mal escrito dice su linea: faltan columnas, un color que no es hexadecimal, una vida negativa, una estela
-    // negativa, y una fila sin la estela (las 16 columnas de antes).
+    // negativa, una fila sin la estela (las 16 columnas de antes) y una sin el vaiven ni el apagar (las 17 de antes), un
+    // vaiven negativo y un apagar de 0 (no se apagaria nunca) o de mas de 1.
     FxSystem bad;
     fx_init(&bad, 1u);
     CHECK(fx_parse(&bad, "x\t5\t0.5\n") == -1);
-    CHECK(fx_parse(&bad, "# c\nx\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tzzcc66ff\tff440000\t0.02\t0\t0\n") == -2);
-    CHECK(fx_parse(&bad, "x\t5\t-1\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0\n") == -1);
-    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t-0.1\n") == -1);
+    CHECK(fx_parse(&bad, "# c\nx\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tzzcc66ff\tff440000\t0.02\t0\t0\t0\t1\n") == -2);
+    CHECK(fx_parse(&bad, "x\t5\t-1\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0\t0\t1\n") == -1);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t-0.1\t0\t1\n") == -1);
     CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\n") == -1);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0\n") == -1);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0\t-0.5\t1\n") == -1);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0\t0\t0\n") == -1);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0\t0\t1.5\n") == -1);
     // Un disparo de chispas hacia +x: nacen las 5, cerca del punto, dentro del cono de 30 grados.
     int k = fx_find(&fx, "chispa");
     CHECK(fx_emit(&fx, k, 0.0f, 1.0f, 0.0f, 2.0f, 0.0f, 0.0f, 0.0f) == 5 && fx.count == 5);
@@ -3227,14 +3233,44 @@ static void test_particles(void) {
     fx_emit(&a, 0, 1.0f, 2.0f, 3.0f, 0.0f, 0.0f, 1.0f, 0.0f), fx_emit(&b, 0, 1.0f, 2.0f, 3.0f, 0.0f, 0.0f, 1.0f, 0.0f);
     fx_update(&a, 0.2f), fx_update(&b, 0.2f);
     CHECK(a.count == b.count && memcmp(a.p, b.p, sizeof(FxParticle) * (size_t)a.count) == 0);
+    // El viento: el freno del aire lleva a la hoja hacia su velocidad, en la planta y sin pasarse; sin gravedad no cae.
+    FxSystem w;
+    fx_init(&w, 5u);
+    CHECK(fx_parse(&w, "hoja\t1\t9\t0\t0\t0\t0\t0\t0\t2\t0.08\t0.08\tc4462aff\tc4462a00\t0\t1\t0\t0.5\t0.25\n"
+                       "quieta\t1\t9\t0\t0\t0\t0\t0\t0\t2\t0.08\t0.08\tc4462aff\tc4462a00\t0\t1\t0\t0\t0.25\n") == 2);
+    CHECK(fabsf(w.def[0].sway - 0.5f) < 1e-6f && fabsf(w.def[0].fade - 0.25f) < 1e-6f);
+    fx_set_wind(&w, 3.0f, 0.0f);
+    fx_emit(&w, 0, 0.0f, 5.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
+    for (int i = 0; i < 40; i++) fx_update(&w, 0.05f);
+    CHECK(w.count == 1 && w.p[0].vx > 2.9f && w.p[0].vx <= 3.0f && fabsf(w.p[0].vz) < 1e-4f && fabsf(w.p[0].y - 5.0f) < 1e-4f);
+    CHECK(w.p[0].x > 3.5f && w.p[0].x < 5.6f); // unos 4,5 m a favor del viento, mas o menos el vaiven
+    // El vaiven: sin viento ni velocidad, la hoja va de lado a lado y la otra, quieta, no se mueve; las dos, sin velocidad.
+    fx_init(&w, 5u);
+    fx_parse(&w, "hoja\t1\t9\t0\t0\t0\t0\t0\t0\t2\t0.08\t0.08\tc4462aff\tc4462a00\t0\t1\t0\t0.5\t0.25\n"
+                 "quieta\t1\t9\t0\t0\t0\t0\t0\t0\t2\t0.08\t0.08\tc4462aff\tc4462a00\t0\t1\t0\t0\t0.25\n");
+    fx_emit(&w, 0, 0.0f, 5.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f), fx_emit(&w, 1, 0.0f, 5.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
+    float swayed = 0.0f; // lo mas lejos que llego del punto en ese segundo
+    for (int i = 0; i < 20; i++) {
+        fx_update(&w, 0.05f);
+        swayed = fmaxf(swayed, sqrtf(w.p[0].x * w.p[0].x + w.p[0].z * w.p[0].z));
+    }
+    CHECK(swayed > 0.05f && swayed < 0.5f * 1.0f * 1.5f && w.p[0].vx == 0.0f && w.p[0].vz == 0.0f);
+    CHECK(w.p[1].x == 0.0f && w.p[1].z == 0.0f);
+    // El apagar: entera hasta el ultimo cuarto de su vida, y de ahi se apaga; el color cambia toda la vida.
+    FxParticle leaf = { .kind = 0, .age = 4.5f, .life = 9.0f };
+    fx_look(&w, &leaf, &size, c);
+    CHECK(c[3] == 255 && c[0] == 0xc4);
+    leaf.age = 9.0f * 0.875f;
+    fx_look(&w, &leaf, &size, c);
+    CHECK(c[3] == 128);
     // La tabla del juego se lee entera, con los efectos que usa src/game/fx_game.c.
     char *text = read_file(ESTEPA_SOURCE_DIR "/assets/efectos.tsv");
     CHECK(text != NULL);
     if (!text) return;
     FxSystem game;
     fx_init(&game, 1u);
-    CHECK(fx_parse(&game, text) >= 5);
-    static const char *USED[] = { "sangre", "chispas", "polvo", "nieve", "arena" };
+    CHECK(fx_parse(&game, text) >= 8);
+    static const char *USED[] = { "sangre", "chispas", "polvo", "nieve", "arena", "yunque", "esquirlas", "hojas_arce" };
     for (size_t i = 0; i < sizeof USED / sizeof USED[0]; i++) CHECK(fx_find(&game, USED[i]) >= 0);
     free(text);
 }

@@ -6,12 +6,17 @@
 #include <string.h>
 
 #define FX_PI 3.14159265f
-#define FX_COLS 17 // nombre, cuantas, vida, vida+-, velocidad, velocidad+-, abertura, arriba, gravedad, freno,
-                   // tam0, tam1, color0, color1, radio, se_pega, estela
+#define FX_COLS 19 // nombre, cuantas, vida, vida+-, velocidad, velocidad+-, abertura, arriba, gravedad, freno,
+                   // tam0, tam1, color0, color1, radio, se_pega, estela, vaiven, apagar
 
 void fx_init(FxSystem *fx, uint32_t seed) {
     memset(fx, 0, sizeof *fx);
     fx->seed = seed ? seed : 1u;
+}
+
+void fx_set_wind(FxSystem *fx, float wx, float wz) {
+    fx->wind_x = isfinite(wx) ? wx : 0.0f;
+    fx->wind_z = isfinite(wz) ? wz : 0.0f;
 }
 
 // El azar de las particulas, de su semilla (xorshift): en [0, 1).
@@ -70,16 +75,17 @@ int fx_parse(FxSystem *fx, const char *text) {
         char *end;
         long count = strtol(col[1], &end, 10);
         float v[FX_COLS];
-        static const int NUM[] = { 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 16 };
+        static const int NUM[] = { 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 16, 17, 18 };
         bool ok = end != col[1] && !*end && count >= 1 && count <= FX_MAX;
         for (size_t k = 0; ok && k < sizeof NUM / sizeof NUM[0]; k++) ok = parse_float(col[NUM[k]], &v[NUM[k]]);
         ok = ok && parse_color(col[12], d.color0) && parse_color(col[13], d.color1) && (!strcmp(col[15], "0") || !strcmp(col[15], "1"));
         if (!ok) return -line;
         d.count = (int)count, d.life = v[2], d.life_var = v[3], d.speed = v[4], d.speed_var = v[5];
         d.spread = v[6] * FX_PI / 180.0f, d.lift = v[7], d.gravity = v[8], d.drag = v[9], d.size0 = v[10], d.size1 = v[11];
-        d.radius = v[14], d.sticks = col[15][0] == '1', d.trail = v[16];
+        d.radius = v[14], d.sticks = col[15][0] == '1', d.trail = v[16], d.sway = v[17], d.fade = v[18];
         if (d.life <= 0.0f || d.life_var < 0.0f || d.life_var >= d.life || d.speed < 0.0f || d.speed_var < 0.0f || d.drag < 0.0f ||
-            d.size0 < 0.0f || d.size1 < 0.0f || d.radius < 0.0f || d.trail < 0.0f || v[6] < 0.0f || v[6] > 180.0f)
+            d.size0 < 0.0f || d.size1 < 0.0f || d.radius < 0.0f || d.trail < 0.0f || d.sway < 0.0f || d.fade <= 0.0f || d.fade > 1.0f ||
+            v[6] < 0.0f || v[6] > 180.0f)
             return -line;
         fx->def[fx->kinds++] = d;
     }
@@ -117,6 +123,7 @@ int fx_emit(FxSystem *fx, int kind, float x, float y, float z, float dx, float d
         p->z = z + (fx_rand(fx) * 2.0f - 1.0f) * d->radius;
         p->vx = ex * speed, p->vy = ey * speed + d->lift, p->vz = ez * speed;
         p->floor = floor, p->age = 0.0f, p->life = d->life + (fx_rand(fx) * 2.0f - 1.0f) * d->life_var;
+        p->phase = fx_rand(fx) * 2.0f * FX_PI;
         p->kind = (unsigned char)kind, p->landed = false;
     }
     return born;
@@ -131,9 +138,14 @@ void fx_update(FxSystem *fx, float dt) {
         if (p.age >= p.life) continue; // se va (las de despues corren un lugar, en orden)
         const FxDef *d = &fx->def[p.kind];
         if (!p.landed) {
+            // El freno del aire: hacia la velocidad del viento en la planta (sin viento, hasta quedarse quietas).
             float k = expf(-d->drag * dt);
-            p.vx *= k, p.vy = p.vy * k - d->gravity * dt, p.vz *= k;
+            p.vx = fx->wind_x + (p.vx - fx->wind_x) * k, p.vy = p.vy * k - d->gravity * dt, p.vz = fx->wind_z + (p.vz - fx->wind_z) * k;
             p.x += p.vx * dt, p.y += p.vy * dt, p.z += p.vz * dt;
+            if (d->sway > 0.0f && p.y > p.floor) { // el vaiven de la hoja: de lado a lado, a su ritmo, sin cambiar adonde va
+                p.x += d->sway * sinf(p.age * 3.1f + p.phase) * dt;
+                p.z += d->sway * cosf(p.age * 2.3f + p.phase * 1.7f) * dt;
+            }
             if (p.y <= p.floor) {
                 p.y = p.floor;
                 if (d->sticks) p.landed = true, p.vx = p.vy = p.vz = 0.0f; // queda ahi (la gota)
@@ -150,5 +162,9 @@ void fx_look(const FxSystem *fx, const FxParticle *p, float *size, unsigned char
     float t = p->life > 0.0f ? p->age / p->life : 1.0f;
     t = fminf(fmaxf(t, 0.0f), 1.0f);
     *size = d->size0 + (d->size1 - d->size0) * t;
-    for (int c = 0; c < 4; c++) rgba[c] = (unsigned char)((float)d->color0[c] + ((float)d->color1[c] - (float)d->color0[c]) * t + 0.5f);
+    for (int c = 0; c < 3; c++) rgba[c] = (unsigned char)((float)d->color0[c] + ((float)d->color1[c] - (float)d->color0[c]) * t + 0.5f);
+    // Lo transparente cambia solo en la parte final de la vida (fade): la hoja caida y la gota se ven enteras y se apagan al
+    // final; con fade 1, de a poco toda la vida.
+    float fade = d->fade > 0.0f ? d->fade : 1.0f, ta = fminf(fmaxf((t - (1.0f - fade)) / fade, 0.0f), 1.0f);
+    rgba[3] = (unsigned char)((float)d->color0[3] + ((float)d->color1[3] - (float)d->color0[3]) * ta + 0.5f);
 }
