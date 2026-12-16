@@ -107,7 +107,7 @@ src/
 tests/      Tests del nucleo (arnes propio, sin dependencias)
 third_party/ El codigo de otros, tal cual y con su licencia (docs/FUENTES_ASSETS.md): fastnoise/ (FastNoise Lite 1.1.1, MIT)
 assets/     Assets de runtime: inventario.tsv, animaciones.tsv, models/<categoria>/<sub>/<nombre>.glb, textures/
-tools/      Herramientas de produccion (programas Kiln, validadores, text-to-cad; modelos/: la tuberia de TRELLIS.2 y RigNet al juego; ci/guardas.py: las guardas del CI)
+tools/      Herramientas de produccion (programas Kiln, validadores, text-to-cad; modelos/: la tuberia de TRELLIS.2 y RigNet al juego; assets/nodos.py: las texturas del suelo desde sus grafos de nodos; ci/guardas.py: las guardas del CI)
 .githooks/  El pre-push del Codespace: nada a main ni a claude/*, y las guardas a la vista
 .claude/skills/cad/  Skill CAD de text-to-cad (MIT, earthtojake/text-to-cad)
 docs/       Diseño, roadmap, arquitectura

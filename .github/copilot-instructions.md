@@ -36,7 +36,8 @@ flujo con sus comandos, cómo mirar el juego, lo que ya salió mal y el estado d
 - **Nada de marcadores:** ni archivos vacíos, ni modelos o texturas de mentira, ni carpetas nuevas en la
   raíz o en `src/` sin acordarlo.
 - **Lo generado no se edita a mano:** `docs/INVENTARIO.md`, `docs/ANIMACIONES.md`,
-  `src/game/save_schema.inc` y el atlas de íconos salen de sus scripts.
+  `src/game/save_schema.inc`, el atlas de íconos y el del suelo (de sus grafos de nodos,
+  `arte/fuentes/texturas/terreno.json`) salen de sus scripts.
 - **Lo que escribes dice la verdad:** el PR, los commits y los documentos cuentan solo lo que el diff hace
   y está probado. Nada de carpetas, teclas o sistemas que no existen. Un commit que no subiste no es un
   punto de partida para nadie.

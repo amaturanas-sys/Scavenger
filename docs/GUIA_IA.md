@@ -279,7 +279,8 @@ El script del entorno (en claude.ai, fuera del repo) prepara cada contenedor nue
 - **Los modelos 3D** entran solo con `tools/modelos/modelos.py traer`, nunca a mano: cada id tiene una
   ruta fija.
 - **Los generados no se editan a mano:** `src/game/save_schema.inc`, `docs/INVENTARIO.md`,
-  `docs/ANIMACIONES.md`, el atlas de íconos.
+  `docs/ANIMACIONES.md`, el atlas de íconos y el del suelo (`assets/terrain/texturas.png`: sale de los grafos de
+  `arte/fuentes/texturas/terreno.json` con `tools/assets/nodos.py terreno`).
 
 **Git:**
 - Ramas `cline/<tarea>` o `copilot/<tarea>` desde `origin/main`, una tarea por rama, nunca en `main`.
@@ -585,8 +586,9 @@ traba.
     4 cuadros, con la guardada entre medio: `props_frame`); falta la malla reducida. El paso 6, los caminos
     (`src/sim/nav.c` y `src/game/nav_game.c`: A* en una grilla y esquivarse), está hecho afuera; faltan las salas de las
     cuevas y los animales. El paso 7, el ruido de lo que se ve con FastNoise Lite (`third_party/fastnoise/` y
-    `src/world/fastnoise.c`: las manchas del suelo, los frentes de nubes y la roca de las cuevas), está hecho. El usuario
-    pidió seguir en orden con los pasos 8 y 9, y después la v0.18.6.
+    `src/world/fastnoise.c`: las manchas del suelo, los frentes de nubes y la roca de las cuevas), está hecho, y del
+    paso 8 las texturas del suelo con nodos (`arte/fuentes/texturas/terreno.json` y `tools/assets/nodos.py`; las de
+    las cuevas siguen con su pintor en C). El usuario pidió seguir con el paso 9, y después la v0.18.6.
 
 ## 10. Cómo informar al usuario
 

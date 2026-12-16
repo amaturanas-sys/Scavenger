@@ -30,7 +30,8 @@ son comandos de terminal y archivos del repo. Las reglas de siempre siguen valie
    | Esculpir o pintar a mano | Nomad Sculpt y su atlas (`arte/nomad/`) | `arte/nomad/README.md` |
    | Animaciones | GRAIL → SMPL → clips en el GLB | skill `animaciones` |
    | Íconos de los menús | pintar su celda en `assets/ui/iconos.png`; después `iconos.py guia` y `iconos.py check` | `tools/assets/iconos.py` |
-   | Texturas del suelo | `tools/assets/texturas_terreno.py` | su uso, al principio del script |
+   | Texturas del suelo | sus grafos de nodos, en `arte/fuentes/texturas/terreno.json`, y `.venv/bin/python tools/assets/nodos.py terreno` (`ver <nombre> <png>`, una sola) | los nodos, al principio de `nodos.py` |
+   | El agua, el hielo y la espuma | `tools/assets/texturas_terreno.py` | su uso, al principio del script |
    | Nubes | `tools/assets/nubes.py` | ídem |
    | El logo y los íconos de la app | `tools/assets/logo.py` | ídem |
    | Paneles, colores y HUD | `src/ui/theme.h` y `src/ui/` | `docs/ESTILO_VISUAL.md` |
@@ -55,8 +56,9 @@ son comandos de terminal y archivos del repo. Las reglas de siempre siguen valie
    Code lo verifica y lo fusiona.
 
 ## Lo que no se hace
-- **Editar a mano lo generado:** `docs/INVENTARIO.md`, `docs/ANIMACIONES.md`, las guías `*_guia.png` y
-  `src/game/save_schema.inc` salen de sus scripts.
+- **Editar a mano lo generado:** `docs/INVENTARIO.md`, `docs/ANIMACIONES.md`, las guías `*_guia.png`,
+  `src/game/save_schema.inc` y el atlas del suelo (`assets/terrain/texturas.png`) salen de sus scripts. El atlas se
+  cambia en sus grafos (`arte/fuentes/texturas/terreno.json`) y se rehace con `nodos.py terreno`.
 - **Usar `--forzar` sobre lo pintado o esculpido a mano** (atlas, íconos, texturas, los modelos de
   `arte/nomad/`), salvo que el usuario lo pida: lo pisa.
 - **Cambiar una medida del inventario** para que un modelo «entre».

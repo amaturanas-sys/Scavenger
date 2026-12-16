@@ -1,0 +1,214 @@
+{
+  "_nota": "Las 16 texturas del suelo (assets/terrain/texturas.png), cada una un grafo de nodos: tools/assets/nodos.py (los tipos y sus parametros, en su ayuda). La celda la fija el juego (TerrainTex, src/world/terrain.c). Casi grises: el juego las multiplica por el color del suelo de cada region y estacion. Se rehacen con: .venv/bin/python tools/assets/nodos.py terreno",
+  "texturas": [
+    {
+      "nombre": "estepa_matas", "celda": 0, "salida": "fin", "gris": [96, 232], "niveles": 12, "tinte": [1.02, 1.0, 0.92],
+      "nodos": {
+        "matas": {"tipo": "piedras", "escala": 3, "semilla": 1, "radio": [0.36, 0.54], "alto": [0.6, 1.0], "alargar": 1.3},
+        "pasto": {"tipo": "ruido", "escala": 16, "octavas": 2, "semilla": 2},
+        "alto": {"tipo": "mezclar", "modo": "suma", "a": "matas", "b": "pasto", "peso": 0.2},
+        "luz": {"tipo": "relieve", "entrada": "alto", "fuerza": 3.5},
+        "hondo": {"tipo": "cavidad", "entrada": "matas", "radio": 1.5, "fuerza": 1.6},
+        "f1": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "alto", "t": 0.12},
+        "fin": {"tipo": "mezclar", "modo": "mezcla", "a": "f1", "b": "hondo", "t": 0.35}
+      }
+    },
+    {
+      "nombre": "estepa_pasto_alto", "celda": 1, "salida": "fin", "gris": [104, 228], "niveles": 12, "tinte": [1.03, 1.0, 0.9],
+      "nodos": {
+        "hebras": {"tipo": "ondas", "kx": 9, "ky": 1, "forma": "triangulo"},
+        "cx": {"tipo": "ruido", "escala": 6, "octavas": 2, "semilla": 3},
+        "cy": {"tipo": "ruido", "escala": 4, "octavas": 2, "semilla": 4},
+        "torcidas": {"tipo": "torcer", "entrada": "hebras", "campo_x": "cx", "campo_y": "cy", "fuerza": 0.05},
+        "grano": {"tipo": "ruido", "escala": 32, "semilla": 5},
+        "alto": {"tipo": "mezclar", "modo": "suma", "a": "torcidas", "b": "grano", "peso": 0.35},
+        "luz": {"tipo": "relieve", "entrada": "alto", "fuerza": 1.2},
+        "fin": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "alto", "t": 0.55}
+      }
+    },
+    {
+      "nombre": "bosque_suelo", "celda": 2, "salida": "fin", "gris": [92, 224], "niveles": 12, "tinte": [0.96, 1.0, 0.92],
+      "nodos": {
+        "humus": {"tipo": "ruido", "escala": 4, "octavas": 3, "semilla": 6},
+        "agujas": {"tipo": "piedras", "escala": 13, "semilla": 7, "radio": [0.32, 0.48], "alto": [0.3, 1.0], "alargar": 6.0, "forma": "cono"},
+        "bajo": {"tipo": "niveles", "entrada": "humus", "de": [-1.0, 2.0]},
+        "alto": {"tipo": "mezclar", "modo": "maximo", "a": "bajo", "b": "agujas", "peso": 1.0},
+        "luz": {"tipo": "relieve", "entrada": "alto", "fuerza": 2.5},
+        "grano": {"tipo": "ruido", "escala": 32, "semilla": 37},
+        "f1": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "alto", "t": 0.5},
+        "fin": {"tipo": "mezclar", "modo": "mezcla", "a": "f1", "b": "grano", "t": 0.2}
+      }
+    },
+    {
+      "nombre": "altiplano_tundra", "celda": 3, "salida": "fin", "gris": [96, 226], "niveles": 12, "tinte": [1.0, 1.0, 1.0],
+      "nodos": {
+        "grava": {"tipo": "piedras", "escala": 10, "semilla": 8, "radio": [0.3, 0.5], "alto": [0.35, 1.0], "alargar": 1.5},
+        "fondo": {"tipo": "ruido", "escala": 8, "octavas": 2, "semilla": 9},
+        "alto": {"tipo": "mezclar", "modo": "suma", "a": "grava", "b": "fondo", "peso": 0.3},
+        "luz": {"tipo": "relieve", "entrada": "alto", "fuerza": 2.0},
+        "f1": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "alto", "t": 0.4},
+        "manchas": {"tipo": "ruido", "escala": 12, "octavas": 2, "semilla": 10},
+        "liquen": {"tipo": "umbral", "entrada": "manchas", "corte": 0.8, "suave": 0.03},
+        "fin": {"tipo": "mezclar", "modo": "maximo", "a": "f1", "b": "liquen", "peso": 0.95}
+      }
+    },
+    {
+      "nombre": "costa_musgo", "celda": 4, "salida": "fin", "gris": [100, 226], "niveles": 12, "tinte": [0.95, 1.02, 0.97],
+      "nodos": {
+        "cojines": {"tipo": "piedras", "escala": 6, "semilla": 11, "radio": [0.5, 0.7], "alto": [0.5, 1.0], "alargar": 1.4},
+        "fino": {"tipo": "ruido", "escala": 24, "octavas": 2, "semilla": 12},
+        "alto": {"tipo": "mezclar", "modo": "suma", "a": "cojines", "b": "fino", "peso": 0.45},
+        "luz": {"tipo": "relieve", "entrada": "alto", "fuerza": 1.8},
+        "hondo": {"tipo": "cavidad", "entrada": "cojines", "radio": 1.5, "fuerza": 0.8},
+        "f1": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "hondo", "t": 0.25},
+        "guijarros": {"tipo": "piedras", "escala": 3, "semilla": 13, "radio": [0.1, 0.16], "alto": [0.0, 1.0]},
+        "claros": {"tipo": "umbral", "entrada": "guijarros", "corte": 0.55, "suave": 0.1},
+        "fin": {"tipo": "mezclar", "modo": "maximo", "a": "f1", "b": "claros", "peso": 0.92}
+      }
+    },
+    {
+      "nombre": "desierto_arena", "celda": 5, "salida": "fin", "gris": [128, 232], "niveles": 12, "tinte": [1.03, 1.0, 0.95],
+      "nodos": {
+        "ondas": {"tipo": "ondas", "kx": 2, "ky": 4, "forma": "duna", "cresta": 0.72},
+        "cx": {"tipo": "ruido", "escala": 3, "octavas": 2, "semilla": 14},
+        "dunas": {"tipo": "torcer", "entrada": "ondas", "campo_x": "cx", "campo_y": "cx", "fuerza": 0.03},
+        "luz": {"tipo": "relieve", "entrada": "dunas", "fuerza": 1.6},
+        "grano": {"tipo": "ruido", "escala": 32, "semilla": 15},
+        "f1": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "dunas", "t": 0.3},
+        "fin": {"tipo": "mezclar", "modo": "mezcla", "a": "f1", "b": "grano", "t": 0.12}
+      }
+    },
+    {
+      "nombre": "estratos", "celda": 6, "salida": "fin", "gris": [110, 226], "niveles": 14, "tinte": [1.04, 0.97, 0.9],
+      "nodos": {
+        "capas": {"tipo": "franjas", "anchos": [3, 5, 2, 4, 6, 3, 4, 5], "tonos": [0.7, 0.45, 0.85, 0.35, 0.6, 0.45, 0.8, 0.4], "junta": 0.03, "oscuro": 0.35},
+        "cx": {"tipo": "ruido", "escala": 4, "octavas": 2, "semilla": 16},
+        "torcidas": {"tipo": "torcer", "entrada": "capas", "campo_x": "cx", "campo_y": "cx", "fuerza": 0.04},
+        "surcos": {"tipo": "ondas", "kx": 2, "ky": 0, "forma": "triangulo"},
+        "sx": {"tipo": "ruido", "escala": 4, "semilla": 17},
+        "surcos_t": {"tipo": "torcer", "entrada": "surcos", "campo_x": "sx", "fuerza": 0.05},
+        "carcava": {"tipo": "umbral", "entrada": "surcos_t", "corte": 0.06, "suave": 0.03},
+        "grano": {"tipo": "ruido", "escala": 32, "semilla": 18},
+        "f1": {"tipo": "mezclar", "modo": "mezcla", "a": "torcidas", "b": "grano", "t": 0.12},
+        "fin": {"tipo": "mezclar", "modo": "producto", "a": "f1", "b": "carcava_k"},
+        "carcava_k": {"tipo": "niveles", "entrada": "carcava", "de": [-4.0, 1.0]}
+      }
+    },
+    {
+      "nombre": "grava_trenzada", "celda": 7, "salida": "fin", "gris": [92, 224], "niveles": 12, "tinte": [0.96, 0.99, 1.04],
+      "nodos": {
+        "cauce": {"tipo": "ondas", "kx": 2, "ky": 0, "forma": "seno"},
+        "cx": {"tipo": "ruido", "escala": 3, "octavas": 3, "semilla": 19},
+        "trenzas": {"tipo": "torcer", "entrada": "cauce", "campo_x": "cx", "fuerza": 0.14},
+        "canal": {"tipo": "umbral", "entrada": "trenzas", "corte": 0.9, "suave": 0.06},
+        "grava": {"tipo": "piedras", "escala": 12, "semilla": 20, "radio": [0.3, 0.5], "alto": [0.3, 1.0], "alargar": 1.6},
+        "luz": {"tipo": "relieve", "entrada": "grava", "fuerza": 2.0},
+        "f1": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "grava", "t": 0.4},
+        "fin": {"tipo": "mezclar", "modo": "suma", "a": "f1", "b": "canal", "peso": 0.3}
+      }
+    },
+    {
+      "nombre": "nieve_glaciar", "celda": 8, "salida": "fin", "gris": [188, 246], "niveles": 10, "tinte": [0.98, 1.0, 1.04],
+      "nodos": {
+        "olas": {"tipo": "ondas", "kx": 1, "ky": 3, "forma": "duna", "cresta": 0.8},
+        "cx": {"tipo": "ruido", "escala": 3, "octavas": 2, "semilla": 21},
+        "cy": {"tipo": "ruido", "escala": 3, "octavas": 2, "semilla": 22},
+        "sastrugi": {"tipo": "torcer", "entrada": "olas", "campo_x": "cx", "campo_y": "cy", "fuerza": 0.08},
+        "luz": {"tipo": "relieve", "entrada": "sastrugi", "fuerza": 0.9},
+        "celdas": {"tipo": "celdas", "escala": 2, "semilla": 23, "salida": "borde"},
+        "grieta": {"tipo": "umbral", "entrada": "celdas", "corte": 0.035, "suave": 0.02},
+        "f1": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "sastrugi", "t": 0.25},
+        "fin": {"tipo": "mezclar", "modo": "producto", "a": "f1", "b": "grieta_k"},
+        "grieta_k": {"tipo": "niveles", "entrada": "grieta", "de": [-1.2, 1.0]}
+      }
+    },
+    {
+      "nombre": "roca", "celda": 9, "salida": "fin", "gris": [84, 222], "niveles": 12, "tinte": [1.0, 1.0, 1.0],
+      "nodos": {
+        "base": {"tipo": "ruido", "escala": 3, "octavas": 5, "semilla": 24},
+        "crestas": {"tipo": "pliegue", "entrada": "base"},
+        "celdas": {"tipo": "celdas", "escala": 3, "semilla": 25, "salida": "borde", "jitter": 0.9},
+        "cx": {"tipo": "ruido", "escala": 6, "semilla": 26},
+        "celdas_t": {"tipo": "torcer", "entrada": "celdas", "campo_x": "cx", "campo_y": "cx", "fuerza": 0.03},
+        "fisura": {"tipo": "umbral", "entrada": "celdas_t", "corte": 0.045, "suave": 0.02},
+        "alto": {"tipo": "mezclar", "modo": "producto", "a": "crestas", "b": "fisura_k"},
+        "fisura_k": {"tipo": "niveles", "entrada": "fisura", "de": [-0.2, 1.0]},
+        "luz": {"tipo": "relieve", "entrada": "alto", "fuerza": 3.0},
+        "fin": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "alto", "t": 0.4}
+      }
+    },
+    {
+      "nombre": "barro_orilla", "celda": 10, "salida": "fin", "gris": [92, 214], "niveles": 12, "tinte": [1.02, 1.0, 0.95],
+      "nodos": {
+        "celdas": {"tipo": "celdas", "escala": 4, "semilla": 27, "salida": "borde", "jitter": 0.9},
+        "placa": {"tipo": "umbral", "entrada": "celdas", "corte": 0.07, "suave": 0.03},
+        "curva": {"tipo": "niveles", "entrada": "celdas", "de": [0.0, 0.6], "gamma": 0.5},
+        "alto": {"tipo": "mezclar", "modo": "producto", "a": "placa", "b": "curva"},
+        "luz": {"tipo": "relieve", "entrada": "alto", "fuerza": 1.6},
+        "grano": {"tipo": "ruido", "escala": 24, "semilla": 28},
+        "f1": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "alto", "t": 0.45},
+        "fin": {"tipo": "mezclar", "modo": "mezcla", "a": "f1", "b": "grano", "t": 0.12}
+      }
+    },
+    {
+      "nombre": "muro_hielo", "celda": 11, "salida": "fin", "gris": [150, 250], "niveles": 10, "tinte": [0.92, 1.0, 1.1],
+      "nodos": {
+        "columnas": {"tipo": "ondas", "kx": 6, "ky": 0, "forma": "seno"},
+        "cx": {"tipo": "ruido", "escala": 4, "octavas": 2, "semilla": 29},
+        "torcidas": {"tipo": "torcer", "entrada": "columnas", "campo_x": "cx", "fuerza": 0.04},
+        "luz": {"tipo": "relieve", "entrada": "torcidas", "fuerza": 1.2, "luz": [-1.0, -0.3]},
+        "vetas": {"tipo": "ruido", "escala": 2, "octavas": 3, "semilla": 30},
+        "f1": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "torcidas", "t": 0.35},
+        "fin": {"tipo": "mezclar", "modo": "mezcla", "a": "f1", "b": "vetas", "t": 0.15}
+      }
+    },
+    {
+      "nombre": "arena_volcanica", "celda": 12, "salida": "fin", "gris": [100, 214], "niveles": 12, "tinte": [0.98, 0.98, 1.0],
+      "nodos": {
+        "olas": {"tipo": "ondas", "kx": 0, "ky": 3, "forma": "duna", "cresta": 0.7},
+        "cx": {"tipo": "ruido", "escala": 3, "octavas": 2, "semilla": 31},
+        "oleaje": {"tipo": "torcer", "entrada": "olas", "campo_x": "cx", "campo_y": "cx", "fuerza": 0.05},
+        "grano": {"tipo": "ruido", "escala": 24, "octavas": 2, "semilla": 32},
+        "alto": {"tipo": "mezclar", "modo": "suma", "a": "oleaje", "b": "grano", "peso": 0.5},
+        "luz": {"tipo": "relieve", "entrada": "alto", "fuerza": 1.6},
+        "f1": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "grano", "t": 0.5},
+        "guijarros": {"tipo": "piedras", "escala": 8, "semilla": 33, "radio": [0.12, 0.2], "alto": [0.0, 1.0]},
+        "claros": {"tipo": "umbral", "entrada": "guijarros", "corte": 0.7, "suave": 0.08},
+        "fin": {"tipo": "mezclar", "modo": "maximo", "a": "f1", "b": "claros", "peso": 0.95}
+      }
+    },
+    {
+      "nombre": "cantos_rodados", "celda": 13, "salida": "fin", "gris": [70, 232], "niveles": 14, "tinte": [1.0, 0.99, 0.96],
+      "nodos": {
+        "cantos": {"tipo": "piedras", "escala": 4, "semilla": 34, "radio": [0.46, 0.62], "alto": [0.6, 1.0], "alargar": 1.4, "jitter": 0.8},
+        "luz": {"tipo": "relieve", "entrada": "cantos", "fuerza": 3.5},
+        "hondo": {"tipo": "cavidad", "entrada": "cantos", "radio": 1.5, "fuerza": 2.2},
+        "tono": {"tipo": "celdas", "escala": 4, "semilla": 34, "salida": "valor", "jitter": 0.8},
+        "f1": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "hondo", "t": 0.3},
+        "f2": {"tipo": "mezclar", "modo": "mezcla", "a": "f1", "b": "cantos", "t": 0.25},
+        "fin": {"tipo": "mezclar", "modo": "mezcla", "a": "f2", "b": "tono", "t": 0.1}
+      }
+    },
+    {
+      "nombre": "hielo_seracs", "celda": 14, "salida": "fin", "niveles": 10,
+      "colores": [[0.0, [90, 140, 200]], [0.18, [140, 188, 228]], [0.45, [196, 220, 238]], [1.0, [240, 248, 255]]],
+      "nodos": {
+        "columnas": {"tipo": "ondas", "kx": 3, "ky": 0, "forma": "seno"},
+        "cx": {"tipo": "ruido", "escala": 4, "octavas": 2, "semilla": 35},
+        "torcidas": {"tipo": "torcer", "entrada": "columnas", "campo_x": "cx", "fuerza": 0.06},
+        "luz": {"tipo": "relieve", "entrada": "torcidas", "fuerza": 1.5, "luz": [-1.0, -0.2]},
+        "grieta": {"tipo": "umbral", "entrada": "torcidas", "corte": 0.09, "suave": 0.04},
+        "capas": {"tipo": "ondas", "kx": 0, "ky": 2, "forma": "triangulo"},
+        "capa": {"tipo": "umbral", "entrada": "capas", "corte": 0.08, "suave": 0.03},
+        "f1": {"tipo": "mezclar", "modo": "mezcla", "a": "luz", "b": "torcidas", "t": 0.35},
+        "f2": {"tipo": "mezclar", "modo": "producto", "a": "f1", "b": "grieta"},
+        "capa_k": {"tipo": "niveles", "entrada": "capa", "de": [-8.0, 1.0]},
+        "fin": {"tipo": "mezclar", "modo": "producto", "a": "f2", "b": "capa_k"}
+      }
+    },
+    {
+      "nombre": "blanco", "celda": 15, "salida": "uno", "gris": [255, 255], "niveles": 2,
+      "nodos": {"uno": {"tipo": "constante", "valor": 1.0}}
+    }
+  ]
+}

@@ -27,8 +27,8 @@ enum { W_WATER, W_ICE, W_FOAM };
 #define W_MESHES TERRAIN_WATER_MESHES
 enum { WC_GLACIAL = 1, WC_RAPIDS = 2 }; // lo de cada celda con agua
 
-// Texturas del suelo (assets/terrain/texturas.png, tools/assets/texturas_terreno.py): un atlas
-// low-res de 4x4 celdas; cada celda cubre 8 m. El orden es fijo.
+// Texturas del suelo (assets/terrain/texturas.png: los grafos de nodos de arte/fuentes/texturas/terreno.json, que dibuja
+// tools/assets/nodos.py): un atlas low-res de 4x4 celdas; cada celda cubre 8 m. El orden es fijo.
 typedef enum {
     TT_TUSSOCK, TT_TALLGRASS, TT_FOREST, TT_TUNDRA, TT_MOSS, TT_SAND, TT_STRATA, TT_GRAVEL,
     TT_SNOW, TT_ROCK, TT_MUD, TT_ICE, TT_BLACKSAND, TT_COBBLES, TT_SERAC, TT_WHITE,

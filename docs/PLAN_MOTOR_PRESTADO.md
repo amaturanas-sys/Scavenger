@@ -271,11 +271,42 @@ muestrear (`fn_patches`): manchas que se estiran en vetas y lenguas, sin la reji
   `--ir estepa --dia 25 --minuto 7 --camara 0.05 --vista lejos` (el cielo nublado); `--cueva abandonada:boca --antorcha
   --vista lejos` y `--cueva tribu:1 --antorcha --vista lejos` (la roca).
 
+## Lo hecho: las texturas con nodos (paso 8)
+
+De Material Maker se tomó la idea, no la aplicación: es de Godot y dibuja en la GPU, y en el Codespace, en el CI y en
+este entorno no hay ni una cosa ni la otra. Cada textura del suelo es un grafo de nodos escrito en
+`arte/fuentes/texturas/terreno.json`, y `tools/assets/nodos.py` (numpy y Pillow, el Python de `.venv`) lo dibuja y arma
+el atlas (`assets/terrain/texturas.png`) con su guía.
+- **Los nodos:** ruido de Perlin en fbm, celdas de Voronoi (la distancia, el borde, el valor de cada una), piedras
+  (cúpulas, conos o mesetas sueltas, alargadas y giradas), ondas (seno, triángulo y duna), torcer (deforma el dominio),
+  mezclar, niveles, umbral, invertir, pliegue (crestas), franjas (las capas de los estratos), relieve y cavidad. Todos
+  son periódicos: la celda empalma sola, sin costura.
+- **Alturas que se iluminan,** como los nodos de normal y oclusión de Material Maker: cada textura arma un mapa de
+  alturas (las matas, los cantos, las ondas de la arena, las placas del barro, las grietas de la roca) y lo ilumina
+  desde arriba a la izquierda, con lo hondo más oscuro. Así el brillo sigue a la altura, y el shader del suelo, que
+  mezcla dos texturas por su brillo (paso 1), deja la piedra sobre la junta y la cresta sobre la hondonada.
+- **Para que se lea a 640×360:** se dibuja a 4 veces la celda (128 px) y se promedia, y después se estira para que use
+  todo el gris de la textura y se reduce a 10-14 grises. Antes, muchas llevaban un grano al azar en cada pixel (sal y
+  pimienta) que no se repetía igual en ninguna parte del mundo y no tenía forma.
+- **Las 16:** las matas de la estepa, el pasto alto, el suelo del bosque (humus y agujas), la tundra (grava y liquen),
+  el musgo de la costa (cojines y guijarros), la arena (dunas que suben despacio y caen de golpe), los estratos, la
+  grava trenzada (canales claros que se tuercen), la nieve (sastrugi y alguna grieta), la roca (crestas y fisuras), el
+  barro cuarteado (placas abombadas), el muro de hielo, la arena volcánica, los cantos rodados, los seracs (con el azul
+  de sus grietas, en un degradado de colores) y el blanco. El orden de las celdas lo fija el juego.
+- **Las herramientas:** `nodos.py terreno` (el atlas y la guía), `nodos.py ver <nombre> <png>` (una sola, repetida 3×3
+  a ×8) y `nodos.py check` (que el atlas sea el de los grafos). `texturas_terreno.py` queda para el agua, el hielo y
+  la espuma. El atlas ya no se edita a mano: se cambia su grafo.
+- **Lo que no se hizo:** las texturas de las cuevas (`cave_look.c`) siguen con su pintor en C: se pintan al cargar
+  cada cueva, con la semilla de su tipo y de su región, y se ajustaron a las referencias de cada tipo en la v0.18.4.
+  Pasarlas a grafos (con un nodo de ladrillos para la sillería y las losas) queda para cuando haya que tocarlas.
+- **Para verlo:** la guía (`assets/terrain/texturas_guia.png`); en el juego, `--ir desierto`, `--ir altiplano`,
+  `--ir trenzado` o `--ir mar`, con `--dia 11 --minuto 7 --vista media`.
+
 ## Cómo está hoy
 
 | | Hoy | Dónde | Lo que le falta |
 |---|---|---|---|
-| El suelo | Un atlas de 4x4 texturas de 32 px. Cada triángulo lleva una, según su región, su altura y su pendiente, y su shader la mezcla por alturas con la del vecino y la toma dos veces, para que no se repita (paso 1). El color va por vértice, promediado; la luz, por cara | `src/world/terrain.c`: `ground_tex`, `paint_chunk`, `build_chunk`, `GROUND_GLSL_FS` | Lo lejano es una sola malla, sin niveles intermedios |
+| El suelo | Un atlas de 4x4 texturas de 32 px, cada una un grafo de nodos: alturas que se iluminan (paso 8). Cada triángulo lleva una, según su región, su altura y su pendiente, y su shader la mezcla por alturas con la del vecino y la toma dos veces, para que no se repita (paso 1). El color va por vértice, promediado; la luz, por cara | `src/world/terrain.c`: `ground_tex`, `paint_chunk`, `build_chunk`, `GROUND_GLSL_FS`; `arte/fuentes/texturas/terreno.json`, `tools/assets/nodos.py` | Lo lejano es una sola malla, sin niveles intermedios |
 | El ruido | El mundo y las reglas, con ruido de valor y fbm; las crestas se hacen a mano. Lo que solo se ve (las manchas del suelo, las nubes, la roca de las cuevas), con FastNoise Lite: OpenSimplex2 con el dominio torcido (paso 7) | `src/sim/noise.c`: `noise2d`, `fbm2d`; las crestas, en `region_detail` (`world.c`). `src/world/fastnoise.c` y `third_party/fastnoise/` | Las texturas de 128 px de las cuevas siguen con su ruido y su Worley periódicos (`cave_look.c`): FastNoise Lite no se repite en mosaico |
 | La animación | Dibuja la pose de en medio entre dos cuadros y funde los clips en 0,2 s (paso 2). La piel se calcula en la CPU, por cada persona dibujada, en una pasada sobre las posiciones y normales únicas; lejos, cada 2 o 4 cuadros, con la guardada entre medio (paso 3) | `src/sim/pose.c`, `src/sim/skin.c`; `src/world/props.c`: `clip_pose`, `track_pose`, `animate`, `skin_mesh`, `person_pose`, `far_slot` | No tiene capas ni IK: los pies no siguen la pendiente |
 | Los efectos | La sangre, las chispas de los golpes y del yunque, las esquirlas de la veta, el polvo de los pasos y las hojas de otoño son filas de una tabla, con su viento (paso 5). El humo, las chispas del fogón, la lluvia, las gotas y los murciélagos siguen escritos a mano, en arreglos fijos | `src/sim/particles.c`, `src/game/fx_game.c`, `assets/efectos.tsv`; `hearth.c`, `weather.c`, `cave_scene.c`, `swarms.c` | Los herreros de la tribu no martillan |
@@ -351,6 +382,8 @@ muestrear (`fn_patches`): manchas que se estiran en vetas y lenguas, sin la reji
     (`docs/ESTILO_VISUAL.md`);
   - `tools/assets/texturas_terreno.py` sigue para lo que hace hoy.
 - **Prioridad:** media. Va con el shader nuevo del suelo.
+- **Cómo quedó (paso 8):** sin la aplicación (pide Godot y GPU): sus ideas, en `tools/assets/nodos.py`, con los grafos
+  en JSON (`arte/fuentes/texturas/terreno.json`). Ver «Lo hecho: las texturas con nodos».
 
 ### Recast/Detour (zlib; C++98)
 - **Qué es:**
@@ -449,7 +482,7 @@ Lo que se propone, en orden:
 | 5 | Partículas por datos: sangre, polvo, chispas, yunque y hojas (hecho) | Effekseer | media |
 | 6 | Caminos: A* y esquivarse (hecho afuera; faltan las salas de las cuevas y los animales) | Recast/Detour | media |
 | 7 | Ruido nuevo para las cuevas, las nubes y las manchas del suelo (hecho; las texturas de mosaico siguen con su ruido periódico) | FastNoise Lite | media |
-| 8 | Las texturas del suelo y las cuevas, con nodos | Material Maker | media |
+| 8 | Las texturas del suelo y las cuevas, con nodos (hecho el suelo; las cuevas siguen con su pintor en C) | Material Maker | media |
 | 9 | La IK de los pies y los huesos con resorte | ozz-animation, WickedEngine | baja |
 
 Cada paso va en su propio commit, con:
