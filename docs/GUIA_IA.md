@@ -31,6 +31,8 @@ que ya salió mal y el estado del proyecto.
   - `arte/`: lo que no va en el juego. Las fuentes que subió el usuario están en `arte/fuentes`, con la herramienta que
     lee cada una (`arte/fuentes/README.md`). Antes estaban en `IMPORTED/`, en una rama que ya no existe.
   - `tests/`: las pruebas del núcleo y las partidas de referencia (`tests/partidas/`).
+  - `third_party/`: el código de otros, tal cual y con su licencia al lado (hoy, FastNoise Lite). No se edita: se
+    cambia de versión entera, con su línea en `docs/FUENTES_ASSETS.md`.
   - `docs/`: la documentación, siempre en español.
 - **Los documentos:**
 
@@ -582,7 +584,9 @@ traba.
     esquirlas de la veta y las hojas de otoño, con su viento). Del paso 3 ya está también la piel de lo lejano (cada 2 o
     4 cuadros, con la guardada entre medio: `props_frame`); falta la malla reducida. El paso 6, los caminos
     (`src/sim/nav.c` y `src/game/nav_game.c`: A* en una grilla y esquivarse), está hecho afuera; faltan las salas de las
-    cuevas y los animales. El usuario pidió seguir en orden con los pasos 7 a 9, y después la v0.18.6.
+    cuevas y los animales. El paso 7, el ruido de lo que se ve con FastNoise Lite (`third_party/fastnoise/` y
+    `src/world/fastnoise.c`: las manchas del suelo, los frentes de nubes y la roca de las cuevas), está hecho. El usuario
+    pidió seguir en orden con los pasos 8 y 9, y después la v0.18.6.
 
 ## 10. Cómo informar al usuario
 

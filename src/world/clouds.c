@@ -8,6 +8,7 @@
 #include "platform.h"
 #include "raymath.h"
 #include "sim/voxel.h"
+#include "world/fastnoise.h"
 #include "world/sky.h"
 
 #define CELL 230.0f // m: una nube posible por celda (en el marco que arrastra el viento)
@@ -187,13 +188,37 @@ static void advance(float time, float wind) {
     g_last_time = time;
 }
 
-// La nube de una celda (en el marco del viento), o false si no hay. puffs: x, y, z, radio.
-static int cell_cloud(int cx, int cz, uint32_t seed, float base, float cover, float out[PUFFS_MAX][4]) {
+// Los frentes (FastNoise Lite: src/world/fastnoise.h): bandas torcidas de un par de kilometros, en el marco del viento
+// (viajan con las nubes). En un frente, mas nubes y mas grandes; entre dos, el cielo limpio. Antes, cada celda tenia su
+// nube con la misma probabilidad: un salpicado parejo hasta el horizonte. De -1 (lo limpio) a 1 (lo cargado).
+static FnPatches g_front;
+static uint32_t g_front_seed;
+static bool g_front_ok;
+
+static float cell_front(int cx, int cz, uint32_t seed) {
+    if (!g_front_ok || g_front_seed != seed) {
+        g_front = fn_patches((int)(seed ^ 0xF407u), 0.0004f, 2, 500.0f, 0.0003f);
+        g_front_seed = seed, g_front_ok = true;
+    }
+    return Clamp(1.6f * fn_patches2(&g_front, ((float)cx + 0.5f) * CELL, ((float)cz + 0.5f) * CELL), -1.0f, 1.0f);
+}
+
+// El tamaño de la nube de voxeles de una celda (el dibujo y la niebla de adentro: el mismo).
+static float cell_scale(uint32_t h, float cover, float front) {
+    return (0.6f + 0.55f * unit(h, 20) * (0.6f + 0.6f * cover)) * (1.0f + 0.2f * front);
+}
+
+// La nube de una celda (en el marco del viento), o false si no hay. puffs: x, y, z, radio; front: su frente (cell_front).
+// Lo que cubre el cielo (cover) es la media: el frente la reparte, mas donde hay lugar (con el cielo casi limpio o casi
+// cubierto, poco: no hay frentes en un dia despejado ni claros grandes en uno cubierto).
+static int cell_cloud(int cx, int cz, uint32_t seed, float base, float cover, float out[PUFFS_MAX][4], float *front) {
     uint32_t h = hash3(cx, cz, seed);
-    float chance = 0.06f + 0.85f * cover;
+    float mean = 0.06f + 0.85f * cover;
+    *front = cell_front(cx, cz, seed);
+    float chance = mean + *front * 1.8f * fminf(mean, 1.0f - mean);
     if (unit(h, 0) > chance) return 0;
     int n = 2 + (int)(unit(h, 8) * (PUFFS_MAX - 2.0f)); // a lo sumo PUFFS_MAX
-    float size = (0.55f + 0.45f * unit(h, 16)) * (0.7f + 0.5f * cover);
+    float size = (0.55f + 0.45f * unit(h, 16)) * (0.7f + 0.5f * cover) * (1.0f + 0.2f * *front);
     float ox = (cx + 0.2f + 0.6f * unit(h, 24)) * CELL, oz = (cz + 0.2f + 0.6f * unit(hash3(cz, cx, seed), 0)) * CELL;
     for (int i = 0; i < n; i++) {
         uint32_t k = hash3(cx * 7 + i, cz * 13 - i, seed ^ 0x9E37u);
@@ -230,7 +255,8 @@ void clouds_draw(const Terrain *t, Camera3D cam, float time, float cover, float 
     int ns = 0;
     for (int dz = -r; dz <= r; dz++)
         for (int dx = -r; dx <= r; dx++) {
-            int cx = c0x + dx, cz = c0z + dz, n = cell_cloud(cx, cz, t->seed, base, cover, puffs);
+            float front;
+            int cx = c0x + dx, cz = c0z + dz, n = cell_cloud(cx, cz, t->seed, base, cover, puffs, &front);
             if (!n) continue;
             uint32_t h = hash3(cx, cz, t->seed ^ 0xC10Du);
             int tile = cloud_tile(cover, h), vt = (int)tile_kind(tile) * VT_PER_KIND + (int)(h % VT_PER_KIND);
@@ -239,7 +265,7 @@ void clouds_draw(const Terrain *t, Camera3D cam, float time, float cover, float 
             float d = Vector2Distance((Vector2){ c.x, c.z }, (Vector2){ cam.position.x, cam.position.z });
             if (d > CLOUD_VIEW) continue;
             Color col = mixc(white, haze, (d - 500.0f) / (CLOUD_VIEW - 500.0f));
-            float scale = 0.6f + 0.55f * unit(h, 20) * (0.6f + 0.6f * cover);
+            float scale = cell_scale(h, cover, front);
             if (g_vt[vt].ok && d < VOX_NEAR) {
                 DrawModelEx(g_vt[vt].model, c, (Vector3){ 0, 1, 0 }, 0.0f, (Vector3){ scale, scale, scale }, col);
                 continue;
@@ -289,10 +315,11 @@ float clouds_mist(const Terrain *t, Vector3 pos, float time, float cover) {
     for (int dz = -1; dz <= 1; dz++)
         for (int dx = -1; dx <= 1; dx++) {
             int cx = c0x + dx, cz = c0z + dz;
-            if (!cell_cloud(cx, cz, t->seed, base, cover, puffs)) continue;
+            float front;
+            if (!cell_cloud(cx, cz, t->seed, base, cover, puffs, &front)) continue;
             uint32_t h = hash3(cx, cz, t->seed ^ 0xC10Du);
             int vt = (int)tile_kind(cloud_tile(cover, h)) * VT_PER_KIND + (int)(h % VT_PER_KIND);
-            float scale = 0.6f + 0.55f * unit(h, 20) * (0.6f + 0.6f * cover);
+            float scale = cell_scale(h, cover, front);
             Vector3 c = { puffs[0][0] + g_drift.x, base, puffs[0][2] + g_drift.y };
             mist = fmaxf(mist, fminf(1.0f, template_density(vt, c, (Vector3){ scale, scale, scale }, pos) * 2.5f));
         }

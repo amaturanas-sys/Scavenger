@@ -9,6 +9,7 @@
 #include "../sim/hazards.h"
 #include "../sim/noise.h"
 #include "platform.h"
+#include "world/fastnoise.h"
 #include "world/trees.h"
 #include "world/voxstruct.h"
 #include "raymath.h"
@@ -325,6 +326,28 @@ static float *grid_tri(float *grid_at, int ix, int iz, int k) {
     return &grid_at[(((iz + 1) * GRID_RING + ix + 1) * 2 + k) * TRI_ATTRS];
 }
 
+// Las manchas grandes del suelo, con FastNoise Lite (src/world/fastnoise.h): el tono (GROUND_MACRO, de unos 80 m) y cual
+// de las dos texturas sin repeticion gana en el shader (de unos 40 m). El dominio torcido las estira en vetas y lenguas,
+// como el pasto que sigue una hondonada; antes, el ruido de valor (fbm2d) daba manchas cuadradas, alineadas con su rejilla.
+// Solo se ven: no cambian el mundo ni las partidas. La escala, la de antes (el desvio de fbm2d: 0,31; el de estas, 0,36).
+static struct {
+    uint32_t seed;
+    bool ok;
+    FnPatches tone, pick;
+} g_macro;
+
+static void ground_macro(uint32_t seed, float x, float z, float *tone, float *pick) {
+    if (!g_macro.ok || g_macro.seed != seed) {
+        // La mitad de la frecuencia de antes: el ruido de gradiente cambia de signo dentro de cada celda de su rejilla,
+        // el de valor no; a la misma frecuencia, sus manchas salen de la mitad.
+        g_macro.tone = fn_patches((int)(seed + 911u), 0.006f, 3, 30.0f, 0.004f);
+        g_macro.pick = fn_patches((int)(seed + 1201u), 0.0125f, 3, 16.0f, 0.008f);
+        g_macro.seed = seed, g_macro.ok = true;
+    }
+    *tone = 0.88f * fn_patches2(&g_macro.tone, x, z);
+    *pick = 0.71f * fn_patches2(&g_macro.pick, x, z);
+}
+
 // Pinta los colores del chunk segun el aspecto actual (sin tocar la geometria). El suelo llano, por vertice: cada
 // vertice de la rejilla lleva el color medio de los triangulos de suelo que lo tocan (tambien los del chunk de al
 // lado: Chunk.grid_at), por una variacion grande y suave (GROUND_MACRO); asi el color no cambia de golpe de celda en
@@ -350,13 +373,11 @@ static void paint_chunk(const Terrain *t, Chunk *ch, bool upload) {
                         s[0] += c.r, s[1] += c.g, s[2] += c.b, s[3] += 1.0f;
                     }
                 }
-        const float cell = CHUNK_SIZE / CHUNK_CELLS;
         for (int vz = 0; vz < GRID_VERTS; vz++)
             for (int vx = 0; vx < GRID_VERTS; vx++) {
                 float *s = acc[vz * GRID_VERTS + vx];
                 if (s[3] <= 0.0f) continue;
-                float wx = ch->cx * CHUNK_SIZE + vx * cell, wz = ch->cz * CHUNK_SIZE + vz * cell;
-                float k = (1.0f + GROUND_MACRO * fbm2d(wx * 0.012f, wz * 0.012f, t->seed + 911u, 2)) / s[3];
+                float k = (1.0f + GROUND_MACRO * (ch->tone ? ch->tone[vz * GRID_VERTS + vx] : 0.0f)) / s[3];
                 s[0] *= k, s[1] *= k, s[2] *= k;
             }
     }
@@ -1892,11 +1913,12 @@ static Chunk build_chunk(const Terrain *t, int cx, int cz) {
                 gwall[iz + 1][ix + 1][k] = g[A_SLOPE] > WALL_SLOPE;
             }
         }
-    // La mancha grande de cada vertice (el shader del suelo: cual de sus dos texturas sin repeticion gana).
+    // Las manchas grandes de cada vertice (ground_macro): el tono, que se guarda en el chunk (paint_chunk lo usa en cada
+    // estacion), y cual de las dos texturas sin repeticion gana en el shader del suelo.
     static float macro[GRID_VERTS][GRID_VERTS];
+    float *tone = MemAlloc(GRID_VERTS * GRID_VERTS * sizeof(float));
     for (int vz = 0; vz < GRID_VERTS; vz++)
-        for (int vx = 0; vx < GRID_VERTS; vx++)
-            macro[vz][vx] = 0.8f * fbm2d((ox + vx * cell) * 0.025f, (oz + vz * cell) * 0.025f, t->seed + 1201u, 2);
+        for (int vx = 0; vx < GRID_VERTS; vx++) ground_macro(t->seed, ox + vx * cell, oz + vz * cell, &tone[vz * GRID_VERTS + vx], &macro[vz][vx]);
     b.grid = true;
     const int per = (int)(TEX_SPAN / cell), span = per * GROUND_PERIOD; // cuatro celdas del suelo por textura
     for (int iz = 0; iz < CHUNK_CELLS; iz++) {
@@ -2013,6 +2035,7 @@ static Chunk build_chunk(const Terrain *t, int cx, int cz) {
     ch.gv = MemAlloc(b.count * 3 * sizeof(short));
     memcpy(ch.gv, gvbuf, b.count * 3 * sizeof(short));
     ch.grid_at = grid_at;
+    ch.tone = tone;
     paint_chunk(t, &ch, false);
     // Los colores cambian con las estaciones: buffer dinamico.
     UploadMesh(&ch.model.meshes[0], true);
@@ -2028,7 +2051,8 @@ static void free_chunk(Chunk *c) {
     c->tri = NULL;
     MemFree(c->gv);
     MemFree(c->grid_at);
-    c->gv = NULL, c->grid_at = NULL;
+    MemFree(c->tone);
+    c->gv = NULL, c->grid_at = NULL, c->tone = NULL;
     if (c->wbody) MemFree(c->wbody), MemFree(c->wground), MemFree(c->wcell), MemFree(c->wfoam);
     c->wbody = NULL, c->wground = NULL, c->wcell = NULL, c->wfoam = NULL;
     c->loaded = false;

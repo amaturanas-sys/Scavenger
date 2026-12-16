@@ -87,6 +87,7 @@ typedef struct {
     // alrededor del trozo.
     short *gv;
     float *grid_at;
+    float *tone; // por vertice de la rejilla: la mancha grande del color (ground_macro), de una vez al armar el trozo
     Model water[TERRAIN_WATER_MESHES];
     bool has_water[TERRAIN_WATER_MESHES];
     // Las aguas que llegan a cada vertice (no cambian con la estacion; NULL si el chunk no tiene agua) y el

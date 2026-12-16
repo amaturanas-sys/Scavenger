@@ -9,6 +9,7 @@
 #include "rlgl.h"
 #include "sim/clock.h"
 #include "sim/world.h"
+#include "world/fastnoise.h"
 #include "world/hearth.h"
 #include "world/shapes.h"
 #include "world/voxcave.h"
@@ -74,6 +75,19 @@ static float hash01(int a, int b) {
     h ^= h >> 15, h *= 0x2C1B3C6Du, h ^= h >> 12;
     return (float)(h & 0xFFFFu) / 65535.0f;
 }
+
+// La roca, el musgo y lo mojado, con FastNoise Lite (src/world/fastnoise.h), en el lugar de cada vertice de la cueva (en
+// 3D): la pared de una sala da la vuelta y empalma sola, una pared y su boveda siguen la misma roca, y un bulto o una
+// mancha cruzan las filas y las columnas en vez de cambiar en cada una. Cada cueva, con los suyos (cs_load).
+static FnPatches g_rock, g_moss, g_wet;
+
+static void cave_noise(int cave) {
+    g_rock = fn_patches(cave * 7919 + 11, 0.2f, 3, 0.7f, 0.25f);  // bultos de unos 2,5 m, con su detalle
+    g_moss = fn_patches(cave * 7919 + 23, 0.16f, 3, 1.5f, 0.12f); // lenguas de musgo que suben por la pared
+    g_wet = fn_patches(cave * 7919 + 37, 0.08f, 2, 3.0f, 0.06f);  // charcos y musgo en el suelo, de unos 6 m
+}
+
+static float clamp1(float x) { return x < -1.0f ? -1.0f : x > 1.0f ? 1.0f : x; }
 
 static Color mixc(Color a, Color b, float t) {
     t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
@@ -306,14 +320,17 @@ static Color grain(Color base, int a, int b) {
                     (unsigned char)fminf(255.0f, (float)base.b * k), 255 };
 }
 
-// La pared a la altura h: abajo, el musgo, lo mojado o la mugre (hasta moss_h, mas en unos tramos que en otros; en las
-// labradas, el zocalo parejo).
-static Color wall_tone(const ClLook *lk, int seed, int k, int row, float h) {
+// La pared a la altura h, en (x, z): abajo, el musgo, lo mojado o la mugre (hasta moss_h; en las naturales, en lenguas
+// que suben mas en unos tramos que en otros: g_moss; en las labradas, el zocalo parejo).
+static Color wall_tone(const ClLook *lk, int seed, int k, int row, float h, float x, float z) {
     Color c = grain(lk->wall, seed * 1000 + row, k);
-    if (lk->moss_h > 0.0f && h < lk->moss_h) {
-        float patchy = lk->jag > 0.0f ? 0.4f + 0.6f * hash01(seed * 77 + k / 3, 5) : 1.0f;
-        c = mixc(c, lk->moss, (1.0f - fmaxf(h, 0.0f) / lk->moss_h) * patchy * 0.85f);
+    float top = lk->moss_h, patchy = 1.0f;
+    if (lk->jag > 0.0f) {
+        float m = 0.5f + 0.7f * fn_patches3(&g_moss, x, 0.5f * h, z); // de 0 a 1, casi siempre
+        m = m < 0.0f ? 0.0f : m > 1.0f ? 1.0f : m;
+        top *= 0.45f + 0.9f * m, patchy = 0.3f + 0.7f * m;
     }
+    if (top > 0.0f && h < top) c = mixc(c, lk->moss, (1.0f - fmaxf(h, 0.0f) / top) * patchy * 0.85f);
     return c;
 }
 
@@ -328,17 +345,34 @@ static Color floor_tone(const ClLook *lk, int seed, int ring, int k, float x, fl
     Color c = grain(lk->floor, seed * 1000 + 500 + ring, k);
     float edge = 1.0f - 0.07f * (float)ring / (float)FLOOR_RINGS;
     c = (Color){ (unsigned char)((float)c.r * edge), (unsigned char)((float)c.g * edge), (unsigned char)((float)c.b * edge), 255 };
-    if (lk->jag > 0.7f) { // en las naturales, manchas mojadas o de musgo
-        float n = 0.5f + 0.5f * sinf(x * 0.37f + z * 0.21f) * sinf(z * 0.43f - x * 0.17f);
+    if (lk->jag > 0.7f) { // en las naturales, manchas mojadas o de musgo (g_wet: charcos torcidos, no un enrejado de senos)
+        float n = 0.5f + 0.7f * fn_patches2(&g_wet, x, z);
         c = mixc(c, lk->moss, (n > 0.62f ? (n - 0.62f) * 1.6f : 0.0f));
     }
     return c;
 }
 
-// Lo desparejo de la roca en una columna de la pared (a) y una fila: de -1 a 1, siguiendo el angulo (sin costura).
-static float rock_noise(int seed, int row, float a, int k) {
-    return 0.6f * sinf(a * 5.0f + (float)row * 1.3f + (float)seed * 0.7f) * sinf(a * 3.0f + (float)seed * 1.9f) +
-           0.4f * (hash01(seed * 131 + row, k) * 2.0f - 1.0f);
+// Lo desparejo de la roca en (x, y, z): de -1 a 1. Los bultos de g_rock (que cruzan filas y columnas) y un poco de azar
+// por vertice (s, k), para que la faceta siga siendo de roca y no de arcilla. Antes, senos por columna y mas azar: una
+// ondulacion pareja con pinchos.
+static float rock_noise(float x, float y, float z, int s, int k) {
+    return clamp1(1.3f * fn_patches3(&g_rock, x, y, z) + 0.2f * (hash01(s * 131, k) * 2.0f - 1.0f));
+}
+
+// La roca de la pared de una sala en su columna kk, con el pie en (x, y0, z) y las filas a wh sobre el: lo que sale cada
+// fila (+) o entra (-), en m, antes de multiplicarlo por jag. Abajo solo hacia afuera (lo que cuelga de la pared queda
+// sobre ella), arriba hacia los dos lados. La usan build_room y room_wall_at (el escondite): la misma pared.
+static void column_out(int seed, int kk, float x, float y0, float z, const float *wh, float out[WALL_ROWS]) {
+    for (int i = 0; i < WALL_ROWS; i++) out[i] = rock_noise(x, y0 + wh[i], z, seed * 8 + i, kk);
+    out[0] = 0.0f, out[1] = 0.22f * (0.5f + 0.5f * out[1]), out[2] *= 0.08f, out[3] *= 0.35f, out[4] = -0.3f * (0.5f + 0.5f * out[4]);
+}
+
+// La pared de un pasillo en su tramo i, del lado sd, con el pie a WALL_HALF del eje en (wx, y, wz): lo lejos que esta del
+// eje (w) y lo que se abre a media altura (in_mid, negativo: hacia afuera). La usan build_corridor y corridor_wall_at (las
+// trampas): la misma pared.
+static void corridor_side(int k, int sd, int i, float wx, float y, float wz, float jag, float *w, float *in_mid) {
+    *w = WALL_HALF + jag * 0.14f * rock_noise(wx, y + 3.0f, wz, k * 7 + sd, i);
+    *in_mid = -0.18f * jag * (0.5f + 0.5f * rock_noise(wx, y + CAVE_CORRIDOR_HEIGHT * 0.5f, wz, k * 7 + sd + 3, i));
 }
 
 // Las columnas de la pared de una sala: una cada 1,1 m (la roca, en menos de 20000 triangulos). Donde hay una puerta, la
@@ -374,18 +408,21 @@ static bool build_room(const Cave *c, int room) {
     for (int k = 0; k <= segs; k++) {
         int kk = k % segs;
         float a = (float)kk * step, wr = cave_wall_radius(c, room, a), s = sinf(a), co = cosf(a), u = (float)k / (float)segs;
-        // La pared: el pie justo en la pared (ahi termina el suelo), abajo solo hacia afuera, arriba hacia los dos lados.
-        float out[WALL_ROWS] = { 0.0f, 0.22f * (0.5f + 0.5f * rock_noise(seed, 1, a, kk)), 0.08f * rock_noise(seed, 2, a, kk),
-                                 0.35f * rock_noise(seed, 3, a, kk), -0.3f * (0.5f + 0.5f * rock_noise(seed, 4, a, kk)) };
+        // La pared: el pie justo en la pared (ahi termina el suelo), abajo solo hacia afuera, arriba hacia los dos lados. La
+        // roca, la del lugar (rock_noise): la columna k = segs cae donde la 0 y empalma.
+        float out[WALL_ROWS];
+        column_out(seed, kk, cx + s * wr, fy, cz + co * wr, wh, out);
         for (int i = 0; i < WALL_ROWS; i++) {
             float rr = wr + out[i] * jag;
             bv(bw, (Vector3){ cx + s * rr, fy + wh[i], cz + co * rr }, (Vector2){ u * rep_w, -wh[i] / lk->tile[CL_WALL] },
-               wall_tone(lk, seed, kk, i, wh[i]));
+               wall_tone(lk, seed, kk, i, wh[i], cx + s * rr, cz + co * rr));
         }
-        // La boveda: desde la misma fila de arriba de la pared hasta la clave, con bultos en las naturales.
+        // La boveda: desde la misma fila de arriba de la pared hasta la clave, con bultos en las naturales (hacia adentro y
+        // hacia arriba: dos lugares del mismo ruido).
         for (int j = 2; j < CAVE_PROFILE_PTS; j++) {
-            float rr = j == 2 ? wr + out[WALL_ROWS - 1] * jag : wr * pf[j] * (1.0f - 0.07f * jag * (0.5f + 0.5f * rock_noise(seed, 10 + j, a, kk)));
-            float hh = ph[j] + (j > 2 && j < CAVE_PROFILE_PTS - 1 ? 0.35f * jag * rock_noise(seed, 20 + j, a, kk) : 0.0f);
+            float r0 = wr * pf[j], qx = cx + s * r0, qy = fy + ph[j], qz = cz + co * r0;
+            float rr = j == 2 ? wr + out[WALL_ROWS - 1] * jag : r0 * (1.0f - 0.07f * jag * (0.5f + 0.5f * rock_noise(qx, qy, qz, seed * 8 + 5, kk * 40 + j)));
+            float hh = ph[j] + (j > 2 && j < CAVE_PROFILE_PTS - 1 ? 0.35f * jag * rock_noise(qx + 41.0f, qy, qz - 17.0f, seed * 8 + 6, kk * 40 + j) : 0.0f);
             bv(bvt, (Vector3){ cx + s * rr, fy + hh, cz + co * rr }, (Vector2){ u * rep_v, -pv[j] / lk->tile[CL_VAULT] },
                vault_tone(lk, seed, kk, j, (float)(j - 2) / (float)(CAVE_PROFILE_PTS - 3)));
         }
@@ -502,19 +539,22 @@ static bool build_corridor(const Cave *c, int k) {
             cave_corridor_at(c, k, t, &x, &z, &y, &dx, &dz);
             float nx = -dz, nz = dx, top[2] = { 0.0f, 0.0f };
             for (int side = 0; side < 2; side++) {
-                float sg = side ? -1.0f : 1.0f, w = WALL_HALF + jag * 0.14f * sinf((float)i * 2.3f + (float)k * 1.1f + (float)side * 0.7f);
+                // La roca, la del lugar (rock_noise): un tramo que cae en dos trozos sale igual en los dos.
+                float sg = side ? -1.0f : 1.0f, w, in_mid;
+                corridor_side(k, side, i, x + nx * sg * WALL_HALF, y, z + nz * sg * WALL_HALF, jag, &w, &in_mid);
                 for (int h = 0; h < 3; h++) {
                     float lift = (float)h * CAVE_CORRIDOR_HEIGHT * 0.5f;
                     // natural: a media altura, la roca se abre un poco; arriba, la boveda se cierra
-                    float in = h == 2 ? 0.25f * jag : h == 1 ? -0.18f * jag * (0.5f + 0.5f * rock_noise(k * 7 + side, h, (float)i * 0.6f, i)) : 0.0f;
+                    float in = h == 2 ? 0.25f * jag : h == 1 ? in_mid : 0.0f;
                     float py = y + lift - (h == 0 ? 0.2f : 0.0f);
                     bv(bw, (Vector3){ x + nx * sg * (w - in), py, z + nz * sg * (w - in) }, (Vector2){ along / tw, -lift / tw },
-                       wall_tone(lk, k * 7 + side, i, h, lift));
+                       wall_tone(lk, k * 7 + side, i, h, lift, x + nx * sg * (w - in), z + nz * sg * (w - in)));
                     if (h == 2) top[side] = w - in;
                 }
             }
             // El techo: el borde de cada pared y la clave en el medio.
-            float key = CAVE_CORRIDOR_HEIGHT + (jag > 0.0f ? 0.18f + 0.22f * jag * (0.5f + 0.5f * rock_noise(k, 9, (float)i * 0.5f, i)) : 0.45f);
+            float key = CAVE_CORRIDOR_HEIGHT +
+                        (jag > 0.0f ? 0.18f + 0.22f * jag * (0.5f + 0.5f * rock_noise(x, y + CAVE_CORRIDOR_HEIGHT + 1.0f, z, k * 7 + 5, i)) : 0.45f);
             for (int p = 0; p < 3; p++) {
                 float lat = p == 0 ? top[0] : p == 2 ? -top[1] : 0.0f, hy = p == 1 ? key : CAVE_CORRIDOR_HEIGHT;
                 bv(bvt, (Vector3){ x + nx * lat, y + hy, z + nz * lat }, (Vector2){ along / tv, lat / tv },
@@ -638,6 +678,7 @@ bool cs_load(const Cave *c, int cave) {
     // Las formaciones, del color de la cueva (en la de fieras, la calcita azulada de las referencias), y el musgo sobre los
     // bloques caidos y los cantos de las abandonadas.
     vc_set_growth(c->kind == CAVE_ANIMAL ? (Color){ 150, 196, 214, 255 } : (Color){ 0 }, c->kind == CAVE_ABANDONED ? (Color){ 66, 102, 56, 255 } : (Color){ 0 });
+    cave_noise(cave);
     bool ok = build_room(c, CAVE_VESTIBULE);
     for (int r = 0; r < c->room_count && ok; r++) ok = build_room(c, r);
     for (int k = 0; k < c->corridor_count && ok; k++) ok = build_corridor(c, k);
@@ -1922,8 +1963,8 @@ static Vector3 corridor_wall_at(const Cave *c, int k, int sd, float along, float
         int i = i0 + e;
         float x, z, y, dx, dz;
         cave_corridor_at(c, k, (float)i / (float)n, &x, &z, &y, &dx, &dz);
-        float w = WALL_HALF + lk->jag * 0.14f * sinf((float)i * 2.3f + (float)k * 1.1f + (float)sd * 0.7f);
-        float in = -0.18f * lk->jag * (0.5f + 0.5f * rock_noise(k * 7 + sd, 1, (float)i * 0.6f, i));
+        float w, in;
+        corridor_side(k, sd, i, x - dz * sg * WALL_HALF, y, z + dx * sg * WALL_HALF, lk->jag, &w, &in);
         float f = fminf(fmaxf((h + 0.2f) / (CAVE_CORRIDOR_HEIGHT * 0.5f + 0.2f), 0.0f), 1.0f), lat = w - in * f;
         p[e] = (Vector3){ x - dz * sg * lat, y + h, z + dx * sg * lat };
     }
@@ -2031,9 +2072,8 @@ static float room_wall_at(const Cave *c, int room, float a, float h) {
     float r[2];
     for (int e = 0; e < 2; e++) {
         int kk = (k0 + e) % segs;
-        float aa = (float)kk * step, wr = cave_wall_radius(c, room, aa);
-        float out[WALL_ROWS] = { 0.0f, 0.22f * (0.5f + 0.5f * rock_noise(room, 1, aa, kk)), 0.08f * rock_noise(room, 2, aa, kk),
-                                 0.35f * rock_noise(room, 3, aa, kk), -0.3f * (0.5f + 0.5f * rock_noise(room, 4, aa, kk)) };
+        float aa = (float)kk * step, wr = cave_wall_radius(c, room, aa), out[WALL_ROWS];
+        column_out(room, kk, c->rooms[room].x + sinf(aa) * wr, c->rooms[room].floor_y, c->rooms[room].z + cosf(aa) * wr, wh, out);
         r[e] = wr + (out[i] + (out[i + 1] - out[i]) * t) * lk->jag;
     }
     float a0 = (float)k0 * step, a1 = a0 + step, dx = sinf(a), dz = cosf(a);

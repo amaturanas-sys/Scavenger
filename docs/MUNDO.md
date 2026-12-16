@@ -149,6 +149,9 @@ manchas · la de la estepa al desierto, seca · la frontera del bosque con el de
   - las **estrellas** giran alrededor del polo norte.
 - **Nubes de voxeles** (`src/world/clouds.c`, `src/sim/voxel.c`), al modo de Nubis (Guerrilla, *Horizon*):
   - una capa a altura fija, 80 m sobre el llano del campamento; el viento la arrastra y la cobertura sale del clima;
+  - las nubes van en **frentes** (`cell_front`, con FastNoise Lite): bandas torcidas de un par de kilómetros que viajan
+    con el viento; en el frente hay más nubes, y más grandes, y entre dos frentes el cielo queda limpio. La cobertura
+    del clima es la media: los frentes no agregan nubes, las juntan;
   - cada nube es una rejilla de voxeles de 8 m. La densidad sale de un **perfil dimensional** (gradiente de abajo, de arriba y del borde) erosionado por ruido 3D: `densidad = saturar(ruido − (1 − perfil))`;
   - la luz de cada voxel se hornea en su color:
     - **directa:** transmitancia de Beer-Lambert, marchando por la rejilla hacia el sol, con un toque de polvo en el borde;

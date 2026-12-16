@@ -190,6 +190,7 @@ if(ESTEPA_BUILD_GAME)
     src/world/body_draw.c
     src/world/vegetation.c
     src/world/trees.c
+    src/world/fastnoise.c
     src/entities/character.c
     src/entities/equipment.c)
 
@@ -212,6 +213,9 @@ if(ESTEPA_BUILD_GAME)
         ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:estepa>/assets)
   endif()
   target_link_libraries(estepa PRIVATE estepa_sim raylib)
+  # El codigo de terceros (third_party/<nombre>, con su licencia; docs/FUENTES_ASSETS.md), como de sistema: sus avisos
+  # no son nuestros. FastNoise Lite: el ruido de lo que se ve (src/world/fastnoise.h).
+  target_include_directories(estepa SYSTEM PRIVATE third_party/fastnoise)
   target_compile_options(estepa PRIVATE ${ESTEPA_WARNINGS})
   target_compile_definitions(estepa PRIVATE
     ESTEPA_VERSION="${ESTEPA_VERSION}" ESTEPA_BUILD_CODE=${ESTEPA_BUILD_CODE})

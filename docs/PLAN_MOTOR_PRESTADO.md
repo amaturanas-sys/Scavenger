@@ -238,12 +238,45 @@ Las ideas de Recast/Detour y DetourCrowd, en C: el núcleo en `src/sim/nav.c`, c
     (`ct_route`).
 - **Para verlo:** la captura dice cuántos caminos se pidieron (`Caminos: N con la grilla, M derechos`).
 
+## Lo hecho: el ruido nuevo (paso 7)
+
+FastNoise Lite 1.1.1 entró tal cual, con su licencia, en `third_party/fastnoise/` (la carpeta nueva del código de otros:
+`docs/FUENTES_ASSETS.md`). Lo compila un solo archivo, `src/world/fastnoise.c`, con `FNL_IMPL`, y CMake lo incluye como
+de sistema (sus avisos no son nuestros). De lo que trae se usa OpenSimplex2 en fbm, con el dominio torcido antes de
+muestrear (`fn_patches`): manchas que se estiran en vetas y lenguas, sin la rejilla que se le ve al ruido de valor.
+- **Las manchas grandes del suelo** (`ground_macro`, `terrain.c`): el tono (±6 %, de unos 80 m) y cuál de las dos
+  texturas sin repetición gana en el shader (de unos 40 m). Antes, `fbm2d`: manchas cuadradas, alineadas con su
+  rejilla. El tono se calcula una vez, al armar el trozo (`Chunk.tone`), y no en cada cambio de estación. Se usa la
+  mitad de la frecuencia de antes: el ruido de gradiente cambia de signo dentro de cada celda y, a la misma frecuencia,
+  sus manchas salen de la mitad.
+- **Los frentes de nubes** (`cell_front`, `clouds.c`): bandas torcidas de un par de kilómetros, que viajan con el viento.
+  En un frente hay más nubes, y más grandes; entre dos, cielo limpio. Lo que cubre el cielo, en promedio, es el mismo:
+  con la cobertura en 0,3, 1169 celdas de 3600 tienen nube (antes, 1140), pero juntas, en bancos, y no salpicadas
+  parejo hasta el horizonte. Con el cielo casi limpio o casi cubierto, los frentes casi no cambian nada.
+- **La roca de las cuevas** (`cave_scene.c`): los bultos de la pared, la bóveda y los pasillos de las naturales
+  (`rock_noise`), las lenguas de musgo que suben por la pared (`wall_tone`) y los charcos del suelo (`floor_tone`). Se
+  muestrean en el lugar de cada vértice, en 3D: la pared de una sala da la vuelta y empalma sola, y un bulto cruza las
+  filas y las columnas. Antes, senos por columna y azar por vértice: una ondulación pareja con pinchos, el musgo en
+  escalones de tres columnas y los charcos en un enrejado de senos. Cada cueva tiene los suyos; cargarla tarda unos
+  2 ms más (de 13 a 15 ms la de fieras).
+- **Lo que no se hizo:**
+  - el mundo y las reglas (la altura, la flora, los lugares) siguen con `src/sim/noise.c`: FastNoise Lite no promete el
+    mismo número en todas las plataformas, y otra altura cambiaría los mundos de las partidas guardadas;
+  - las texturas de 128 px de las cuevas (`cave_look.c`) siguen con su ruido y su Worley propios: FastNoise Lite no se
+    repite en mosaico, y una textura que no empalma deja una costura cada 4 a 6 m;
+  - las ráfagas del pasto siguen con su ola lenta (`flora_sway`).
+- **El costo:** el cuadro, igual (en la estepa nublada, 17,3 ms de dibujo por software antes y 17,7 después, dentro
+  de lo que varía de una corrida a otra); el trozo del suelo, unos 6000 ruidos más al armarlo.
+- **Para verlo:** `--ir estepa --dia 11 --minuto 7 --camara 1.2 --dron 90` (el suelo desde arriba);
+  `--ir estepa --dia 25 --minuto 7 --camara 0.05 --vista lejos` (el cielo nublado); `--cueva abandonada:boca --antorcha
+  --vista lejos` y `--cueva tribu:1 --antorcha --vista lejos` (la roca).
+
 ## Cómo está hoy
 
 | | Hoy | Dónde | Lo que le falta |
 |---|---|---|---|
 | El suelo | Un atlas de 4x4 texturas de 32 px. Cada triángulo lleva una, según su región, su altura y su pendiente, y su shader la mezcla por alturas con la del vecino y la toma dos veces, para que no se repita (paso 1). El color va por vértice, promediado; la luz, por cara | `src/world/terrain.c`: `ground_tex`, `paint_chunk`, `build_chunk`, `GROUND_GLSL_FS` | Lo lejano es una sola malla, sin niveles intermedios |
-| El ruido | Ruido de valor y fbm. Las crestas se hacen a mano | `src/sim/noise.c`: `noise2d`, `fbm2d`. Las crestas, en `region_detail` (`world.c`) | No tiene simplex, celular (Worley) ni deformación del dominio. Las cuevas tienen su propio Worley, en `cave_look.c` |
+| El ruido | El mundo y las reglas, con ruido de valor y fbm; las crestas se hacen a mano. Lo que solo se ve (las manchas del suelo, las nubes, la roca de las cuevas), con FastNoise Lite: OpenSimplex2 con el dominio torcido (paso 7) | `src/sim/noise.c`: `noise2d`, `fbm2d`; las crestas, en `region_detail` (`world.c`). `src/world/fastnoise.c` y `third_party/fastnoise/` | Las texturas de 128 px de las cuevas siguen con su ruido y su Worley periódicos (`cave_look.c`): FastNoise Lite no se repite en mosaico |
 | La animación | Dibuja la pose de en medio entre dos cuadros y funde los clips en 0,2 s (paso 2). La piel se calcula en la CPU, por cada persona dibujada, en una pasada sobre las posiciones y normales únicas; lejos, cada 2 o 4 cuadros, con la guardada entre medio (paso 3) | `src/sim/pose.c`, `src/sim/skin.c`; `src/world/props.c`: `clip_pose`, `track_pose`, `animate`, `skin_mesh`, `person_pose`, `far_slot` | No tiene capas ni IK: los pies no siguen la pendiente |
 | Los efectos | La sangre, las chispas de los golpes y del yunque, las esquirlas de la veta, el polvo de los pasos y las hojas de otoño son filas de una tabla, con su viento (paso 5). El humo, las chispas del fogón, la lluvia, las gotas y los murciélagos siguen escritos a mano, en arreglos fijos | `src/sim/particles.c`, `src/game/fx_game.c`, `assets/efectos.tsv`; `hearth.c`, `weather.c`, `cave_scene.c`, `swarms.c` | Los herreros de la tribu no martillan |
 | Los caminos | La tropa, la escolta y los enemigos rodean troncos, rocas, decorado, yurtas y lo puesto (A* en una grilla de 1 m) y se esquivan entre sí y con el jugador (paso 6). Del agua honda se sale probando 8 rumbos | `src/sim/nav.c`, `src/game/nav_game.c`; `npc_walk` (`actions_game.c`), `move_towards` (`animals.c`). Grafos chicos: `city_route` y `cave_route` | Los animales van derecho; en las cuevas, sin camino por dentro de cada sala; las casas de vóxeles no están en la grilla |
@@ -415,7 +448,7 @@ Lo que se propone, en orden:
 | 4 | Moverse barriendo y deslizando (hecho) | JoltPhysics | media |
 | 5 | Partículas por datos: sangre, polvo, chispas, yunque y hojas (hecho) | Effekseer | media |
 | 6 | Caminos: A* y esquivarse (hecho afuera; faltan las salas de las cuevas y los animales) | Recast/Detour | media |
-| 7 | Ruido nuevo para las cuevas, las nubes y las texturas | FastNoise Lite | media |
+| 7 | Ruido nuevo para las cuevas, las nubes y las manchas del suelo (hecho; las texturas de mosaico siguen con su ruido periódico) | FastNoise Lite | media |
 | 8 | Las texturas del suelo y las cuevas, con nodos | Material Maker | media |
 | 9 | La IK de los pies y los huesos con resorte | ozz-animation, WickedEngine | baja |
 

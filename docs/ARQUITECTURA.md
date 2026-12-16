@@ -74,6 +74,7 @@ src/
     body_draw.*  dibuja el cuerpo articulado con su armadura (body_set_tint: teñido con la luz del lugar, en una cueva)
     props.*      objetos sueltos en el mundo (modelo, el kit para las obras de la tribu, o marcador; props_set_tint: la luz del lugar), y lo animado con su piel: la de quien esta lejos, guardada en su propia copia y rehecha cada 2 o 4 cuadros (props_frame)
     perf.*       lo que tarda cada parte del cuadro en la CPU: el panel de Ctrl+D y --perf
+    fastnoise.*  el ruido de lo que se ve, con FastNoise Lite (third_party/fastnoise): manchas de OpenSimplex2 con el dominio torcido, para las manchas grandes del suelo, los frentes de nubes y la roca, el musgo y los charcos de las cuevas. No es el de las reglas (sim/noise.*): no promete el mismo numero en todas las plataformas
   game/     Jugador e input
     player.*
     actions_game.*  menu de acciones, atajos, obras en curso
@@ -104,6 +105,7 @@ src/
   entities/ Andamiaje sin conectar (v0.10.8): personajes 3D con piezas de armadura en los huesos (ver abajo)
   main.c    Bucle principal, render low-res, HUD
 tests/      Tests del nucleo (arnes propio, sin dependencias)
+third_party/ El codigo de otros, tal cual y con su licencia (docs/FUENTES_ASSETS.md): fastnoise/ (FastNoise Lite 1.1.1, MIT)
 assets/     Assets de runtime: inventario.tsv, animaciones.tsv, models/<categoria>/<sub>/<nombre>.glb, textures/
 tools/      Herramientas de produccion (programas Kiln, validadores, text-to-cad; modelos/: la tuberia de TRELLIS.2 y RigNet al juego; ci/guardas.py: las guardas del CI)
 .githooks/  El pre-push del Codespace: nada a main ni a claude/*, y las guardas a la vista
