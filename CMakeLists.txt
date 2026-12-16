@@ -78,7 +78,8 @@ add_library(estepa_sim STATIC
   src/sim/ancient.c
   src/sim/buildkit.c
   src/sim/sonido.c
-  src/sim/pose.c)
+  src/sim/pose.c
+  src/sim/skin.c)
 target_include_directories(estepa_sim PUBLIC src)
 target_compile_options(estepa_sim PRIVATE ${ESTEPA_WARNINGS})
 if(NOT MSVC)
@@ -163,6 +164,7 @@ if(ESTEPA_BUILD_GAME)
     src/game/input.c
     src/game/inventory_game.c
     src/world/props.c
+    src/world/perf.c
     src/world/model_light.c
     src/ui/theme.c
     src/ui/minimap.c

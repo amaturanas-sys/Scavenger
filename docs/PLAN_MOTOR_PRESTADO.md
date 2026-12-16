@@ -79,13 +79,50 @@ Las ideas de ozz-animation, en C: las cuentas en `src/sim/pose.c`, con sus prueb
 - **Sin fundir:** los muertos, que quedan en su último cuadro, y la liebre, que elige el cuadro de cada salto
   (`anim_hop_frame`). Su track se arma a mano.
 
+## Lo hecho: el costo de la piel (paso 3)
+
+**Primero, medir** (`src/world/perf.c`):
+- `--perf`, con `--screenshot` y `--frames N`, imprime al terminar los milisegundos de CPU por cuadro de cada parte,
+  desde el cuadro 10:
+  - la simulación, el suelo, los árboles, el decorado, la hierba, la gente, los lugares, la fauna y el agua;
+  - la piel, con cuántas pieles hubo y sus vértices.
+- El panel de Ctrl+D (o `--diagnostico`) muestra lo mismo cada medio segundo, también en la tableta.
+- **Lo que se vio** en el escritorio, con OpenGL por software:
+  - la piel costaba de 4,3 a 6,9 ms por cuadro, porque cada vértice se movía tres veces: la posición y la normal de
+    raylib, y la normal corregida;
+  - el resto de la gente es dibujo. Con OpenGL por software, la CPU hace el trabajo de la GPU: en callgrind, llvmpipe
+    se lleva el 55 % de la gente y la piel, el 6 %. El suelo, la hierba y los lugares también son dibujo. Cuánto
+    cuestan de verdad lo dice el panel, en la tableta.
+
+**Después, la piel en una pasada** (`src/sim/skin.c`, con sus pruebas), con la idea del remapeo de vértices de
+meshoptimizer (`meshopt_generateVertexRemap`):
+- al cargar, cada malla animada guarda sus posiciones únicas (con sus huesos) y sus pares posición-normal únicos. En
+  las mallas cara por cara, cada posición se repite unas seis veces: la oveja tiene 15 000 vértices y 2502 posiciones;
+- en cada piel, cada posición y cada normal única se mueve una vez y se copia a sus vértices. La normal se calcula solo
+  con la luz en el shader;
+- sale lo mismo que antes, cuenta por cuenta: comparado en unas 2600 pieles, la diferencia fue 0.
+
+| Escena | La piel antes | Después | Lo calculado por cuadro |
+|---|---|---|---|
+| Una batalla (`--enemigos bandidos --vista cerca`) | 5,40 ms | 2,23 ms | de 463 000 a 104 000 |
+| El rebaño (`--pos -12 17 --rumbo 319 --dron 7 --camara 0.55 --dia 10`) | 6,93 ms | 2,91 ms | de 607 000 a 141 000 |
+| La capital (`--ir capital`) | 4,31 ms | 1,66 ms | de 384 000 a 73 000 |
+
+**Lo que queda del paso 3**, para cuando el panel lo pida en la tableta:
+- **la piel cada 2 a 4 cuadros, lejos:** necesita un buffer por personaje. Hoy los que comparten modelo comparten
+  también el buffer, y cada uno lo rehace;
+- **la malla reducida para lo lejano:** con `simplify` de meshoptimizer, o con `fast_simplification`, que ya usa
+  `lowres.py`, llevando los pesos de los huesos. Para Python, meshoptimizer solo está como fuente alfa;
+- **la oveja y la liebre** tienen 5000 triángulos, como un caballo. Bajar su `tris_max` las aliviaría, pero eso lo
+  decide el inventario.
+
 ## Cómo está hoy
 
 | | Hoy | Dónde | Lo que le falta |
 |---|---|---|---|
 | El suelo | Un atlas de 4x4 texturas de 32 px. Cada triángulo lleva una, según su región, su altura y su pendiente, y su shader la mezcla por alturas con la del vecino y la toma dos veces, para que no se repita (paso 1). El color va por vértice, promediado; la luz, por cara | `src/world/terrain.c`: `ground_tex`, `paint_chunk`, `build_chunk`, `GROUND_GLSL_FS` | Lo lejano es una sola malla, sin niveles intermedios |
 | El ruido | Ruido de valor y fbm. Las crestas se hacen a mano | `src/sim/noise.c`: `noise2d`, `fbm2d`. Las crestas, en `region_detail` (`world.c`) | No tiene simplex, celular (Worley) ni deformación del dominio. Las cuevas tienen su propio Worley, en `cave_look.c` |
-| La animación | Dibuja la pose de en medio entre dos cuadros y funde los clips en 0,2 s (paso 2). La piel se calcula en la CPU, por cada persona dibujada | `src/sim/pose.c`; `src/world/props.c`: `clip_pose`, `track_pose`, `animate`, `skin_normals`, `person_pose` | No tiene capas ni IK: los pies no siguen la pendiente |
+| La animación | Dibuja la pose de en medio entre dos cuadros y funde los clips en 0,2 s (paso 2). La piel se calcula en la CPU, por cada persona dibujada, en una pasada sobre las posiciones y normales únicas (paso 3) | `src/sim/pose.c`, `src/sim/skin.c`; `src/world/props.c`: `clip_pose`, `track_pose`, `animate`, `skin_mesh`, `person_pose` | No tiene capas ni IK: los pies no siguen la pendiente |
 | Los efectos | Humo, chispas, lluvia, gotas y murciélagos, cada uno escrito a mano en arreglos fijos | `hearth.c`, `weather.c`, `cave_scene.c`, `swarms.c` | No hay sangre ni polvo de pasos. Cada efecto nuevo es código nuevo |
 | Los caminos | En línea recta hacia la meta. Del agua honda se sale probando 8 rumbos | `npc_walk` (`actions_game.c`), `move_towards` (`animals.c`). Grafos chicos: `city_route` y `cave_route` | No rodean rocas, árboles ni casas, y no se esquivan entre sí |
 | Los choques | El jugador se empuja fuera de círculos (troncos, rocas). Contra las casas prueba rumbos girados | `collide_player` (`main.c`), `terrain_collide`, `obra_ahead` | No hay barrido de cápsula, deslizamiento general ni límite de pendiente |
@@ -227,21 +264,20 @@ Las ideas de ozz-animation, en C: las cuentas en `src/sim/pose.c`, con sus prueb
 
 ## El rendimiento
 
-Lo más caro, según el código (sin medir todavía):
-- **la piel de cada persona y cada animal,** calculada en la CPU en cada cuadro (`animate`: `UpdateModelAnimation` y
-  `skin_normals`, con la subida de los vértices);
+Lo más caro, según el código (el paso 3 midió la piel: «Lo hecho: el costo de la piel»):
+- **la piel de cada persona y cada animal,** calculada en la CPU en cada cuadro (`animate`), con la subida de los
+  vértices. Desde el paso 3, en una pasada y sin repetir posiciones;
 - la hierba, rehecha en cada cuadro (`vegetation_draw`);
 - cada objeto, dibujado uno por uno, sin instancias.
 
 Lo que se propone, en orden:
-1. **Medir primero:** un `--perf` que diga los milisegundos de cada parte (la piel, el suelo, la hierba, los
-   efectos), en un pueblo y en una batalla, en escritorio y en Android.
+1. **Medir primero** (hecho: `--perf` y el panel de Ctrl+D). Falta medir en Android, con el panel.
 2. **La piel, menos seguido lejos:**
    - a más de 30 m, cada 2 o 3 cuadros;
    - a más de 60 m, con la malla reducida (meshoptimizer) y cada 4 cuadros.
 3. **La piel en la GPU,** con respaldo en la CPU:
-   - raylib 5.5 la trae *(sin confirmar)*;
-   - en ES 2, los 56 huesos pueden no entrar en los uniformes.
+   - raylib 5.5 la trae: `UpdateModelAnimationBones` y el uniforme `boneMatrices` del shader (está en `rmodels.c`);
+   - en ES 2, los 56 huesos (224 vectores) pueden no entrar en los uniformes: el mínimo garantizado es 128.
 4. **Instancias** para la hierba y los decorados repetidos, donde GLES las permita.
 
 ## El orden
@@ -250,7 +286,7 @@ Lo que se propone, en orden:
 |---|---|---|---|
 | 1 | El shader del suelo: mezcla por alturas, roca por pendiente, sin repetición, variación macro (hecho) | Terrain3D | alta |
 | 2 | Fundir los clips e interpolar los cuadros (hecho) | ozz-animation | alta |
-| 3 | Medir, y bajar el costo de la piel: cada N cuadros lejos, malla reducida | meshoptimizer | alta |
+| 3 | Medir, y bajar el costo de la piel: cada N cuadros lejos, malla reducida (hecho: la medida y la piel en una pasada; falta lo de lejos) | meshoptimizer | alta |
 | 4 | Moverse barriendo y deslizando | JoltPhysics | media |
 | 5 | Partículas por datos: sangre, polvo, chispas | Effekseer | media |
 | 6 | Caminos: A* y esquivarse | Recast/Detour | media |

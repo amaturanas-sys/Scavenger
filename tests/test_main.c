@@ -7,6 +7,7 @@
 #include "../src/sim/actions.h"
 #include "../src/sim/anim_index.h"
 #include "../src/sim/pose.h"
+#include "../src/sim/skin.h"
 #include "../src/sim/animals.h"
 #include "../src/sim/coats.h"
 #include "../src/sim/gente.h"
@@ -3000,6 +3001,65 @@ static void test_pose_frames_and_fade(void) {
         CHECK(f >= last);
         last = f;
     }
+}
+
+// ---------------------------------------------------------------- la piel (src/sim/skin.h)
+// Un hueso como el Matrix de raylib (src/sim/skin.h): girado deg grados alrededor de y, y corrido (tx, ty, tz).
+static void skin_test_bone(float *m, float deg, float tx, float ty, float tz) {
+    float c = cosf(deg * 3.14159265f / 180.0f), s = sinf(deg * 3.14159265f / 180.0f);
+    const float r[16] = { c, 0, s, tx, 0, 1, 0, ty, -s, 0, c, tz, 0, 0, 0, 1 };
+    memcpy(m, r, sizeof r);
+}
+
+static void test_skin_map_matches_direct(void) {
+    // Un cubo de 1 m cara por cara, como las mallas sin indices: 12 triangulos, 36 vertices, 8 posiciones y, con la
+    // normal de cada cara, 24 pares posicion-normal. Arriba, el hueso 1; abajo, mitad del 0 y mitad del 2.
+    static const int FACE[6][4] = { { 1, 3, 7, 5 }, { 0, 4, 6, 2 }, { 2, 6, 7, 3 }, { 0, 1, 5, 4 }, { 4, 5, 7, 6 }, { 0, 2, 3, 1 } };
+    static const float NORMAL[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+    float pos[36 * 3], nor[36 * 3], w[36 * 4];
+    unsigned char ids[36 * 4];
+    int v = 0;
+    for (int f = 0; f < 6; f++) {
+        const int tri[6] = { 0, 1, 2, 0, 2, 3 };
+        for (int k = 0; k < 6; k++, v++) {
+            int c = FACE[f][tri[k]];
+            pos[v * 3] = (c & 1) ? 0.5f : -0.5f, pos[v * 3 + 1] = (c & 2) ? 0.5f : -0.5f, pos[v * 3 + 2] = (c & 4) ? 0.5f : -0.5f;
+            memcpy(&nor[v * 3], NORMAL[f], sizeof NORMAL[f]);
+            bool top = pos[v * 3 + 1] > 0.0f;
+            const unsigned char id[4] = { top ? 1 : 0, top ? 0 : 2, 0, 0 };
+            const float wt[4] = { top ? 1.0f : 0.5f, top ? 0.0f : 0.5f, 0.0f, 0.0f };
+            memcpy(&ids[v * 4], id, 4), memcpy(&w[v * 4], wt, sizeof wt);
+        }
+    }
+    float bones[3 * 16];
+    skin_test_bone(&bones[0], 0.0f, 0.0f, 0.0f, 0.0f);
+    skin_test_bone(&bones[16], 90.0f, 1.0f, 2.0f, 3.0f);
+    skin_test_bone(&bones[32], 30.0f, 0.0f, -1.0f, 0.0f);
+    SkinMap s;
+    CHECK(skin_map_build(&s, 36, pos, nor, ids, w));
+    CHECK(s.vertices == 36 && s.npos == 8 && s.nnor == 24);
+    // Con el mapa y vertice por vertice, lo mismo, cuenta por cuenta; el mapa mueve 32 cosas en vez de 72.
+    float mp[36 * 3], mn[36 * 3], dp[36 * 3], dn[36 * 3];
+    CHECK(skin_map_apply(&s, bones, mp, mn) == 32);
+    CHECK(skin_apply(36, bones, pos, nor, ids, w, dp, dn) == 72);
+    CHECK(memcmp(mp, dp, sizeof mp) == 0 && memcmp(mn, dn, sizeof mn) == 0);
+    for (int i = 0; i < 36; i++) { // arriba: girado un cuarto de vuelta y corrido; la normal, girada sin correrse
+        float l = sqrtf(mn[i * 3] * mn[i * 3] + mn[i * 3 + 1] * mn[i * 3 + 1] + mn[i * 3 + 2] * mn[i * 3 + 2]);
+        CHECK(fabsf(l - 1.0f) < 1e-5f);
+        if (pos[i * 3 + 1] < 0.0f) continue;
+        CHECK(fabsf(mp[i * 3] - (pos[i * 3 + 2] + 1.0f)) < 1e-5f && fabsf(mp[i * 3 + 1] - 2.5f) < 1e-5f &&
+              fabsf(mp[i * 3 + 2] - (-pos[i * 3] + 3.0f)) < 1e-5f);
+        if (nor[i * 3 + 1] > 0.5f) CHECK(fabsf(mn[i * 3 + 1] - 1.0f) < 1e-5f);
+    }
+    skin_map_free(&s);
+    CHECK(s.npos == 0 && s.pos_of == NULL);
+    // Sin normales: solo las posiciones, y las normales de afuera quedan como estaban.
+    CHECK(skin_map_build(&s, 36, pos, NULL, ids, w) && s.npos == 8 && s.nnor == 0);
+    mn[0] = 7.0f;
+    CHECK(skin_map_apply(&s, bones, mp, mn) == 8 && mn[0] == 7.0f && memcmp(mp, dp, sizeof mp) == 0);
+    skin_map_free(&s);
+    // Lo que no se puede mapear: vacia, o mas de 65535 vertices (va vertice por vertice).
+    CHECK(!skin_map_build(&s, 0, pos, nor, ids, w) && !skin_map_build(&s, 70000, pos, nor, ids, w) && s.npos == 0);
 }
 
 static void test_hand_crafting_and_repairs(void) {
@@ -7850,6 +7910,7 @@ int main(void) {
     RUN(test_anim_index_names_exist);
     RUN(test_pose_blend_keeps_bones);
     RUN(test_pose_frames_and_fade);
+    RUN(test_skin_map_matches_direct);
     RUN(test_inventory_repo_file_is_valid);
     RUN(test_clock_seasonal_day_night);
     RUN(test_climate_seasons_and_weather);

@@ -1990,10 +1990,12 @@ rival	rival
 %s: no tiene	%s: none
 Arma: %s	Weapon: %s
 Assets cargados: %d · fallidos: %d	Assets loaded: %d · failed: %d
+CPU por cuadro: simulación %.1f ms · dibujo %.1f ms	CPU per frame: simulation %.1f ms · drawing %.1f ms
 Capturaste a un gran guerrero: %s, %s.	You captured a great warrior: %s, %s.
 Cautivo	Captive
 Conecta un teclado para jugar	Connect a keyboard to play
 Ctrl+D: cerrar	Ctrl+D: close
+Cueva %.1f ms, con su gente	Cave %.1f ms, with its people
 Cueva: trozos %d de %d · decorado %d de %d	Cave: chunks %d of %d · decor %d of %d
 Cámara: %s (N cambia).	Camera: %s (N switches).
 Del otro lado del gran canal se alza un muro de roca: no hay vado.	Beyond the great canal rises a wall of rock: there is no ford.
@@ -2013,6 +2015,7 @@ F1 o Ctrl+H: controles · Esc o Ctrl+P: menú	F1 or Ctrl+H: controls · Esc or C
 Flechas: girar e inclinar · F5 o Esc: volver	Arrows: rotate and tilt · F5 or Esc: back
 Formaciones del paisaje · cuatro variantes de cada una	Landscape formations · four variants of each
 Galeria: %d objetos (%d con modelo).	Gallery: %d objects (%d with model).
+Gente %.1f · lugares %.1f · fauna %.1f	People %.1f · places %.1f · fauna %.1f
 Kit de edificios: %s · cuatro ruinas, una por sitio	Building kit: %s · four ruins, one per site
 Kit de edificios: %s · las obras de la tribu sin modelo: 0 y 1, las chicas; 2 y 3, las grandes	Building kit: %s · the tribe's works without a model: 0 and 1, the small ones; 2 and 3, the big ones
 Kit de edificios: %s · variantes 0 y 1, chicas (aldeas y tribus); 2 y 3, grandes (capitales)	Building kit: %s · variants 0 and 1, small (villages and tribes); 2 and 3, large (capitals)
@@ -2023,6 +2026,7 @@ Más allá solo hay mar abierto: la tropa no se aventura.	Beyond lies only open 
 Partida cargada (hueco %d).	Game loaded (slot %d).
 Partida cargada (hueco %d): donde estabas ahora hay agua y apareces en la orilla.	Game loaded (slot %d): there is water where you stood now, so you appear on the shore.
 Partida guardada en el hueco %d.	Game saved in slot %d.
+Piel %.1f ms · %.0f pieles · %.1f mil vértices (%.1f mil calculados)	Skin %.1f ms · %.0f skins · %.1fk vertices (%.1fk computed)
 Puntería x%.2f  Monta x%.2f	Aim x%.2f  Riding x%.2f
 Puntería x%.2f  Monta x%.2f  Sanación %.0f%%	Aim x%.2f  Riding x%.2f  Healing %.0f%%
 Quitaste la marca.	You removed the mark.
@@ -2032,6 +2036,7 @@ Riesgo de rebelión %d%%	Rebellion risk %d%%
 Rojo: guaridas y cuevas · pardo: ruinas · gris: estructuras · torres: pueblos	Red: dens and caves · brown: ruins · grey: structures · towers: towns
 Scavengers Thrive se juega con teclado físico (ratón o mando opcionales).	Scavengers Thrive is played with a physical keyboard (mouse or gamepad optional).
 Si ya tienes uno, pulsa una tecla o toca la pantalla para jugar igual.	If you already have one, press a key or tap the screen to play anyway.
+Suelo %.1f · árboles %.1f · decorado %.1f · hierba %.1f · agua %.1f	Ground %.1f · trees %.1f · decor %.1f · grass %.1f · water %.1f
 Talla x%.2f  Rapidez x%.2f  Fuerza x%.2f  Aguante x%.2f	Size x%.2f  Speed x%.2f  Strength x%.2f  Stamina x%.2f
 Teclado: %s · última tecla: %d	Keyboard: %s · last key: %d
 Tomaste un prisionero.	You took a prisoner.

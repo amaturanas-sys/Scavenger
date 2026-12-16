@@ -5,10 +5,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "perf.h"
 #include "platform.h"
 #include "sim/anim_index.h"
 #include "sim/gente.h"
 #include "sim/pose.h"
+#include "sim/skin.h"
 #include "model_light.h"
 #include "raymath.h"
 #include "rlgl.h"
@@ -30,9 +32,12 @@ const char *props_season_suffix(int season) {
 }
 
 static void pose_forget(void);
+static void skin_prepare(Model *m);
+static void skin_forget(void);
 
 void props_unload(Props *p) {
     pose_forget(); // la ultima pose puede ser un cuadro de un clip que se va
+    skin_forget(); // y las pieles, de mallas que se van
     for (int i = 0; i < p->cached; i++) {
         if (p->cache[i].anims) UnloadModelAnimations(p->cache[i].anims, p->cache[i].anim_count);
         if (p->cache[i].loaded) UnloadModel(p->cache[i].model);
@@ -164,6 +169,7 @@ static int load_slot(Props *p, const InvItem *item, int variant) {
     if (p->cache[slot].loaded && variant >= BIOME_VARIANT && variant < BODY_VARIANT)
         recolor_biome(&p->cache[slot].model, variant - BIOME_VARIANT);
     if (p->cache[slot].loaded) p->cache[slot].anims = LoadModelAnimations(full, &p->cache[slot].anim_count);
+    if (p->cache[slot].loaded) skin_prepare(&p->cache[slot].model); // lo animado: sus posiciones y normales unicas
     return slot;
 }
 
@@ -268,36 +274,75 @@ static const Transform *track_pose(Props *p, const InvItem *body, const AnimTrac
     return pose;
 }
 
-// raylib 5.5 mueve la normal de la piel con la matriz entera del hueso, con su traslacion (UpdateModelAnimation): la
-// luz del shader (model_light.h) saldria torcida al moverse. Con el shader, la normal de la pose solo girada por los
-// huesos, normalizada. Sin el, no hace falta (la luz va horneada).
-static void skin_normals(Model *m) {
-    if (!model_light_ready()) return;
+// ---------------------------------------------------------------- la piel, en la CPU
+// Lo que hace UpdateModelAnimation de raylib 5.5 (cada vertice, movido por sus huesos), en una pasada y sin repetir:
+// - En las mallas cara por cara (sin indices: la oveja, la liebre, los cuerpos base), cada posicion se repite unas seis
+//   veces, una por cara, con el color de cada cara. Como el remapeo de vertices de meshoptimizer: al cargar
+//   (skin_prepare) salen las posiciones unicas, con sus huesos, y los pares posicion-normal unicos. Cada uno se mueve
+//   una vez por piel y se copia a sus vertices.
+// - raylib mueve la normal con la matriz entera del hueso, con su traslacion: la luz del shader (model_light.h) saldria
+//   torcida. Aca va solo girada y normalizada, y solo si la luz va en el shader. Sin el, la luz va horneada y la
+//   normal no se usa.
+// Lo que sale es lo mismo que antes, cuenta por cuenta (UpdateModelAnimation y despues la normal girada). Las cuentas,
+// en src/sim/skin.c (con sus pruebas); aca, el mapa de cada malla, la subida a la GPU y la medida (perf.h).
+_Static_assert(sizeof(Matrix) == 16 * sizeof(float), "el Matrix de raylib son 16 floats (src/sim/skin.h)");
+typedef struct {
+    const float *key; // la malla: sus vertices en reposo
+    SkinMap map;
+} SkinEntry;
+#define SKIN_MAPS 256 // las mallas animadas cargadas (los modelos animados tienen una)
+static SkinEntry g_skin[SKIN_MAPS];
+static int g_skins;
+
+static void skin_forget(void) {
+    for (int i = 0; i < g_skins; i++) skin_map_free(&g_skin[i].map);
+    g_skins = 0;
+}
+
+// El mapa de cada malla animada, una vez, al cargar. Si no se puede (sin lugar en g_skin o mas de 65535 vertices), su
+// piel va vertice por vertice (skin_apply).
+static void skin_prepare(Model *m) {
     for (int i = 0; i < m->meshCount; i++) {
-        Mesh *me = &m->meshes[i];
-        if (!me->boneMatrices || !me->normals || !me->animNormals || !me->boneIds || !me->boneWeights) continue;
-        for (int v = 0; v < me->vertexCount; v++) {
-            const float *n = &me->normals[v * 3];
-            float x = 0.0f, y = 0.0f, z = 0.0f;
-            for (int k = 0; k < 4; k++) {
-                float w = me->boneWeights[v * 4 + k];
-                if (w == 0.0f) continue;
-                const Matrix *b = &me->boneMatrices[me->boneIds[v * 4 + k]];
-                x += w * (b->m0 * n[0] + b->m4 * n[1] + b->m8 * n[2]);
-                y += w * (b->m1 * n[0] + b->m5 * n[1] + b->m9 * n[2]);
-                z += w * (b->m2 * n[0] + b->m6 * n[1] + b->m10 * n[2]);
-            }
-            float l = sqrtf(x * x + y * y + z * z);
-            if (l < 1e-8f) l = 1.0f;
-            me->animNormals[v * 3] = x / l, me->animNormals[v * 3 + 1] = y / l, me->animNormals[v * 3 + 2] = z / l;
-        }
-        rlUpdateVertexBuffer(me->vboId[2], me->animNormals, me->vertexCount * 3 * (int)sizeof(float), 0);
+        const Mesh *me = &m->meshes[i];
+        if (g_skins >= SKIN_MAPS || !me->boneIds || !me->boneWeights || !me->animVertices) continue;
+        SkinEntry *e = &g_skin[g_skins];
+        if (!skin_map_build(&e->map, me->vertexCount, me->vertices, me->animNormals ? me->normals : NULL, me->boneIds, me->boneWeights))
+            continue;
+        e->key = me->vertices;
+        g_skins++;
     }
 }
 
+static const SkinMap *skin_find(const Mesh *me) {
+    for (int i = 0; i < g_skins; i++)
+        if (g_skin[i].key == me->vertices) return &g_skin[i].map;
+    return NULL;
+}
+
+// La piel de una malla con las matrices de sus huesos (boneMatrices): sus posiciones y, con la luz en el shader, sus
+// normales, subidas una vez. Devuelve cuanto se movio (posiciones y normales).
+static int skin_mesh(Mesh *me, bool lit) {
+    int n = me->vertexCount;
+    if (!me->boneMatrices || !me->animVertices || !me->boneIds || !me->boneWeights || n <= 0) return 0;
+    const float *bones = (const float *)me->boneMatrices;
+    bool normals = lit && me->normals && me->animNormals;
+    const SkinMap *s = skin_find(me);
+    int moved = s ? skin_map_apply(s, bones, me->animVertices, normals ? me->animNormals : NULL)
+                  : skin_apply(n, bones, me->vertices, normals ? me->normals : NULL, me->boneIds, me->boneWeights,
+                               me->animVertices, normals ? me->animNormals : NULL);
+    rlUpdateVertexBuffer(me->vboId[0], me->animVertices, n * 3 * (int)sizeof(float), 0);
+    if (normals) rlUpdateVertexBuffer(me->vboId[2], me->animNormals, n * 3 * (int)sizeof(float), 0);
+    return moved;
+}
+
 static void animate(Model *m, const ModelAnimation *a, int frame) {
-    UpdateModelAnimation(*m, *a, frame);
-    skin_normals(m);
+    perf_begin(PERF_SKIN);
+    UpdateModelAnimationBones(*m, *a, frame); // las matrices de los huesos, en cada malla
+    bool lit = model_light_ready();
+    int verts = 0, moved = 0;
+    for (int i = 0; i < m->meshCount; i++) verts += m->meshes[i].vertexCount, moved += skin_mesh(&m->meshes[i], lit);
+    perf_skin(verts, moved);
+    perf_end(PERF_SKIN);
 }
 
 // La piel de m con una pose (como un cuadro: el espacio del modelo) del esqueleto bones, en un clip de un cuadro.

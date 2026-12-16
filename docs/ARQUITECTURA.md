@@ -56,6 +56,7 @@ src/
     loadout.*    amuletos (y tatuajes) con sus efectos
     anim_index.* que clip de animacion corresponde a cada estado
     pose.*       las poses del esqueleto: la de en medio entre dos cuadros y el fundido de dos clips (en el espacio de cada hueso, sin estirarlos), y cuanto va del fundido
+    skin.*       la piel en la CPU: cada vertice movido por sus huesos, con el mapa de las posiciones y normales unicas de cada malla (la idea del remapeo de meshoptimizer)
     save_format.* partida por bloques con esquema: escribir, leer y convertir campo por campo
   world/    Mundo (raylib)
     terrain.*    chunks con streaming, altura consultable
@@ -69,6 +70,7 @@ src/
     weather.*    lluvia, nieve, ventisca, relampagos y bruma
     body_draw.*  dibuja el cuerpo articulado con su armadura (body_set_tint: teñido con la luz del lugar, en una cueva)
     props.*      objetos sueltos en el mundo (modelo, el kit para las obras de la tribu, o marcador; props_set_tint: la luz del lugar)
+    perf.*       lo que tarda cada parte del cuadro en la CPU: el panel de Ctrl+D y --perf
   game/     Jugador e input
     player.*
     actions_game.*  menu de acciones, atajos, obras en curso

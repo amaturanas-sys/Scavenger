@@ -77,6 +77,7 @@
 #include "world/camp.h"
 #include "world/hearth.h"
 #include "world/model_light.h"
+#include "world/perf.h"
 #include "game/death_game.h"
 #include "game/hud_game.h"
 #include "world/gallery.h"
@@ -132,6 +133,7 @@ typedef struct {
 
 static bool g_decor_census; // --censo-decorado
 static bool g_no_decor; // --sin-decorado: sin el decorado de OpenGameArt (para comparar antes y despues)
+static bool g_perf;     // --perf: al terminar la captura, lo que tardo cada parte del cuadro (src/world/perf.h)
 static float g_drone; // --dron: la camara a tantos metros (pruebas y capturas de una ciudad entera)
 
 // La vista v: la camara va hacia sus medidas (snap: llega ya, al empezar).
@@ -947,9 +949,9 @@ static void draw_diagnostics(bool has_keyboard) {
     const char *fails[8];
     int nf = platform_asset_failures(fails, 8);
     bool cave = cs_loaded(); // adentro de una cueva: las cifras de su escena (C15, para medir en la tableta)
-    int h = 70 + 11 * (nf < 8 ? nf : 8) + (cave ? 36 : 0);
-    DrawRectangle(8, 60, 300, h, (Color){ 8, 6, 5, 220 });
-    DrawRectangleLines(8, 60, 300, h, UI_GOLD);
+    int h = 70 + 11 * (nf < 8 ? nf : 8) + (cave ? 36 : 0) + 48;
+    DrawRectangle(8, 60, 340, h, (Color){ 8, 6, 5, 220 });
+    DrawRectangleLines(8, 60, 340, h, UI_GOLD);
     int y = 66;
     ui_text(TextFormat(T("Diagnóstico · OpenGL %s · %dx%d · %d fps"), (v >= 0 && v < 7) ? GL[v] : "?", GetScreenWidth(), GetScreenHeight(), GetFPS()), 14, y, 10, UI_GOLD_LIGHT);
     y += 12;
@@ -957,6 +959,19 @@ static void draw_diagnostics(bool has_keyboard) {
     y += 12;
     ui_text(TextFormat(T("Assets cargados: %d · fallidos: %d"), platform_asset_loaded(), nf), 14, y, 10, UI_BONE);
     y += 12;
+    { // lo que tarda cada parte del cuadro en la CPU, en ms (src/world/perf.h; el paso 3 de docs/PLAN_MOTOR_PRESTADO.md)
+        PerfStats ps = perf_recent();
+        const float *ms = ps.ms;
+        ui_text(TextFormat(T("CPU por cuadro: simulación %.1f ms · dibujo %.1f ms"), ms[PERF_SIM], ms[PERF_DRAW]), 14, y, 10, UI_BONE);
+        y += 12;
+        if (cave) ui_text(TextFormat(T("Cueva %.1f ms, con su gente"), ms[PERF_CAVE]), 14, y, 10, UI_BONE);
+        else ui_text(TextFormat(T("Suelo %.1f · árboles %.1f · decorado %.1f · hierba %.1f · agua %.1f"), ms[PERF_GROUND], ms[PERF_TREES], ms[PERF_DECOR], ms[PERF_GRASS], ms[PERF_WATER]), 14, y, 10, UI_BONE);
+        y += 12;
+        ui_text(TextFormat(T("Gente %.1f · lugares %.1f · fauna %.1f"), ms[PERF_PEOPLE], ms[PERF_PLACES], ms[PERF_FAUNA]), 14, y, 10, UI_BONE);
+        y += 12;
+        ui_text(TextFormat(T("Piel %.1f ms · %.0f pieles · %.1f mil vértices (%.1f mil calculados)"), ms[PERF_SKIN], ps.skins, ps.vertices / 1000.0f, ps.moved / 1000.0f), 14, y, 10, UI_BONE);
+        y += 12;
+    }
     if (cave) {
         CsStats s = cs_stats();
         ui_text(TextFormat(T("Cueva: trozos %d de %d · decorado %d de %d"), s.drawn_chunks, s.chunks, s.drawn_decor, s.decor), 14, y, 10, UI_BONE);
@@ -1184,6 +1199,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--tactil")) g_force_touch = true;
         else if (!strcmp(argv[i], "--sin-shader")) terrain_water_shader_off(), terrain_ground_shader_off(); // el agua y el suelo de antes (prueba del respaldo)
         else if (!strcmp(argv[i], "--sin-decorado")) g_no_decor = true; // sin el decorado de OpenGameArt (src/sim/decor.h)
+        else if (!strcmp(argv[i], "--perf")) g_perf = true; // lo que tarda cada parte del cuadro, desde el cuadro 10
         else if (!strcmp(argv[i], "--censo-decorado")) g_decor_census = true; // cuantos de cada modelo en el mundo entero, y sale
         else if (!strcmp(argv[i], "--selector") && i + 1 < argc) start_picker = atoi(argv[++i]) - 1; // prueba: el selector de una casilla
         else if (!strcmp(argv[i], "--tecla") && i + 2 < argc && start_key_n < 6) { // prueba: una accion de combate o F/T en un cuadro
@@ -1446,6 +1462,7 @@ int main(int argc, char **argv) {
     SetExitKey(KEY_NULL); // Esc abre el menu
     while (!WindowShouldClose() && !quit) {
         float dt = fminf(GetFrameTime(), 0.05f);
+        perf_begin(PERF_SIM);
         input_update();
         if (input_last_key() && !simulate_no_keyboard) {
             keyboard_override = true;
@@ -1470,6 +1487,7 @@ int main(int argc, char **argv) {
         }
         if (frame % 30 == 0) has_keyboard = (platform_has_keyboard() && !simulate_no_keyboard) || keyboard_override; // conexion en caliente
         frame++;
+        if (frame == 10) perf_restart(); // --perf: lo de despues de cargar
         hud_frame_begin();
         if (start_picker >= 0 && frame == 10) hud_open_picker(start_picker), start_picker = -1;
         if (start_slot >= 0 && frame == start_slot_frame) hud_test_press(start_slot), start_slot = -1;
@@ -2004,6 +2022,8 @@ int main(int argc, char **argv) {
             au_update(&af, dt);
         }
 
+        perf_end(PERF_SIM);
+        perf_begin(PERF_DRAW);
         BeginTextureMode(lowres);
         ClearBackground(sky_clear_color(climate.clouds));
         if (in_game && orbital) { // el mundo entero desde lo alto
@@ -2020,7 +2040,9 @@ int main(int argc, char **argv) {
             ClearBackground(cs_loaded() ? cs_fog() : BLACK); // detras de todo, la bruma de la cueva
             rlSetClipPlanes(0.05, 600.0);
             BeginMode3D(cam);
+            perf_begin(PERF_CAVE);
             cv_draw(&g_actions, &g_combat, &g_props, &terrain, world_time, (float)GetTime());
+            perf_end(PERF_CAVE);
             EndMode3D();
             cb_draw_overlay(&g_combat, &g_actions, &troop, cam, VIRTUAL_W, VIRTUAL_H); // las barras de los de adentro (D8)
         } else {
@@ -2031,18 +2053,26 @@ int main(int argc, char **argv) {
         hearth_frame_begin();
         voxs_set_lod(cam.position, gallery_mode ? 1e9f : VOXS_KIT_NEAR); // la galeria y el kit, todo de cerca
         BeginMode3D(cam);
+        perf_begin(PERF_GROUND);
         terrain_draw(&terrain);
+        perf_end(PERF_GROUND);
+        perf_begin(PERF_TREES);
         terrain_draw_trees(&terrain, cam); // el pino, el sauce y el arce de voxeles (src/world/trees.h)
+        perf_end(PERF_TREES);
+        perf_begin(PERF_DECOR);
         if (!gallery_mode && !g_no_decor) decor_draw(&terrain, &g_props, &g_inventory, cam); // el decorado de OpenGameArt (src/sim/decor.h)
         camp_draw(&camp, (float)GetTime(), climate.snow_cover, !g_actions.fires_out && g_actions.camps[0].used && !g_actions.camps[0].moved,
                   g_dz.tree_burn); // migrado, su fogata queda apagada
+        perf_end(PERF_DECOR);
         if (!gallery_mode) { // el pasto, la stipa, las flores, los helechos y los juncos cercanos
             VegClearing clear[CAMPS_MAX];
             int nclear = 0;
             for (int i = 0; i < CAMPS_MAX; i++) // los campamentos de la tribu: el pasto pisoteado
                 if (g_actions.camps[i].used && !g_actions.camps[i].migrating)
                     clear[nclear++] = (VegClearing){ g_actions.camps[i].x, g_actions.camps[i].z, 16.0f };
+            perf_begin(PERF_GRASS);
             vegetation_draw(&terrain, cam, &climate, (float)GetTime(), &g_dz.fire, clear, nclear, &player.pos, 1);
+            perf_end(PERF_GRASS);
         } else {
             vegetation_look(cam, &climate, (float)GetTime()); // las matas del inventario en la galeria (props)
         }
@@ -2061,6 +2091,7 @@ int main(int argc, char **argv) {
             for (int row = 0; row < (kit_region >= 0 ? 1 : REGION_COUNT); row++)
                 for (int v = 0; v < BK_VARIANTS; v++)
                     voxs_draw_kit((BkType)kit_type, (Region)(kit_region >= 0 ? kit_region : row), v, kit_spot(&terrain, kit_type, row, v), 0.0f, 1.0f, WHITE);
+        perf_begin(PERF_PEOPLE);
         Vector3 seat; // montado: la pelvis del jinete, en el asiento de la montura (con su clip, antes de dibujarla)
         bool seated = !gallery_mode && fg_mount_seat(&g_actions, &g_props, &terrain, (float)GetTime(), &seat);
         bool player_model = !gallery_mode && ga_draw_player(&g_actions, &g_props, &player, seated ? &seat : NULL, (float)GetTime());
@@ -2068,20 +2099,29 @@ int main(int argc, char **argv) {
         else if (!gallery_mode) cb_draw_world(&g_combat, &g_props, &g_actions, &terrain, &player, player_model, (float)GetTime());
         if (!gallery_mode) forge_draw_world(&terrain, player.pos); // las vetas de hierro cercanas
         if (!gallery_mode) ga_draw_world(&g_actions, &g_props, &terrain, &troop, &player, (float)GetTime(), clock_is_night(world_time));
+        perf_end(PERF_PEOPLE);
+        perf_begin(PERF_PLACES);
         if (!gallery_mode) wd_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime());
         if (!gallery_mode) ct_draw_world(&g_actions, &terrain, &player, (float)GetTime(), world_time); // las ciudades y aldeas
+        perf_end(PERF_PLACES);
         if (!gallery_mode) dg_draw_world(&terrain); // calaveras y huesos donde murio el jugador
+        perf_begin(PERF_FAUNA);
         if (!gallery_mode) fg_draw_world(&g_actions, &g_props, &terrain, (float)GetTime());
+        perf_end(PERF_FAUNA);
         if (!gallery_mode) ig_draw_world(&g_actions, &terrain, (float)GetTime());
         if (!gallery_mode) trv_draw_world(&g_actions, &troop, (float)GetTime());
+        perf_begin(PERF_PEOPLE); // las caravanas, con su gente y sus animales
         if (!gallery_mode) td_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime()); // las caravanas
+        perf_end(PERF_PEOPLE);
         if (!gallery_mode) dz_draw_world(&g_dz, &terrain, (float)GetTime());
+        perf_begin(PERF_WATER);
         if (!gallery_mode) { // translucida: despues de lo opaco; con la espuma de quien esta en el agua
             Vector4 ripples[TERRAIN_RIPPLES];
             terrain_set_ripples(ripples, wg_ripples(&g_actions, &troop, &g_combat, &player, &terrain, ripples, TERRAIN_RIPPLES));
             terrain_draw_water(&terrain, (float)GetTime());
         }
         if (!gallery_mode) terrain_draw_falls(&terrain, (float)GetTime());
+        perf_end(PERF_WATER);
         if (!gallery_mode) pg_draw_world(&g_actions, &g_props, &terrain, (float)GetTime()); // la obra por ubicar, translucida
         hearth_draw_smoke(cam, (float)GetTime(), climate.wind, gallery_mode ? 1.0f : clock_light(world_time)); // el humo, oscurecido de noche como todo
         if (gallery_mode) hearth_draw_flames((float)GetTime(), climate.wind);
@@ -2216,7 +2256,9 @@ int main(int argc, char **argv) {
         BeginDrawing();
         ClearBackground(BLACK);
         DrawTexturePro(lowres.texture, src, dst, (Vector2){ 0, 0 }, 0.0f, WHITE);
+        perf_end(PERF_DRAW);
         EndDrawing();
+        perf_frame();
 
         if (start_save >= 0 && frame >= shot_frames) { // prueba: guardar con la foto del ultimo cuadro
             Image shot = LoadImageFromTexture(lowres.texture);
@@ -2269,6 +2311,15 @@ int main(int argc, char **argv) {
             }
             printf("Jugador: (%.2f, %.2f, %.2f)%s\n", player.pos.x, player.pos.y, player.pos.z,
                    g_hazards.swimming ? ", nadando" : g_hazards.wading ? ", vadeando" : ""); // (las colisiones, al caminar)
+            if (g_perf) { // --perf: ms de CPU por cuadro, desde el cuadro 10
+                PerfStats ps = perf_total();
+                char sl[400] = "";
+                for (int i = 0, n = 0; i < PERF_PARTS; i++)
+                    if (i != PERF_SKIN && i != PERF_DRAW && ps.ms[i] >= 0.005f)
+                        n += snprintf(sl + n, sizeof(sl) - (size_t)n, "%s%s %.2f", n ? ", " : "", perf_name((PerfPart)i), ps.ms[i]);
+                printf("Rendimiento: %d cuadros; ms de CPU por cuadro: dibujo %.2f (%s); piel %.2f (%.1f pieles, %.0f vertices, %.0f calculados)\n",
+                       ps.frames, ps.ms[PERF_DRAW], sl, ps.ms[PERF_SKIN], ps.skins, ps.vertices, ps.moved);
+            }
             if (g_actions.mounted >= 0) { // --montado: la marcha de la montura (mount_follow y anim_quadruped)
                 const Animal *m = &g_actions.animals[g_actions.mounted];
                 printf("Montura: %s a %.2f m/s\n", anim_quadruped(m), m->speed);

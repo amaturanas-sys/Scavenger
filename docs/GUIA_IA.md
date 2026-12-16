@@ -333,6 +333,7 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | El equipo del patrón puesto | `--ver personaje.base.cuerpo_comun --patron guardado` (o `empunado`; `--patron-atras`, de espaldas): el cuerpo con el equipo de `arte/fuentes/patron`, junto al de la galería. Con un animal (`--ver animal.salvaje.lobo --patron guardado`), una copia animada, con la luz del shader, al lado de la de la galería (`assets/models/README.md`, «El equipo de los humanoides») |
 | Una persona de la gente | `--ver personaje.gente.p05 --patron empunado` (o `guardado`): animada con los clips de su clase, con el arma y el escudo en las manos (guardado, nada: las NPC no llevan nada encima, ni casco ni aljaba) y la textura pintada por partes, de frente y de espaldas (`tools/modelos/personajes.py`); la de la galería, quieta. Con `--enemigos bandidos`, una banda delante del jugador, cada uno con su persona y sus colores (`docs/PLAN_BIBLIOTECAS_Y_MONTURA.md`, «Lo hecho en la fase 3») |
 | A caballo | `--montado quieto`: el jugador en la silla de su caballo, quieto, con los pies en los estribos. Con `lanza`, `pesada`, `parto` o `galope`, al galope tendido (17-20 m/s); con `agotado`, sin correr (galopa a 8-10 m/s); con `trote`, con sigilo (trota a unos 4 m/s). `--giro-camara 90` gira la cámara esos grados alrededor del jinete, que sigue derecho: con 90, de lado, se ven la silla, el asiento, las piernas y las patas del caballo (mejor con `--vista media`). La captura dice el clip y la velocidad de la montura (`Montura: galopar a 17.31 m/s`) |
+| Lo que tarda cada parte | `--perf` con `--screenshot` y `--frames N` (N de 60 para arriba): al terminar, la línea `Rendimiento:` da los ms de CPU por cuadro, desde el cuadro 10, de la simulación, el suelo, los árboles, el decorado, la hierba, la gente, los lugares, la fauna, el agua y la piel (con cuántas pieles y vértices). En el juego, el panel de Ctrl+D (o `--diagnostico`) da lo mismo cada medio segundo. Con OpenGL por software, el dibujo cuenta como CPU: lo que vale es la piel y la simulación, o el panel en la tableta (`docs/PLAN_MOTOR_PRESTADO.md`, paso 3) |
 | Una animación, cuadro a cuadro | `--secuencia K [cada]` con `--screenshot foto.png --frames N`: además de la final, K fotos antes, una cada `cada` cuadros (`foto_00.png`...). Con `montage foto_0*.png -tile 4x2 ...` se ve si las patas cambian (`--montado galope --giro-camara 90 --vista media --frames 70 --secuencia 8 2`) |
 | La liebre a saltos | `--liebre paso` (o `galope`) con `--vista media`: una liebre cruza de lado entre la cámara y el jugador, a 1,2 m/s (se sienta y salta: `anim_hop_frame`) o a 8 m/s (huye). Con `--dia 10`, de verano (parda); sin él, con la nieve del arranque (blanca). Para verla saltar, `--frames 150 --secuencia 16 4` y los recortes de la franja de abajo (`montage "foto_[01][0-9].png[640x110+0+195]" ...`) |
 | El rebaño de ovejas | `--pos -12 17 --rumbo 319 --dron 7 --camara 0.55 --dia 10`: el rebaño del campamento desde arriba, cada oveja con su pelaje (`src/sim/coats.h`) |
@@ -572,8 +573,9 @@ traba.
     - el costo de la piel (meshoptimizer);
     - el barrido y deslizamiento (Jolt), las partículas por datos (Effekseer) y los caminos (Recast/Detour).
 
-    Ya están hechas las capas de color por prendas (sin manchas), el paso 1, el shader del suelo (`docs/MUNDO.md`), y
-    el paso 2, el fundido de los clips (`src/sim/pose.c`).
+    Ya están hechas las capas de color por prendas (sin manchas), el paso 1, el shader del suelo (`docs/MUNDO.md`),
+    el paso 2, el fundido de los clips (`src/sim/pose.c`), y el paso 3, la medida (`--perf` y Ctrl+D) y la piel en
+    una pasada (`src/sim/skin.c`). Del paso 3 queda la piel de lo lejano.
 
 ## 10. Cómo informar al usuario
 
