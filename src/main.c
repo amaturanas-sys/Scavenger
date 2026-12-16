@@ -81,6 +81,7 @@
 #include "game/death_game.h"
 #include "game/hud_game.h"
 #include "game/fx_game.h"
+#include "game/nav_game.h"
 #include "world/gallery.h"
 #include "world/sky.h"
 #include "world/clouds.h"
@@ -1756,8 +1757,12 @@ int main(int argc, char **argv) {
             // el frio, con el aire de la cueva (hz_update_cave).
             bool cave = cv_inside();
             Vector3 before_move = player.pos;
+            ng_frame(cave ? NULL : &terrain, &camp, &g_props, (float)GetTime()); // los caminos (src/game/nav_game.h); en la cueva, sin grilla
             if (!g_actions.climbing && !cave) player_update(&player, &terrain, in, rig.yaw, dt);
             if (!g_actions.climbing && !cave) collide_player(&terrain, &camp, before_move, &player, g_actions.mounted >= 0); // troncos, rocas, decorado y obras
+            if (!cave && dt > 0.0f) // el jugador, para que lo esquiven (montado, mas ancho)
+                ng_agent(&player, player.pos, (player.pos.x - before_move.x) / dt, (player.pos.z - before_move.z) / dt,
+                         g_actions.mounted >= 0 ? 0.8f : 0.35f);
             if (!cave) wd_keep_out_of_rock(&terrain, &player.pos); // el peñasco de la boca de una cueva no se atraviesa
             if (!cave) { // el polvo de los pasos al correr, y de los cascos al trote y al galope (src/game/fx_game.h)
                 bool mounted = g_actions.mounted >= 0;
@@ -2334,6 +2339,9 @@ int main(int argc, char **argv) {
             printf("Jugador: (%.2f, %.2f, %.2f)%s\n", player.pos.x, player.pos.y, player.pos.z,
                    g_hazards.swimming ? ", nadando" : g_hazards.wading ? ", vadeando" : ""); // (las colisiones, al caminar)
             printf("Particulas: %d vivas (assets/efectos.tsv)\n", fxg_alive());
+            int nav_grid = 0, nav_straight = 0;
+            ng_stats(&nav_grid, &nav_straight);
+            printf("Caminos: %d con la grilla, %d derechos (src/game/nav_game.h)\n", nav_grid, nav_straight);
             if (g_perf) { // --perf: ms de CPU por cuadro, desde el cuadro 10
                 PerfStats ps = perf_total();
                 char sl[400] = "";

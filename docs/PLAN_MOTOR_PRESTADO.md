@@ -201,6 +201,43 @@ La idea de Effekseer, en C: cada efecto es una fila de `assets/efectos.tsv`, no 
   - el humo, la lluvia, las gotas y los murciélagos siguen escritos a mano. Andan bien, y pasarlos a la tabla no
     cambiaría nada que se vea.
 
+## Lo hecho: los caminos (paso 6)
+
+Las ideas de Recast/Detour y DetourCrowd, en C: el núcleo en `src/sim/nav.c`, con sus pruebas, y en el juego
+`src/game/nav_game.c`.
+- **La grilla:** 48 × 48 casillas de 1 m alrededor de quien camina, con lo que el jugador no atraviesa: los troncos, las
+  rocas que no se trepan, el decorado, los árboles, las yurtas y la fogata del campamento inicial, y lo puesto que se
+  alza. Son las mismas formas de las colisiones (paso 4), infladas por el radio de quien camina: una casilla se tapa si,
+  parado en su centro, tocaría algo.
+- **El camino:** A* con ocho vecinos, en diagonal sin cortar esquinas, en arreglos fijos. Después se tira como una
+  cuerda: quedan solo las esquinas que no se ven en línea recta. Si la meta no se alcanza, el camino va hasta la casilla
+  libre más cercana, y el último tramo (hasta 4 m) es derecho: así se llega a esconderse en una yurta. Si se parte
+  pegado a un tronco, primero se sale por la casilla libre de al lado.
+- **Barato:** antes de armar la grilla se barre la recta hasta 22 m contra los obstáculos. Si está libre, como en casi
+  toda la estepa, no hay A*. Se arman a lo sumo 3 grillas por cuadro, y cada camino se pide de nuevo cuando la meta se
+  corre más de 1,5 m, cada 2 s o al terminarlo. En una batalla en el campamento: 40 caminos con grilla y 10 derechos en
+  191 cuadros; la simulación sigue en 0,9 ms por cuadro.
+- **Esquivarse:** cada uno prueba velocidades alrededor de la que quiere (girada 25, 50, 75, 110 y 150 grados a cada
+  lado, entera, a media velocidad o quieto). Se queda con la que menos se aparta de ella sin chocar en 1,5 s con los
+  que se movieron en el cuadro anterior, contando que el otro hace la mitad del esquive (velocidades recíprocas). La
+  derecha cuesta un poco menos que la izquierda, así dos que vienen de frente se cruzan. Nadie esquiva a quien va a
+  pelear: si lo hiciera, no llegaría.
+- **Quiénes:**
+  - la tropa: a su casa, a sus tareas y a las obras (`npc_walk`);
+  - la escolta, que sigue al jugador;
+  - los guardias y los pobladores que corren a esconderse (`npc_step`);
+  - los que van a pelear contra un enemigo o una fiera (`member_fight`);
+  - los enemigos a pie y montados.
+
+  El jugador se registra para que lo esquiven.
+- **Lo que no se hizo:**
+  - en las cuevas siguen el grafo de salas y pasillos (`cave_route`), sin camino por dentro de cada sala;
+  - las formaciones marchan derecho a su lugar, todas juntas, y el carro de guerra gira a su manera;
+  - los animales no usan los caminos: se mueven en `src/sim/animals.c`, sin el terreno;
+  - las obras de vóxeles (las casas de las aldeas) no están en la grilla: a las murallas se llega por sus puertas
+    (`ct_route`).
+- **Para verlo:** la captura dice cuántos caminos se pidieron (`Caminos: N con la grilla, M derechos`).
+
 ## Cómo está hoy
 
 | | Hoy | Dónde | Lo que le falta |
@@ -209,7 +246,7 @@ La idea de Effekseer, en C: cada efecto es una fila de `assets/efectos.tsv`, no 
 | El ruido | Ruido de valor y fbm. Las crestas se hacen a mano | `src/sim/noise.c`: `noise2d`, `fbm2d`. Las crestas, en `region_detail` (`world.c`) | No tiene simplex, celular (Worley) ni deformación del dominio. Las cuevas tienen su propio Worley, en `cave_look.c` |
 | La animación | Dibuja la pose de en medio entre dos cuadros y funde los clips en 0,2 s (paso 2). La piel se calcula en la CPU, por cada persona dibujada, en una pasada sobre las posiciones y normales únicas; lejos, cada 2 o 4 cuadros, con la guardada entre medio (paso 3) | `src/sim/pose.c`, `src/sim/skin.c`; `src/world/props.c`: `clip_pose`, `track_pose`, `animate`, `skin_mesh`, `person_pose`, `far_slot` | No tiene capas ni IK: los pies no siguen la pendiente |
 | Los efectos | La sangre, las chispas de los golpes y del yunque, las esquirlas de la veta, el polvo de los pasos y las hojas de otoño son filas de una tabla, con su viento (paso 5). El humo, las chispas del fogón, la lluvia, las gotas y los murciélagos siguen escritos a mano, en arreglos fijos | `src/sim/particles.c`, `src/game/fx_game.c`, `assets/efectos.tsv`; `hearth.c`, `weather.c`, `cave_scene.c`, `swarms.c` | Los herreros de la tribu no martillan |
-| Los caminos | En línea recta hacia la meta. Del agua honda se sale probando 8 rumbos | `npc_walk` (`actions_game.c`), `move_towards` (`animals.c`). Grafos chicos: `city_route` y `cave_route` | No rodean rocas, árboles ni casas, y no se esquivan entre sí |
+| Los caminos | La tropa, la escolta y los enemigos rodean troncos, rocas, decorado, yurtas y lo puesto (A* en una grilla de 1 m) y se esquivan entre sí y con el jugador (paso 6). Del agua honda se sale probando 8 rumbos | `src/sim/nav.c`, `src/game/nav_game.c`; `npc_walk` (`actions_game.c`), `move_towards` (`animals.c`). Grafos chicos: `city_route` y `cave_route` | Los animales van derecho; en las cuevas, sin camino por dentro de cada sala; las casas de vóxeles no están en la grilla |
 | Los choques | El jugador barre y desliza contra círculos, cápsulas y cajas, y contra las obras de vóxeles punto por punto (paso 4) | `collide_player` (`main.c`), `terrain_obstacles`, `src/sim/sweep.c` | No hay límite de pendiente. Los demás (la tropa, los animales) no chocan |
 | El costo de dibujo | Los árboles tienen 3 niveles de detalle y los edificios de vóxeles, 2. La gente y los animales van siempre enteros | `trees.c`, `voxstruct.c`. `lowres.py` reduce cada modelo una sola vez, al importarlo | No hay niveles de detalle de personas y animales, ni instancias (`DrawMeshInstanced`), ni recorte general por la cámara |
 
@@ -292,7 +329,8 @@ La idea de Effekseer, en C: cada efecto es una fila de `assets/efectos.tsv`, no 
   - **en las cuevas:** pasillos y salas ya forman un grafo (`cave_route`). Falta un camino por dentro de cada sala,
     armado una vez por cueva, en memoria fija;
   - **afuera:** un A* en C sobre una grilla gruesa alrededor de cada pueblo (casas, muros, árboles), con lo esencial
-    de DetourCrowd: cada uno esquiva a los demás con velocidades recíprocas (RVO).
+    de DetourCrowd: cada uno esquiva a los demás con velocidades recíprocas (RVO). Hecho en el paso 6, alrededor de
+    quien camina y sin las casas de vóxeles («Lo hecho: los caminos»).
 - **Por qué no el código, por ahora:**
   - es C++98, sin API de C;
   - el mundo es enorme y se genera por trozos.
@@ -376,7 +414,7 @@ Lo que se propone, en orden:
 | 3 | Medir, y bajar el costo de la piel: cada N cuadros lejos, malla reducida (hecho: la medida, la piel en una pasada y la de lejos, menos seguido; falta la malla reducida) | meshoptimizer | alta |
 | 4 | Moverse barriendo y deslizando (hecho) | JoltPhysics | media |
 | 5 | Partículas por datos: sangre, polvo, chispas, yunque y hojas (hecho) | Effekseer | media |
-| 6 | Caminos: A* y esquivarse | Recast/Detour | media |
+| 6 | Caminos: A* y esquivarse (hecho afuera; faltan las salas de las cuevas y los animales) | Recast/Detour | media |
 | 7 | Ruido nuevo para las cuevas, las nubes y las texturas | FastNoise Lite | media |
 | 8 | Las texturas del suelo y las cuevas, con nodos | Material Maker | media |
 | 9 | La IK de los pies y los huesos con resorte | ozz-animation, WickedEngine | baja |

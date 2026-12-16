@@ -9,6 +9,7 @@
 #include "game/fauna_game.h"
 #include "game/hud_game.h"
 #include "game/input.h"
+#include "game/nav_game.h"
 #include "raymath.h"
 #include "rlgl.h"
 #include "sim/clock.h"
@@ -349,10 +350,12 @@ static void update_escort(Hazards *hz, GameActions *ga, Troop *troop, const Terr
         if (n->moving) {
             speed = fminf(ESCORT_SPEED * pack_speed((PackSize)troop->members[i].pack), d * 2.0f); // la mochila grande frena
             speed *= hazard_water_speed(terrain_water_step(t, n->pos.x, n->pos.z));              // y el agua
-            float step = fminf(speed * dt, d);
-            n->pos.x += (to.x - n->pos.x) / d * step;
-            n->pos.z += (to.z - n->pos.z) / d * step;
-            n->yaw = atan2f(to.x - n->pos.x, to.z - n->pos.z);
+            float x0 = n->pos.x, z0 = n->pos.z;
+            ng_step(n, &n->pos, to, 0.35f, speed, dt, NULL); // rodea lo que hay y esquiva (src/game/nav_game.h)
+            float mx = n->pos.x - x0, mz = n->pos.z - z0;
+            n->yaw = mx * mx + mz * mz > 1e-8f ? atan2f(mx, mz) : atan2f(to.x - n->pos.x, to.z - n->pos.z);
+        } else {
+            ng_agent(n, n->pos, 0.0f, 0.0f, 0.35f); // en su lugar: que lo esquiven
         }
         n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z);
         if (!roll || hz->victim) continue;

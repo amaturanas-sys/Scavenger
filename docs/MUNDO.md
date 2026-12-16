@@ -235,8 +235,10 @@ Para mirarlo: `--ir puente`, `--ir muelle` y `--sin-decorado`, para comparar ant
 
 ## Las colisiones
 
-Sin física: círculos, cápsulas y cajas en el suelo, y solo para el jugador (y su montura). Cada cuadro mira los
-nueve trozos de alrededor. Desde el paso 4 de `docs/PLAN_MOTOR_PRESTADO.md`, el jugador **barre y desliza**
+Sin física: círculos, cápsulas y cajas en el suelo. El jugador (y su montura) chocan con ellos; la tropa, la escolta y
+los enemigos a pie **los rodean** con un camino (paso 6, `src/sim/nav.c` y `src/game/nav_game.c`: las mismas formas en
+una grilla de 1 m, con A*) y se esquivan entre ellos. Cada cuadro mira los nueve trozos de alrededor. Desde el paso 4 de
+`docs/PLAN_MOTOR_PRESTADO.md`, el jugador **barre y desliza**
 (`src/sim/sweep.c`, la idea del CharacterVirtual de JoltPhysics):
 - el paso no atraviesa nada, aunque vaya al galope (un metro por cuadro);
 - al tocar algo, sigue a lo largo (hasta 3 rebotes por cuadro);

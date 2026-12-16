@@ -15,6 +15,7 @@
 #include "game/city_game.h"
 #include "game/audio_game.h"
 #include "game/fx_game.h"
+#include "game/nav_game.h"
 #include "sim/riding.h"
 
 #include <math.h>
@@ -64,6 +65,7 @@ static const char *PRESETS[][2] = {
 #define HELP_RANGE 8.0f     // m: el jugador ayuda en una obra si esta cerca
 #define AT_SITE 2.6f        // m: un NPC ya esta en la obra
 #define NPC_SPEED 2.6f      // m/s
+#define NPC_RADIUS 0.35f    // m: el del jugador a pie (los caminos y el esquive, src/game/nav_game.h)
 #define CAMP_RADIUS 45.0f   // m: lo construido dentro de este radio cuenta para el campamento
 #define MENU_ROWS 21        // filas visibles del menu (se desplaza)
 
@@ -821,16 +823,16 @@ static void sync_npcs(GameActions *ga, const Troop *troop, const Terrain *t) {
 static bool npc_walk(Npc *n, const Terrain *t, Vector3 to, float dt) {
     float d = dist2d(n->pos, to);
     n->moving = d >= 0.3f && n->sunk <= 0.0f; // en el agua helada no se mueve (src/game/hazards_game.c)
-    if (d < 0.3f) return true;
-    if (n->sunk > 0.0f) return false;
-    float step = fminf(NPC_SPEED * dt, d);
-    float dx = (to.x - n->pos.x) / d, dz = (to.z - n->pos.z) / d;
+    if (d < 0.3f || n->sunk > 0.0f) {
+        ng_agent(n, n->pos, 0.0f, 0.0f, NPC_RADIUS); // quieto: que lo esquiven
+        return d < 0.3f;
+    }
     float x0 = n->pos.x, z0 = n->pos.z;
-    n->pos.x += dx * step;
-    n->pos.z += dz * step;
+    ng_step(n, &n->pos, to, NPC_RADIUS, NPC_SPEED, dt, NULL); // rodea lo que hay y esquiva a los demas (src/game/nav_game.h)
     terrain_wade_step(t, x0, z0, &n->pos.x, &n->pos.z); // vadea y cruza un rio a nado; rodea los lagos
     n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z);
-    n->yaw = atan2f(dx, dz);
+    float mx = n->pos.x - x0, mz = n->pos.z - z0;
+    if (mx * mx + mz * mz > 1e-8f) n->yaw = atan2f(mx, mz); // mira hacia donde va
     return false;
 }
 

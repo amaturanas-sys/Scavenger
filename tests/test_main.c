@@ -10,6 +10,7 @@
 #include "../src/sim/skin.h"
 #include "../src/sim/sweep.h"
 #include "../src/sim/particles.h"
+#include "../src/sim/nav.h"
 #include "../src/sim/animals.h"
 #include "../src/sim/coats.h"
 #include "../src/sim/gente.h"
@@ -3273,6 +3274,113 @@ static void test_particles(void) {
     static const char *USED[] = { "sangre", "chispas", "polvo", "nieve", "arena", "yunque", "esquirlas", "hojas_arce" };
     for (size_t i = 0; i < sizeof USED / sizeof USED[0]; i++) CHECK(fx_find(&game, USED[i]) >= 0);
     free(text);
+}
+
+// ---------------------------------------------------------------- los caminos (src/sim/nav.h)
+// Que cada tramo, desde la partida y de punto a punto, vaya por casillas libres.
+static bool nav_path_clear(const NavGrid *g, float sx, float sz, const float *pts, int n) {
+    float x = sx, z = sz;
+    for (int i = 0; i < n; i++) {
+        if (!nav_line(g, x, z, pts[2 * i], pts[2 * i + 1])) return false;
+        x = pts[2 * i], z = pts[2 * i + 1];
+    }
+    return true;
+}
+
+static float nav_path_length(float sx, float sz, const float *pts, int n) {
+    float len = 0.0f, x = sx, z = sz;
+    for (int i = 0; i < n; i++) {
+        len += hypotf(pts[2 * i] - x, pts[2 * i + 1] - z);
+        x = pts[2 * i], z = pts[2 * i + 1];
+    }
+    return len;
+}
+
+static void test_nav_paths(void) {
+    static NavGrid g;
+    float pts[2 * NAV_PATH];
+    // Sin nada en el medio: derecho a la meta, un solo punto (la meta misma, no el centro de su casilla).
+    nav_clear(&g, 100.0f, 200.0f);
+    CHECK(fabsf(g.x0 - 76.0f) < 1e-4f && fabsf(g.z0 - 176.0f) < 1e-4f);
+    int n = nav_find(&g, 95.0f, 195.0f, 108.5f, 207.25f, pts, NAV_PATH);
+    CHECK(n == 1 && fabsf(pts[0] - 108.5f) < 1e-4f && fabsf(pts[1] - 207.25f) < 1e-4f);
+    // Un tronco tapa las casillas donde quien camina lo tocaria parado en su centro, y nada mas.
+    SweepShape trunk = { SWEEP_CIRCLE, 100.0f, 200.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.5f };
+    nav_block_shapes(&g, &trunk, 1, 0.35f);
+    CHECK(nav_blocked(&g, 100.2f, 200.2f) && nav_blocked(&g, 100.6f, 199.4f));
+    CHECK(!nav_blocked(&g, 101.6f, 200.5f) && !nav_blocked(&g, 103.0f, 200.0f));
+    // Un muro de 16 m entre la partida y la meta: el camino lo rodea por la punta mas cercana, sin cruzarlo.
+    nav_clear(&g, 0.0f, 0.0f);
+    SweepShape wall = { SWEEP_CAPSULE, -2.0f, 0.0f, 1.0f, 0.0f, 8.0f, 0.0f, 0.3f }; // de x = -10 a x = 6, en z = 0
+    nav_block_shapes(&g, &wall, 1, 0.35f);
+    CHECK(!nav_line(&g, 0.0f, -6.0f, 0.0f, 6.0f));
+    n = nav_find(&g, 0.0f, -6.0f, 0.0f, 6.0f, pts, NAV_PATH);
+    CHECK(n >= 2 && fabsf(pts[2 * (n - 1)]) < 1e-4f && fabsf(pts[2 * (n - 1) + 1] - 6.0f) < 1e-4f);
+    CHECK(nav_path_clear(&g, 0.0f, -6.0f, pts, n));
+    float right = -1e9f;
+    for (int i = 0; i < n; i++) right = fmaxf(right, pts[2 * i]);
+    float len = nav_path_length(0.0f, -6.0f, pts, n);
+    CHECK(right > 6.0f && len > 12.5f && len < 20.0f); // por la punta de la derecha, y la cuerda tirada (no en zigzag)
+    // La meta encerrada entre cuatro paredes: llega a la casilla libre mas cercana, de este lado, sin cruzar ninguna.
+    nav_clear(&g, 0.0f, 0.0f);
+    SweepShape box[4] = {
+        { SWEEP_BOX, 10.0f, 7.0f, 1.0f, 0.0f, 3.5f, 0.3f, 0.0f },  { SWEEP_BOX, 10.0f, 13.0f, 1.0f, 0.0f, 3.5f, 0.3f, 0.0f },
+        { SWEEP_BOX, 7.0f, 10.0f, 1.0f, 0.0f, 0.3f, 3.5f, 0.0f },  { SWEEP_BOX, 13.0f, 10.0f, 1.0f, 0.0f, 0.3f, 3.5f, 0.0f },
+    };
+    nav_block_shapes(&g, box, 4, 0.35f);
+    n = nav_find(&g, 0.0f, 0.0f, 10.0f, 10.0f, pts, NAV_PATH);
+    CHECK(n >= 1 && nav_path_clear(&g, 0.0f, 0.0f, pts, n));
+    float ex = pts[2 * (n - 1)], ez = pts[2 * (n - 1) + 1];
+    CHECK((ex < 7.0f || ex > 13.0f || ez < 7.0f || ez > 13.0f) && hypotf(ex - 10.0f, ez - 10.0f) < 5.5f);
+    // Pegado a un tronco (en una casilla tapada): sale primero por la libre de al lado.
+    nav_clear(&g, 0.0f, 0.0f);
+    SweepShape post = { SWEEP_CIRCLE, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.5f };
+    nav_block_shapes(&g, &post, 1, 0.35f);
+    CHECK(nav_blocked(&g, 0.3f, 0.3f));
+    n = nav_find(&g, 0.3f, 0.3f, 10.0f, 0.0f, pts, NAV_PATH);
+    CHECK(n >= 2 && !nav_blocked(&g, pts[0], pts[1]) && hypotf(pts[0] - 0.3f, pts[1] - 0.3f) < 3.0f);
+    CHECK(fabsf(pts[2 * (n - 1)] - 10.0f) < 1e-4f && fabsf(pts[2 * (n - 1) + 1]) < 1e-4f);
+    // La meta fuera de la grilla: hasta el borde, por la recta; y desde afuera, nada.
+    nav_clear(&g, 0.0f, 0.0f);
+    n = nav_find(&g, 0.0f, 0.0f, 100.0f, 0.0f, pts, NAV_PATH);
+    CHECK(n == 1 && fabsf(pts[0] - 23.5f) < 1e-3f && fabsf(pts[1]) < 1e-3f);
+    CHECK(nav_find(&g, 50.0f, 0.0f, 0.0f, 0.0f, pts, NAV_PATH) == 0);
+    // Lo que se pregunta punto por punto tapa su casilla.
+    nav_block_point(&g, 3.2f, -4.7f);
+    CHECK(nav_blocked(&g, 3.9f, -4.1f) && !nav_blocked(&g, 4.1f, -4.1f) && !nav_blocked(&g, 3.9f, -3.9f));
+}
+
+static void test_nav_avoid(void) {
+    // Solo: la que quiere, sin pasar de vmax.
+    NavAgent a = { 0.0f, 0.0f, 1.5f, 0.0f, 0.4f };
+    float vx, vz;
+    nav_avoid(&a, 1.5f, 0.0f, 2.0f, NULL, 0, 2.0f, &vx, &vz);
+    CHECK(vx == 1.5f && vz == 0.0f);
+    nav_avoid(&a, 3.0f, 4.0f, 2.0f, NULL, 0, 2.0f, &vx, &vz);
+    CHECK(fabsf(vx - 1.2f) < 1e-5f && fabsf(vz - 1.6f) < 1e-5f);
+    // Uno lejos (mas de lo que se alcanza en el horizonte) no lo aparta.
+    NavAgent far_one = { 30.0f, 0.0f, 0.0f, 0.0f, 0.4f };
+    nav_avoid(&a, 1.5f, 0.0f, 2.0f, &far_one, 1, 2.0f, &vx, &vz);
+    CHECK(vx == 1.5f && vz == 0.0f);
+    // Ya se tocan: alejarse vale, acercarse no.
+    NavAgent touching = { 0.5f, 0.0f, 0.0f, 0.0f, 0.4f };
+    a.vx = 0.0f;
+    nav_avoid(&a, -1.0f, 0.0f, 2.0f, &touching, 1, 2.0f, &vx, &vz);
+    CHECK(vx == -1.0f && vz == 0.0f);
+    nav_avoid(&a, 1.0f, 0.0f, 2.0f, &touching, 1, 2.0f, &vx, &vz);
+    CHECK(vx < 0.5f);
+    // Dos de frente: cada uno se corre a su derecha (el que va hacia +x, hacia +z), se cruzan sin tocarse y siguen.
+    NavAgent p[2] = { { -5.0f, 0.0f, 1.5f, 0.0f, 0.4f }, { 5.0f, 0.0f, -1.5f, 0.0f, 0.4f } };
+    float closest = 1e9f, side = 0.0f;
+    for (int step = 0; step < 160; step++) { // 8 s
+        float v[2][2];
+        for (int i = 0; i < 2; i++) nav_avoid(&p[i], i == 0 ? 1.5f : -1.5f, 0.0f, 1.5f, &p[1 - i], 1, 2.0f, &v[i][0], &v[i][1]);
+        for (int i = 0; i < 2; i++) p[i].vx = v[i][0], p[i].vz = v[i][1], p[i].x += v[i][0] * 0.05f, p[i].z += v[i][1] * 0.05f;
+        float d = hypotf(p[0].x - p[1].x, p[0].z - p[1].z);
+        if (d < closest) closest = d, side = p[0].z - p[1].z;
+    }
+    CHECK(closest >= 0.78f && side > 0.0f);
+    CHECK(p[0].x > 2.0f && p[1].x < -2.0f);
 }
 
 static void test_hand_crafting_and_repairs(void) {
@@ -8127,6 +8235,8 @@ int main(void) {
     RUN(test_sweep_shapes);
     RUN(test_sweep_field);
     RUN(test_particles);
+    RUN(test_nav_paths);
+    RUN(test_nav_avoid);
     RUN(test_inventory_repo_file_is_valid);
     RUN(test_clock_seasonal_day_night);
     RUN(test_climate_seasons_and_weather);

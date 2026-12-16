@@ -336,6 +336,7 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | Lo que tarda cada parte | `--perf` con `--screenshot` y `--frames N` (N de 60 para arriba): al terminar, la línea `Rendimiento:` da los ms de CPU por cuadro, desde el cuadro 10, de la simulación, el suelo, los árboles, el decorado, la hierba, la gente, los lugares, la fauna, el agua y la piel (con cuántas pieles y vértices, y cuántas se dibujaron guardadas, sin rehacerlas, por estar lejos). En el juego, el panel de Ctrl+D (o `--diagnostico`) da lo mismo cada medio segundo. Con OpenGL por software, el dibujo cuenta como CPU: lo que vale es la piel y la simulación, o el panel en la tableta (`docs/PLAN_MOTOR_PRESTADO.md`, paso 3) |
 | Una animación, cuadro a cuadro | `--secuencia K [cada]` con `--screenshot foto.png --frames N`: además de la final, K fotos antes, una cada `cada` cuadros (`foto_00.png`...). Con `montage foto_0*.png -tile 4x2 ...` se ve si las patas cambian (`--montado galope --giro-camara 90 --vista media --frames 70 --secuencia 8 2`) |
 | Las partículas | `--efecto <nombre>` (una fila de `assets/efectos.tsv`: `sangre`, `chispas`, `polvo`, `nieve`, `arena`, `yunque`, `esquirlas`, `hojas_arce`): lo dispara 2 m delante del jugador y 1 m a su derecha, a la altura del pecho, cada 15 cuadros desde el 20. Con `--vista cerca --frames 52 --secuencia 8 1` se lo ve nacer, volar y apagarse. La captura dice cuántas hay vivas (`Particulas: N vivas`). En el juego: la sangre y las chispas, con `--enemigos bandidos` (y `--tecla k 60 90`, la guardia); el polvo, con `--montado galope --giro-camara 90 --vista media --dia 10`; el yunque, con `--forja --vista cerca --giro-camara 90 --frames 80` (martilla las puntas); las esquirlas, con `--ir veta --forja`; las hojas, con `--ir bosque --dia 18` (otoño: días 15 a 21) (`docs/PLAN_MOTOR_PRESTADO.md`, paso 5) |
+| Los caminos | La captura dice cuántos se pidieron: `Caminos: N con la grilla, M derechos` (la recta libre no arma la grilla). En una pelea en el campamento, `--enemigos bandidos`: los bandidos y la tropa rodean las yurtas y la fogata, y se esquivan; con `--pos 300 300`, el jugador solo, lo rodean y llegan a pegarle. La escolta entre los troncos: `--ir bosque --escolta seguir --caminar adelante` (`docs/PLAN_MOTOR_PRESTADO.md`, paso 6) |
 | La liebre a saltos | `--liebre paso` (o `galope`) con `--vista media`: una liebre cruza de lado entre la cámara y el jugador, a 1,2 m/s (se sienta y salta: `anim_hop_frame`) o a 8 m/s (huye). Con `--dia 10`, de verano (parda); sin él, con la nieve del arranque (blanca). Para verla saltar, `--frames 150 --secuencia 16 4` y los recortes de la franja de abajo (`montage "foto_[01][0-9].png[640x110+0+195]" ...`) |
 | El rebaño de ovejas | `--pos -12 17 --rumbo 319 --dron 7 --camara 0.55 --dia 10`: el rebaño del campamento desde arriba, cada oveja con su pelaje (`src/sim/coats.h`) |
 | El asedio | `--asedio puerta`, `fuego`, `salida`, `quemada`, `tomada`… |
@@ -579,8 +580,9 @@ traba.
     una pasada (`src/sim/skin.c`), el paso 4, moverse barriendo y deslizando (`src/sim/sweep.c`), y el paso 5, las
     partículas por datos (`src/sim/particles.c` y `assets/efectos.tsv`: la sangre, las chispas, el polvo, el yunque, las
     esquirlas de la veta y las hojas de otoño, con su viento). Del paso 3 ya está también la piel de lo lejano (cada 2 o
-    4 cuadros, con la guardada entre medio: `props_frame`); falta la malla reducida. El usuario pidió seguir en orden
-    con los pasos 6 a 9, y después la v0.18.6.
+    4 cuadros, con la guardada entre medio: `props_frame`); falta la malla reducida. El paso 6, los caminos
+    (`src/sim/nav.c` y `src/game/nav_game.c`: A* en una grilla y esquivarse), está hecho afuera; faltan las salas de las
+    cuevas y los animales. El usuario pidió seguir en orden con los pasos 7 a 9, y después la v0.18.6.
 
 ## 10. Cómo informar al usuario
 
