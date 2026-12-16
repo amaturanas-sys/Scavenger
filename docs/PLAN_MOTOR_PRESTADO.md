@@ -45,6 +45,20 @@ El usuario vio que las personas tenían manchas de colores que les arruinaban el
 
 Las 67 personas se rehicieron. El detalle está en `docs/PLAN_BIBLIOTECAS_Y_MONTURA.md`, «Lo hecho en la fase 3».
 
+## Lo hecho: el shader del suelo (paso 1)
+
+Las ideas de Terrain3D, en `src/world/terrain.c`. El detalle está en `docs/MUNDO.md`, «El suelo, el horizonte y el cielo».
+- **El color por vértice:** el medio de los triángulos que tocan cada vértice, también los del chunk vecino, por una
+  variación grande de ±6 %. Se acabó el damero de color de 2 m; la luz sigue por cara (el facetado).
+- **La mezcla por alturas:** en el borde entre dos texturas gana, en cada píxel, la de más relieve. La frontera queda
+  dentada al píxel y sin costura, también entre chunks.
+- **Sin repetición:** cada textura se toma dos veces (girada un cuarto de vuelta, a 3/4 y corrida) y gana la de más
+  relieve más una mancha de 40 m.
+- **La roca por pendiente** ya iba por triángulo: las caras son planas, así que la pendiente de cada píxel es la de
+  su cara. Ahora el borde de la roca también se mezcla por alturas.
+- **Va en GLSL 330 y ES 100.** El CI busca las dos en el log, con OpenGL por software y con OpenGL ES 2.0. Sin shader,
+  o con `--sin-shader`, el atlas va tal cual, como antes.
+
 ## Cómo está hoy
 
 | | Hoy | Dónde | Lo que le falta |
@@ -214,7 +228,7 @@ Lo que se propone, en orden:
 
 | Paso | Qué | De dónde | Prioridad |
 |---|---|---|---|
-| 1 | El shader del suelo: mezcla por alturas, roca por pendiente, sin repetición, variación macro | Terrain3D | alta |
+| 1 | El shader del suelo: mezcla por alturas, roca por pendiente, sin repetición, variación macro (hecho) | Terrain3D | alta |
 | 2 | Fundir los clips e interpolar los cuadros | ozz-animation | alta |
 | 3 | Medir, y bajar el costo de la piel: cada N cuadros lejos, malla reducida | meshoptimizer | alta |
 | 4 | Moverse barriendo y deslizando | JoltPhysics | media |

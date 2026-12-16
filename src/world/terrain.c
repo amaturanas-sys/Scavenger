@@ -311,15 +311,69 @@ static TerrainTex ground_tex(const float *a, float slope) {
     return a[A_PATCH] > 0.55f ? TT_TALLGRASS : TT_TUSSOCK;
 }
 
-// Pinta los colores del chunk segun el aspecto actual (sin tocar la geometria).
+// El shader del suelo (load_ground_shader, mas abajo): con el, el brillo de cada textura lo pone el shader.
+static Shader g_ground_shader;
+static bool g_ground_shader_ok, g_ground_shader_off;
+
+// La rejilla del suelo de un chunk con una vuelta de celdas alrededor (de -1 a CHUNK_CELLS), dos triangulos por
+// celda: Chunk.grid_at. El primero de cada celda va de (x0, z0) a (x0, z1) y (x1, z0); el segundo, de (x1, z0) a
+// (x0, z1) y (x1, z1).
+#define GRID_RING (CHUNK_CELLS + 2)
+#define GRID_VERTS (CHUNK_CELLS + 1)
+#define GROUND_MACRO 0.06f // la variacion grande del color del suelo: +-6 %, en manchas de unos 80 m
+static float *grid_tri(float *grid_at, int ix, int iz, int k) {
+    return &grid_at[(((iz + 1) * GRID_RING + ix + 1) * 2 + k) * TRI_ATTRS];
+}
+
+// Pinta los colores del chunk segun el aspecto actual (sin tocar la geometria). El suelo llano, por vertice: cada
+// vertice de la rejilla lleva el color medio de los triangulos de suelo que lo tocan (tambien los del chunk de al
+// lado: Chunk.grid_at), por una variacion grande y suave (GROUND_MACRO); asi el color no cambia de golpe de celda en
+// celda, y la luz sigue siendo la de cada cara (el facetado). Las paredes, las rocas y las matas, cada triangulo con
+// el suyo, como antes. Sin el shader del suelo, cada triangulo con el brillo de su textura (g_tex_boost); con el, lo
+// pone el shader.
 static void paint_chunk(const Terrain *t, Chunk *ch, bool upload) {
     Mesh *mesh = &ch->model.meshes[0];
     const int tris = mesh->triangleCount;
+    static float acc[GRID_VERTS * GRID_VERTS][4];
+    memset(acc, 0, sizeof(acc));
+    if (ch->grid_at) {
+        for (int iz = -1; iz < CHUNK_CELLS + 1; iz++)
+            for (int ix = -1; ix < CHUNK_CELLS + 1; ix++)
+                for (int k = 0; k < 2; k++) {
+                    const float *a = grid_tri(ch->grid_at, ix, iz, k);
+                    if (a[A_SLOPE] > WALL_SLOPE) continue; // las paredes, con su color (sus franjas)
+                    Color c = ground_color(&t->look, a, a[A_H] - t->plain);
+                    const int cx[3] = { k ? ix + 1 : ix, ix, ix + 1 }, cz[3] = { iz, iz + 1, k ? iz + 1 : iz };
+                    for (int q = 0; q < 3; q++) {
+                        if (cx[q] < 0 || cz[q] < 0 || cx[q] >= GRID_VERTS || cz[q] >= GRID_VERTS) continue;
+                        float *s = acc[cz[q] * GRID_VERTS + cx[q]];
+                        s[0] += c.r, s[1] += c.g, s[2] += c.b, s[3] += 1.0f;
+                    }
+                }
+        const float cell = CHUNK_SIZE / CHUNK_CELLS;
+        for (int vz = 0; vz < GRID_VERTS; vz++)
+            for (int vx = 0; vx < GRID_VERTS; vx++) {
+                float *s = acc[vz * GRID_VERTS + vx];
+                if (s[3] <= 0.0f) continue;
+                float wx = ch->cx * CHUNK_SIZE + vx * cell, wz = ch->cz * CHUNK_SIZE + vz * cell;
+                float k = (1.0f + GROUND_MACRO * fbm2d(wx * 0.012f, wz * 0.012f, t->seed + 911u, 2)) / s[3];
+                s[0] *= k, s[1] *= k, s[2] *= k;
+            }
+    }
     for (int i = 0; i < tris; i++) {
         const float *a = &ch->tri[i * TRI_ATTRS];
-        Color base = a[A_KIND] == KIND_GROUND ? ground_color(&t->look, a, a[A_H] - t->plain) : tree_color(&t->look, a);
-        Color col = shade(base, a[A_LIGHT] * (a[A_KIND] == KIND_GROUND ? g_tex_boost[ground_tex(a, a[A_SLOPE])] : 1.0f));
+        bool ground = a[A_KIND] == KIND_GROUND;
+        float light = a[A_LIGHT] * (ground && !g_ground_shader_ok ? g_tex_boost[ground_tex(a, a[A_SLOPE])] : 1.0f);
+        bool own = !ch->gv;
+        for (int k = 0; k < 3 && !own; k++) own = ch->gv[i * 3 + k] < 0 || acc[ch->gv[i * 3 + k]][3] <= 0.0f;
+        Color base = own ? (ground ? ground_color(&t->look, a, a[A_H] - t->plain) : tree_color(&t->look, a)) : WHITE;
         for (int k = 0; k < 3; k++) {
+            Color c = base;
+            if (!own) {
+                const float *s = acc[ch->gv[i * 3 + k]];
+                c = (Color){ (unsigned char)fminf(s[0], 255.0f), (unsigned char)fminf(s[1], 255.0f), (unsigned char)fminf(s[2], 255.0f), 255 };
+            }
+            Color col = shade(c, light);
             unsigned char *dst = &mesh->colors[(i * 3 + k) * 4];
             dst[0] = col.r;
             dst[1] = col.g;
@@ -333,22 +387,41 @@ static void paint_chunk(const Terrain *t, Chunk *ch, bool upload) {
 // ------------------------------------------------------------------ construccion
 typedef struct {
     float *v, *n, *attr, *uv;
+    float *tile, *mat; // por vertice, para el shader del suelo: ver emit_tri
+    short *gv;         // por vertice: su vertice de la rejilla del suelo (Chunk.gv), o -1
     int count, cap; // triangulos
     float local[6]; // coordenadas (u, v) dentro de la celda del atlas, de los tres vertices
     bool wall_z;    // en una pared, lo ancho de la textura sigue z (la pared mira hacia x); si no, x
+    // Lo del triangulo de la rejilla que se esta armando (grid): su lugar en texturas de TEX_SPAN m (GROUND_PERIOD de
+    // largo), la textura de los vecinos del otro lado de cada vertice (o la suya), la mancha grande y el vertice de la
+    // rejilla de cada esquina.
+    bool grid;
+    float tile_uv[6], nb[3], macro[3];
+    short corner[3];
 } TriBuf;
 
-// Un triangulo ya armado: sus vertices, su normal, sus datos y la (u, v) de cada vertice dentro de su celda del
-// atlas (de 0 a 1).
-static void emit_tri(TriBuf *b, const Vector3 *p, Vector3 n, const float *at, TerrainTex tt, const float *luv) {
+// Un triangulo ya armado: sus vertices, sus datos y la (u, v) de cada vertice dentro de su celda del atlas (de 0 a 1).
+// grid: un triangulo llano de la rejilla del suelo, que el shader del suelo mezcla con sus vecinos. Por vertice:
+//  - uv: la celda del atlas, como sin shader (las paredes, las rocas y las matas la usan tal cual tambien con el);
+//  - tile (texcoord2): el suelo en texturas de TEX_SPAN m, de 0 a GROUND_PERIOD; (-1, -1): la celda tal cual;
+//  - mat (tangent): la textura del triangulo y las de sus vecinos del otro lado de cada vertice (la suya si no hay
+//    mezcla: una pared, el borde con una pared);
+//  - n (normal): x, y las baricentricas de los dos primeros vertices (1 en el suyo), z la mancha grande [-0,6, 0,6].
+static void emit_tri(TriBuf *b, const Vector3 *p, const float *at, TerrainTex tt, const float *luv, bool grid) {
     const float cw = 1.0f / TEX_COLS, eps = 0.5f / (32.0f * TEX_COLS); // un margen para no tomar la celda vecina
     float u0 = (float)(tt % TEX_COLS) * cw, v0 = (float)(tt / TEX_COLS) * cw;
     for (int k = 0; k < 3; k++) {
         int v = b->count * 3 + k;
         b->v[v * 3 + 0] = p[k].x, b->v[v * 3 + 1] = p[k].y, b->v[v * 3 + 2] = p[k].z;
-        b->n[v * 3 + 0] = n.x, b->n[v * 3 + 1] = n.y, b->n[v * 3 + 2] = n.z;
         b->uv[v * 2 + 0] = u0 + eps + Clamp(luv[k * 2], 0.0f, 1.0f) * (cw - 2.0f * eps);
         b->uv[v * 2 + 1] = v0 + eps + Clamp(luv[k * 2 + 1], 0.0f, 1.0f) * (cw - 2.0f * eps);
+        b->tile[v * 2 + 0] = grid ? b->tile_uv[k * 2] : -1.0f;
+        b->tile[v * 2 + 1] = grid ? b->tile_uv[k * 2 + 1] : -1.0f;
+        b->mat[v * 4 + 0] = (float)tt;
+        for (int e = 0; e < 3; e++) b->mat[v * 4 + 1 + e] = grid ? b->nb[e] : (float)tt;
+        b->n[v * 3 + 0] = k == 0 ? 1.0f : 0.0f, b->n[v * 3 + 1] = k == 1 ? 1.0f : 0.0f;
+        b->n[v * 3 + 2] = grid ? b->macro[k] : 0.0f;
+        b->gv[v] = grid ? b->corner[k] : (short)-1;
     }
     memcpy(&b->attr[b->count * TRI_ATTRS], at, sizeof(float) * TRI_ATTRS);
     b->count++;
@@ -395,7 +468,7 @@ static void push_tri(TriBuf *b, Vector3 p0, Vector3 p1, Vector3 p2, const float 
             luv[k * 2] = !ground ? 0.5f : wall ? ((b->wall_z ? tri[k].z : tri[k].x) - ubase) / TEX_SPAN : b->local[k * 2];
             luv[k * 2 + 1] = !ground ? 0.5f : wall ? 1.0f - (tri[k].y - ybase) / yspan : b->local[k * 2 + 1];
         }
-        emit_tri(b, tri, n, at, tt, luv);
+        emit_tri(b, tri, at, tt, luv, b->grid && ground && !wall);
         return;
     }
     for (int k = k0; k <= k1; k++) {
@@ -414,7 +487,7 @@ static void push_tri(TriBuf *b, Vector3 p0, Vector3 p1, Vector3 p2, const float 
                 luv[q * 2] = ((b->wall_z ? f[q].z : f[q].x) - ubase) / TEX_SPAN;
                 luv[q * 2 + 1] = 1.0f - (f[q].y - lo) / TEX_SPAN; // lo de arriba de la imagen, arriba
             }
-            emit_tri(b, f, n, at, tt, luv);
+            emit_tri(b, f, at, tt, luv, false);
         }
     }
 }
@@ -533,6 +606,8 @@ static bool near_bridge(const Terrain *t, float x, float z, float r) {
     return false;
 }
 
+// La malla del chunk: con el shader del suelo, tambien lo que mezcla cada triangulo con sus vecinos (emit_tri: en
+// texcoord2, la normal y la tangente, que sin el no se usan).
 static Model make_model(TriBuf *b) {
     Mesh mesh = { 0 };
     mesh.triangleCount = b->count;
@@ -544,8 +619,15 @@ static Model make_model(TriBuf *b) {
     memcpy(mesh.vertices, b->v, mesh.vertexCount * 3 * sizeof(float));
     memcpy(mesh.normals, b->n, mesh.vertexCount * 3 * sizeof(float));
     memcpy(mesh.texcoords, b->uv, mesh.vertexCount * 2 * sizeof(float));
+    if (g_ground_shader_ok) {
+        mesh.texcoords2 = MemAlloc(mesh.vertexCount * 2 * sizeof(float));
+        mesh.tangents = MemAlloc(mesh.vertexCount * 4 * sizeof(float));
+        memcpy(mesh.texcoords2, b->tile, mesh.vertexCount * 2 * sizeof(float));
+        memcpy(mesh.tangents, b->mat, mesh.vertexCount * 4 * sizeof(float));
+    }
     Model m = LoadModelFromMesh(mesh);
     if (g_atlas.id) m.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = g_atlas;
+    if (g_ground_shader_ok) m.materials[0].shader = g_ground_shader; // compartido: UnloadModel no lo descarga
     return m;
 }
 
@@ -683,6 +765,122 @@ static void load_water_shader(void) {
 }
 
 bool terrain_water_shader(void) { return g_water_shader_ok; }
+
+// ---------------------------------------------------------------- el shader del suelo (docs/PLAN_MOTOR_PRESTADO.md)
+// Las ideas del shader de Terrain3D (MIT), al pixel y en GLSL ES 100 (sin arreglos de texturas ni textureGrad: el
+// atlas, como siempre, con el filtro al mas cercano y sin mipmaps):
+//  - la mezcla por alturas: cerca del borde con un vecino de otra textura (BAND del triangulo, en baricentricas),
+//    gana en cada pixel la de mas relieve (el brillo de su texel), no un degradé: la grava asoma entre el pasto y la
+//    arena entra por las grietas de la arcilla. En el borde las dos pesan lo mismo, de los dos lados: sin costura.
+//  - sin repeticion (detiling): cada textura, dos veces (la de siempre, de TEX_SPAN m, y otra girada un cuarto de
+//    vuelta, a 3/4 y corrida); en cada pixel, la de mas relieve mas la mancha grande (un ruido de 40 m: emit_tri). Las
+//    dos son continuas, asi que no hay costuras, y el patron de 8 m se pierde. Las texturas con direccion (las ondas
+//    de la arena, los estratos, el muro de hielo y los seracs) no se giran.
+//  - cada texel, al centro de su pixel del atlas (floor + 0,5): nitido y sin tomar la celda vecina.
+// Las paredes (sus franjas), las rocas y las matas, como sin shader: la celda tal cual (texcoord2 negativo). El color
+// de la estacion y la luz horneada van en el vertice, como siempre; el brillo de cada textura (g_tex_boost), en el
+// shader (cada una el suyo: la mezcla no salta de brillo). El lugar en texturas va de 0 a GROUND_PERIOD (8: 64 m),
+// numeros chicos para mediump; la textura girada, a 3/4, cabe justa (6 vueltas) y tampoco salta al volver a 0.
+#define GROUND_PERIOD 8
+#define GROUND_GLSL_VS \
+    "ATTR vec3 vertexPosition;\n" \
+    "ATTR vec2 vertexTexCoord;\n" \
+    "ATTR vec2 vertexTexCoord2;\n" \
+    "ATTR vec3 vertexNormal;\n" \
+    "ATTR vec4 vertexTangent;\n" \
+    "ATTR vec4 vertexColor;\n" \
+    "uniform mat4 mvp;\n" \
+    "uniform float uBoost[16];\n" \
+    "VARY vec4 vColor;\n" \
+    "VARY vec4 vMat;\n" \
+    "VARY vec4 vBoost;\n" \
+    "VARY vec4 vBary;\n" \
+    "VARY vec4 vTile;\n" \
+    "void main() {\n" \
+    "    vColor = vertexColor;\n" \
+    "    vMat = vertexTangent;\n" \
+    "    vBoost = vec4(uBoost[int(vertexTangent.x + 0.5)], uBoost[int(vertexTangent.y + 0.5)],\n" \
+    "                  uBoost[int(vertexTangent.z + 0.5)], uBoost[int(vertexTangent.w + 0.5)]);\n" \
+    "    vBary = vec4(vertexNormal.xy, 1.0 - vertexNormal.x - vertexNormal.y, vertexNormal.z);\n" \
+    "    vTile = vec4(vertexTexCoord2, vertexTexCoord);\n" \
+    "    gl_Position = mvp * vec4(vertexPosition, 1.0);\n" \
+    "}\n"
+#define GROUND_GLSL_FS \
+    "uniform sampler2D texture0;\n" /* el atlas: 4x4 celdas de 32 px */ \
+    "uniform vec4 colDiffuse;\n" \
+    "VARY vec4 vColor;\n" \
+    "VARY vec4 vMat;\n" /* la textura del triangulo y las de sus vecinos del otro lado de cada vertice */ \
+    "VARY vec4 vBoost;\n" \
+    "VARY vec4 vBary;\n" /* las baricentricas y la mancha grande */ \
+    "VARY vec4 vTile;\n" /* xy: el lugar en texturas (negativo: la celda tal cual); zw: la celda tal cual */ \
+    "const float BAND = 0.5;\n" /* hasta donde entra el vecino (en baricentricas: la mitad del triangulo) */ \
+    "const float RELIEF = 1.6;\n" /* cuanto pesa el relieve de la textura en la mezcla */ \
+    "vec2 cellUV(float m, vec2 t) {\n" \
+    "    vec2 c = vec2(mod(m, 4.0), floor(m * 0.25));\n" \
+    "    return (c * 32.0 + floor(fract(t) * 32.0) + 0.5) * (1.0 / 128.0);\n" \
+    "}\n" \
+    "float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }\n" \
+    "vec4 layer(float m) {\n" /* la textura m en este pixel, sin repeticion; en a, su relieve */ \
+    "    vec4 a = TEX(texture0, cellUV(m, vTile.xy));\n" \
+    "    bool turn = m != 5.0 && m != 6.0 && m != 11.0 && m != 14.0;\n" \
+    "    vec2 t2 = (turn ? vec2(vTile.y, -vTile.x) : vTile.xy) * 0.75 + vec2(0.37, 0.61);\n" \
+    "    vec4 b = TEX(texture0, cellUV(m, t2));\n" \
+    "    float la = lum(a.rgb), lb = lum(b.rgb);\n" \
+    "    return lb - la + vBary.w > 0.0 ? vec4(b.rgb, lb) : vec4(a.rgb, la);\n" \
+    "}\n" \
+    "void main() {\n" \
+    "    vec4 c;\n" \
+    "    float boost = vBoost.x;\n" \
+    "    if (vTile.x < 0.0) {\n" \
+    "        c = TEX(texture0, vTile.zw);\n" \
+    "    } else {\n" \
+    "        float m0 = floor(vMat.x + 0.5), m1 = floor(vMat.y + 0.5), m2 = floor(vMat.z + 0.5), m3 = floor(vMat.w + 0.5);\n" \
+    "        vec3 w = 0.5 * clamp(1.0 - vBary.xyz / BAND, 0.0, 1.0) * vec3(step(0.5, abs(m1 - m0)), step(0.5, abs(m2 - m0)), step(0.5, abs(m3 - m0)));\n" \
+    "        c = layer(m0);\n" \
+    "        float best = 1.0 - w.x - w.y - w.z + c.a * RELIEF;\n" \
+    "        if (w.x > 0.0 && m1 != m0) {\n" \
+    "            vec4 s = layer(m1);\n" \
+    "            if (w.x + s.a * RELIEF > best) { best = w.x + s.a * RELIEF; c = s; boost = vBoost.y; }\n" \
+    "        }\n" \
+    "        if (w.y > 0.0 && m2 != m0) {\n" \
+    "            vec4 s = layer(m2);\n" \
+    "            if (w.y + s.a * RELIEF > best) { best = w.y + s.a * RELIEF; c = s; boost = vBoost.z; }\n" \
+    "        }\n" \
+    "        if (w.z > 0.0 && m3 != m0) {\n" \
+    "            vec4 s = layer(m3);\n" \
+    "            if (w.z + s.a * RELIEF > best) { c = s; boost = vBoost.w; }\n" \
+    "        }\n" \
+    "    }\n" \
+    "    FRAG = vec4(vColor.rgb * c.rgb * boost, vColor.a) * colDiffuse;\n" \
+    "}\n"
+static const char GROUND_VS_330[] = "#version 330\n#define ATTR in\n#define VARY out\n" GROUND_GLSL_VS;
+static const char GROUND_FS_330[] = "#version 330\n#define VARY in\n#define TEX texture\n#define FRAG finalColor\nout vec4 finalColor;\n" GROUND_GLSL_FS;
+static const char GROUND_VS_100[] = "#version 100\nprecision highp float;\n#define ATTR attribute\n#define VARY varying\n" GROUND_GLSL_VS;
+static const char GROUND_FS_100[] = "#version 100\n#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
+                                    "#define VARY varying\n#define TEX texture2D\n#define FRAG gl_FragColor\n" GROUND_GLSL_FS;
+
+// El shader del suelo, con el atlas (terrain_init): GLSL ES 100 con OpenGL ES, GLSL 330 con OpenGL 3.3. Sin el (no
+// compila, OpenGL 1.1 o 2.1, o --sin-shader), el suelo de antes: cada triangulo con su celda del atlas.
+static void load_ground_shader(void) {
+    if (g_ground_shader_off || !g_atlas.id) return;
+    int v = rlGetVersion();
+    bool es = v == RL_OPENGL_ES_20 || v == RL_OPENGL_ES_30;
+    if (!es && v != RL_OPENGL_33 && v != RL_OPENGL_43) return;
+    Shader sh = LoadShaderFromMemory(es ? GROUND_VS_100 : GROUND_VS_330, es ? GROUND_FS_100 : GROUND_FS_330);
+    if (!IsShaderValid(sh) || sh.id == rlGetShaderIdDefault()) {
+        TraceLog(LOG_WARNING, "ESTEPA: el shader del suelo no compilo: el suelo de antes");
+        return;
+    }
+    int loc = GetShaderLocation(sh, "uBoost[0]");
+    if (loc < 0) loc = GetShaderLocation(sh, "uBoost");
+    if (loc >= 0) SetShaderValueV(sh, loc, g_tex_boost, SHADER_UNIFORM_FLOAT, 16);
+    g_ground_shader = sh;
+    g_ground_shader_ok = true;
+    TraceLog(LOG_INFO, "ESTEPA: el suelo con su shader (GLSL %s)", es ? "ES 100" : "330"); // el CI lo busca
+}
+
+bool terrain_ground_shader(void) { return g_ground_shader_ok; }
+void terrain_ground_shader_off(void) { g_ground_shader_off = true; }
 
 // El radio aproximado de cada formacion, en m (antes de su escala).
 static float feature_radius(int kind) {
@@ -1630,6 +1828,24 @@ static void seed_decor(const Terrain *t, Chunk *ch) {
     }
 }
 
+// Los datos de una celda del suelo, los de su centro (mx, mz; hm, su altura media): las manchas, los pesos de region,
+// la orilla, el borde, el lecho, el glaciar y el muro. A_H, A_SLOPE y A_LIGHT van por triangulo.
+static void cell_attrs(const Terrain *t, float mx, float mz, float hm, float *at) {
+    float k[REGION_COUNT];
+    world_region_weights_soft(t->world, mx, mz, k);
+    memset(at, 0, sizeof(float) * TRI_ATTRS);
+    at[A_PATCH] = 0.5f + 0.5f * fbm2d(mx * 0.08f, mz * 0.08f, t->seed + 303u, 2); // manchas
+    at[A_DESERT] = k[REGION_DESERT], at[A_FOREST] = k[REGION_FOREST], at[A_HIGH] = k[REGION_HIGHLAND], at[A_FJORD] = k[REGION_FJORD];
+    at[A_CLAY] = k[REGION_DESERT] > 0.3f ? world_desert_clay(t->world, mx, mz) : 0.0f;
+    float wl = world_water(t->world, mx, mz, 0.0f, NULL);
+    at[A_SHORE] = wl > -1e8f ? hm - wl : 99.0f;
+    at[A_EDGE] = world_edge_distance(t->world, mx, mz);
+    at[A_BANK] = fmaxf(world_river_bank(t->world, mx, mz, NULL), world_lake_bed(t->world, mx, mz)); // el lecho de rios y lagos
+    at[A_KIND] = KIND_GROUND;
+    at[A_GLACIER] = world_glacier_reach(t->world, mx, mz);
+    at[A_WALL] = world_forest_wall(t->world, mx, mz);
+}
+
 static Chunk build_chunk(const Terrain *t, int cx, int cz) {
     // El suelo, cortado en franjas en las paredes (push_tri: los muros del borde, de 2 a 5 veces mas triangulos que
     // en el llano), y las rocas y matas.
@@ -1637,49 +1853,87 @@ static Chunk build_chunk(const Terrain *t, int cx, int cz) {
            CAP = GROUND * 5 + PROP_SLOTS * PROP_SLOTS * PROP_TRIS };
     _Static_assert(TREE_SLOTS * TREE_SLOTS == CHUNK_TREES, "un arbol por casilla");
     static float vbuf[CAP * 9], nbuf[CAP * 9];
-    static float abuf[CAP * TRI_ATTRS], uvbuf[CAP * 6];
-    TriBuf b = { vbuf, nbuf, abuf, uvbuf, 0, CAP, { 0 }, false };
+    static float abuf[CAP * TRI_ATTRS], uvbuf[CAP * 6], tilebuf[CAP * 6], matbuf[CAP * 12];
+    static short gvbuf[CAP * 3];
+    TriBuf b = { .v = vbuf, .n = nbuf, .attr = abuf, .uv = uvbuf, .tile = tilebuf, .mat = matbuf, .gv = gvbuf, .cap = CAP };
     g_perma_snow = t->plain + 40.0f;
     const float cell = CHUNK_SIZE / CHUNK_CELLS;
     const float ox = cx * CHUNK_SIZE, oz = cz * CHUNK_SIZE;
-    // El suelo: dos triangulos por celda, con los pesos de region de su centro.
-    static float hgrid[CHUNK_CELLS + 1][CHUNK_CELLS + 1];
+    // El suelo: dos triangulos por celda, con los pesos de region de su centro. Primero la rejilla con una vuelta de
+    // celdas alrededor (Chunk.grid_at): la textura de cada triangulo, si es pared, y sus datos (el color de cada
+    // vertice es el medio de los triangulos que lo tocan, y el shader del suelo mezcla cada uno con sus vecinos,
+    // tambien los del chunk de al lado: asi no hay costuras entre chunks).
+    static float hx[CHUNK_CELLS + 3][CHUNK_CELLS + 3], hgrid[CHUNK_CELLS + 1][CHUNK_CELLS + 1];
+    for (int iz = -1; iz <= CHUNK_CELLS + 1; iz++)
+        for (int ix = -1; ix <= CHUNK_CELLS + 1; ix++) hx[iz + 1][ix + 1] = terrain_height(t, ox + ix * cell, oz + iz * cell);
     for (int iz = 0; iz <= CHUNK_CELLS; iz++)
-        for (int ix = 0; ix <= CHUNK_CELLS; ix++) hgrid[iz][ix] = terrain_height(t, ox + ix * cell, oz + iz * cell);
+        for (int ix = 0; ix <= CHUNK_CELLS; ix++) hgrid[iz][ix] = hx[iz + 1][ix + 1];
+    float *grid_at = MemAlloc(GRID_RING * GRID_RING * 2 * TRI_ATTRS * sizeof(float));
+    static unsigned char gmat[GRID_RING][GRID_RING][2];
+    static bool gwall[GRID_RING][GRID_RING][2];
+    for (int iz = -1; iz <= CHUNK_CELLS; iz++)
+        for (int ix = -1; ix <= CHUNK_CELLS; ix++) {
+            float x0 = ox + ix * cell, z0 = oz + iz * cell;
+            Vector3 p00 = { x0, hx[iz + 1][ix + 1], z0 }, p10 = { x0 + cell, hx[iz + 1][ix + 2], z0 };
+            Vector3 p01 = { x0, hx[iz + 2][ix + 1], z0 + cell }, p11 = { x0 + cell, hx[iz + 2][ix + 2], z0 + cell };
+            float at[TRI_ATTRS];
+            cell_attrs(t, x0 + cell * 0.5f, z0 + cell * 0.5f, (p00.y + p10.y + p01.y + p11.y) * 0.25f, at);
+            const Vector3 tri[2][3] = { { p00, p01, p10 }, { p10, p01, p11 } };
+            for (int k = 0; k < 2; k++) {
+                float *g = grid_tri(grid_at, ix, iz, k);
+                memcpy(g, at, sizeof(at));
+                Vector3 n = Vector3Normalize(Vector3CrossProduct(Vector3Subtract(tri[k][1], tri[k][0]), Vector3Subtract(tri[k][2], tri[k][0])));
+                g[A_SLOPE] = 1.0f - n.y; // como push_tri
+                g[A_H] = (tri[k][0].y + tri[k][1].y + tri[k][2].y) / 3.0f;
+                gmat[iz + 1][ix + 1][k] = (unsigned char)ground_tex(g, g[A_SLOPE]);
+                gwall[iz + 1][ix + 1][k] = g[A_SLOPE] > WALL_SLOPE;
+            }
+        }
+    // La mancha grande de cada vertice (el shader del suelo: cual de sus dos texturas sin repeticion gana).
+    static float macro[GRID_VERTS][GRID_VERTS];
+    for (int vz = 0; vz < GRID_VERTS; vz++)
+        for (int vx = 0; vx < GRID_VERTS; vx++)
+            macro[vz][vx] = 0.8f * fbm2d((ox + vx * cell) * 0.025f, (oz + vz * cell) * 0.025f, t->seed + 1201u, 2);
+    b.grid = true;
+    const int per = (int)(TEX_SPAN / cell), span = per * GROUND_PERIOD; // cuatro celdas del suelo por textura
     for (int iz = 0; iz < CHUNK_CELLS; iz++) {
         for (int ix = 0; ix < CHUNK_CELLS; ix++) {
             float x0 = ox + ix * cell, x1 = x0 + cell, z0 = oz + iz * cell, z1 = z0 + cell;
             Vector3 p00 = { x0, hgrid[iz][ix], z0 }, p10 = { x1, hgrid[iz][ix + 1], z0 };
             Vector3 p01 = { x0, hgrid[iz + 1][ix], z1 }, p11 = { x1, hgrid[iz + 1][ix + 1], z1 };
-            float mx = x0 + cell * 0.5f, mz = z0 + cell * 0.5f, k[REGION_COUNT];
-            world_region_weights_soft(t->world, mx, mz, k);
-            float at[TRI_ATTRS] = { 0 };
-            at[A_PATCH] = 0.5f + 0.5f * fbm2d(mx * 0.08f, mz * 0.08f, t->seed + 303u, 2); // manchas
-            at[A_DESERT] = k[REGION_DESERT], at[A_FOREST] = k[REGION_FOREST], at[A_HIGH] = k[REGION_HIGHLAND], at[A_FJORD] = k[REGION_FJORD];
-            at[A_CLAY] = k[REGION_DESERT] > 0.3f ? world_desert_clay(t->world, mx, mz) : 0.0f;
-            float hm = (p00.y + p10.y + p01.y + p11.y) * 0.25f, wl = world_water(t->world, mx, mz, 0.0f, NULL);
-            at[A_SHORE] = wl > -1e8f ? hm - wl : 99.0f;
-            at[A_EDGE] = world_edge_distance(t->world, mx, mz);
-            at[A_BANK] = fmaxf(world_river_bank(t->world, mx, mz, NULL), world_lake_bed(t->world, mx, mz)); // el lecho de rios y lagos
-            at[A_KIND] = KIND_GROUND;
-            at[A_GLACIER] = world_glacier_reach(t->world, mx, mz);
-            at[A_WALL] = world_forest_wall(t->world, mx, mz);
-            // La celda del atlas se repite cada TEX_SPAN m: cuatro celdas del suelo por textura.
-            const int per = (int)(TEX_SPAN / cell);
-            float u0 = (float)(((cx * CHUNK_CELLS + ix) % per + per) % per) / per, v0 = (float)(((cz * CHUNK_CELLS + iz) % per + per) % per) / per;
+            // La celda del atlas se repite cada TEX_SPAN m; el lugar en texturas, cada GROUND_PERIOD texturas.
+            int gx = cx * CHUNK_CELLS + ix, gz = cz * CHUNK_CELLS + iz;
+            float u0 = (float)((gx % per + per) % per) / per, v0 = (float)((gz % per + per) % per) / per;
+            float tu = (float)((gx % span + span) % span) / per, tv = (float)((gz % span + span) % span) / per;
             float du = 1.0f / per;
             // Si es una pared, hacia donde sube: si sube a lo largo de x, mira hacia x y lo ancho sigue z.
             b.wall_z = fabsf(p10.y + p11.y - p00.y - p01.y) > fabsf(p01.y + p11.y - p00.y - p10.y);
-            at[A_H] = (p00.y + p01.y + p10.y) / 3.0f;
-            float l1[6] = { u0, v0, u0, v0 + du, u0 + du, v0 };
+            // Los vecinos del otro lado de cada vertice (ver emit_tri); nada se mezcla con una pared.
+            int m0 = gmat[iz + 1][ix + 1][0], m1 = gmat[iz + 1][ix + 1][1];
+            bool w0 = gwall[iz + 1][ix + 1][0], w1 = gwall[iz + 1][ix + 1][1];
+#define NB(own, own_wall, r, c, k) ((own_wall) || gwall[r][c][k] ? (float)(own) : (float)gmat[r][c][k])
+            const short v00 = (short)(iz * GRID_VERTS + ix), v10 = (short)(v00 + 1), v01 = (short)(v00 + GRID_VERTS), v11 = (short)(v01 + 1);
+            float at[TRI_ATTRS];
+            memcpy(at, grid_tri(grid_at, ix, iz, 0), sizeof(at));
+            float l1[6] = { u0, v0, u0, v0 + du, u0 + du, v0 }, t1[6] = { tu, tv, tu, tv + du, tu + du, tv };
             memcpy(b.local, l1, sizeof(l1));
+            memcpy(b.tile_uv, t1, sizeof(t1));
+            b.nb[0] = NB(m0, w0, iz + 1, ix + 1, 1), b.nb[1] = NB(m0, w0, iz, ix + 1, 1), b.nb[2] = NB(m0, w0, iz + 1, ix, 1);
+            b.corner[0] = v00, b.corner[1] = v01, b.corner[2] = v10;
+            b.macro[0] = macro[iz][ix], b.macro[1] = macro[iz + 1][ix], b.macro[2] = macro[iz][ix + 1];
             push_tri(&b, p00, p01, p10, at);
-            at[A_H] = (p10.y + p01.y + p11.y) / 3.0f;
-            float l2[6] = { u0 + du, v0, u0, v0 + du, u0 + du, v0 + du };
+            memcpy(at, grid_tri(grid_at, ix, iz, 1), sizeof(at));
+            float l2[6] = { u0 + du, v0, u0, v0 + du, u0 + du, v0 + du }, t2[6] = { tu + du, tv, tu, tv + du, tu + du, tv + du };
             memcpy(b.local, l2, sizeof(l2));
+            memcpy(b.tile_uv, t2, sizeof(t2));
+            b.nb[0] = NB(m1, w1, iz + 2, ix + 1, 0), b.nb[1] = NB(m1, w1, iz + 1, ix + 2, 0), b.nb[2] = NB(m1, w1, iz + 1, ix + 1, 0);
+#undef NB
+            b.corner[0] = v10, b.corner[1] = v01, b.corner[2] = v11;
+            b.macro[0] = macro[iz][ix + 1], b.macro[1] = macro[iz + 1][ix], b.macro[2] = macro[iz + 1][ix + 1];
             push_tri(&b, p10, p01, p11, at);
         }
     }
+    b.grid = false;
     // Rocas y matas (deterministas por posicion, prop_slot): ni en el agua, ni en el campamento, ni en los pueblos.
     // Las rocas que se alzan quedan anotadas para las colisiones.
     ChunkRock rocks[CHUNK_ROCKS];
@@ -1753,6 +2007,9 @@ static Chunk build_chunk(const Terrain *t, int cx, int cz) {
     ch.model = make_model(&b);
     ch.tri = MemAlloc(b.count * TRI_ATTRS * sizeof(float));
     memcpy(ch.tri, abuf, b.count * TRI_ATTRS * sizeof(float));
+    ch.gv = MemAlloc(b.count * 3 * sizeof(short));
+    memcpy(ch.gv, gvbuf, b.count * 3 * sizeof(short));
+    ch.grid_at = grid_at;
     paint_chunk(t, &ch, false);
     // Los colores cambian con las estaciones: buffer dinamico.
     UploadMesh(&ch.model.meshes[0], true);
@@ -1766,6 +2023,9 @@ static void free_chunk(Chunk *c) {
     free_water(c);
     MemFree(c->tri);
     c->tri = NULL;
+    MemFree(c->gv);
+    MemFree(c->grid_at);
+    c->gv = NULL, c->grid_at = NULL;
     if (c->wbody) MemFree(c->wbody), MemFree(c->wground), MemFree(c->wcell), MemFree(c->wfoam);
     c->wbody = NULL, c->wground = NULL, c->wcell = NULL, c->wfoam = NULL;
     c->loaded = false;
@@ -1994,6 +2254,7 @@ void terrain_init(Terrain *t, unsigned seed) {
             SetTextureFilter(g_atlas, TEXTURE_FILTER_POINT); // pixeles nitidos (low-res)
             UnloadImage(img);
         }
+        load_ground_shader(); // con el brillo de cada celda (g_tex_boost)
     }
     memset(t, 0, sizeof(*t));
     g_far.valid = false; // otro mundo: el horizonte se vuelve a pedir
@@ -2295,6 +2556,7 @@ void terrain_unload_gpu(void) {
     if (g_ice_tex.id) UnloadTexture(g_ice_tex);
     if (g_foam_tex.id) UnloadTexture(g_foam_tex);
     if (g_water_shader_ok) UnloadShader(g_water_shader);
+    if (g_ground_shader_ok) UnloadShader(g_ground_shader);
     if (g_mist_tex.id) UnloadTexture(g_mist_tex);
     terrain_forget_gpu();
 }
@@ -2302,6 +2564,7 @@ void terrain_unload_gpu(void) {
 void terrain_forget_gpu(void) {
     g_atlas = (Texture2D){ 0 }, g_water_tex = (Texture2D){ 0 }, g_ice_tex = (Texture2D){ 0 }, g_foam_tex = (Texture2D){ 0 };
     g_water_shader = (Shader){ 0 }, g_water_shader_ok = false;
+    g_ground_shader = (Shader){ 0 }, g_ground_shader_ok = false;
     g_mist_tex = (Texture2D){ 0 }, g_mist_tried = false;
     g_atlas_tried = g_water_tex_tried = false;
     g_far.ready = g_far.valid = false;

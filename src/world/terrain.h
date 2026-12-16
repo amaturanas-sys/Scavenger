@@ -79,6 +79,13 @@ typedef struct {
     int rock_count;
     Model model;
     float *tri;             // por triangulo: lo que hace falta para recolorear con la estacion
+    // El color del suelo va por vertice (paint_chunk): el de cada vertice de la rejilla es el medio de los
+    // triangulos que lo tocan, tambien los del trozo de al lado (asi no hay cuadros de color de celda en celda ni
+    // costuras entre trozos). gv: el vertice de la rejilla de cada vertice de la malla (-1: una pared, una roca o una
+    // mata, con su propio color); grid_at: los datos de cada triangulo de la rejilla, con una vuelta de celdas
+    // alrededor del trozo.
+    short *gv;
+    float *grid_at;
     Model water[TERRAIN_WATER_MESHES];
     bool has_water[TERRAIN_WATER_MESHES];
     // Las aguas que llegan a cada vertice (no cambian con la estacion; NULL si el chunk no tiene agua) y el
@@ -177,6 +184,10 @@ bool terrain_cover_near(const Terrain *t, float x, float z, float reach, Vector3
 bool terrain_water_shader(void);
 // Sin el shader del agua (--sin-shader: prueba del respaldo). Antes del primer chunk.
 void terrain_water_shader_off(void);
+// ¿Se dibuja el suelo con su shader (docs/PLAN_MOTOR_PRESTADO.md, paso 1)? Falso si no compilo o con --sin-shader.
+bool terrain_ground_shader(void);
+// Sin el shader del suelo (--sin-shader): el atlas tal cual, como antes. Antes de terrain_init.
+void terrain_ground_shader_off(void);
 // Las cascadas del area cargada (docs/AGUA.md, pagina 4 y fase 4): la cortina de agua, que baja, y la espuma y
 // la bruma al pie (helada si su rio esta helado: sin espuma ni bruma; ninguna si esta seco). Despues del agua.
 void terrain_draw_falls(const Terrain *t, float time);

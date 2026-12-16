@@ -65,6 +65,15 @@ manchas · la de la estepa al desierto, seca · la frontera del bosque con el de
   - arena con ondas, estratos, grava de los ríos trenzados, nieve de glaciar, roca, barro cuarteado de las orillas y muro de hielo.
 
   La celda lleva luces y sombras en grises; la región y la estación ponen el color. En las paredes la textura va de pie y sin estirarse (v0.14.2, `push_tri`): cada triángulo empinado se corta en franjas horizontales de 8 m, cada una con su pedazo de la celda y su color por la altura (los estratos del muro del cañón y las capas del muro de hielo, `strata_band` e `ice_band`); lo ancho sigue el eje de la pared que no mira (antes, una celda de 8 m se estiraba sobre todo el muro y se corría de costado: se veía en bloques y rayas). El atlas se rehace con `python3 tools/assets/texturas_terreno.py generar --forzar`; `guia` dibuja la guía con los nombres.
+- **El color y el shader del suelo** (paso 1 de `docs/PLAN_MOTOR_PRESTADO.md`, con las ideas de Terrain3D):
+  - **El color va por vértice** (`paint_chunk`). Cada vértice de la rejilla lleva el color medio de los triángulos de suelo que lo tocan, también los del chunk vecino (`Chunk.grid_at` guarda una vuelta de celdas alrededor), por una variación grande de ±6 % en manchas de unos 80 m. Así el color no salta de celda en celda (el damero de 2 m); la luz sigue siendo la de cada cara: el facetado. Las paredes, las rocas y las matas conservan el color de cada triángulo.
+  - **El shader del suelo** (GLSL 330 y ES 100) hace tres cosas:
+    - **La mezcla por alturas:** cerca del borde con un vecino de otra textura, gana en cada píxel la de más relieve (el brillo del texel). La frontera queda dentada al píxel, sin la línea recta del triángulo; en el borde, los dos lados pesan lo mismo, así que no hay costura, tampoco entre chunks.
+    - **Sin repetición:** cada textura se toma dos veces, la de siempre y otra girada un cuarto de vuelta, a 3/4 y corrida. En cada píxel gana la de más relieve más una mancha de unos 40 m, así que el patrón de 8 m se pierde. Las texturas con dirección (las ondas de la arena, los estratos, el muro de hielo, los seracs) no se giran.
+    - **Al píxel:** cada texel se toma al centro de su píxel del atlas, nítido y sin tomar la celda vecina.
+
+    Las paredes, las rocas y las matas usan su celda tal cual, como antes. El brillo de cada textura (`g_tex_boost`) lo pone el shader para cada una.
+  - **Sin shader** (OpenGL 1.1 o 2.1, si no compila, o con `--sin-shader`): cada triángulo con su celda del atlas, como antes, y el color por vértice igual.
 - **Rocas y matas:** se generan por chunk, siempre iguales en cada sitio.
   - **Lo que se recoge junto a los campamentos** (v0.14.1): las rocas que se rompen, el pedernal, el montón de piedras, el barro, la leña, el caldero, el odre y el arrecife de coral de los lagos tienen su modelo de voxeles (`tools/voxeles/estructuras.py`, de las fotos de referencia del usuario); el cofre espera un modelo animado (se abre y se cierra).
   - **Rocas facetadas:** pedreros en el altiplano y la costa, cantos rojizos en el desierto, con nieve encima en invierno.

@@ -27,7 +27,7 @@
 // con la espada en la mano, o todo guardado (como pulsar 1, 2 o enfundar todo; prueba de los botones).
 // --cubierto: junto al obstaculo mas cercano (un tronco, una roca, una peña), a cubierto (C).
 // --sin-teclado simula un dispositivo Android sin teclado (prueba del aviso).
-// --sin-shader dibuja el agua sin su shader, como si no compilara (prueba del respaldo).
+// --sin-shader dibuja el agua y el suelo sin sus shaders, como si no compilaran (prueba del respaldo).
 #include <math.h>
 #include <stdio.h>
 #include <time.h>
@@ -1182,7 +1182,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--ir") && i + 1 < argc) start_goto = argv[++i];
         else if (!strcmp(argv[i], "--diagnostico")) start_diag = true;
         else if (!strcmp(argv[i], "--tactil")) g_force_touch = true;
-        else if (!strcmp(argv[i], "--sin-shader")) terrain_water_shader_off(); // el agua de antes (prueba del respaldo)
+        else if (!strcmp(argv[i], "--sin-shader")) terrain_water_shader_off(), terrain_ground_shader_off(); // el agua y el suelo de antes (prueba del respaldo)
         else if (!strcmp(argv[i], "--sin-decorado")) g_no_decor = true; // sin el decorado de OpenGameArt (src/sim/decor.h)
         else if (!strcmp(argv[i], "--censo-decorado")) g_decor_census = true; // cuantos de cada modelo en el mundo entero, y sale
         else if (!strcmp(argv[i], "--selector") && i + 1 < argc) start_picker = atoi(argv[++i]) - 1; // prueba: el selector de una casilla
