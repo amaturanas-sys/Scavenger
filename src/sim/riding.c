@@ -46,6 +46,23 @@ float mount_gait_rate(const char *clip, float speed, float height) {
     return clampf(speed / (k * height), MOUNT_RATE_MIN, MOUNT_RATE_MAX);
 }
 
+float rider_twist(float look_yaw, float horse_yaw) { return clampf(wrap_angle(look_yaw - horse_yaw), -RIDER_TWIST_MAX, RIDER_TWIST_MAX); }
+
+RiderFall rider_fall(float t, float from_h, float speed) {
+    const float g = 9.8f, up = RIDER_FALL_UP;
+    from_h = fmaxf(from_h, 0.0f);
+    float v = clampf(speed, 0.0f, 12.0f) * RIDER_FALL_CARRY;
+    float land = (up + sqrtf(up * up + 2.0f * g * from_h)) / g; // cuando toca el suelo
+    float ta = clampf(t, 0.0f, land);
+    RiderFall f = { fmaxf(0.0f, from_h + up * ta - 0.5f * g * ta * ta), RIDER_FALL_SIDE * ta, v * ta, false, false };
+    if (t >= land) { // en el suelo: se arrastra y frena (lo que le quedaba de la carrera, de a poco)
+        float k = RIDER_FALL_SLIDE * (1.0f - expf(-(t - land) / RIDER_FALL_SLIDE));
+        f.h = 0.0f, f.landed = true, f.rest = t - land > 4.0f * RIDER_FALL_SLIDE;
+        f.ahead += v * k, f.side += 0.5f * RIDER_FALL_SIDE * k;
+    }
+    return f;
+}
+
 // ---------------------------------------------------------------- carga con lanza
 float lance_charge_damage(float base, float speed) {
     if (speed < LANCE_MIN_SPEED) return 0.0f;

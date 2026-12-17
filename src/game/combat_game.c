@@ -195,7 +195,7 @@ static Enemy *spawn_enemy(Combat *cb, EnemyKind kind, Vector3 pos, const Terrain
         memset(e, 0, sizeof(*e));
         const EnemyDef *def = enemy_def(kind);
         e->used = true;
-        e->kind = kind;
+        e->kind = e->look = kind;
         e->pos = (Vector3){ pos.x, body_y(t, pos.x, pos.z), pos.z };
         e->home = e->wander_to = e->pos;
         e->target = -1;
@@ -475,10 +475,23 @@ static bool standing(const Enemy *e) {
     return e->used && e->state != EN_DEAD && e->state != EN_DOWN && e->state != EN_HOSTAGE;
 }
 
-// Cuanto mas arriba del suelo va su cuerpo: el jinete, en la silla; el carro, en su plataforma.
+// Cuanto mas arriba del suelo va su cuerpo (el de capsulas, el que reciben las flechas): el jinete, en la silla, y al
+// caer de ella, lo que le falta; el carro, en su plataforma.
 static float enemy_lift(const Enemy *e) {
+    if (e->falling) return rider_fall(e->fall_t, e->fall_h, e->fall_speed).h;
     if (e->state == EN_DEAD || e->state == EN_DOWN) return 0.0f;
     return e->kind == ENEMY_CHARIOT ? CHARIOT_LIFT : e->mounted ? RIDER_LIFT : 0.0f;
+}
+
+// Lo que el asiento de su caballo subio al jinete con modelo en el ultimo dibujo (la pelvis en el asiento; 0: sin el).
+static float g_seat_lift[CB_MAX_ENEMIES];
+
+// Y cuanto se ve: con modelo, a caballo, lo que lo subio el asiento; si no, enemy_lift (las chispas y la sangre de un
+// golpe, y la altura desde la que cae al perder el caballo).
+static float drawn_lift(const Combat *cb, const Enemy *e) {
+    int i = (int)(e - cb->enemies);
+    if (e->mounted && i >= 0 && i < CB_MAX_ENEMIES && g_seat_lift[i] > 0.0f) return g_seat_lift[i];
+    return enemy_lift(e);
 }
 
 // El pavés: de frente para casi todas las flechas (se clavan en la madera); en alto, mas.
@@ -491,15 +504,97 @@ static bool pavise_blocks(Combat *cb, const Enemy *e, V3 d) {
     return facing > 0.35f && rng_float(&cb->rng) < (e->blocking ? 0.9f : 0.6f);
 }
 
-// El jinete cae del caballo, que queda suelto (la fauna lo suelta en el mundo). El carro de guerra
-// vuelca: sus dos caballos se sueltan y queda un soldado a pie.
-static void unhorse(Combat *cb, Enemy *e) {
+// El caballo sin jinete: lo que se encabrita (algo menos que su clip entero, encabritarse) antes de quedar suelto.
+#define HORSE_REAR_SECONDS 2.2f
+// El jinete muerto que cae: lo que tarda en quedar tendido (el clip de morir, mas rapido que a pie: cae de la silla).
+#define RIDER_DEATH_SECONDS 1.3f
+
+// Un caballo que queda suelto en (at), con ese rumbo: la fauna lo suelta en el mundo (cb_update).
+static void loose_horse(Combat *cb, Vector3 at, float yaw) {
+    if (cb->loose_n >= 4) return;
+    cb->loose_yaw[cb->loose_n] = yaw, cb->loose_horse[cb->loose_n++] = at;
+}
+
+// El caballo que se encabritaba, ya suelto (o de un enemigo que se va antes).
+static void horse_free(Combat *cb, Enemy *e) {
+    if (e->horse_left <= 0.0f) return;
+    e->horse_left = 0.0f;
+    loose_horse(cb, e->horse_at, e->horse_yaw);
+}
+
+// El jinete cae del caballo, que queda suelto. fall: cae de la silla (src/sim/riding.h, rider_fall: herido de muerte,
+// abatido o derribado), de costado, y el caballo sin jinete se encabrita un momento (HORSE_REAR_SECONDS) donde quedo;
+// si no (el hielo que se rompe: cae al agua), el caballo se suelta enseguida. Si sigue vivo y en pie, pelea a pie como
+// bandido (con la misma cara: look). El carro de guerra vuelca: sus dos caballos se sueltan y queda un soldado a pie.
+static void unhorse(Combat *cb, Enemy *e, bool fall) {
     bool chariot = e->kind == ENEMY_CHARIOT;
+    float lift = drawn_lift(cb, e); // en la silla, como se lo ve
     e->mounted = false;
-    e->kind = chariot ? ENEMY_SOLDIER : ENEMY_BANDIT;
+    if (chariot || (!e->h.dead && !e->h.down)) e->kind = chariot ? ENEMY_SOLDIER : ENEMY_BANDIT;
     e->slot = -1;
-    for (int k = 0; k < (chariot ? 2 : 1) && cb->loose_n < 4; k++)
-        cb->loose_yaw[cb->loose_n] = e->ride_yaw + (float)k * 1.3f, cb->loose_horse[cb->loose_n++] = e->pos;
+    if (fall && !chariot) {
+        e->falling = true, e->fall_t = 0.0f, e->fall_h = lift, e->fall_speed = e->speed, e->fall_from = e->pos;
+        e->fall_side = rng_float(&cb->rng) < 0.5f ? -1.0f : 1.0f;
+        e->fall_twist = rider_twist(e->yaw, e->ride_yaw), e->yaw = e->ride_yaw; // las caderas, como iban en la silla
+        e->horse_left = HORSE_REAR_SECONDS, e->horse_at = e->pos, e->horse_yaw = e->ride_yaw, e->horse_speed = e->speed;
+        return;
+    }
+    for (int k = 0; k < (chariot ? 2 : 1); k++) { // los del carro, donde iban: delante de la caja
+        float y = e->ride_yaw + (float)k * 1.3f, ahead = chariot ? 2.0f : 0.0f;
+        loose_horse(cb, (Vector3){ e->pos.x + sinf(y) * ahead, e->pos.y, e->pos.z + cosf(y) * ahead }, y);
+    }
+}
+
+// La caida del jugador de su montura (src/sim/riding.h, rider_fall), como la del jinete enemigo: el ultimo aliento (o
+// el golpe que lo tumba) a caballo. Desde la silla, de costado, con lo que lo lleva el galope; el caballo queda ahi.
+static struct {
+    bool on;
+    float t, h, speed, side, yaw;
+    Vector3 from;
+} g_pfall;
+
+static void player_unhorse(Combat *cb, GameActions *ga) {
+    if (ga->mounted < 0) return;
+    Animal *a = &ga->animals[ga->mounted];
+    g_pfall.on = true, g_pfall.t = 0.0f, g_pfall.speed = cb->pl_speed, g_pfall.yaw = a->yaw;
+    g_pfall.h = ga_seat_lift() > 0.0f ? ga_seat_lift() : 0.4f; // donde iba sentado (la montura va con el jinete)
+    g_pfall.side = rng_float(&cb->rng) < 0.5f ? -1.0f : 1.0f, g_pfall.from = (Vector3){ a->x, 0.0f, a->z };
+    a->ridden = false, ga->mounted = -1;
+}
+
+static void player_fall_step(Player *p, const Terrain *t, float dt) {
+    if (!g_pfall.on) return;
+    if (g_pfall.t <= 0.0f) p->yaw = g_pfall.yaw; // las caderas, como iban en la silla
+    g_pfall.t += dt;
+    RiderFall f = rider_fall(g_pfall.t, g_pfall.h, g_pfall.speed);
+    float y = g_pfall.yaw, s = g_pfall.side;
+    p->pos.x = g_pfall.from.x + sinf(y) * f.ahead + cosf(y) * s * f.side;
+    p->pos.z = g_pfall.from.z + cosf(y) * f.ahead - sinf(y) * s * f.side;
+    p->pos.y = body_y(t, p->pos.x, p->pos.z);
+    if (f.rest) g_pfall.on = false;
+}
+
+float cb_player_fall_lift(void) { return g_pfall.on ? rider_fall(g_pfall.t, g_pfall.h, g_pfall.speed).h : 0.0f; }
+
+// La caida del jinete, un paso: se corre de la silla al suelo (rider_fall) y, al quedar quieto, termina.
+static void fall_step(Enemy *e, const Terrain *t, float dt) {
+    e->fall_t += dt;
+    RiderFall f = rider_fall(e->fall_t, e->fall_h, e->fall_speed);
+    float y = e->ride_yaw, s = e->fall_side;
+    e->pos.x = e->fall_from.x + sinf(y) * f.ahead + cosf(y) * s * f.side;
+    e->pos.z = e->fall_from.z + cosf(y) * f.ahead - sinf(y) * s * f.side;
+    e->pos.y = body_y(t, e->pos.x, e->pos.z);
+    if (f.rest) e->falling = false;
+}
+
+// El caballo sin jinete, un paso: frena encabritandose y, al terminar, queda suelto.
+static void horse_step(Combat *cb, Enemy *e, const Terrain *t, float dt) {
+    float run = e->horse_speed * expf(-(HORSE_REAR_SECONDS - e->horse_left) / 0.4f);
+    e->horse_at.x += sinf(e->horse_yaw) * run * dt, e->horse_at.z += cosf(e->horse_yaw) * run * dt;
+    e->horse_at.y = body_y(t, e->horse_at.x, e->horse_at.z);
+    if ((e->horse_left -= dt) > 0.0f) return;
+    e->horse_left = 0.0f;
+    loose_horse(cb, e->horse_at, e->horse_yaw);
 }
 
 // Un enemigo herido cae: muerto si lo que lo tumbo es letal (o se desangro); si no, abatido,
@@ -509,7 +604,7 @@ static void enemy_down_check(Combat *cb, Enemy *e) {
     e->windup = 0.0f, e->windup_move = 0;
     e->blocking = false;
     if (cb->hostage == (int)(e - cb->enemies) + 1) cb->hostage = 0; // el rehen cae: se suelta
-    if (e->mounted) unhorse(cb, e);
+    if (e->mounted) unhorse(cb, e, e->state != EN_ICE); // cae de la silla (en el agua helada, al agua)
     if (e->state != EN_DOWN) g_fight_falls++; // para el renombre: uno menos en pie
     // Abatido en el agua helada, se ahoga; la fiera de la guarida que cae, muere (no se la toma prisionera).
     if (e->h.dead || down_is_lethal(&e->h) || e->state == EN_ICE || e->kind == ENEMY_BEAST) {
@@ -531,7 +626,7 @@ static void enemy_ice_roll(Combat *cb, Enemy *e, const Terrain *t, const Player 
     float ice = terrain_ice(t, e->pos.x, e->pos.z);
     float load = e->kind == ENEMY_CHARIOT ? 4.0f : e->mounted ? 2.5f : 1.0f;
     if (rng_float(&cb->rng) >= hazard_ice_break_chance(ice, e->speed, load) * dt) return;
-    if (e->mounted) unhorse(cb, e); // el caballo sale nadando por su cuenta
+    if (e->mounted) unhorse(cb, e, false); // el caballo sale nadando por su cuenta
     if (cb->hostage == (int)(e - cb->enemies) + 1) cb->hostage = 0;
     e->state = EN_ICE;
     e->timer = ENEMY_ICE_SECONDS * (0.7f + 0.6f * rng_float(&cb->rng));
@@ -873,18 +968,18 @@ static void drop_item(Props *props, const char *id, Vector3 at) {
 static void hit_enemy(Combat *cb, Enemy *e, MeleeMove m, const MeleeResult *r, Props *props, int attacker, char *log,
                       size_t len) {
     const EnemyDef *def = edef(e);
-    float absorbed = 0.0f;
+    float absorbed = 0.0f, lift = drawn_lift(cb, e); // en la silla, antes de que caiga
     bool broke = false;
     int wi = -1;
     if (r->damage > 0.5f)
         wi = combat_apply_strike(&e->h, &e->armor, &cb->rng, r->damage, r->wound, PART_RANDOM, r->pierce, r->crush, &absorbed, &broke);
     if (r->landed) e->hit_anim = 0.3f, e->shown = 6.0f;
     if (r->landed) // la sangre o las chispas: el golpe le llega de delante (mira a quien pelea)
-        fxg_strike((Vector3){ e->pos.x + sinf(e->yaw), e->pos.y, e->pos.z + cosf(e->yaw) }, e->pos, r->blocked, wi >= 0);
+        fxg_strike((Vector3){ e->pos.x + sinf(e->yaw), e->pos.y, e->pos.z + cosf(e->yaw) }, e->pos, lift, r->blocked, wi >= 0);
     if (r->staggered) e->stagger = STAGGER_SECONDS, e->blocking = false;
     if (r->knocked_down) e->knock = KNOCKDOWN_SECONDS, e->blocking = false;
     bool unhorsed = false, chariot = e->kind == ENEMY_CHARIOT;
-    if (r->knocked_down && e->mounted) unhorse(cb, e), unhorsed = true; // derribado: cae del caballo, que queda suelto
+    if (r->knocked_down && e->mounted) unhorse(cb, e, true), unhorsed = true; // derribado: cae del caballo, que queda suelto
     if (r->shield_dropped && e->shield) e->shield = false, drop_item(props, def->shield, e->pos);
     if (r->disarmed && e->armed) e->armed = false, drop_item(props, def->weapon, e->pos);
     if (e->target < 0 && attacker == 0) e->target = 0; // ahora sabe donde estas
@@ -925,7 +1020,7 @@ static void hit_player(Combat *cb, GameActions *ga, MeleeMove m, const MeleeResu
     if (r->guard_cost > 0.0f) player_stamina_spend(r->guard_cost); // cubrirse cansa (con el arma, mas)
     if (hostage_jolted(r->damage, r->knocked_down, r->staggered, player_ring(ga))) g_jolt = true; // un golpe fuerte suelta al rehen
     bool unhorsed = r->knocked_down && ga->mounted >= 0;
-    if (unhorsed) ga->animals[ga->mounted].ridden = false, ga->mounted = -1; // te tira del caballo
+    if (unhorsed) player_unhorse(cb, ga); // te tira del caballo: caes de la silla
     // Lo que se suelta queda en la mano de la tribu: la barra rapida (1 a 9) lo vuelve a empuñar.
     bool had_shield = player_has_shield(ga), off = false;
     if (r->shield_dropped && had_shield) hands_clear(&ga->hands, HAND_LEFT);
@@ -1131,6 +1226,52 @@ static Enemy *melee_target(Combat *cb, Player *p, float reach, float *dist) {
     return enemy_in_front(cb, p->pos, p->yaw, reach, dist);
 }
 
+// Los choques de aceros que se ven un momento despues del golpe: cuando las dos hojas llegan a tocarse (clash_tick).
+#define CLASH_SLOTS 4
+static struct {
+    float due, floor; // cuanto falta (s; 0: libre) y la altura del suelo
+    Vector3 at;
+} g_clashes[CLASH_SLOTS];
+
+static bool g_test_clash;     // prueba (--choque, cb_test_clash)
+static int g_test_clash_seen; // los cuadros desde que saltaron sus chispas (0: todavia no), para la foto
+
+static void clash_tick(float dt) {
+    if (g_test_clash_seen > 0) g_test_clash_seen++;
+    for (int i = 0; i < CLASH_SLOTS; i++)
+        if (g_clashes[i].due > 0.0f && (g_clashes[i].due -= dt) <= 0.0f) {
+            g_clashes[i].due = 0.0f;
+            fxg_clash(g_clashes[i].at, g_clashes[i].floor);
+            if (g_test_clash && !g_test_clash_seen) g_test_clash_seen = 1;
+        }
+}
+
+// Los dos golpean a la vez (src/sim/melee.h, melee_clash): las hojas chocan y nadie se hiere. El golpe del enemigo no
+// cae: su tajo sigue hasta el final (se encuentra con el otro) y rebota (CLASH_RECOIL s sin golpear); si golpeaba ligero
+// contra un pesado, se tambalea. El destello, las chispas y el sonido, entre los dos y a la altura de los brazos, cuando
+// las hojas se tocan: el golpe de quien choca recien sale y al del enemigo le quedaban left s. Devuelve quien se impone
+// (melee_clash_winner: 1, el otro; -1, el enemigo; 0, parejos): al otro le toca su parte (el rebote y el tambaleo).
+static int steel_clash(Enemy *e, MeleeMove mine, Vector3 other, float other_lift) {
+    MeleeMove theirs = (MeleeMove)(e->windup_move - 1);
+    float left = e->windup;
+    int win = melee_clash_winner(mine, theirs);
+    e->windup = 0.0f, e->windup_move = 0;
+    e->cooldown = fmaxf(e->cooldown, CLASH_RECOIL);
+    e->attack_anim = 0.45f, e->move = (int)theirs + 1, e->move_anim = 0.45f;
+    if (theirs == MOVE_LIGHT) e->combo = e->combo % 3 + 1;
+    if (win > 0) e->stagger = CLASH_STAGGER, e->blocking = false;
+    e->shown = 6.0f;
+    Vector3 at = { (e->pos.x + other.x) * 0.5f, (e->pos.y + enemy_lift(e) + other.y + other_lift) * 0.5f + 1.45f, (e->pos.z + other.z) * 0.5f };
+    float delay = fminf(0.2f, 0.5f * (left + 0.15f)); // el medio entre los dos golpes: el que sale tarda unos 0,15 s en llegar
+    for (int i = 0; i < CLASH_SLOTS; i++)
+        if (g_clashes[i].due <= 0.0f) {
+            g_clashes[i].due = delay, g_clashes[i].at = at, g_clashes[i].floor = fminf(e->pos.y, other.y);
+            break;
+        }
+    au_play_later(SND_CHOQUE, &at, mine == MOVE_HEAVY || theirs == MOVE_HEAVY ? 1.0f : 0.85f, delay);
+    return win;
+}
+
 // El jugador hace un movimiento: contra el enemigo de delante, o un animal, un nido o un pez.
 static void player_move(Combat *cb, Player *p, GameActions *ga, const Terrain *t, Props *props, MeleeMove m, char *log,
                         size_t len) {
@@ -1182,6 +1323,18 @@ static void player_move(Combat *cb, Player *p, GameActions *ga, const Terrain *t
         if (gems_hit_rock(ga, props, p, rock_dmg, w.reach, log, len)) return;
         if (fg_poke_nest(ga, p->pos, w.reach)) snprintf(log, len, "%s", T("¡Golpeaste el nido! Ahí vienen..."));
         else fg_fish(ga, t, p->pos, p->yaw, w.reach, w.spear, log, len);
+        return;
+    }
+    // A pie, los dos a la vez: su golpe iba a caer sobre el jugador y el del jugador sale; los aceros chocan.
+    if (!riding && !e->mounted && e->target == 0 && melee_clash(m, weapon[0] != '\0', (MeleeMove)(e->windup_move - 1), e->armed, e->windup)) {
+        int win = steel_clash(e, m, p->pos, p->draw_lift);
+        cb->attack_cd = fmaxf(cb->attack_cd, CLASH_RECOIL), cb->combo_timer = 0.0f; // el rebote: se pierde el combo
+        if (win < 0) cb->stagger = fmaxf(cb->stagger, CLASH_STAGGER);
+        char who[48];
+        lower_name(T(edef(e)->name), who, sizeof(who));
+        if (win > 0) snprintf(log, len, T("¡Los aceros chocan! Tu golpe pesado se impone: el %s se tambalea."), who);
+        else if (win < 0) snprintf(log, len, T("¡Los aceros chocan! El golpe pesado del %s se impone: te tambaleas."), who);
+        else snprintf(log, len, T("¡Los aceros chocan! Tu golpe y el del %s se encuentran: ninguno pasa."), who);
         return;
     }
     Fighter me = fighter_player(cb, p, ga, e->pos), foe = fighter_enemy(e, p->pos);
@@ -1293,7 +1446,7 @@ static void enemy_strike(Combat *cb, Enemy *e, Player *p, GameActions *ga, Troop
     e->move = (int)mv + 1;
     e->move_anim = 0.45f;
     if (r.attacker_staggered) e->stagger = STAGGER_SECONDS;
-    if (r.landed) fxg_strike(e->pos, at, r.blocked, !r.blocked && r.damage > 0.5f); // la sangre o las chispas
+    if (r.landed) fxg_strike(e->pos, at, m ? 0.0f : p->draw_lift, r.blocked, !r.blocked && r.damage > 0.5f); // la sangre o las chispas
     if (m) hit_member(cb, ga, troop, m, &r, log, len);
     else hit_player(cb, ga, mv, &r, T(def->name), log, len);
     (void)props;
@@ -1379,7 +1532,7 @@ void cb_beast_strike(Combat *cb, Player *p, GameActions *ga, Troop *troop, int k
         float absorbed = 0.0f;
         bool broke = false;
         int wi = combat_apply_hit(&cb->player, &cb->armor, &cb->rng, dmg, wound, PART_RANDOM, false, &absorbed, &broke);
-        fxg_strike(from, p->pos, false, !blocked && wi >= 0); // la mordedura que pasa sangra
+        fxg_strike(from, p->pos, p->draw_lift, false, !blocked && wi >= 0); // la mordedura que pasa sangra
         // El veneno entra si la mordedura paso la armadura.
         if (!blocked && wi >= 0) health_poison(&cb->player, venom);
         cb->hit_anim = 0.3f;
@@ -1396,13 +1549,13 @@ void cb_beast_strike(Combat *cb, Player *p, GameActions *ga, Troop *troop, int k
         bool wounded = combat_apply_hit(&m->health, &m->armor, &cb->rng, dmg, wound, PART_RANDOM, false, NULL, NULL) >= 0;
         if (wounded) health_poison(&m->health, venom);
         for (int i = 0; i < troop->count && i < TROOP_MAX; i++)
-            if (ga->npcs[i].member_id == m->id) ga->npcs[i].hurt_anim = 0.3f, fxg_strike(from, ga->npcs[i].pos, false, wounded);
+            if (ga->npcs[i].member_id == m->id) ga->npcs[i].hurt_anim = 0.3f, fxg_strike(from, ga->npcs[i].pos, 0.0f, false, wounded);
         if (m->health.down) snprintf(log, len, T("¡Un %s derriba a %s! Acércate y pulsa B."), name, m->name);
         return;
     }
     if (id < 0 || id >= CB_MAX_ENEMIES || !cb->enemies[id].used || cb->enemies[id].state == EN_DEAD) return;
     Enemy *e = &cb->enemies[id];
-    fxg_strike(from, e->pos, false, combat_apply_hit(&e->h, &e->armor, &cb->rng, dmg, wound, PART_RANDOM, false, NULL, NULL) >= 0);
+    fxg_strike(from, e->pos, drawn_lift(cb, e), false, combat_apply_hit(&e->h, &e->armor, &cb->rng, dmg, wound, PART_RANDOM, false, NULL, NULL) >= 0);
     e->hit_anim = 0.3f;
     e->shown = 6.0f;
     EnemyState before = e->state;
@@ -2057,16 +2210,20 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
         e->knock = fmaxf(0.0f, e->knock - dt);
         e->move_anim = fmaxf(0.0f, e->move_anim - dt);
         e->block_timer = fmaxf(0.0f, e->block_timer - dt);
-        if (e->state == EN_DEAD && !e->loot_dropped) drop_loot(cb, ga, e, p, log, len);
+        if (e->horse_left > 0.0f) horse_step(cb, e, t, dt); // su caballo, sin el, se encabrita y queda suelto
+        if (e->falling) fall_step(e, t, dt);                // cae de la silla
+        if (e->state == EN_DEAD && !e->loot_dropped && !e->falling) drop_loot(cb, ga, e, p, log, len); // donde quedo
         if (e->state == EN_DEAD) {
             e->corpse -= dt;
-            if (e->corpse <= 0.0f) e->used = false;
+            if (e->corpse <= 0.0f) horse_free(cb, e), e->used = false;
             continue;
         }
+        if (e->falling) continue; // en el aire (o rodando): ni pelea ni se mueve
         health_update(&e->h, &cb->rng, dt, false, 0.0f);
         enemy_down_check(cb, e); // se desangro
         if (e->state == EN_DEAD) continue;
         if (dist2(e->pos, p->pos) > DESPAWN_DIST) {
+            horse_free(cb, e);
             e->used = false;
             continue;
         }
@@ -2417,14 +2574,20 @@ static void member_fight(Combat *cb, GameActions *ga, Troop *troop, Props *props
         MeleeMove mv = ai_choose(&cb->rng, &me, &foe, weapon, false, d);
         if (mv == MOVE_SHIELD_BASH || (mv == MOVE_HOOK && !weapon_can_hook(weapon))) mv = MOVE_HEAVY;
         if (mv == MOVE_LIGHT) n->combo = n->combo % 3 + 1;
+        n->fight_anim = mv == MOVE_LIGHT || mv == MOVE_HEAVY ? 0.4f : 0.0f;
+        n->move = (int)mv + 1;
+        n->move_anim = 0.45f;
+        // Los dos a la vez (el rival iba a por el): los aceros chocan y nadie se hiere.
+        if (!best->mounted && best->target == m->id && melee_clash(mv, true, (MeleeMove)(best->windup_move - 1), best->armed, best->windup)) {
+            if (steel_clash(best, mv, n->pos, 0.0f) < 0) n->stagger = fmaxf(n->stagger, CLASH_STAGGER);
+            cb->comp_cd[k] = fmaxf(COMPANION_COOLDOWN, CLASH_RECOIL);
+            return;
+        }
         MeleeResult r = melee_resolve(mv, &me, &foe, weapon, mv == MOVE_LIGHT ? n->combo : 1, &cb->rng);
         melee_sound(&r, mv, weapon, best->pos);
         if (r.attacker_staggered) n->stagger = STAGGER_SECONDS;
         hit_enemy(cb, best, mv, &r, props, m->id, NULL, 0);
         cb->comp_cd[k] = mv == MOVE_LIGHT ? melee_combo_cooldown(weapon, COMPANION_COOLDOWN, n->combo) : move_def(mv)->recovery + 0.5f;
-        n->fight_anim = mv == MOVE_LIGHT || mv == MOVE_HEAVY ? 0.4f : 0.0f;
-        n->move = (int)mv + 1;
-        n->move_anim = 0.45f;
         char who[48];
         lower_name(T(edef(best)->name), who, sizeof(who));
         if (best->state == EN_DEAD) snprintf(log, len, T("%s mató a un %s."), m->name, who);
@@ -2692,7 +2855,7 @@ static void update_player(Combat *cb, Player *p, GameActions *ga, Troop *troop, 
     // hasta sanar; sin vida otra vez, cae muerto y vuelve a su lugar de descanso (player_dies).
     switch (last_breath_update(&cb->breath, &cb->player, dt)) {
     case BREATH_EV_KNEEL:
-        if (ga->mounted >= 0) ga->animals[ga->mounted].ridden = false, ga->mounted = -1; // cae del caballo
+        player_unhorse(cb, ga); // herido de muerte a caballo: cae de la silla
         cb->blocking = cb->aiming = false, cb->knock = cb->charge_timer = cb->draw = 0.0f;
         renown_fall(&ga->renown); // caer corta la racha (D8)
         snprintf(log, len, "%s", T("Caes de rodillas: es tu último aliento. Nadie remata a quien está así; respira..."));
@@ -2711,6 +2874,7 @@ static void update_player(Combat *cb, Player *p, GameActions *ga, Troop *troop, 
     case BREATH_EV_HEALED: snprintf(log, len, "%s", T("Te recuperas del último aliento: la vista se aclara."));
         break;
     case BREATH_EV_FALL:
+        player_unhorse(cb, ga); // sin fuerzas, tambien de la silla
         cb->blocking = cb->aiming = false, cb->knock = cb->charge_timer = cb->draw = 0.0f;
         snprintf(log, len, "%s", T("Ya no te quedan fuerzas: caes."));
         break;
@@ -2799,6 +2963,7 @@ static void capture(Combat *cb, GameActions *ga, Troop *troop, Player *p, char *
     drop_loot(cb, ga, e, p, log, len);
     if (e->city > 0 && e->city <= SETTLEMENTS_MAX) city_lose_soldiers(&ga->cities[e->city - 1], 1); // un soldado menos en su ciudad
     if (e->punitive) ga->expedition_lost++; // uno menos en la expedicion de castigo
+    horse_free(cb, e);
     e->used = false;
     snprintf(log, len, T("Atas al %s y lo tomas prisionero; lo que llevaba queda en el suelo (F)."), who);
 }
@@ -3038,6 +3203,38 @@ bool cb_test_ride(Combat *cb, GameActions *ga, Player *p, const Terrain *t, cons
     return true;
 }
 
+// Prueba (--choque): un bandido con su sable a un paso, que va a por el jugador; el jugador, con el suyo fuera, golpea
+// cuando al golpe del bandido le falta poco para caer (cb_update): los aceros chocan.
+void cb_test_clash(Combat *cb, GameActions *ga, Player *p, const Terrain *t) {
+    hands_equip(&ga->hands, inventory_find(ga->inv, "arma.corta.sable"), HAND_RIGHT);
+    ga->hands.sheathed = false;
+    Vector3 f = { sinf(p->yaw), 0.0f, cosf(p->yaw) };
+    Enemy *e = spawn_enemy(cb, ENEMY_BANDIT, (Vector3){ p->pos.x + f.x * 1.4f, 0.0f, p->pos.z + f.z * 1.4f }, t);
+    if (!e) return;
+    e->state = EN_CHASE, e->target = 0, e->alert = 30.0f, e->cooldown = 0.6f;
+    e->yaw = atan2f(p->pos.x - e->pos.x, p->pos.z - e->pos.z);
+    g_test_clash = true;
+}
+
+int cb_test_clash_seen(void) { return g_test_clash_seen; }
+
+void cb_test_fall(Combat *cb, const Player *p, const Terrain *t, bool kill) {
+    static int rider = -1;
+    if (!kill) { // un jinete a 16 m delante, que viene al galope
+        Vector3 f = { sinf(p->yaw), 0.0f, cosf(p->yaw) };
+        Enemy *e = spawn_enemy(cb, ENEMY_RIDER, (Vector3){ p->pos.x + f.x * 16.0f, 0.0f, p->pos.z + f.z * 16.0f }, t);
+        if (!e) return;
+        e->state = EN_CHASE, e->target = 0, e->alert = 30.0f, e->cooldown = 5.0f;
+        e->yaw = e->ride_yaw = atan2f(p->pos.x - e->pos.x, p->pos.z - e->pos.z);
+        rider = (int)(e - cb->enemies);
+        return;
+    }
+    Enemy *e = rider >= 0 ? &cb->enemies[rider] : NULL;
+    if (!e || !e->used || !e->mounted) return;
+    e->h.dead = true; // herido de muerte: cae de la silla
+    enemy_down_check(cb, e);
+}
+
 static char g_hint[96]; // lo que se puede hacer ahi (junto a un abatido, con la espalda ganada...)
 static bool g_bandage_req; // vendar pedido desde el HUD
 void cb_request_bandage(void) { g_bandage_req = true; }
@@ -3092,6 +3289,8 @@ void cb_update(Combat *cb, Player *p, GameActions *ga, Troop *troop, Props *prop
     cb->exposed = fmaxf(0.0f, cb->exposed - dt);
     cb->guard_break = fmaxf(0.0f, cb->guard_break - dt);
     g_throw_anim = fmaxf(0.0f, g_throw_anim - dt);
+    clash_tick(dt);
+    player_fall_step(p, t, dt); // cayendo de la montura
     if (cb->knock > 0.0f && (cb->knock -= dt) <= 0.0f && !cb->player.down) snprintf(log, log_len, "%s", T("Te levantas."));
     cb->knock = fmaxf(0.0f, cb->knock);
     // Velocidad real (para la inercia a caballo); un salto grande es un viaje, no una carrera.
@@ -3107,10 +3306,8 @@ void cb_update(Combat *cb, Player *p, GameActions *ga, Troop *troop, Props *prop
     }
     if (ga->mounted >= 0 && cb->pl_speed > GALLOP_SPEED && cb->trample_cd <= 0.0f && !cb->player.down && cb->couch <= 0.0f)
         trample(cb, p, ga, props, log, log_len);
-    for (int i = 0; i < cb->loose_n; i++) { // los caballos de los jinetes derribados quedan sueltos
-        Vector3 h = cb->loose_horse[i];
-        fg_spawn_one(ga, SPECIES_HORSE, h.x + sinf(cb->loose_yaw[i]) * 2.0f, h.z + cosf(cb->loose_yaw[i]) * 2.0f, cb->loose_yaw[i]);
-    }
+    for (int i = 0; i < cb->loose_n; i++) // los caballos de los jinetes derribados quedan sueltos, donde quedaron
+        fg_spawn_one(ga, SPECIES_HORSE, cb->loose_horse[i].x, cb->loose_horse[i].z, cb->loose_yaw[i]);
     cb->loose_n = 0;
     bool can_act = input_ok && !cb->player.down && !ga->climbing && cb->knock <= 0.0f;
     if (g_test_hold > 0) g_hud_attack_down = --g_test_hold > 0; // prueba: H mantenida, y suelta
@@ -3214,6 +3411,13 @@ void cb_update(Combat *cb, Player *p, GameActions *ga, Troop *troop, Props *prop
             p->covered = p->peeking = false;
         if (!cb->aiming)
             player_melee_input(cb, p, ga, troop, t, props, can_act && cb->stagger <= 0.0f && cb->exposed <= 0.0f, dt, log, log_len);
+        // Prueba (--choque): golpea cuando al golpe del bandido le falta poco para caer.
+        for (int i = 0; g_test_clash && !g_test_clash_seen && can_act && cb->attack_cd <= 0.0f && i < CB_MAX_ENEMIES; i++) {
+            Enemy *e = &cb->enemies[i];
+            if (!standing(e) || e->target != 0 || e->windup <= 0.0f || e->windup > 0.12f) continue;
+            player_move(cb, p, ga, t, props, MOVE_LIGHT, log, log_len);
+            break;
+        }
     }
     // Asomado con el arco: al dejar de apuntar (la flecha suelta), vuelves a cubrirte si sigues junto al
     // obstaculo (A4).
@@ -3278,6 +3482,13 @@ void cb_update(Combat *cb, Player *p, GameActions *ga, Troop *troop, Props *prop
     for (int i = 0; i < CB_MAX_ENEMIES && !near; i++)
         near = standing(&cb->enemies[i]) && dist2(cb->enemies[i].pos, p->pos) < TARGET_RANGE;
     ga_set_combat_near(near);
+    ga->pl_thrown = g_pfall.on && !rider_fall(g_pfall.t, g_pfall.h, g_pfall.speed).landed; // en el aire, de la silla al suelo
+    // A caballo: la lanza en ristre (L), o al galope hacia el enemigo con el arma fuera, en alto (la de asta, en ristre).
+    bool riding = ga->mounted >= 0 && !cb->player.down;
+    ga->pl_couched = riding && cb->couch > 0.0f;
+    ga->pl_charging = riding && near && cb->pl_speed > GALLOP_SPEED && !cb->aiming && !drawn_ranged(ga) && !javelin_in_hand(ga) &&
+                      hands_attack_weapon(&ga->hands, 1, NULL)[0] != '\0';
+    if (riding && cb->attack_anim <= 0.0f && cb->move_anim <= 0.0f) ga->pl_spear = lance_in_hand(ga); // entre golpes, la de ahora
     g_hud_attack_press = g_hud_attack_down = g_hud_block = g_hud_parry = g_hud_charge = g_hud_grab = false;
     g_click_used = false;
 }
@@ -3333,19 +3544,35 @@ void cb_draw_horse(Vector3 pos, float yaw, float speed, float time, bool hit) {
 // El caballo de un jinete enemigo con su modelo (al paso, al trote o al galope, segun su velocidad) y la silla en su
 // hueso asiento (tools/modelos/rigs.py), como la montura del jugador. seat: donde va la pelvis del jinete. false si el
 // caballo no tiene modelo o asiento (el que llama dibuja el de capsulas).
+static AnimTrack g_horse_tracks[CB_MAX_ENEMIES]; // el clip de cada caballo enemigo: al paso, y encabritado sin jinete
+
 static bool draw_enemy_mount(Props *props, const GameActions *ga, const Enemy *e, int i, float time, Vector3 *seat) {
-    static AnimTrack tracks[CB_MAX_ENEMIES]; // el arranque del paso de cada caballo
     const InvItem *horse = inventory_find(ga->inv, ENEMY_HORSE_ID);
     if (!horse || !props_has_model(props, horse)) return false;
     const char *gait = e->speed > 0.2f ? anim_quadruped_fight(e->speed, false, false, false) : "montado_idle";
     float yaw = e->ride_yaw - PI / 2.0f, tt = time + (float)i * 0.53f; // el modelo mira a +X
-    AnimTrack *tr = &tracks[i % CB_MAX_ENEMIES];
+    AnimTrack *tr = &g_horse_tracks[i % CB_MAX_ENEMIES];
     if (e->speed > 0.2f) anim_track_rate(tr, gait, tt, mount_gait_rate(gait, e->speed, horse->h)); // los cascos no patinan
     AnimTrack now = anim_track_next(tr, gait, tt); // como props_draw_item_track: fundida
     if (!props_bone_point(props, horse, e->pos, yaw, &now, tt, "asiento", seat)) return false;
     props_draw_item_track(props, horse, e->pos, yaw, gait, tt, 0.0f, tr);
     fg_draw_saddle(ga, props, *seat, yaw);
     return true;
+}
+
+// El caballo que perdio al jinete: se encabrita con la silla vacia, frenando (horse_step), lo que le queda hasta quedar
+// suelto (el clip entero en ese tiempo, fundido desde su marcha); sin modelo, el de capsulas, quieto.
+static void draw_rearing(Props *props, const GameActions *ga, const Enemy *e, int i, float time) {
+    const InvItem *horse = inventory_find(ga->inv, ENEMY_HORSE_ID);
+    float yaw = e->horse_yaw - PI / 2.0f, tt = time + (float)i * 0.53f;
+    if (!horse || !props_has_model(props, horse)) {
+        cb_draw_horse(e->horse_at, e->horse_yaw, 0.0f, tt, false);
+        return;
+    }
+    AnimTrack *tr = &g_horse_tracks[i % CB_MAX_ENEMIES];
+    props_draw_item_track(props, horse, e->horse_at, yaw, "encabritarse", tt, e->horse_left, tr);
+    Vector3 seat;
+    if (props_bone_point(props, horse, e->horse_at, yaw, tr, tt, "asiento", &seat)) fg_draw_saddle(ga, props, seat, yaw);
 }
 
 static void draw_shot(const Shot *s) {
@@ -3491,19 +3718,23 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
         // La gente (src/sim/gente.h): la persona que le toca por su papel y la region de donde salio, siempre la misma
         // (el id, de su casa y su hueco), con sus colores. Si no hay, su modelo propio o el cuerpo estandar, como antes.
         uint32_t pid = (uint32_t)(int)floorf(e->home.x * 4.0f) * 73856093u ^ (uint32_t)(int)floorf(e->home.z * 4.0f) * 19349663u ^
-                       (uint32_t)i * 83492791u ^ (uint32_t)e->kind * 2654435761u;
+                       (uint32_t)i * 83492791u ^ (uint32_t)e->look * 2654435761u;
         Region home = g_cave ? (Region)g_cave->region : t && t->world ? world_region(t->world, e->home.x, e->home.z) : REGION_STEPPE;
         unsigned capas[GENTE_CAPAS];
         bool tinte = false;
-        const InvItem *person = ga_person(props, ga->inv, pid, gente_rol_enemigo(e->kind), home, false, capas, &tinte);
+        const InvItem *person = ga_person(props, ga->inv, pid, gente_rol_enemigo(e->look), home, false, capas, &tinte);
         if (person) it = person;
         bool own = props_has_model(props, it), modeled = own || (base && props_has_model(props, base));
         Vector3 seat; // a caballo, con modelo: donde va su pelvis, en la silla de su caballo
         bool seated = false;
+        g_seat_lift[i] = 0.0f;
+        if (e->horse_left > 0.0f) draw_rearing(props, ga, e, i, time); // su caballo, sin el: se encabrita
         if (e->mounted && !dead) { // a caballo: el jinete va encima
             seated = modeled && draw_enemy_mount(props, ga, e, i, time, &seat);
             if (!seated) cb_draw_horse(e->pos, e->ride_yaw, e->speed, time + (float)i, e->hit_anim > 0.0f);
             at.y += RIDER_LIFT; // en la silla, lo cambia la pelvis en el asiento (abajo)
+        } else if (e->falling) {
+            at.y += enemy_lift(e); // cayendo de la silla: lo que le falta para el suelo
         }
         if (modeled) {
             HumanoidState hs = { .moving = e->speed > 0.2f, .running = e->speed > 3.5f, .grounded = true, .doing = -1,
@@ -3516,23 +3747,39 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
                                  .grip = e->shield ? GRIP_WEAPON_SHIELD : e->armed ? GRIP_ONE_HANDED : GRIP_EMPTY,
                                  .blocking = e->blocking, .move = e->move_anim > 0.0f ? e->move : 0, .knocked = e->knock > 0.0f,
                                  .held = e->state == EN_HOSTAGE };
+            if (hs.mounted) { // a caballo: el arco, tendido mientras pelea; al galope hacia su blanco, el arma en alto
+                hs.ranged = def->ranged && e->target >= 0 ? 1 : 0;
+                hs.charging = !def->ranged && e->armed && e->state == EN_CHASE && e->speed > 4.0f && e->windup <= 0.0f && e->attack_anim <= 0.0f;
+            }
+            hs.thrown = e->falling && !rider_fall(e->fall_t, e->fall_h, e->fall_speed).landed; // derribado de la silla, en el aire
             const char *clip = anim_humanoid(&hs);
             static AnimTrack tracks[CB_MAX_ENEMIES]; // el arranque del clip de cada uno (morir queda en su ultimo cuadro)
+            AnimTrack *track = &tracks[i % CB_MAX_ENEMIES];
             float tt = time + (float)i * 0.31f;
+            // El golpe de un enemigo empieza al levantar el arma (windup) y termina con el tajo (0,45 s).
+            float stroke = hs.move > 1 ? e->move_anim : e->windup > 0.0f ? e->windup + 0.45f : e->attack_anim;
+            // A caballo: las caderas con el caballo y el pecho hacia su blanco; el golpe, el tiro o el arma en alto, del
+            // torso para arriba (src/sim/anim_index.h, anim_rider_layer).
+            float my = e->yaw - PI / 2.0f, hold;
+            track->twist = 0.0f;
+            if (hs.mounted) my = e->ride_yaw - PI / 2.0f, track->twist = rider_twist(e->yaw, e->ride_yaw);
+            else if (e->falling) track->twist = e->fall_twist * fmaxf(0.0f, 1.0f - e->fall_t / 0.35f); // se le va al caer
+            const char *up = anim_rider_layer(&hs, &hold);
+            props_track_layer(props, own ? it : base, track, up, tt, up && hold < 0.0f && anim_is_stroke(up) ? stroke : 0.0f, hold);
             if (seated) { // la pelvis en el asiento, como el jugador (ga_draw_player): sube y baja con el lomo
-                AnimTrack tr = anim_track_next(&tracks[i % CB_MAX_ENEMIES], clip, tt); // fundida, como al dibujarlo
+                AnimTrack tr = anim_track_next(track, clip, tt); // fundida, como al dibujarlo
                 Vector3 pelvis;
-                if (props_bone_point(props, own ? it : base, (Vector3){ 0.0f, 0.0f, 0.0f }, e->yaw - PI / 2.0f, &tr, tt, "pelvis", &pelvis))
-                    at = Vector3Subtract(seat, pelvis);
+                if (props_bone_point(props, own ? it : base, (Vector3){ 0.0f, 0.0f, 0.0f }, my, &tr, tt, "pelvis", &pelvis))
+                    at = Vector3Subtract(seat, pelvis), g_seat_lift[i] = fmaxf(0.0f, at.y - e->pos.y);
             }
-            Color light = props_get_tint(), cloth = enemy_colors(e->kind, e->hit_anim > 0.0f).cloth;
+            Color light = props_get_tint(), cloth = enemy_colors(e->look, e->hit_anim > 0.0f).cloth;
             if (!own) props_set_tint(ColorTint(light, (Color){ (unsigned char)(96 + cloth.r * 5 / 8), (unsigned char)(96 + cloth.g * 5 / 8),
                                                               (unsigned char)(96 + cloth.b * 5 / 8), 255 }));
             else if (person && e->hit_anim > 0.0f) props_set_tint(ColorTint(light, (Color){ 255, 214, 204, 255 })); // el golpe
-            // El golpe de un enemigo empieza al levantar el arma (windup) y termina con el tajo (0,45 s).
-            float fit = !anim_is_stroke(clip) ? 0.0f : hs.move > 1 ? e->move_anim : e->windup > 0.0f ? e->windup + 0.45f : e->attack_anim;
             props_set_colors(person && tinte ? capas : NULL);
-            props_draw_item_track(props, own ? it : base, at, e->yaw - PI / 2.0f, clip, tt, fit, &tracks[i % CB_MAX_ENEMIES]);
+            // El que cae muerto del caballo: el clip de morir, entero mientras cae y rueda (RIDER_DEATH_SECONDS).
+            float fit = anim_is_stroke(clip) ? stroke : e->falling && dead ? fmaxf(0.05f, RIDER_DEATH_SECONDS - e->fall_t) : 0.0f;
+            props_draw_item_track(props, own ? it : base, at, my, clip, tt, fit, track);
             props_set_colors(NULL);
             props_set_tint(light);
             // Lo que tiene en las manos (src/sim/combat.c: su arma, su escudo, su arco), solo en pelea: el arma en la mano,
@@ -3543,7 +3790,7 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             const InvItem *weapon = hands && e->armed && def->weapon ? inventory_find(ga->inv, def->weapon) : NULL;
             const InvItem *shield = hands && e->shield && def->shield ? inventory_find(ga->inv, def->shield) : NULL;
             const InvItem *bow = hands && !shield && def->ranged ? inventory_find(ga->inv, def->ranged) : NULL;
-            ga_draw_wielded(props, own ? it : base, at, e->yaw - PI / 2.0f, &tracks[i % CB_MAX_ENEMIES], tt,
+            ga_draw_wielded(props, own ? it : base, at, my, track, tt,
                             fighting && !hs.ranged ? weapon : NULL, shield ? (fighting ? shield : NULL) : (hs.ranged ? bow : NULL),
                             light);
             continue;
@@ -3551,7 +3798,7 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
         // Sin modelo: cuerpo articulado con su escudo (sin armadura encima, como con modelo).
         BodyPose b;
         pose_enemy(&b, e, time, i);
-        body_draw(&b, at, e->yaw, enemy_colors(e->kind, e->hit_anim > 0.0f), NULL);
+        body_draw(&b, at, e->yaw, enemy_colors(e->look, e->hit_anim > 0.0f), NULL);
         if (e->shield && !dead && !downed && def->shield && strstr(def->shield, "paves")) draw_pavise_on(at, e->yaw, e->blocking);
         else if (e->shield && !dead) draw_shield_on(&b, at, e->yaw, (Color){ 168, 134, 84, 255 });
     }
@@ -3576,8 +3823,9 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
         if (cb->shots[i].p.alive) draw_shot(&cb->shots[i]);
     // El jugador sin modelo importado: cuerpo articulado con su armadura.
     if (!player_has_model) cb_draw_player_body(cb, ga, props, p, time, WHITE);
-    // La lanza en ristre: larga, bajo el brazo, hacia donde va el caballo (y la punta, de hierro).
-    if (cb->couch > 0.0f && ga->mounted >= 0) {
+    // La lanza en ristre del cuerpo sin modelo: larga, bajo el brazo, hacia donde va el caballo (y la punta, de hierro).
+    // Con modelo, la lleva su mano (anim_rider_layer: la estocada quieta antes de empujar).
+    if (cb->couch > 0.0f && ga->mounted >= 0 && !player_has_model) {
         float h = ga->animals[ga->mounted].yaw, y = p->pos.y + p->draw_lift + 1.25f;
         Vector3 f = { sinf(h), 0.0f, cosf(h) }, r = { cosf(h), 0.0f, -sinf(h) };
         Vector3 a = { p->pos.x - f.x * 0.9f + r.x * 0.3f, y + 0.1f, p->pos.z - f.z * 0.9f + r.z * 0.3f };

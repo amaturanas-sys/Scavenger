@@ -78,7 +78,7 @@ static const struct {
     bool required;
 } BLOCKS[B_COUNT] = {
     [B_MISC] = { "PART", 1, true },    [B_PLAYER] = { "JUGA", 1, true },   [B_KINGDOM] = { "REIN", 1, true },
-    [B_TROOP] = { "TROP", 1, true },   [B_ACTIONS] = { "ACCI", 1, true },  [B_COMBAT] = { "COMB", 1, true },
+    [B_TROOP] = { "TROP", 1, true },   [B_ACTIONS] = { "ACCI", 1, true },  [B_COMBAT] = { "COMB", 2, true },
     [B_HAZARDS] = { "PELI", 1, true }, [B_DISASTERS] = { "DESA", 1, true }, [B_PROPS] = { "OBJE", 1, false },
     [B_MEMORY] = { "MEMO", 1, false }, [B_MARKERS] = { "MARC", 1, false }, [B_DEATH] = { "MUER", 1, false },
     [B_QUICKBAR] = { "BARR", 1, false },
@@ -361,7 +361,12 @@ static LoadResult read_flat(const unsigned char *p, size_t n, unsigned layout, L
 // Los datos viejos, al dia: lo que el esquema no resuelve solo. Cuando un cambio lo necesite, subir
 // la version del bloque en BLOCKS y agregar aca su caso; p. ej.:
 //   if (L->version[B_COMBAT] < 2) L->cb.lock_target = -1; // el objetivo fijado (v0.5.0)
-static void migrate(Loaded *L) { (void)L; }
+static void migrate(Loaded *L) {
+    // Combate 2 (v0.18.7): la cara y la ropa de cada enemigo (look), la del tipo con que aparecio; en las viejas, la de
+    // su tipo de ahora (el jinete que ya habia caido del caballo sigue a pie, como se lo veia).
+    if (L->version[B_COMBAT] < 2)
+        for (int i = 0; i < CB_MAX_ENEMIES; i++) L->cb.enemies[i].look = L->cb.enemies[i].kind;
+}
 
 // Al estado del juego, rehaciendo los punteros (no se guardan).
 static void apply(const Loaded *L, const SaveHeader *h, GameState *g) {

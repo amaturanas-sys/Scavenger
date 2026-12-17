@@ -57,6 +57,14 @@ static void to_local(const PoseXf *p, const PoseXf *x, PoseXf *o) {
     for (int i = 0; i < 3; i++) o->s[i] = p->s[i] != 0.0f ? x->s[i] / p->s[i] : x->s[i];
 }
 
+// El hueso l (visto desde su padre) puesto sobre el padre mp ya armado, en el espacio del modelo (como raylib).
+static void from_local(const PoseXf *mp, const PoseXf *l, PoseXf *r) {
+    q_mul(mp->q, l->q, r->q);
+    q_norm(r->q);
+    q_rot(l->t, mp->q, r->t);
+    for (int c = 0; c < 3; c++) r->t[c] += mp->t[c], r->s[c] = l->s[c] * mp->s[c];
+}
+
 void pose_blend(const int *parent, int n, const PoseXf *a, const PoseXf *b, float k, PoseXf *out) {
     for (int i = 0; i < n; i++) {
         int p = parent[i];
@@ -72,13 +80,44 @@ void pose_blend(const int *parent, int n, const PoseXf *a, const PoseXf *b, floa
         to_local(&b[p], &b[i], &lb);
         for (int c = 0; c < 3; c++) l.t[c] = la.t[c] + (lb.t[c] - la.t[c]) * k, l.s[c] = la.s[c] + (lb.s[c] - la.s[c]) * k;
         q_slerp(la.q, lb.q, k, l.q);
-        // De vuelta al espacio del modelo desde el padre ya mezclado (out[p]: este cuadro), como raylib.
-        const PoseXf *mp = &out[p];
-        q_mul(mp->q, l.q, r.q);
-        q_norm(r.q);
-        q_rot(l.t, mp->q, r.t);
-        for (int c = 0; c < 3; c++) r.t[c] += mp->t[c], r.s[c] = l.s[c] * mp->s[c];
-        out[i] = r;
+        from_local(&out[p], &l, &out[i]); // de vuelta al modelo desde el padre ya mezclado (este cuadro), como raylib
+    }
+}
+
+static float weight(const float *w, int i) {
+    float k = w ? w[i] : 0.0f;
+    return k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : k;
+}
+
+void pose_layer(const int *parent, int n, const PoseXf *base, const PoseXf *over, const float *w, PoseXf *out) {
+    for (int i = 0; i < n; i++) {
+        int p = parent[i];
+        float k = weight(w, i);
+        if (p < 0 || p >= i) { // la raiz: en el espacio del modelo
+            PoseXf r;
+            for (int c = 0; c < 3; c++)
+                r.t[c] = base[i].t[c] + (over[i].t[c] - base[i].t[c]) * k, r.s[c] = base[i].s[c] + (over[i].s[c] - base[i].s[c]) * k;
+            q_slerp(base[i].q, over[i].q, k, r.q);
+            out[i] = r;
+            continue;
+        }
+        PoseXf l;
+        to_local(&base[p], &base[i], &l);
+        if (k > 0.0f && weight(w, p) <= 0.0f) { // la raiz de la capa: el giro de over en el modelo, sobre el padre de hoy
+            float q[4], ip[4];
+            q_slerp(base[i].q, over[i].q, k, q);
+            q_inv(out[p].q, ip);
+            q_mul(ip, q, l.q);
+            q_norm(l.q);
+        } else if (k > 0.0f) {
+            PoseXf lo;
+            to_local(&over[p], &over[i], &lo);
+            for (int c = 0; c < 3; c++) l.t[c] += (lo.t[c] - l.t[c]) * k, l.s[c] += (lo.s[c] - l.s[c]) * k;
+            float q[4];
+            q_slerp(l.q, lo.q, k, q);
+            for (int c = 0; c < 4; c++) l.q[c] = q[c];
+        }
+        from_local(&out[p], &l, &out[i]);
     }
 }
 

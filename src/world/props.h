@@ -81,7 +81,22 @@ typedef struct {
     float left;        // la ventana que quedaba en el cuadro anterior: si crece, es otro golpe con el mismo clip
     const char *from;  // el clip de antes, que se funde (NULL: ninguno)
     float from_start, from_rate, fade_at; // su arranque, su ritmo y cuando cambio
+    // La capa de arriba (props_track_layer): otro clip del torso para arriba (NULL: ninguna), su arranque, su ritmo, la
+    // ventana del golpe en el cuadro anterior, la fraccion en que queda quieto (-1: corre), y cuando entro y se solto.
+    const char *layer;
+    float layer_start, layer_rate, layer_left, layer_hold, layer_on, layer_off;
+    // El giro del torso (rad, sobre la vertical; + como el rumbo), repartido en la columna: el jinete con las caderas
+    // en la silla y el pecho hacia su blanco (src/sim/riding.h, rider_twist). Lo pone quien dibuja, cada cuadro.
+    float twist;
 } AnimTrack;
+// La capa de arriba de track (src/sim/pose.h, pose_layer; anim_rider_layer), antes de dibujarlo: del torso para arriba
+// (spine_01 y lo que cuelga de el), clip sobre el clip del track, como el tajo del jinete sobre sus piernas en la silla.
+// Entra y sale fundida (PROPS_LAYER_IN y PROPS_LAYER_OUT s). fit: los segundos que le quedan al golpe (el clip entero en
+// ellos; si crece, es otro golpe y empieza de nuevo); 0, a su ritmo. hold >= 0: quieto en esa fraccion del clip (la lanza
+// en ristre). clip NULL: la capa se va. Un clip que el modelo no trae no se pone.
+#define PROPS_LAYER_IN 0.08f
+#define PROPS_LAYER_OUT 0.2f
+void props_track_layer(Props *p, const InvItem *item, AnimTrack *track, const char *clip, float time, float fit, float hold);
 // El track como lo deja props_draw_item_track al pedir clip en time (sin golpe): si cambia de clip, el nuevo empieza de
 // cero y se funde con el de antes. Para saber donde va un hueso antes de dibujar (la pelvis del jinete en la montura).
 AnimTrack anim_track_next(const AnimTrack *track, const char *clip, float time);

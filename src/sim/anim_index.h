@@ -42,10 +42,23 @@ typedef struct {
     bool held;        // es el rehen: sujetado por el cuello
     bool guard_broken; // la guardia cae (sin aguante): el brazo del escudo, apartado
     int javelin;      // la lanza ligera: 1 en alto, lista para arrojarla (J mantenida); 2 arrojandola
+    bool couched;     // a caballo: la lanza en ristre (la carga)
+    bool charging;    // a caballo: al galope hacia el enemigo, con el arma en alto
+    bool thrown;      // cayendo de la silla, en el aire (src/sim/riding.h, rider_fall): vivo, cae; muerto, muere
 } HumanoidState;
 
-// Clip para un humano (jugador o NPC) segun lo que esta haciendo.
+// Clip para un humano (jugador o NPC) segun lo que esta haciendo. A caballo, el del jinete (las piernas en los
+// estribos), aunque golpee, apunte o reciba un golpe: eso va del torso para arriba (anim_rider_layer).
 const char *anim_humanoid(const HumanoidState *s);
+// A caballo, lo que hace del torso para arriba sobre el clip del jinete (src/sim/pose.h, pose_layer), segun el arma: el
+// tajo (a una mano o a dos, y el pesado), la estocada de la lanza, la lanza en ristre de la carga (quieta: la mano atras
+// de la cadera y la punta adelante), la lanza ligera en alto y arrojandola, el arco tendido, el arma en alto al galope
+// hacia el enemigo, y el golpe que recibe. NULL: nada (el jinete entero). *hold: la fraccion del clip en que queda quieto,
+// o -1 si corre (un golpe, en la ventana que le da el juego).
+const char *anim_rider_layer(const HumanoidState *s, float *hold);
+#define RIDER_COUCH_HOLD 0.05f  // la estocada antes de empujar (tools/modelos/humanoide.py, _estocada): la lanza en ristre
+#define RIDER_RAISE_HOLD 0.65f  // el primer tajo a una mano con el sable arriba: la carga
+#define RIDER_RAISE2_HOLD 0.2f  // y el de dos manos, con el arma arriba y atras
 // ¿El clip se repite (caminar, idle) o se juega una vez y queda en su ultimo cuadro (un golpe, morir)? La columna
 // bucle de assets/animaciones.tsv (una prueba lo compara).
 bool anim_loops(const char *clip);

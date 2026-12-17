@@ -218,12 +218,14 @@ _Static_assert(sizeof(PoseXf) == sizeof(Transform), "PoseXf tiene la forma del T
 #define POSE_BONES 64 // los esqueletos del juego: de 26 a 57 huesos
 static PoseXf g_pose[POSE_BONES], g_pose_from[POSE_BONES], g_pose_mix[POSE_BONES]; // los de track_pose
 static PoseXf g_pose_item[POSE_BONES];                                             // el de props_draw_item_anim
+static PoseXf g_pose_over[POSE_BONES], g_pose_lay[POSE_BONES];                     // la capa de arriba, y con ella
+static float g_layer_w[POSE_BONES];
 static int g_pose_parent[POSE_BONES];
 // La ultima pose de track_pose y de que sale: el cuerpo, cada prenda y cada arma de uno la piden igual, una tras otra,
-// y la mezcla se hace una vez. Apunta a g_pose, g_pose_mix o un cuadro del clip (props_unload la olvida).
+// y la mezcla se hace una vez. Apunta a g_pose, g_pose_mix, g_pose_lay o un cuadro del clip (props_unload la olvida).
 static struct {
-    const ModelAnimation *a, *fa;
-    float t, ft, k;
+    const ModelAnimation *a, *fa, *la; // el clip, el de antes y el de la capa de arriba
+    float t, ft, k, lt, lw, tw;
     const Transform *pose;
     // Y la de despues (pose_post): de quien, donde, girado cuanto y en que cuadro.
     const Transform *post;
@@ -257,11 +259,13 @@ static PoseXf g_pose_post[POSE_BONES]; // la pose con los pies y la cola
 void props_set_ground(PropsGround ground, void *ctx) { g_ground = ground, g_ground_ctx = ctx; }
 
 // Lo de cada esqueleto, buscado una vez por modelo: las piernas (muslo, pantorrilla y pie; -1 si no es bipedo), la
-// pelvis y la cola (de la raiz a la punta).
+// pelvis, la cola (de la raiz a la punta) y lo de arriba (upper: spine_01 y lo que cuelga de el, la capa de
+// props_track_layer; spine -1 si no lo tiene).
 typedef struct {
     const Model *model;
-    int leg[2][3], pelvis;
+    int leg[2][3], pelvis, spine, spines[3]; // spines: spine_01 a spine_03 (el giro del torso, AnimTrack.twist)
     int tail[SPRING_JOINTS], ntail;
+    unsigned char upper[POSE_BONES];
 } RigInfo;
 #define RIG_INFOS 64
 static RigInfo g_rig[RIG_INFOS];
@@ -283,6 +287,12 @@ static const RigInfo *rig_info(const Model *m) {
     for (int s = 0; s < 2; s++)
         for (int j = 0; j < 3; j++) r->leg[s][j] = bone_named(m, LEG[s][j]);
     r->pelvis = bone_named(m, "pelvis");
+    r->spine = bone_named(m, "spine_01");
+    r->spines[0] = r->spine, r->spines[1] = bone_named(m, "spine_02"), r->spines[2] = bone_named(m, "spine_03");
+    for (int b = 0; r->spine >= 0 && b < m->boneCount && b < POSE_BONES; b++) { // los padres antes que los hijos
+        int up = m->bones[b].parent;
+        r->upper[b] = b == r->spine || (up >= 0 && up < b && r->upper[up]);
+    }
     // Las colas de los tres esqueletos de los animales (el de 56 huesos, el de 49 y el de 26): cada hueso, hijo del de antes.
     static const char *TAILS[3][6] = { { "tail_1", "tail_2", "tail_3", "tail_4", "tail_leaf", NULL },
                                        { "Tail_Base", "Tail_Mid", "Tail_Mid001", "Tail_End", "Tail_Tip", NULL },
@@ -426,9 +436,18 @@ static const Transform *clip_pose(const ModelAnimation *a, float t, bool loops, 
     return (const Transform *)out;
 }
 
+// El peso de la capa de arriba de track a los time segundos: entra en PROPS_LAYER_IN y sale en PROPS_LAYER_OUT.
+static float layer_weight(const AnimTrack *tr, float time) {
+    if (!tr || !tr->layer) return 0.0f;
+    float w = pose_fade(time - tr->layer_on, PROPS_LAYER_IN);
+    if (tr->layer_off >= 0.0f) w *= 1.0f - pose_fade(time - tr->layer_off, PROPS_LAYER_OUT);
+    return w;
+}
+
 // La pose de body con su track a los time segundos (lo que dibuja props_draw_item_track): la del clip y, mientras se
-// funde, la del clip de antes mezclada con ella; dibujado en pos y girado yaw, con los pies en el suelo y la cola con su
-// resorte (pose_post). *clip: el clip (NULL si no esta animado); *bm, su modelo. NULL si body no esta animado.
+// funde, la del clip de antes mezclada con ella; del torso para arriba, la de su capa (props_track_layer); dibujado en pos
+// y girado yaw, con los pies en el suelo y la cola con su resorte (pose_post). *clip: el clip (NULL si no esta animado);
+// *bm, su modelo. NULL si body no esta animado.
 static const Transform *track_pose(Props *p, const InvItem *body, const AnimTrack *track, float time, Vector3 pos, float yaw,
                                    Model **bm, ModelAnimation **clip) {
     *bm = body ? cached_model(p, body) : NULL;
@@ -445,8 +464,22 @@ static const Transform *track_pose(Props *p, const InvItem *body, const AnimTrac
     }
     float ft = fa ? (time - track->from_start) * track->from_rate : 0.0f;
     if (!fa) k = 1.0f;
+    // La capa de arriba (props_track_layer): del torso para arriba, otro clip, con el peso de este momento.
+    ModelAnimation *la = NULL;
+    float lt = 0.0f, lw = layer_weight(track, time), tw = track->twist;
+    const RigInfo *ri = (lw > 0.0f || tw != 0.0f) && a->boneCount <= POSE_BONES ? rig_info(*bm) : NULL;
+    if (ri && ri->spine < 0) ri = NULL, tw = 0.0f; // sin columna: ni capa ni giro
+    if (ri && lw > 0.0f) {
+        Model *lm;
+        la = anim_clip(p, body, track->layer, &lm);
+        if (!la || strcmp(la->name, track->layer) != 0 || la->boneCount != a->boneCount) la = NULL;
+        else lt = track->layer_hold >= 0.0f ? track->layer_hold * (float)(la->frameCount - 1) / ANIM_FPS : (time - track->layer_start) * track->layer_rate;
+    }
+    if (!la) lw = 0.0f;
+    if (!ri) tw = 0.0f;
     const Transform *pose;
-    if (a == g_pose_last.a && fa == g_pose_last.fa && t == g_pose_last.t && ft == g_pose_last.ft && k == g_pose_last.k) {
+    if (a == g_pose_last.a && fa == g_pose_last.fa && t == g_pose_last.t && ft == g_pose_last.ft && k == g_pose_last.k &&
+        la == g_pose_last.la && lt == g_pose_last.lt && lw == g_pose_last.lw && tw == g_pose_last.tw) {
         if (g_pose_last.frame == g_frame && g_pose_last.owner == track && g_pose_last.yaw == yaw && Vector3Equals(g_pose_last.at, pos))
             return g_pose_last.post; // el cuerpo, lo puesto y lo empunado de uno, en el mismo cuadro
         pose = g_pose_last.pose;
@@ -458,7 +491,29 @@ static const Transform *track_pose(Props *p, const InvItem *body, const AnimTrac
             pose_blend(g_pose_parent, a->boneCount, (const PoseXf *)was, (const PoseXf *)pose, k, g_pose_mix);
             pose = (const Transform *)g_pose_mix;
         }
+        const Transform *over = pose && la ? clip_pose(la, lt, anim_loops(la->name), g_pose_over) : NULL; // un golpe: quieto al final
+        if (over) {
+            for (int b = 0; b < a->boneCount; b++) g_pose_parent[b] = a->bones[b].parent, g_layer_w[b] = ri->upper[b] ? lw : 0.0f;
+            pose_layer(g_pose_parent, a->boneCount, (const PoseXf *)pose, (const PoseXf *)over, g_layer_w, g_pose_lay);
+            pose = (const Transform *)g_pose_lay;
+        }
+        if (pose && tw != 0.0f) { // el torso, girado sobre la vertical: cada vertebra un poco, de abajo arriba
+            int n = a->boneCount;
+            if (pose != (const Transform *)g_pose_lay) memcpy(g_pose_lay, pose, sizeof(PoseXf) * (size_t)n);
+            for (int b = 0; b < n; b++) g_pose_parent[b] = a->bones[b].parent;
+            Matrix inv = MatrixInvert((*bm)->transform);
+            Vector3 up = Vector3Normalize(dir_model(&inv, (Vector3){ 0.0f, 1.0f, 0.0f }));
+            static const float SHARE[3] = { 0.4f, 0.3f, 0.3f };
+            for (int s = 0; s < 3; s++) {
+                int b = ri->spines[s];
+                if (b < 0) continue;
+                Quaternion q = QuaternionFromAxisAngle(up, tw * SHARE[s]);
+                pose_turn_branch(g_pose_parent, n, g_pose_lay, b, g_pose_lay[b].t, (const float[4]){ q.x, q.y, q.z, q.w });
+            }
+            pose = (const Transform *)g_pose_lay;
+        }
         g_pose_last.a = a, g_pose_last.fa = fa, g_pose_last.t = t, g_pose_last.ft = ft, g_pose_last.k = k;
+        g_pose_last.la = la, g_pose_last.lt = lt, g_pose_last.lw = lw, g_pose_last.tw = tw;
         g_pose_last.pose = pose;
     }
     g_pose_last.post = pose_post(*bm, a, pose, pos, yaw, track);
@@ -775,6 +830,34 @@ float props_clip_seconds(Props *p, const InvItem *item, const char *clip) {
     Model *m;
     const ModelAnimation *a = clip ? anim_clip(p, klass ? klass : item, clip, &m) : NULL;
     return a && !strcmp(a->name, clip) ? (float)a->frameCount / ANIM_FPS : 0.0f; // no el idle que lo reemplaza
+}
+
+void props_track_layer(Props *p, const InvItem *item, AnimTrack *tr, const char *clip, float time, float fit, float hold) {
+    if (!clip) { // la capa se va, fundida; despues, nada
+        if (tr->layer && tr->layer_off < 0.0f) tr->layer_off = time;
+        if (tr->layer && time - tr->layer_off >= PROPS_LAYER_OUT) tr->layer = NULL;
+        tr->layer_left = 0.0f;
+        return;
+    }
+    const InvItem *klass = person_class(p, item); // una persona: los clips de su clase
+    Model *m;
+    const ModelAnimation *a = anim_clip(p, klass ? klass : item, clip, &m);
+    if (!a || strcmp(a->name, clip) != 0) { // el modelo no lo trae (no el idle que lo reemplaza)
+        tr->layer = NULL;
+        return;
+    }
+    bool again = fit > tr->layer_left + 0.05f; // otro golpe, aunque sea el mismo clip
+    tr->layer_left = fit;
+    if (!tr->layer || tr->layer_off >= 0.0f) { // entra, o vuelve mientras se iba: desde el peso que le quedaba
+        float w0 = layer_weight(tr, time);
+        tr->layer_on = time - w0 * PROPS_LAYER_IN, tr->layer_off = -1.0f;
+        again = true;
+    }
+    if (again || strcmp(tr->layer, clip) != 0) {
+        tr->layer = clip, tr->layer_start = time;
+        tr->layer_rate = fit > 0.0f ? Clamp((float)a->frameCount / ANIM_FPS / fit, 0.5f, 5.0f) : 1.0f;
+    }
+    tr->layer_hold = hold;
 }
 
 void anim_track_rate(AnimTrack *track, const char *clip, float time, float rate) {

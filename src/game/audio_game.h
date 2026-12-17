@@ -39,6 +39,7 @@ typedef enum {
     SND_MARTILLO, // martillar, forjar, picar piedra
     SND_GOTA,     // D11: una gota que cae de una estalactita (con el eco de la roca)
     SND_ALETEO,   // D11: los murcielagos que se echan a volar
+    SND_CHOQUE,   // dos aceros que chocan de filo: los dos golpearon a la vez y ninguno paso (sintetico)
     SND_COUNT
 } SoundId;
 

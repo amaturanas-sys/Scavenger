@@ -184,6 +184,18 @@ ParryKind melee_parry_kind(const char *weapon) {
 
 bool melee_parry_in_window(float windup_left) { return windup_left > 0.0f && windup_left <= PARRY_WINDOW; }
 
+static bool blade_stroke(MeleeMove m) { return m == MOVE_LIGHT || m == MOVE_HEAVY; }
+
+bool melee_clash(MeleeMove mine, bool my_armed, MeleeMove theirs, bool their_armed, float their_windup_left) {
+    return my_armed && their_armed && blade_stroke(mine) && blade_stroke(theirs) && their_windup_left > 0.0f &&
+           their_windup_left <= CLASH_WINDOW;
+}
+
+int melee_clash_winner(MeleeMove mine, MeleeMove theirs) {
+    if (mine == theirs) return 0;
+    return mine == MOVE_HEAVY ? 1 : theirs == MOVE_HEAVY ? -1 : 0;
+}
+
 MeleeResult melee_parry(ParryKind k, const Fighter *me, const Fighter *foe, Rng *rng) {
     MeleeResult r;
     memset(&r, 0, sizeof(r));

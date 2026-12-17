@@ -9,7 +9,7 @@
 
 static FxSystem g_fx;
 static int g_blood = -1, g_sparks = -1, g_ground[3] = { -1, -1, -1 };
-static int g_anvil = -1, g_chips = -1, g_leaf = -1;
+static int g_anvil = -1, g_chips = -1, g_leaf = -1, g_clash = -1, g_flash = -1;
 static float g_wind;                         // [0, 1], el del clima (fxg_wind)
 static const Vector2 WIND_DIR = { 0.86f, 0.5f }; // el mismo viento que la lluvia y el pasto (weather.c, vegetation.c)
 #define FX_IMAGE_H 360.0f                        // el alto de la imagen del juego (VIRTUAL_H, src/main.c)
@@ -40,6 +40,7 @@ void fxg_init(void) {
     g_ground[FXG_DUST] = fx_find(&g_fx, "polvo"), g_ground[FXG_SNOW] = fx_find(&g_fx, "nieve"), g_ground[FXG_SAND] = fx_find(&g_fx, "arena");
     g_anvil = fx_find(&g_fx, "yunque"), g_chips = fx_find(&g_fx, "esquirlas");
     g_leaf = fx_find(&g_fx, "hojas_arce");
+    g_clash = fx_find(&g_fx, "choque"), g_flash = fx_find(&g_fx, "destello");
 }
 
 void fxg_anvil(Vector3 at, float floor, bool ore) {
@@ -112,14 +113,19 @@ void fxg_blood(Vector3 at, Vector3 away, float floor) {
     fx_emit(&g_fx, g_blood, at.x, at.y, at.z, away.x, away.y + 0.6f, away.z, floor); // la salpicadura, un poco hacia arriba
 }
 
-void fxg_strike(Vector3 from, Vector3 to, bool blocked, bool wounded) {
+void fxg_strike(Vector3 from, Vector3 to, float lift, bool blocked, bool wounded) {
     float dx = to.x - from.x, dz = to.z - from.z, l = sqrtf(dx * dx + dz * dz);
     if (l > 1e-4f) dx /= l, dz /= l;
     else dx = 0.0f, dz = 1.0f;
     if (blocked) // donde se cruzan el arma y la guardia: medio paso delante de quien para, a la altura del pecho
-        fx_emit(&g_fx, g_sparks, to.x - dx * 0.4f, to.y + 1.25f, to.z - dz * 0.4f, -dx, 0.5f, -dz, to.y);
+        fx_emit(&g_fx, g_sparks, to.x - dx * 0.4f, to.y + lift + 1.25f, to.z - dz * 0.4f, -dx, 0.5f, -dz, to.y);
     else if (wounded)
-        fxg_blood((Vector3){ to.x, to.y + 1.1f, to.z }, (Vector3){ dx, 0.0f, dz }, to.y);
+        fxg_blood((Vector3){ to.x, to.y + lift + 1.1f, to.z }, (Vector3){ dx, 0.0f, dz }, to.y);
+}
+
+void fxg_clash(Vector3 at, float floor) {
+    fx_emit(&g_fx, g_flash, at.x, at.y, at.z, 0.0f, 1.0f, 0.0f, floor); // el destello donde se tocan las hojas
+    fx_emit(&g_fx, g_clash >= 0 ? g_clash : g_sparks, at.x, at.y, at.z, 0.0f, 1.0f, 0.0f, floor);
 }
 
 void fxg_steps(Vector3 feet, float yaw, bool kicking, bool mounted, FxgGround ground) {

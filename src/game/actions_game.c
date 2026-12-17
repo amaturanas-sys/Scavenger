@@ -1781,7 +1781,7 @@ static Vector3 held_in_hand(Props *props, const InvItem *it, const BodySeg *seg,
 // El clip del protagonista y desde cuando (ga_draw_player): para su cuerpo y sus manos. g_player_at: donde se dibujo
 // (montado, con la pelvis en el asiento); g_seat_lift: cuanto lo subio el asiento sobre el jugador (-1: a pie o sin).
 static AnimTrack g_player_track;
-static float g_player_time;
+static float g_player_time, g_player_yaw; // y girado cuanto (montado, con el caballo)
 static Vector3 g_player_at;
 static float g_seat_lift = -1.0f;
 
@@ -1796,7 +1796,8 @@ static void draw_held_model(const GameActions *ga, Props *props, const Player *p
     const InvItem *l = h->left.id[0] ? inventory_find(ga->inv, h->left.id) : NULL;
     bool r_out = hands_out(h, HAND_RIGHT), l_out = hands_out(h, HAND_LEFT);
     Vector3 pos = g_player_at; // donde se dibujo el cuerpo (ga_draw_player): montado, en el asiento
-    float my = p->yaw - PI / 2.0f;
+    float my = g_player_yaw;
+    (void)p;
     ga_draw_gear(props, ga->inv, body, pos, my, &g_player_track, g_player_time, g_player_armor, r, r_out, l, l_out, light);
     if (l && l_out && l->hands != INV_HANDS_SHIELD && ga->torch_lit) { // la llama, en la punta de lo que lleva
         Matrix m = props_socket_matrix(props, body, pos, my, &g_player_track, g_player_time, GEAR_HAND_LEFT);
@@ -1908,11 +1909,23 @@ bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector
         .blocking = ga->pl_blocking, .limping = ga->pl_limping, .ranged = ga->pl_ranged, .move = ga->pl_move, .holding = ga->pl_holding,
         .knocked = ga->pl_knocked, .swapping = ga->swap_anim > 0.0f,
         .dead = ga->pl_dead, .guard_broken = ga->pl_guard_broken, .javelin = ga->pl_javelin,
+        .couched = ga->pl_couched, .charging = ga->pl_charging, .thrown = ga->pl_thrown,
     };
     if (hs.mounted) hs.mount_speed = ga->animals[ga->mounted].speed; // la de la montura (mount_follow): van juntos
     Vector3 pos = { p->pos.x, p->pos.y + p->draw_lift, p->pos.z };
     const char *clip = anim_humanoid(&hs);
     float my = p->yaw - PI / 2.0f;
+    g_player_track.twist = 0.0f;
+    if (hs.mounted) { // las caderas, con el caballo; el pecho, hacia donde mira (src/sim/riding.h, rider_twist)
+        float hy = ga->animals[ga->mounted].yaw;
+        my = hy - PI / 2.0f;
+        g_player_track.twist = rider_twist(p->yaw, hy);
+    }
+    g_player_yaw = my;
+    // A caballo, el golpe, el tiro o la lanza en ristre, del torso para arriba (las piernas, en los estribos).
+    float hold;
+    const char *up = anim_rider_layer(&hs, &hold);
+    props_track_layer(props, body, &g_player_track, up, time, up && hold < 0.0f && anim_is_stroke(up) ? ga->pl_stroke : 0.0f, hold);
     if (hs.mounted && seat) { // la pelvis en el asiento de la montura (fg_mount_seat): sube y baja con su lomo
         AnimTrack tr = anim_track_next(&g_player_track, clip, time); // como props_draw_item_track: fundida
         Vector3 pelvis;

@@ -208,6 +208,17 @@ La v0.17.5 (la montura que anda, las ovejas y la liebre) no cambió ningún stru
 igual, sin ovejas (el rebaño sale en las partidas nuevas, `fg_init`). El pelaje de cada animal no se guarda: sale de su
 hueco en `ga->animals` y de la nieve (`src/sim/coats.h`), y la vuelta del salto de la liebre es solo del dibujo.
 
+La v0.18.7 (el choque de aceros, los golpes a caballo y la caída del jinete) agregó, al final de cada struct:
+- a `Enemy`, la caída de la silla (`falling`, `fall_t`, `fall_h`, `fall_speed`, `fall_side`, `fall_twist`, `fall_from`) y
+  su caballo, que se encabrita sin él (`horse_left`, `horse_yaw`, `horse_speed`, `horse_at`). En cero, nadie cae;
+- a `Enemy`, `look`: el tipo con que apareció, de donde salen su cara y su ropa (el jinete derribado sigue a pie como
+  bandido, pero es el mismo). En cero sería un bandido: por eso el bloque de combate pasó a la **versión 2**, y
+  `migrate()` le pone a cada enemigo de las partidas viejas el tipo que tiene (`look = kind`);
+- a `GameActions`, `pl_couched`, `pl_charging` y `pl_thrown`, lo que anima al jugador a caballo (los copia el juego en
+  cada cuadro).
+
+Las partidas de referencia cargan con el mismo resumen.
+
 ## El esquema congelado de las partidas planas
 
 `src/game/save_v1.inc` describe con números fijos los structs de las partidas planas (formato 1, hasta la v0.4.3). Se volcó una sola vez, con `sf_dump_c`, desde el esquema de la v0.4.4, que era idéntico al de la v0.4.3, y **no se regenera**: describe archivos viejos, no los structs de hoy.

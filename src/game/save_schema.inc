@@ -606,6 +606,9 @@ static const SfField SF_F_GameActions[] = {
     SF_ONE(GameActions, pl_dead, "bool", SF_BOOL, NULL),
     SF_ONE(GameActions, pl_guard_broken, "bool", SF_BOOL, NULL),
     SF_ONE(GameActions, pl_javelin, "int", SF_INT, NULL),
+    SF_ONE(GameActions, pl_couched, "bool", SF_BOOL, NULL),
+    SF_ONE(GameActions, pl_charging, "bool", SF_BOOL, NULL),
+    SF_ONE(GameActions, pl_thrown, "bool", SF_BOOL, NULL),
     SF_ONE(GameActions, escort_order, "int", SF_INT, NULL),
     SF_ONE(GameActions, pl_attacking, "int", SF_INT, NULL),
     SF_ONE(GameActions, pl_ranged, "int", SF_INT, NULL),
@@ -695,6 +698,18 @@ static const SfField SF_F_Enemy[] = {
     SF_ONE(Enemy, slot, "int", SF_INT, NULL),
     SF_ONE(Enemy, punitive, "bool", SF_BOOL, NULL),
     SF_ONE(Enemy, species, "int", SF_INT, NULL),
+    SF_ONE(Enemy, falling, "bool", SF_BOOL, NULL),
+    SF_ONE(Enemy, fall_t, "float", SF_FLOAT, NULL),
+    SF_ONE(Enemy, fall_h, "float", SF_FLOAT, NULL),
+    SF_ONE(Enemy, fall_speed, "float", SF_FLOAT, NULL),
+    SF_ONE(Enemy, fall_side, "float", SF_FLOAT, NULL),
+    SF_ONE(Enemy, fall_twist, "float", SF_FLOAT, NULL),
+    SF_ONE(Enemy, fall_from, "Vector3", SF_BYTES, NULL),
+    SF_ONE(Enemy, horse_left, "float", SF_FLOAT, NULL),
+    SF_ONE(Enemy, horse_yaw, "float", SF_FLOAT, NULL),
+    SF_ONE(Enemy, horse_speed, "float", SF_FLOAT, NULL),
+    SF_ONE(Enemy, horse_at, "Vector3", SF_BYTES, NULL),
+    SF_ONE(Enemy, look, "EnemyKind", SF_INT, NULL),
 };
 static const SfType SF_T_Enemy = SF_TYPE(Enemy, SF_F_Enemy);
 

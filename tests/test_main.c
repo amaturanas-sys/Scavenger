@@ -2871,6 +2871,47 @@ static void test_anim_index_states(void) {
     s.dead = true;
     CHECK(!strcmp(anim_humanoid(&s), "morir") && !anim_loops("morir"));
 
+    // A caballo: las piernas, las del jinete, golpee o reciba; del torso para arriba, segun el arma.
+    float hold;
+    memset(&s, 0, sizeof(s));
+    s.doing = s.building = -1;
+    s.grounded = true;
+    CHECK(anim_rider_layer(&s, &hold) == NULL && hold < 0.0f); // a pie: nada
+    s.mounted = true, s.mount_speed = 8.0f, s.attacking = 1, s.grip = GRIP_ONE_HANDED;
+    CHECK(!strcmp(anim_humanoid(&s), "jinete_galope") && !strcmp(anim_rider_layer(&s, &hold), "ataque_una_1") && hold < 0.0f);
+    s.attacking = 2, s.grip = GRIP_TWO_HANDED;
+    CHECK(!strcmp(anim_rider_layer(&s, &hold), "ataque_dos_2"));
+    s.attacking = 0, s.move = MOVE_HEAVY + 1;
+    CHECK(!strcmp(anim_rider_layer(&s, &hold), move_def(MOVE_HEAVY)->clip)); // el pesado
+    s.spear = true; // la lanza, de punta: el pesado y la carga son estocadas
+    CHECK(!strcmp(anim_rider_layer(&s, &hold), "estocada_lanza") && hold < 0.0f);
+    s.move = 0, s.couched = true; // en ristre: la estocada quieta antes de empujar
+    CHECK(!strcmp(anim_rider_layer(&s, &hold), "estocada_lanza") && hold == RIDER_COUCH_HOLD);
+    s.couched = false, s.spear = false, s.javelin = 1;
+    CHECK(!strcmp(anim_rider_layer(&s, &hold), "apuntar_lanza") && hold < 0.0f);
+    s.javelin = 2;
+    CHECK(!strcmp(anim_rider_layer(&s, &hold), "lanzar_lanza"));
+    s.javelin = 0, s.ranged = 1;
+    CHECK(!strcmp(anim_rider_layer(&s, &hold), "jinete_arco") && !strcmp(anim_humanoid(&s), "jinete_galope"));
+    s.ranged = 0, s.charging = true, s.grip = GRIP_ONE_HANDED; // al galope hacia el enemigo: el arma en alto, quieta
+    CHECK(!strcmp(anim_rider_layer(&s, &hold), "ataque_una_1") && hold == RIDER_RAISE_HOLD);
+    s.grip = GRIP_TWO_HANDED;
+    CHECK(!strcmp(anim_rider_layer(&s, &hold), "ataque_dos_1") && hold == RIDER_RAISE2_HOLD);
+    s.spear = true; // la lanza, en ristre
+    CHECK(!strcmp(anim_rider_layer(&s, &hold), "estocada_lanza") && hold == RIDER_COUCH_HOLD);
+    s.spear = false, s.grip = GRIP_ONE_HANDED;
+    s.hit = true; // el golpe que recibe, arriba; abajo, sigue en la silla
+    CHECK(!strcmp(anim_rider_layer(&s, &hold), "recibir_golpe") && !strcmp(anim_humanoid(&s), "jinete_galope"));
+    s.dead = true;
+    CHECK(anim_rider_layer(&s, &hold) == NULL && !strcmp(anim_humanoid(&s), "morir"));
+    // Cayendo de la silla: en el aire, cae (aunque ya este abatido o derribado); muerto, muere.
+    s.mounted = false, s.thrown = true;
+    CHECK(!strcmp(anim_humanoid(&s), "morir"));
+    s.dead = false, s.down = true, s.knocked = true;
+    CHECK(!strcmp(anim_humanoid(&s), "caer"));
+    s.thrown = false;
+    CHECK(!strcmp(anim_humanoid(&s), "abatido"));
+
     Animal a;
     animal_init(&a, SPECIES_HORSE, 0, 0);
     CHECK(!strcmp(anim_quadruped(&a), "pastar"));
@@ -2914,6 +2955,12 @@ static void test_anim_index_names_exist(void) {
         CHECK(clip_indexed(text, "humanoide", anim_humanoid(&s)));
         // La guardia que cae y la lanza en alto o arrojada.
         s.guard_broken = bits % 37 == 0, s.javelin = bits % 3;
+        CHECK(clip_indexed(text, "humanoide", anim_humanoid(&s)));
+        // A caballo, lo de arriba: la lanza en ristre y el arma en alto.
+        s.couched = bits % 41 == 0, s.charging = bits % 43 == 0;
+        float hold;
+        const char *up = anim_rider_layer(&s, &hold);
+        CHECK(!up || clip_indexed(text, "humanoide", up));
         CHECK(clip_indexed(text, "humanoide", anim_humanoid(&s)));
     }
     for (int sp = 0; sp < SPECIES_COUNT; sp++) {
@@ -2975,6 +3022,41 @@ static void test_pose_blend_keeps_bones(void) {
     pose_blend(parent, 3, a, b, 0.5f, m);
     CHECK(fabsf(m[0].t[1] - 0.5f) < 1e-4f);
     CHECK(fabsf(pose_gap(&m[2], &m[1]) - 0.25f) < 1e-4f && fabsf(pose_gap(&m[1], &m[0]) - 0.3f) < 1e-4f);
+}
+
+static void test_pose_layer(void) {
+    // Un jinete de cinco huesos: la raiz, la pelvis, la columna, el brazo (hijo de la columna) y la pierna (hija de la
+    // pelvis). La base (el jinete), derecha y quieta. over (el golpe a pie): la pelvis girada un cuarto de vuelta sobre y
+    // y 20 cm mas abajo, la columna con ella, el brazo doblado un cuarto de vuelta sobre z y la pierna con la pelvis.
+    const float h = sqrtf(0.5f);
+    const int parent[5] = { -1, 0, 1, 2, 1 };
+    const PoseXf base[5] = { { { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } },      { { 0, 1.0f, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } },
+                             { { 0, 1.2f, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } },   { { 0.3f, 1.5f, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } },
+                             { { 0.1f, 0.6f, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } } };
+    const PoseXf over[5] = { { { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } },         { { 0, 0.8f, 0 }, { 0, h, 0, h }, { 1, 1, 1 } },
+                             { { 0, 1.0f, 0 }, { 0, h, 0, h }, { 1, 1, 1 } },      { { 0, 1.3f, -0.3f }, { 0.5f, 0.5f, 0.5f, 0.5f }, { 1, 1, 1 } },
+                             { { 0, 0.4f, -0.1f }, { 0, h, 0, h }, { 1, 1, 1 } } };
+    PoseXf m[5];
+    pose_layer(parent, 5, base, over, NULL, m); // sin pesos, la base
+    for (int i = 0; i < 5; i++) CHECK(pose_same(&m[i], &base[i], 1e-4f));
+    const float all[5] = { 1, 1, 1, 1, 1 }; // todo, over
+    pose_layer(parent, 5, base, over, all, m);
+    for (int i = 0; i < 5; i++) CHECK(pose_same(&m[i], &over[i], 1e-4f));
+    // Del torso para arriba: las caderas y la pierna del jinete; la columna, girada como en el golpe (en el modelo) y
+    // pegada a la pelvis del jinete; el brazo, doblado como en el golpe sobre esa columna, con su largo.
+    const float up[5] = { 0, 0, 1, 1, 0 };
+    pose_layer(parent, 5, base, over, up, m);
+    CHECK(pose_same(&m[0], &base[0], 1e-4f) && pose_same(&m[1], &base[1], 1e-4f) && pose_same(&m[4], &base[4], 1e-4f));
+    const PoseXf spine = { { 0, 1.2f, 0 }, { 0, h, 0, h }, { 1, 1, 1 } }, arm = { { 0, 1.5f, -0.3f }, { 0.5f, 0.5f, 0.5f, 0.5f }, { 1, 1, 1 } };
+    CHECK(pose_same(&m[2], &spine, 1e-4f) && pose_same(&m[3], &arm, 1e-4f));
+    CHECK(fabsf(pose_gap(&m[3], &m[2]) - pose_gap(&base[3], &base[2])) < 1e-4f);
+    // A medio peso, la columna gira la mitad (un octavo de vuelta) y el brazo sin peso la sigue con el giro de la base.
+    const float half[5] = { 0, 0, 0.5f, 0, 0 };
+    pose_layer(parent, 5, base, over, half, m);
+    const float s8 = sinf(0.3926991f), c8 = cosf(0.3926991f);
+    const PoseXf spine8 = { { 0, 1.2f, 0 }, { 0, s8, 0, c8 }, { 1, 1, 1 } }, arm8 = { { 0.3f * h, 1.5f, -0.3f * h }, { 0, s8, 0, c8 }, { 1, 1, 1 } };
+    CHECK(pose_same(&m[2], &spine8, 1e-4f) && pose_same(&m[3], &arm8, 1e-4f));
+    CHECK(pose_same(&m[4], &base[4], 1e-4f));
 }
 
 static void test_pose_frames_and_fade(void) {
@@ -3271,8 +3353,8 @@ static void test_particles(void) {
     if (!text) return;
     FxSystem game;
     fx_init(&game, 1u);
-    CHECK(fx_parse(&game, text) >= 8);
-    static const char *USED[] = { "sangre", "chispas", "polvo", "nieve", "arena", "yunque", "esquirlas", "hojas_arce" };
+    CHECK(fx_parse(&game, text) >= 10);
+    static const char *USED[] = { "sangre", "chispas", "polvo", "nieve", "arena", "yunque", "esquirlas", "hojas_arce", "choque", "destello" };
     for (size_t i = 0; i < sizeof USED / sizeof USED[0]; i++) CHECK(fx_find(&game, USED[i]) >= 0);
     free(text);
 }
@@ -4604,6 +4686,25 @@ static void test_melee_parry_window(void) {
     CHECK(!strcmp(move_def(MOVE_PARRY)->clip, "parry") && !strcmp(move_def(MOVE_DEFLECT)->clip, "desvio"));
 }
 
+static void test_melee_clash(void) {
+    // Los dos golpean a la vez: el golpe del rival esta por caer (en la ventana del parry) y el mio sale: chocan.
+    CHECK(melee_clash(MOVE_LIGHT, true, MOVE_LIGHT, true, 0.2f) && melee_clash(MOVE_HEAVY, true, MOVE_LIGHT, true, CLASH_WINDOW));
+    CHECK(melee_clash(MOVE_LIGHT, true, MOVE_HEAVY, true, 0.05f));
+    // Antes de la ventana, el mio llega primero; sin golpe en camino, nada.
+    CHECK(!melee_clash(MOVE_LIGHT, true, MOVE_LIGHT, true, MELEE_WINDUP) && !melee_clash(MOVE_LIGHT, true, MOVE_LIGHT, true, 0.0f));
+    // Sin arma de un lado o del otro, o con otro movimiento (patada, agarre, escudo, gancho), no hay aceros que choquen.
+    CHECK(!melee_clash(MOVE_LIGHT, false, MOVE_LIGHT, true, 0.2f) && !melee_clash(MOVE_LIGHT, true, MOVE_LIGHT, false, 0.2f));
+    CHECK(!melee_clash(MOVE_KICK, true, MOVE_LIGHT, true, 0.2f) && !melee_clash(MOVE_LIGHT, true, MOVE_GRAPPLE, true, 0.2f));
+    CHECK(!melee_clash(MOVE_SHIELD_BASH, true, MOVE_HEAVY, true, 0.2f) && !melee_clash(MOVE_HOOK, true, MOVE_LIGHT, true, 0.2f));
+    // La misma ventana que el parry: en ella, J gana y H empata.
+    for (float w = 0.0f; w <= MELEE_WINDUP * 1.4f; w += 0.01f)
+        CHECK(melee_clash(MOVE_LIGHT, true, MOVE_LIGHT, true, w) == melee_parry_in_window(w));
+    // El pesado se impone al ligero; parejos, ninguno.
+    CHECK(melee_clash_winner(MOVE_HEAVY, MOVE_LIGHT) == 1 && melee_clash_winner(MOVE_LIGHT, MOVE_HEAVY) == -1);
+    CHECK(melee_clash_winner(MOVE_LIGHT, MOVE_LIGHT) == 0 && melee_clash_winner(MOVE_HEAVY, MOVE_HEAVY) == 0);
+    CHECK(CLASH_STAGGER < STAGGER_SECONDS && CLASH_RECOIL > 0.0f);
+}
+
 static void test_melee_weapon_block_costs_stamina(void) {
     Rng rng;
     rng_seed(&rng, 9);
@@ -5228,6 +5329,31 @@ static void test_riding_mount_follow(void) {
     CHECK(mount_gait_rate("galopar", 8.5f, 3.5f) < mount_gait_rate("galopar", 8.5f, 1.9f)); // el elefante da trancos mas largos
     CHECK(mount_gait_rate("montado_idle", 3.0f, 1.9f) == 1.0f && mount_gait_rate(NULL, 3.0f, 1.9f) == 1.0f &&
           mount_gait_rate("galopar", 3.0f, 0.0f) == 1.0f);
+    // El torso del jinete: hacia donde mira, desde el rumbo del caballo, por el camino corto y con tope.
+    CHECK(fabsf(rider_twist(1.0f, 0.5f) - 0.5f) < 1e-5f && fabsf(rider_twist(0.2f, 0.2f)) < 1e-6f);
+    CHECK(fabsf(rider_twist(-3.0f, 3.0f) - (6.2831853f - 6.0f)) < 1e-4f); // de 3 a -3 rad: 0,28 rad, no -6
+    CHECK(rider_twist(3.0f, 0.0f) == RIDER_TWIST_MAX && rider_twist(-3.0f, 0.0f) == -RIDER_TWIST_MAX);
+    // La caida del caballo: de la silla (1,1 m) al suelo en algo mas de medio segundo, primero un poco hacia arriba y
+    // despues cada vez mas rapido; de costado y, al galope, llevado hacia adelante; en el suelo se arrastra y queda quieto.
+    RiderFall f0 = rider_fall(0.0f, 1.1f, 9.0f);
+    CHECK(fabsf(f0.h - 1.1f) < 1e-5f && f0.side == 0.0f && f0.ahead == 0.0f && !f0.landed && !f0.rest);
+    CHECK(rider_fall(0.05f, 1.1f, 9.0f).h > 1.1f); // el empujon de salida
+    float last_h = 2.0f, last_side = -1.0f, last_ahead = -1.0f, landed_at = -1.0f;
+    for (int k = 0; k <= 200; k++) {
+        float t = (float)k * 0.01f;
+        RiderFall f = rider_fall(t, 1.1f, 9.0f);
+        CHECK(f.h >= 0.0f && f.side >= last_side && f.ahead >= last_ahead); // nunca bajo el suelo, ni vuelve
+        if (t > 0.1f) CHECK(f.h <= last_h + 1e-6f);                         // pasado el empujon, solo baja
+        if (f.landed && landed_at < 0.0f) landed_at = t;
+        CHECK(!f.landed || f.h == 0.0f);
+        last_h = f.h, last_side = f.side, last_ahead = f.ahead;
+    }
+    CHECK(landed_at > 0.45f && landed_at < 0.7f);
+    RiderFall end = rider_fall(5.0f, 1.1f, 9.0f), slow = rider_fall(5.0f, 1.1f, 0.0f);
+    CHECK(end.rest && end.side > 0.8f && end.side < 1.6f && end.ahead > 2.0f && end.ahead < 6.0f);
+    CHECK(slow.ahead == 0.0f && slow.side == end.side); // quieto, cae al costado y nada mas
+    CHECK(fabsf(rider_fall(5.0f, 1.1f, 9.0f).ahead - rider_fall(50.0f, 1.1f, 9.0f).ahead) < 1e-3f); // y queda
+    CHECK(rider_fall(0.2f, 0.0f, 0.0f).landed && rider_fall(0.08f, 0.0f, 0.0f).h < 0.04f); // desde el suelo, un saltito
 }
 
 // Los pelajes: la oveja con cinco colores (más cremas que negras), siempre el mismo para el mismo hueco; la liebre,
@@ -8325,6 +8451,7 @@ int main(void) {
     RUN(test_anim_index_states);
     RUN(test_anim_index_names_exist);
     RUN(test_pose_blend_keeps_bones);
+    RUN(test_pose_layer);
     RUN(test_pose_frames_and_fade);
     RUN(test_skin_map_matches_direct);
     RUN(test_sweep_shapes);
@@ -8362,6 +8489,7 @@ int main(void) {
     RUN(test_voxfile);
     RUN(test_cover_rules_a4);
     RUN(test_melee_parry_window);
+    RUN(test_melee_clash);
     RUN(test_melee_weapon_block_costs_stamina);
     RUN(test_melee_guard_fatigue);
     RUN(test_target_cycle);
