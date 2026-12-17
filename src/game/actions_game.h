@@ -192,6 +192,9 @@ typedef struct {
     bool pl_dead;         // cae muerto (el ultimo aliento se acabo: src/sim/health.h)
     bool pl_guard_broken; // la guardia cae sin aguante
     int pl_javelin;       // la lanza ligera: 1 en alto (J mantenida), 2 arrojandola
+    bool pl_couched;      // a caballo, la lanza en ristre (L)
+    bool pl_charging;     // a caballo, al galope hacia el enemigo con el arma fuera: en alto
+    bool pl_thrown;       // cayendo de la montura, en el aire (src/game/combat_game.c)
     int escort_order; // SquadOrder (src/sim/squad.h): la escolta ataca, defiende o sigue sin pelear (Y+1..3)
     int pl_attacking, pl_ranged, pl_move;
     float pl_stroke; // lo que le queda al golpe o movimiento en curso (s): su clip cabe entero (props_draw_item_track)

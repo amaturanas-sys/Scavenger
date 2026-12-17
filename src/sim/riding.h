@@ -70,6 +70,26 @@ void mount_follow(float *x, float *z, float *yaw, float *speed, float to_x, floa
 #define MOUNT_RATE_MIN 0.6f
 #define MOUNT_RATE_MAX 2.0f
 float mount_gait_rate(const char *clip, float speed, float height);
+// El giro del torso del jinete (rad, + como el rumbo): las caderas van con el caballo (horse_yaw) y el pecho hacia donde
+// mira o golpea (look_yaw), por el camino corto y hasta RIDER_TWIST_MAX a cada lado (el disparo parto; mas atras, lo
+// pone el brazo).
+#define RIDER_TWIST_MAX 1.9f
+float rider_twist(float look_yaw, float horse_yaw);
+
+// La caida del caballo: el jinete herido de muerte (o derribado) sale de la silla de costado, con un empujon hacia
+// arriba, y cae con la gravedad; lo que iba a galope lo lleva hacia adelante (algo mas de la mitad de la velocidad del
+// caballo) y, al tocar el suelo, se arrastra un poco y frena. A los t s de caer desde from_h m (sobre el suelo), con el
+// caballo a speed m/s: cuanto le falta para el suelo (h), cuanto se corrio hacia el costado (side) y hacia adelante
+// (ahead), si ya toco el suelo (landed) y si ya quedo quieto (rest).
+typedef struct {
+    float h, side, ahead;
+    bool landed, rest;
+} RiderFall;
+#define RIDER_FALL_UP 0.8f     // m/s hacia arriba al salir de la silla
+#define RIDER_FALL_SIDE 1.6f   // m/s hacia el costado
+#define RIDER_FALL_CARRY 0.6f  // la parte de la velocidad del caballo que lo lleva
+#define RIDER_FALL_SLIDE 0.35f // s en que frena en el suelo (lo que se arrastra)
+RiderFall rider_fall(float t, float from_h, float speed);
 
 // ---------------------------------------------------------------- arqueros a caballo
 #define HA_ORBIT 24.0f // m: rodean al blanco a esta distancia

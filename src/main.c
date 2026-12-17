@@ -1111,6 +1111,8 @@ int main(int argc, char **argv) {
     bool start_breed = false;         // --cria: en el campamento inicial, una yegua por parir, un semental y un potro por crecer
     const char *start_hare = NULL;    // --liebre paso|galope: una liebre que cruza de lado delante de la camara (fg_test_hare)
     const char *start_effect = NULL;  // --efecto <nombre>: ese efecto de assets/efectos.tsv delante del jugador, cada 15 cuadros
+    bool start_clash = false;         // --choque: un bandido y el jugador golpean a la vez (cb_test_clash); la foto, en el choque
+    int start_fall = -1;              // --caida <cuadro>: un jinete viene al galope y en ese cuadro cae herido de muerte
     bool start_forge = false;         // --forja: la forja movil, hierro, carbon y un sable fragil empuñado; pica la veta y hace puntas
     const char *start_migrate = NULL; // --migrar: marcha (levanta el campamento inicial y camina) o plantar (y lo planta a 170 m)
     bool start_diag = false;          // --diagnostico: el panel de Ctrl+D abierto
@@ -1247,6 +1249,8 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--cria")) start_breed = true;
         else if (!strcmp(argv[i], "--liebre") && i + 1 < argc) start_hare = argv[++i];
         else if (!strcmp(argv[i], "--efecto") && i + 1 < argc) start_effect = argv[++i];
+        else if (!strcmp(argv[i], "--choque")) start_clash = true;
+        else if (!strcmp(argv[i], "--caida") && i + 1 < argc) start_fall = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--forja")) start_forge = true; // con --ir veta, la pica
         else if (!strcmp(argv[i], "--migrar") && i + 1 < argc) start_migrate = argv[++i];
         else if (!strcmp(argv[i], "--hablar") && i + 1 < argc) {
@@ -1656,6 +1660,14 @@ int main(int argc, char **argv) {
             rig.yaw = player.yaw + start_cam_turn * DEG2RAD; // --giro-camara: de lado, para ver la silla y el jinete
             cb_test_ride(&g_combat, &g_actions, &player, &terrain, start_ride, log, sizeof(log));
         }
+        if (start_clash && frame == 6) { // prueba: el choque de aceros (--giro-camara 90: de costado, los dos a la vista)
+            rig.yaw = player.yaw + start_cam_turn * DEG2RAD;
+            cb_test_clash(&g_combat, &g_actions, &player, &terrain);
+        }
+        if (start_fall >= 0 && (frame == 6 || frame == start_fall)) { // prueba: el jinete que cae herido de muerte
+            if (frame == 6) rig.yaw = player.yaw + start_cam_turn * DEG2RAD;
+            cb_test_fall(&g_combat, &player, &terrain, frame == start_fall);
+        }
         if (start_trade && frame == 6) { // prueba: el comercio, una caravana, su asalto o el saqueo de un campamento rival
             td_test(&g_actions, &g_combat, &troop, &g_props, &terrain, &player, start_trade, clock_day(world_time), log, sizeof(log));
             rig.yaw = player.yaw;
@@ -1753,8 +1765,9 @@ int main(int argc, char **argv) {
             player.speed_scale = ga_speed_scale(&g_actions) * hz_speed_scale(&g_hazards) * cb_speed_scale(&g_combat);
             // Las secuelas (el tiburon) y el ultimo aliento (src/sim/health.h) cansan mas.
             player_set_endurance(health_endurance_scale(&g_combat.player) * last_breath_endurance_scale(&g_combat.breath));
-            // Montado, lo que el asiento de la montura subio al jinete en el ultimo cuadro (sin asiento, RIDE_LIFT).
-            player.draw_lift = g_actions.mounted < 0 ? 0.0f : ga_seat_lift() > 0.0f ? ga_seat_lift() : RIDE_LIFT;
+            // Montado, lo que el asiento de la montura subio al jinete en el ultimo cuadro (sin asiento, RIDE_LIFT); cayendo
+            // de la silla, lo que le falta para el suelo (cb_player_fall_lift).
+            player.draw_lift = g_actions.mounted < 0 ? cb_player_fall_lift() : ga_seat_lift() > 0.0f ? ga_seat_lift() : RIDE_LIFT;
             // N: la vista de la camara siguiente (Mayus+N: la anterior); queda para la proxima partida.
             if (!menu && !ig_blocks_input(&g_actions) && !g_actions.dlg.open && !orbital && !pg_active() &&
                 input_action_pressed(KA_CAMERA)) {
@@ -2316,6 +2329,7 @@ int main(int argc, char **argv) {
             ExportImage(img, seq);
             UnloadImage(img);
         }
+        if (start_clash && cb_test_clash_seen() >= 2) shot_frames = frame; // --choque: la foto, con las chispas en el aire
         if (shot_path && frame >= shot_frames) {
             Image img = LoadImageFromTexture(lowres.texture);
             ImageFlipVertical(&img);

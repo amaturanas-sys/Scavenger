@@ -348,7 +348,10 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | El sistema táctico | `--manos escudo` (`espada`, `nada`), `--rehen`, `--objetivo`, `--cubierto`, `--inventario` (la fila de la barra) |
 | Teclas y casillas | `--tecla h\|j\|k\|l\|f\|t <cuadro> [cuadros]`: pulsa la tecla en ese cuadro y la mantiene esos cuadros (`--tecla k 30 200`, la guardia en alto); `--usar-casilla N [cuadro]`: toca la casilla N de la barra (`--usar-casilla 5 20`, la lanza en la mano; con `--tecla j 40 60`, la apunta y la arroja). A pie, `--giro-camara <grados>` gira al jugador en el cuadro 6 (180: de frente; 90 y 270: de lado) para ver la guardia o la estocada; `--vista cerca` |
 | La guardia que se cansa | `--aguante 0.01 --tecla k 21 400`: el aguante casi vacío en el cuadro 20 y `K` sostenida desde el 21; al medio segundo la guardia cae («Se te cansa el brazo...», el clip `guardia_rota`) y `K` queda gris hasta recobrar el aliento (1,8 s). El juego avanza con el tiempo de cada cuadro: con `--frames 60 --screenshot`, la captura la muestra caída a cualquier ritmo entre 20 y 60 fps |
-| El último aliento | `--ultimo-aliento rodillas` (de rodillas, con la cuenta y el halo oscuro), `en_pie` (levantado, con el halo de túnel) o `muerte` (cae muerto y vuelve donde descansaba), en el cuadro 20 |
+| El último aliento | `--ultimo-aliento rodillas` (de rodillas, con la cuenta y el halo oscuro), `en_pie` (levantado, con el halo de túnel) o `muerte` (cae muerto y vuelve donde descansaba), en el cuadro 20. A caballo (`--montado galope --pos 400 400 --rumbo 0 --giro-camara 90 --vista media --frames 52 --secuencia 10 3`), cae de la silla de costado y el caballo sigue |
+| El choque de aceros | `--choque --giro-camara 80 --vista media`: un bandido con su sable a un paso va a por el jugador, que saca el suyo y golpea cuando al golpe del bandido le faltan 0,12 s; la foto sale sola dos cuadros después de las chispas (no hace falta `--frames` justo). El mensaje dice «¡Los aceros chocan!» (`src/sim/melee.h`, `melee_clash`) |
+| Los golpes a caballo | Del torso para arriba, según el arma (`anim_rider_layer`): el tajo, `--montado quieto --tecla h 20 --giro-camara 90 --vista media --frames 34 --secuencia 6 2`; la lanza en ristre y la estocada de la carga, `--montado lanza --giro-camara 90 --vista media --frames 40 --secuencia 8 3`; el sable en alto al galope, `--montado galope --enemigos bandidos --giro-camara 90 --frames 70 --secuencia 4 10`; los arqueros a caballo con el arco tendido y el torso hacia el jugador, `--pos 400 400 --enemigos arqueros_caballo --vista lejos --frames 220` |
+| La caída del jinete | `--caida <cuadro>`: un jinete viene al galope desde 16 m y en ese cuadro cae herido de muerte; su caballo se encabrita sin él y después queda suelto. Mejor en la estepa abierta: `--pos 400 400 --rumbo 0 --caida 40 --giro-camara 35 --vista media --frames 84 --secuencia 10 4` |
 | Las cuevas | `--ir boca-forajidos` (`animal`, `abandonada`, `tribu`, `imperio`): la boca, afuera (`boca-<tipo>-ladera`: la de ese tipo con más desnivel; con `-lado` al final, desde un costado); `--cueva forajidos:0 --antorcha`: adentro (lugar: una sala o `boca`, `pasilloN`, `celda`, `dialogo`, `nido`, `cofre`, `fogata`, `estalagmita`, `huesos`, `roca`…); `--cueva-f` pulsa F; `--explorar`: F en la boca más cercana (carga la cueva); `--caminar adelante` (o `atras`). La línea `CUEVA` de la consola dice lo que pesa cada cueva cargada |
 | El sonido | Cualquier captura (`--screenshot`) dice en la consola lo que suena (`Sonido: viento 0.36, rio 0.35 (el rio a 29 m...)`) y cuántas veces se pidió cada sonido suelto (`Sonidos sueltos: paso_tierra_1 x9...`), aun sin tarjeta de sonido. Con `--ir cascada`, `meandro`, `bosque`, `mar` o `--cueva forajidos:fogata`; la noche, la lluvia o la tormenta, con `--dia` y `--minuto`; los pasos, con `--caminar adelante` (en una cueva, con su eco); las gotas y los murciélagos, con `--cueva animal:racimo --antorcha`; la trampa, con `--cueva imperio:trampa --caminar adelante`. Los sonidos se rehacen con `python3 tools/sonido/sonidos.py <IMPORTED/Sound/SFX>` (los sintetizados, sin los paquetes: `--solo gota_1,gota_2,gota_3,aleteo`) |
 | La galería de assets | `--galeria` |
@@ -557,7 +560,11 @@ traba.
   - lo que tomamos de otros motores, las trampas y los escondites (v0.18.6): las losas que se hunden y las paredes
     falsas con su nicho y su trozo de mapa (guardadas en la partida), los sonidos de adentro, la gente sin manchas de
     color, y los nueve pasos de [PLAN_MOTOR_PRESTADO.md](PLAN_MOTOR_PRESTADO.md) (el suelo, la animación, moverse, los
-    caminos, las partículas, el ruido de FastNoise Lite, las texturas con nodos, los pies y las colas).
+    caminos, las partículas, el ruido de FastNoise Lite, las texturas con nodos, los pies y las colas);
+  - el choque de aceros, los golpes a caballo y la caída del jinete (v0.18.7): los dos golpes a la vez chocan sin herir
+    (`melee_clash`, con chispas y el tañido del acero); a caballo, del torso para arriba el golpe según el arma, con las
+    capas por hueso (`pose_layer`, `anim_rider_layer`) y el pecho girado hacia el blanco (`rider_twist`); y el jinete
+    que cae de la silla mientras su caballo se encabrita (`rider_fall`), también el jugador en su último aliento.
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -594,7 +601,8 @@ traba.
     `src/world/fastnoise.c`: las manchas del suelo, los frentes de nubes y la roca de las cuevas), está hecho, y del
     paso 8 las texturas del suelo con nodos (`arte/fuentes/texturas/terreno.json` y `tools/assets/nodos.py`; las de
     las cuevas siguen con su pintor en C), y el paso 9, los pies de la gente en la ladera y las colas con resorte
-    (`src/sim/ik.c` y `pose_post` en `src/world/props.c`). Con eso sale la v0.18.6.
+    (`src/sim/ik.c` y `pose_post` en `src/world/props.c`). Con eso sale la v0.18.6. Después, las capas por hueso
+    del BlendingJob de ozz-animation (`pose_layer`), con las que se golpea a caballo (v0.18.7).
 
 ## 10. Cómo informar al usuario
 

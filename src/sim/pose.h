@@ -21,6 +21,17 @@ typedef struct {
 // sin padre (o con el padre despues) se mezcla tal cual, en el espacio del modelo.
 void pose_blend(const int *parent, int n, const PoseXf *a, const PoseXf *b, float k, PoseXf *out);
 
+// Las capas (el BlendingJob de ozz-animation, con un peso por hueso): sobre la pose base, la de otro clip en los huesos
+// que pide w (w[i] en [0, 1]: cuanto de over lleva el hueso i; NULL, nada). Es el tajo del jinete: las piernas y la
+// silla de su clip, y del torso para arriba el golpe a pie.
+// - Un hueso con peso y el padre sin peso es la raiz de la capa: toma el giro de over en el espacio del modelo (asi el
+//   torso del golpe mira donde miraba, aunque las caderas del jinete esten quietas en la silla) y queda pegado donde lo
+//   deja la base.
+// - Los demas con peso, desde su padre ya armado, con el giro y el largo de over.
+// - Los sin peso, como en la base, desde su padre: si la capa movio al padre, el hijo lo sigue.
+// out es otro arreglo; los padres antes que los hijos, como en pose_blend.
+void pose_layer(const int *parent, int n, const PoseXf *base, const PoseXf *over, const float *w, PoseXf *out);
+
 // Los dos cuadros vecinos de un clip de frames cuadros (a fps) a los t segundos, y cuanto va del primero al segundo
 // (frac, [0, 1)). loops: el clip se repite (del ultimo vuelve al primero); si no, queda quieto en el ultimo.
 void pose_frames(int frames, float fps, float t, bool loops, int *f0, int *f1, float *frac);

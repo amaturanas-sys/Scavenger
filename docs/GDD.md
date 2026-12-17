@@ -184,6 +184,7 @@ Detalle, reglas y parámetros para afinar: [MUNDO.md](MUNDO.md).
     - las demás: **desvío**, que lo deja abierto un segundo;
     - solo con el escudo en el brazo (la espada enfundada, v0.12.0): **lo desvía con el escudo** y lo aturde con el canto (un poco de daño, sin tumbarlo).
     A destiempo (o sin golpe que parar) el jugador queda **expuesto** 0,6 s: ni se cubre ni ataca.
+  - **Choque de aceros (v0.18.7, `melee_clash`):** a pie, si los dos golpean a la vez (`H` con un arma cuando al golpe del rival le quedan 0,25 s o menos, la misma ventana del parry), las hojas se encuentran: un destello, una lluvia de chispas entre los dos, a la altura de los brazos, y el tañido del acero (`choque_1..3`, sintéticos). **Nadie se hiere** y el golpe del rival no cae; los dos rebotan medio segundo y el combo se corta. El pesado se impone al ligero: el que golpeaba ligero se tambalea medio segundo (sin herida). Antes de la ventana, tu golpe llega primero; en ella, el parry gana y el golpe empata. La escolta choca igual con quien va a por ella. Sin arma (puño, patada, agarre, escudo) no hay choque.
   - **Carga o patada:** `L`. Con el escudo en el brazo, **carga** que empuja y arrolla al primero que encuentra. Sin escudo, **patada**: aparta y desequilibra; contra un escudo en guardia solo le quita la guardia. **A la carrera, con inercia**, tumba incluso al que se cubre con escudo.
   - **Objetivo:** `O` pasa al enemigo siguiente (`Mayús+O`, al anterior); los clics izquierdo/derecho equivalen a `Ctrl+Q`/`Ctrl+E` y `Ctrl` inicia o suelta la selección. Un anillo dorado lo marca y su barra de vida se resalta. Los golpes van a él (el jugador se vuelve hacia él) y las armas a distancia le apuntan solas, con la caída calculada. Se pierde a 25 m o si muere; sin objetivo, se golpea al más cercano delante. `I` abre el inventario y `Tab` el menú de acciones.
   - **La espalda** (v0.5.1, `src/sim/stealth.*`): de frente te ven; de lado, menos; por detrás solo te oyen (el ruido: correr se oye, el sigilo casi nada). A menos de 2 m, en el cono trasero de 70° de uno que no te notó (o aturdido), aparece una daga sobre él:
@@ -215,7 +216,7 @@ Detalle, reglas y parámetros para afinar: [MUNDO.md](MUNDO.md).
   - Clips nuevos cuerpo a cuerpo: `ataque_pesado`, `patada`, `patada_carrera`, `golpe_escudo`, `carga_escudo`, `enganchar_escudo`, `derribado` y `cambiar_mano`; con los cuatro botones, `parry` y `desvio`; con la espalda y los abatidos, `apunalar_espalda`, `sujetar_rehen`, `rehen` y `rematar`.
   - Se usan además `ataque_*`, `estocada_lanza`, `bloquear`, `agarre`, `recibir_golpe` y `morir`.
   - Sin modelos, el cuerpo articulado muestra la patada, el agarre, el escudo, el parry y al jugador agachado.
-- **Prueba:** `9` hace aparecer bandidos delante (`Shift+9` lobos, `Ctrl+9` culto); `--enemigos bandidos|culto|arqueros|lobos|<animal>` (p. ej. `tigre`, `jabali`), `--heridas`, `--objetivo` (como pulsar O), `--espalda` (a la espalda del primero), `--rehen` (con él de rehén) y `--manos escudo|espada|nada` (la espada enfundada con el escudo en el brazo, el escudo a la espalda, o todo guardado) al arrancar.
+- **Prueba:** `9` hace aparecer bandidos delante (`Shift+9` lobos, `Ctrl+9` culto); `--enemigos bandidos|culto|arqueros|lobos|<animal>` (p. ej. `tigre`, `jabali`), `--heridas`, `--objetivo` (como pulsar O), `--espalda` (a la espalda del primero), `--rehen` (con él de rehén) y `--manos escudo|espada|nada` (la espada enfundada con el escudo en el brazo, el escudo a la espalda, o todo guardado) al arrancar. `--choque`: un bandido y el jugador golpean a la vez (la foto, con las chispas en el aire); `--caida <cuadro>`: un jinete viene al galope y en ese cuadro cae herido de muerte.
 
 **Pendiente:** combate montado, captores que se llevan prisioneros, botín de los enemigos.
 
@@ -569,6 +570,15 @@ Todas las acciones las puede hacer el jugador y también los NPCs (la IA que las
 - **Jinetes bandidos:** rápidos, con sable y cuero.
   - Aparecen en grupo o acompañando a los bandidos.
   - Derribados, caen del caballo, que queda suelto y se puede domar con el lazo.
+- **El cuerpo del jinete (v0.18.7, `anim_rider_layer` y `pose_layer`):** a caballo, las piernas siguen en los estribos (el clip del jinete) y lo de arriba hace lo que pide el arma, del torso para arriba:
+  - el **tajo** del sable o la espada (a una mano o a dos, y el pesado), de costado, como a pie;
+  - la **estocada** de la lanza (también la de la carga, al alcanzar);
+  - la **lanza en ristre** (`L`): la mano atrás de la cadera y la lanza horizontal, la punta adelante;
+  - la **carga**: al galope hacia el enemigo, el sable en alto (la lanza, en ristre);
+  - la **lanza ligera** en alto y arrojada, y el **arco** tendido (también los arqueros a caballo);
+  - el golpe que recibe, sin bajarse de la silla.
+  Las caderas van con el caballo y el pecho se gira hacia el blanco (hasta 110° a cada lado: el disparo parto); antes giraba el cuerpo entero, piernas incluidas.
+- **La caída del caballo (v0.18.7, `rider_fall`):** el jinete herido de muerte, abatido o derribado sale de la silla de costado, con un empujón hacia arriba, y cae en algo más de medio segundo; al galope, la carrera lo lleva hacia adelante y en el suelo se arrastra un poco. El muerto cae muriendo (el clip de morir, en 1,3 s); el vivo, en el aire, y después de rodillas o derribado. Su caballo, sin él, se encabrita con la silla vacía unos 2 s, frenando, y después queda suelto. El botín queda donde cae el cuerpo. El jugador también cae de la silla en su último aliento (o si un golpe lo tumba), y su caballo sigue.
 - **Botín:** cada enemigo abatido deja una bolsa en el suelo. Contiene:
   - a veces su arma y su escudo (si aún los tenía);
   - flechas y su arco (arqueros), cuerda (captores), hierbas y ungüento (culto), carne seca;

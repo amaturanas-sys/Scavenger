@@ -17,8 +17,12 @@ void fxg_init(void);
 void fxg_unload(void);
 // La sangre de una herida en at (a la altura del cuerpo), salpicando hacia away, con el suelo a la altura floor.
 void fxg_blood(Vector3 at, Vector3 away, float floor);
-// El golpe de quien esta en from sobre quien esta en to (sus pies): chispas si lo paro, sangre si lo hirio.
-void fxg_strike(Vector3 from, Vector3 to, bool blocked, bool wounded);
+// El golpe de quien esta en from sobre quien esta en to (sus pies): chispas si lo paro, sangre si lo hirio. lift: cuanto
+// mas arriba va su cuerpo (el jinete en la silla; 0 a pie).
+void fxg_strike(Vector3 from, Vector3 to, float lift, bool blocked, bool wounded);
+// El choque de dos aceros en at (donde se tocan las hojas), con el suelo a la altura floor: un destello y una lluvia de
+// chispas para todos lados.
+void fxg_clash(Vector3 at, float floor);
 // El polvo de los pasos al correr, y de los cascos al trote y al galope: uno cada tanto, segun lo andado.
 void fxg_steps(Vector3 feet, float yaw, bool kicking, bool mounted, FxgGround ground);
 // Un efecto de la tabla por su nombre, en at y hacia dir (la prueba --efecto, para afinar assets/efectos.tsv); false si

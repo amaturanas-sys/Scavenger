@@ -1240,6 +1240,9 @@ patada con el escudo: pierde la guardia	kick with the shield: loses guard
 ¡La guardia del almacén imperial sale a tu encuentro!	The imperial storehouse guard comes out to meet you!
 ¡La lanza pesada rompe la formación! Alcanzas a %d de una sola carga.	The heavy lance breaks the formation! You strike %d in a single charge.
 ¡Lanza en ristre!	Lance couched!
+¡Los aceros chocan! El golpe pesado del %s se impone: te tambaleas.	Steel clashes! The %s's heavy blow wins out: you stagger.
+¡Los aceros chocan! Tu golpe pesado se impone: el %s se tambalea.	Steel clashes! Your heavy blow wins out: the %s staggers.
+¡Los aceros chocan! Tu golpe y el del %s se encuentran: ninguno pasa.	Steel clashes! Your blow meets the %s's: neither gets through.
 ¡Los forajidos de la cueva salen a la boca!	The cave's outlaws come out of the mouth!
 ¡Los guerreros de la tribu defienden su refugio!	The tribe's warriors defend their refuge!
 ¡Parry! El %s queda abierto.	Parry! The %s is wide open.

@@ -34,14 +34,14 @@ src/
     army.*       el ejercito de los reinos y el asedio: lo que sale de la guarnicion segun el tesoro, la formacion cerrada, la velocidad del carro de guerra, las expediciones de castigo y su saqueo, la muralla y sus puertas (con el antemuro de la puerta acodada y el rodeo de los que entran y salen), la guerra, el cerco, el fuego, la rendicion y la ciudad tomada
     forge.*      la forja: las vetas de hierro y el hierro de pantano de cada mundo (de la semilla), que estacion sirve para cada receta (forja movil, hornos, taller) y la probabilidad del temple
     trade.*      el valor de las cosas en plata, precios por region, lo que vende cada mercado y las rutas de las caravanas
-    riding.*     la monta: el tiro a caballo segun el arco (y el disparo parto), la lanza en ristre (y la pesada), el cansancio de la montura y la maniobra de los arqueros a caballo
+    riding.*     la monta: el tiro a caballo segun el arco (y el disparo parto), la lanza en ristre (y la pesada), el cansancio de la montura, la maniobra de los arqueros a caballo, el giro del torso del jinete hacia su blanco y la caida de la silla (rider_fall)
     animals.*    fauna: clases, relaciones (manada, acecho, rivalidad, huida), doma, montura, ganado (y el rebaño que sigue a la caravana), anfibios, cria (sexo, herencia, preñez)
     swarms.*     enjambres y bancos: peces, abejas, avispas, mosquitos, moscas
     fire.*       fuego que se propaga y se apaga, incendios, rayos, mantenimiento de estructuras
     buildkit.*   el kit de edificios de la edad del hierro: casas, palacios, talleres, graneros, templos del fuego y carretas de cada region, la muralla de las capitales (tramos, torres y puertas acodadas), las ruinas y las obras de la tribu, con piezas de 1 m y reglas con semilla (la puerta al frente, lo de adentro relleno, cuatro variantes), en voxeles
     voxmat.h     los materiales de las estructuras de voxeles (src/world/voxstruct.c los pinta con la paleta de su region)
     flora.*      la vegetacion baja: donde crece cada mata (por celdas de 2 m, segun la region y el agua; ni en la roca, los rios, los pueblos o los campamentos), cuanto crece con la estacion y cuanto la mueven el viento y quien pasa; y de que clase es cada arbol (flora_tree_kind) y como esta en cada estacion (flora_tree_season)
-    melee.*      cuerpo a cuerpo: combos, pesado, patadas, escudo, agarre, gancho, parry, cambiar de mano
+    melee.*      cuerpo a cuerpo: combos, pesado, patadas, escudo, agarre, gancho, parry, el choque de aceros (los dos a la vez), cambiar de mano
     keymap.*     el mapa de teclas: cada accion con su tecla y sus modificadores (H J K L, Tab, O, F, Enter, N, X...)
     camview.*    las vistas de la camara que N alterna (cerca, sobre el hombro; media; lejos): distancia, inclinacion y altura, y el encuadre de cada una (donde cae cada altura del cuerpo en la pantalla)
     ancient.*    los asentamientos antiguos: la planta (el palacio con su patio, las casas con sus cuartos, las calles, las puertas), lo que queda de alto de cada muro y los tramos de pie
@@ -54,8 +54,8 @@ src/
     travel.*     viajes de la tribu fuera de la vista: despachar, mensajeros, sitios conocidos
     storage.*    contenedores: bolsillos, mochila, alforjas, carreta, acopio; peso y estado de las piezas
     loadout.*    amuletos (y tatuajes) con sus efectos
-    anim_index.* que clip de animacion corresponde a cada estado
-    pose.*       las poses del esqueleto: la de en medio entre dos cuadros y el fundido de dos clips (en el espacio de cada hueso, sin estirarlos), y cuanto va del fundido
+    anim_index.* que clip de animacion corresponde a cada estado (y a caballo, que clip va del torso para arriba segun el arma)
+    pose.*       las poses del esqueleto: la de en medio entre dos cuadros, el fundido de dos clips (en el espacio de cada hueso, sin estirarlos), cuanto va del fundido y las capas con un peso por hueso (el BlendingJob de ozz-animation: el tajo del jinete sobre sus piernas en la silla)
     ik.*         lo de despues del clip: la IK de dos huesos (la idea del IKTwoBoneJob de ozz-animation; la pierna que lleva el pie a su suelo, con la planta como en el clip) y las cadenas con resorte (los spring bones de WickedEngine: las colas que se mecen con retraso)
     skin.*       la piel en la CPU: cada vertice movido por sus huesos, con el mapa de las posiciones y normales unicas de cada malla (la idea del remapeo de meshoptimizer)
     sweep.*      moverse barriendo y deslizando (la idea del CharacterVirtual de JoltPhysics): un circulo contra circulos, capsulas y cajas en la planta, o contra lo que solo se pregunta punto por punto (las obras de voxeles)

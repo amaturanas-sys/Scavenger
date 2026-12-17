@@ -114,6 +114,17 @@ typedef struct {
     // La fiera de la guarida de una cueva (ENEMY_BEAST, D8): su especie (src/sim/animals.h), de donde salen su nombre,
     // su modelo y sus numeros.
     int species;
+    // La caida del caballo (src/sim/riding.h, rider_fall): el jinete herido de muerte, abatido o derribado cae de la
+    // silla. Desde donde, desde que altura, con que carrera, hacia que costado (+1 la derecha del caballo, -1 la
+    // izquierda) y con cuanto giro del torso (que se le va al caer). Su caballo, sin jinete, se encabrita un momento
+    // (horse_left s) donde quedo, frenando, y despues la fauna lo suelta.
+    bool falling;
+    float fall_t, fall_h, fall_speed, fall_side, fall_twist;
+    Vector3 fall_from;
+    float horse_left, horse_yaw, horse_speed;
+    Vector3 horse_at;
+    // Su cara y su ropa: las del tipo con que aparecio (el jinete derribado sigue a pie como bandido, pero es el mismo).
+    EnemyKind look;
 } Enemy;
 
 // Una formacion del ejercito de un reino (fase 8b): filas que marchan juntas detras de un muro de
@@ -225,6 +236,17 @@ void cb_set_shelters(const Vector3 *pos, int n);
 // parto, si va al galope); "agotado": la montura sin aguante. Cualquier otro (main.c: "trote", con
 // sigilo, o "galope") solo monta. true si monto.
 bool cb_test_ride(Combat *cb, GameActions *ga, Player *p, const Terrain *t, const char *what, char *log, size_t len);
+// Prueba (--choque): un bandido con su sable a un paso va a por el jugador, que saca el suyo y golpea cuando el golpe del
+// bandido esta por caer: los aceros chocan (src/sim/melee.h, melee_clash). cb_test_clash_seen: los cuadros desde que
+// saltaron las chispas (0: todavia no), para la foto.
+void cb_test_clash(Combat *cb, GameActions *ga, Player *p, const Terrain *t);
+int cb_test_clash_seen(void);
+// Prueba (--caida): un jinete enemigo viene al galope desde 16 m (kill false) y, despues (kill true), cae herido de
+// muerte: de la silla al suelo, y su caballo se encabrita sin el.
+void cb_test_fall(Combat *cb, const Player *p, const Terrain *t, bool kill);
+// El jugador que cae de su montura (el ultimo aliento o un golpe que lo tumba a caballo, src/sim/riding.h: rider_fall):
+// lo que le falta para el suelo (m; 0 si no cae). Lo que sube su dibujo (Player.draw_lift) sin montura.
+float cb_player_fall_lift(void);
 // Prueba (--asalto): un asalto al campamento mas cercano al jugador.
 void cb_test_raid(Combat *cb, const GameActions *ga, const Player *p, const Terrain *t, char *log, size_t len);
 // Prueba (--espalda, --rehen): el jugador, en sigilo, a la espalda del primer enemigo, que no lo

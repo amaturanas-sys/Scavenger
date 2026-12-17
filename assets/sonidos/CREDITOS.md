@@ -80,3 +80,6 @@ Sintetizados por `tools/sonido/sonidos.py` (ruido y tonos, con numpy): son del j
 - `gota_2.ogg`: otra, mas aguda
 - `gota_3.ogg`: otra, mas grave
 - `aleteo.ogg`: cinco murcielagos que se echan a volar
+- `choque_1.ogg`: dos aceros que chocan de filo: el golpe, el tañido de las hojas y el roce
+- `choque_2.ogg`: otro, mas agudo
+- `choque_3.ogg`: otro, mas grave

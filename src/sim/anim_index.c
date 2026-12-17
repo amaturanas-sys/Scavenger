@@ -69,13 +69,16 @@ const char *anim_grip(Grip g, bool sheathed) {
 const char *anim_humanoid(const HumanoidState *s) {
     // De mayor a menor prioridad: lo que el cuerpo no puede dejar de hacer primero.
     if (s->dead) return "morir";
+    if (s->thrown) return "caer"; // de la silla al suelo; al tocarlo, abatido o derribado
     if (s->down) return "abatido";
     if (s->knocked) return "derribado";
     if (s->held) return "rehen";
+    // A caballo, las piernas siguen en los estribos: el golpe, el tiro o el que recibe, del torso para arriba.
+    if (s->mounted && !s->climbing)
+        return s->mount_speed > 6.0f ? "jinete_galope" : s->mount_speed > 0.3f ? "jinete_paso" : "jinete_idle";
     if (s->guard_broken) return "guardia_rota"; // sin aguante, el golpe le aparta el escudo
     if (s->hit) return "recibir_golpe";
     if (s->climbing) return s->climb_top ? "trepar_cima" : "trepar_cuerda";
-    if (s->mounted) return s->mount_speed > 6.0f ? "jinete_galope" : s->mount_speed > 0.3f ? "jinete_paso" : "jinete_idle";
     if (!s->grounded) return "caer";
     if (s->doing >= 0) return anim_for_action((ActionId)s->doing);
     // La lanza golpea de punta tambien en el golpe pesado: una estocada, no un tajo.
@@ -106,6 +109,33 @@ const char *anim_humanoid(const HumanoidState *s) {
     if (s->carrying) return "llevar";
     if (s->crouching) return "acechar_idle";
     return anim_grip(s->grip, s->sheathed);
+}
+
+const char *anim_rider_layer(const HumanoidState *s, float *hold) {
+    *hold = -1.0f;
+    if (!s->mounted || s->dead || s->down || s->knocked || s->held) return NULL;
+    if (s->hit) return "recibir_golpe";
+    // El golpe: la lanza, de punta (tambien el de la carga, que es pesado); las demas, el tajo de su serie o el pesado.
+    if (s->spear && (s->attacking > 0 || s->move == MOVE_HEAVY + 1)) return "estocada_lanza";
+    if (s->move > 1 && s->move <= MOVE_COUNT) return move_def((MeleeMove)(s->move - 1))->clip;
+    if (s->attacking > 0) {
+        static const char *one[] = { "ataque_una_1", "ataque_una_2", "ataque_una_3" };
+        static const char *two[] = { "ataque_dos_1", "ataque_dos_2", "ataque_dos_3" };
+        int k = (s->attacking - 1) % 3;
+        return s->grip == GRIP_TWO_HANDED ? two[k] : one[k];
+    }
+    if (s->couched) {
+        *hold = RIDER_COUCH_HOLD;
+        return "estocada_lanza";
+    }
+    if (s->javelin) return s->javelin == 2 ? "lanzar_lanza" : "apuntar_lanza";
+    if (s->ranged) return s->ranged == 2 ? "disparar_ballesta" : s->ranged == 3 ? "disparar_mosquete" : "jinete_arco";
+    if (s->charging) { // la lanza, en ristre; las demas, en alto
+        bool two = s->grip == GRIP_TWO_HANDED;
+        *hold = s->spear ? RIDER_COUCH_HOLD : two ? RIDER_RAISE2_HOLD : RIDER_RAISE_HOLD;
+        return s->spear ? "estocada_lanza" : two ? "ataque_dos_1" : "ataque_una_1";
+    }
+    return NULL;
 }
 
 const char *anim_quadruped_fight(float speed, bool attacking, bool hit, bool dead) {

@@ -1,6 +1,14 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: lo que tomamos de otros motores, las trampas y los escondites
+## Novedades: el choque de aceros, los golpes a caballo y la caída del jinete
+
+- **El choque de aceros:** a pie, si golpeas (`H`) cuando el golpe del rival está por caer (la misma ventana del parry), las dos hojas se encuentran: salta un destello, llueven chispas entre los dos y suena el acero. Nadie se hiere y su golpe no llega; los dos rebotan medio segundo. El golpe pesado se impone al ligero: el que golpeaba ligero se tambalea, sin herida. En esa ventana, `J` (el parry) gana y `H` empata. Tu tropa choca igual con quien va a por ella.
+- **Los golpes a caballo, según el arma:** las piernas siguen en los estribos y el torso hace el movimiento: el tajo de costado con el sable o la espada, la estocada de la lanza, la lanza en ristre (`L`) horizontal a la cadera, la carga al galope con el sable en alto, la lanza ligera en alto y arrojada, y el arco tendido. Lo hacen tú, los jinetes enemigos y los arqueros a caballo.
+- **El jinete, derecho en la silla:** las caderas van con el caballo y solo el pecho se gira hacia el blanco (hasta el disparo hacia atrás). Antes giraba el cuerpo entero, con las piernas fuera del caballo.
+- **La caída del caballo:** el jinete herido de muerte, abatido o derribado sale de la silla de costado y cae con la carrera del galope; muerto, cae muriendo; vivo, queda de rodillas o en el suelo. Su caballo se encabrita sin él con la silla vacía y después queda suelto. Su botín queda donde cae. Tú también caes de la silla en tu último aliento.
+- **Las chispas y la sangre** de un golpe a quien va montado salen a la altura de su cuerpo.
+
+## De la v0.18.6: lo que tomamos de otros motores, las trampas y los escondites
 
 - **Las trampas de los pasillos:** en los pasillos del imperio y de las cuevas abandonadas, una losa que se hunde ocupa la mitad del ancho. Con la antorcha se ve (más clara, con su junta y los agujeros de los dardos en la pared) y se pasa por el costado, o `F` la traba con una piedra; a oscuras se la pisa, y los dardos hieren y hacen sangrar. Trabada o disparada, así queda en la partida.
 - **Los escondites:** en las abandonadas, las del imperio y las de los forajidos, una pared falsa en una recámara, donde el polvo se mete y la llama de la antorcha se inclina. `F` la golpea (suena hueca) y la rompe: el nicho trae plata, especias, provisiones, flechas, un arma, una armadura y un trozo de mapa que, al leerlo, marca en el mapa un lugar que no conocías. Vacío, así queda en la partida.
@@ -186,7 +194,7 @@ Cada boca de cueva se puso junto a cuatro imágenes de referencia y se cambió l
 
 Sigue lo de la v0.14.4 (cada cueva por dentro como sus referencias), la v0.14.3 (las cuevas por dentro según su tipo), la v0.14.2 (los bordes del mundo), la v0.14.1 (los árboles de voxeles, más hierbas y pasto, los carros a escala) y la v0.14.0 (la cámara cerca con `N`, `F` para las cosas y `Enter` para la gente, los asentamientos antiguos, las estructuras de voxeles, las cuevas grandes y los controles de combate).
 
-Las partidas de antes cargan igual: lo que ya estaba en el mundo queda en su lugar, y la casilla de la lanza con escudo pasa a ser la de la lanza sola. El rebaño de ovejas aparece en las partidas nuevas, y en las viejas cada integrante de la tropa toma su persona solo. Las trampas y los escondites de las cuevas empiezan sin tocar en las partidas de antes; desde ahora, lo que hagas con ellos se guarda. El detalle, en el [README](https://github.com/amaturanas-sys/Scavenger/blob/v@VERSION@/README.md#controles) (en «Controles», los apartados de la v0.18.6 a la v0.18.0, la v0.17.5 y la v0.17.4).
+Las partidas de antes cargan igual: lo que ya estaba en el mundo queda en su lugar, y la casilla de la lanza con escudo pasa a ser la de la lanza sola. El rebaño de ovejas aparece en las partidas nuevas, y en las viejas cada integrante de la tropa toma su persona solo. Las trampas y los escondites de las cuevas empiezan sin tocar en las partidas de antes; desde ahora, lo que hagas con ellos se guarda. Los enemigos de una partida guardada conservan su cara y su ropa. El detalle, en el [README](https://github.com/amaturanas-sys/Scavenger/blob/v@VERSION@/README.md#controles) (en «Controles», los apartados de la v0.18.7 a la v0.18.0, la v0.17.5 y la v0.17.4).
 
 ## Android
 

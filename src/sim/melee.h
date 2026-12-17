@@ -140,6 +140,19 @@ bool melee_parry_in_window(float windup_left);
 // no entra deja expuesto al que para (attacker_staggered).
 MeleeResult melee_parry(ParryKind k, const Fighter *me, const Fighter *foe, Rng *rng);
 
+// El choque de aceros: los dos golpean a la vez. Un golpe (ligero o pesado) con arma contra el golpe con arma de un
+// rival al que le quedan CLASH_WINDOW s o menos para caer (la misma ventana que el parry) no entra: las hojas chocan,
+// saltan chispas y ninguno se hiere; el del rival tampoco cae. Los dos rebotan (CLASH_RECOIL s sin poder golpear) y el
+// combo se corta. Antes de la ventana, el golpe llega primero (y puede aturdirlo o tumbarlo); en ella, el parry (J)
+// gana y el golpe empata. Sin arma (el puño, la patada, el agarre, el escudo) no hay choque.
+#define CLASH_WINDOW PARRY_WINDOW
+#define CLASH_RECOIL 0.5f
+#define CLASH_STAGGER 0.5f // el que golpeaba ligero contra un pesado queda desequilibrado (sin herida)
+bool melee_clash(MeleeMove mine, bool my_armed, MeleeMove theirs, bool their_armed, float their_windup_left);
+// Quien se impone en el choque: el pesado al ligero (1: el mio; -1: el del rival; 0: parejos). El otro queda
+// desequilibrado CLASH_STAGGER s.
+int melee_clash_winner(MeleeMove mine, MeleeMove theirs);
+
 // Manos: pasar el arma a la otra mano (no con escudo ni a dos manos).
 bool hands_swap(Hands *h);
 // El arma con la que se golpea en este paso del combo (con dos armas, alterna).

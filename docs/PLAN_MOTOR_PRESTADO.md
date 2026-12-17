@@ -330,6 +330,19 @@ que comparten el cuerpo, lo puesto (las botas, la coraza) y lo empuñado: todo s
   17°: el pie de arriba sube con la rodilla doblada, el de abajo se estira y la pelvis baja); las colas, con
   `--montado galope --giro-camara 90 --vista media --frames 70 --secuencia 8 3`.
 
+## Lo hecho después: las capas por hueso (v0.18.7)
+
+El BlendingJob de ozz-animation con un peso por hueso, en C (`pose_layer`, `src/sim/pose.c`, con su prueba): sobre la
+pose de un clip, la de otro en los huesos que se piden. Es lo que faltaba para golpear a caballo sin clips nuevos: las
+piernas siguen en los estribos (`jinete_*`) y del torso para arriba (`spine_01` y lo que cuelga de él) va el golpe a pie
+según el arma (`anim_rider_layer`: el tajo, la estocada, la lanza en ristre, la lanza ligera, el arco).
+- La raíz de la capa (la columna) toma el giro del otro clip en el espacio del modelo: el torso del tajo mira donde
+  miraba aunque las caderas estén quietas en la silla. El resto, desde su padre ya armado, con su giro y su largo.
+- En el juego, `props_track_layer` (`src/world/props.c`): la capa entra en 0,08 s y sale en 0,2, cabe entera en la
+  ventana del golpe o queda quieta en una fracción del clip (la lanza en ristre es la estocada antes de empujar).
+- Y el giro del torso (`AnimTrack.twist`, repartido en `spine_01` a `spine_03`): las caderas van con el caballo y el
+  pecho hacia el blanco (`rider_twist`, `src/sim/riding.h`); antes giraba el cuerpo entero, piernas incluidas.
+
 ## Cómo está hoy
 
 | | Hoy | Dónde | Lo que le falta |

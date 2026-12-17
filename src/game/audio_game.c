@@ -45,6 +45,7 @@ static const Group GROUP[SND_COUNT] = {
     [SND_MARTILLO] = { { "martillo_1", "martillo_2" }, 0.5f, 3.0f, 40.0f },
     [SND_GOTA] = { { "gota_1", "gota_2", "gota_3" }, 0.3f, 2.0f, 16.0f },
     [SND_ALETEO] = { { "aleteo" }, 0.45f, 4.0f, 30.0f },
+    [SND_CHOQUE] = { { "choque_1", "choque_2", "choque_3" }, 0.7f, 3.0f, 50.0f },
 };
 
 // Lo que suena mas tarde (au_play_later): cuando, que, donde y cuanto.

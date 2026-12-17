@@ -6,8 +6,9 @@
 (Los paquetes, en arte/fuentes/sonidos: solo los archivos que se usan, arte/fuentes/README.md. La salida, de serie,
 assets/sonidos. Hace falta ffmpeg con libvorbis. --solo rehace esos y nada mas: los otros quedan como estaban.)
 
-Lo que no esta en los paquetes y se puede hacer, se hace aqui (SINTETICOS, de docs/PLAN_CUEVAS_GRANDES.md, D11): las gotas
-que caen en el agua de una cueva, con su eco, y el aleteo de los murcielagos.
+Lo que no esta en los paquetes y se puede hacer, se hace aqui (SINTETICOS): las gotas que caen en el agua de una cueva, con
+su eco, y el aleteo de los murcielagos (docs/PLAN_CUEVAS_GRANDES.md, D11); y el choque de dos aceros, cuando dos golpean a
+la vez (src/game/combat_game.c).
 
 El juego no lleva musica: el ambiente natural (el viento, el bosque de dia y de noche, la lluvia, la tormenta, el rio,
 la cascada, el mar, la cueva y el fuego, en bucle) y los sonidos de lo que pasa (los pasos segun el suelo, las aves, el
@@ -173,12 +174,35 @@ def aleteo(semilla):
     return y * np.minimum(1.0, np.minimum(tt / 0.12, (dur - tt) / 0.5))
 
 
+def choque(semilla, tono):
+    """Dos aceros que chocan de filo (los dos golpean a la vez y ninguno pasa): el golpe seco, un chasquido de ruido agudo;
+    el tañido de las dos hojas, cada una con los modos de una barra libre (1 : 2,76 : 5,40 : 8,93) a su tono, que baten
+    entre si; y el roce de una hoja que resbala por la otra. Mas largo y mas brillante que el bloqueo y el parry de los
+    paquetes: se reconoce."""
+    rng = np.random.default_rng(semilla)
+    n = int(1.1 * HZ)
+    t = np.arange(n) / HZ
+    golpe = banda(rng.standard_normal(n) * np.exp(-t / 0.004), 2000.0, 9000.0) * 0.6
+    tanido = np.zeros(n)
+    for hoja, f0 in enumerate((tono, tono * 1.037)):
+        for r, a, tau in ((1.0, 1.0, 0.55), (2.76, 0.6, 0.32), (5.40, 0.35, 0.18), (8.93, 0.2, 0.09)):
+            tanido += a * (1.0 - 0.1 * hoja) * np.sin(2.0 * np.pi * f0 * r * t + rng.random() * 2.0 * np.pi) * np.exp(-t / tau)
+    roce = banda(rng.standard_normal(n), 2500.0, 7000.0) * np.clip(t / 0.01, 0.0, 1.0) * np.exp(-np.maximum(t - 0.02, 0.0) / 0.07)
+    y = golpe + 0.35 * tanido + 0.25 * roce
+    a = int(0.0015 * HZ)
+    y[:a] *= np.linspace(0.0, 1.0, a)  # sin chasquido al empezar
+    return y
+
+
 # id: (como se hace, de donde sale). Los ids son los de src/game/audio_game.c (SND_*).
 SINTETICOS = {
     "gota_1": (lambda: gota(11, 1150.0), "una gota en el agua, con el eco de la roca"),
     "gota_2": (lambda: gota(12, 1420.0), "otra, mas aguda"),
     "gota_3": (lambda: gota(13, 960.0), "otra, mas grave"),
     "aleteo": (lambda: aleteo(7), "cinco murcielagos que se echan a volar"),
+    "choque_1": (lambda: choque(21, 960.0), "dos aceros que chocan de filo: el golpe, el tañido de las hojas y el roce"),
+    "choque_2": (lambda: choque(22, 1080.0), "otro, mas agudo"),
+    "choque_3": (lambda: choque(23, 820.0), "otro, mas grave"),
 }
 
 
