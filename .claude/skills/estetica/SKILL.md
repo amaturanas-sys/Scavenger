@@ -5,9 +5,9 @@ description: Pulir y revisar cómo se ve SCAVENGERS THRIVE con las herramientas 
 
 # Pulir lo que se ve
 
-Esta skill sirve igual para Copilot (modo agente de VS Code, en el Codespace), Claude Code y Cline: todo
-son comandos de terminal y archivos del repo. Las reglas de siempre siguen valiendo
-(`.github/copilot-instructions.md` o `.clinerules`; el detalle, en `docs/GUIA_IA.md`).
+Esta skill sirve igual para Copilot (modo agente de VS Code, en el Codespace), Claude Code, Freebuff y Cline:
+todo son comandos de terminal y archivos del repo. Las reglas de siempre siguen valiendo
+(`.github/copilot-instructions.md`, `.clinerules` o `AGENTS.md`; el detalle, en `docs/GUIA_IA.md`).
 
 ## El ciclo: mirar, cambiar, volver a mirar
 
@@ -53,7 +53,7 @@ son comandos de terminal y archivos del repo. Las reglas de siempre siguen valie
 5. **Comprobar:** `python3 tools/modelos/modelos.py check`, `python3 tools/assets/inventario.py check`,
    `python3 tools/assets/iconos.py check` y, antes de subir, la lista completa de pruebas.
 6. **Subir** como cualquier tarea: tu rama, el PR con su plantilla y, en él, el antes y el después. Claude
-   Code lo verifica y lo fusiona.
+   Code o Freebuff lo verifican y lo fusionan.
 
 ## Lo que no se hace
 - **Editar a mano lo generado:** `docs/INVENTARIO.md`, `docs/ANIMACIONES.md`, las guías `*_guia.png`,

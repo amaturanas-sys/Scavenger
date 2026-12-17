@@ -1,23 +1,25 @@
 # SCAVENGERS THRIVE — instrucciones para GitHub Copilot
 
 Valen para Copilot Chat, el modo agente y el agente de Copilot que abre PRs. Cline tiene las mismas en
-`.clinerules`: el bloque común es idéntico. El detalle (cómo se reparte el trabajo con Claude Code, el
+`.clinerules`, y Freebuff y Claude Code en `AGENTS.md`: el bloque común es idéntico. El detalle (cómo se reparte el trabajo con Claude Code, el
 flujo con sus comandos, cómo mirar el juego, lo que ya salió mal y el estado del proyecto) está en
 `docs/GUIA_IA.md`: léelo al empezar cada sesión.
 
 <!-- reglas-comunes:inicio -->
-<!-- Este bloque es igual en .clinerules y en .github/copilot-instructions.md: se cambia en los dos
-     a la vez (tools/ci/guardas.py lo comprueba). El detalle de todo está en docs/GUIA_IA.md. -->
+<!-- Este bloque es igual en .clinerules, en .github/copilot-instructions.md y en AGENTS.md: se cambia
+     en los tres a la vez (tools/ci/guardas.py lo comprueba). El detalle de todo está en docs/GUIA_IA.md. -->
 
 ## Cómo se reparte el trabajo
-- **Tú (Cline o Copilot, en el Codespace) haces la primera versión** de cada tarea: en tu rama, con sus
-  pruebas y su PR.
-- **Claude Code la verifica y la termina:** lee el diff, corrige, completa pruebas y documentos, sube la
-  versión, fusiona y publica la release.
-- Por eso **no** tocas `VERSION`, ni las novedades del `README.md`, ni `docs/ROADMAP.md`; **no** fusionas
-  PRs y **no** publicas releases. Al terminar, el PR queda listo con la sección «Para Claude» llena.
-- **La excepción:** si el usuario te lo pide porque Claude Code no tiene tokens, haces la versión, el PR, la
-  fusión y la release como dice `docs/GUIA_IA.md` (sección 4, «Sin Claude Code»), y el PR lo cuenta.
+- **Cline y Copilot, en el Codespace, hacen la primera versión** de cada tarea: en su rama, con sus pruebas
+  y su PR. **No** tocan `VERSION`, ni las novedades del `README.md`, ni `docs/ROADMAP.md`; **no** fusionan
+  PRs y **no** publican releases. Al terminar, el PR queda listo con la sección «Para Claude» llena.
+- **Claude Code y Freebuff hacen el ciclo entero y se turnan:** implementan; verifican y terminan lo del
+  Codespace (leen el diff, corrigen, completan pruebas y documentos); suben la versión, fusionan y publican
+  la release. Cualquiera de los dos sigue lo que dejó el otro: el relevo está en `docs/RELEVO.md`, que se
+  lee al empezar y se pone al día al terminar. Trabaja uno por vez: el que diga el usuario.
+- **La excepción de Cline y Copilot:** si el usuario te lo pide porque Claude Code no tiene tokens, haces la
+  versión, el PR, la fusión y la release como dice `docs/GUIA_IA.md` (sección 4, «Sin Claude Code»), y el
+  PR lo cuenta.
 - Lee `docs/GUIA_IA.md` al empezar cada sesión. Ante una duda, o si la tarea choca con estas reglas,
   pregunta al usuario antes de seguir. Si la tarea es grande o ambigua, primero un plan corto (archivos,
   pruebas, documentos) y esperar su OK.
@@ -44,14 +46,16 @@ flujo con sus comandos, cómo mirar el juego, lo que ya salió mal y el estado d
 
 ## Git
 1. **Una tarea por rama, desde `main` al día:** `git fetch origin` y
-   `git switch -c cline/<tarea> origin/main` (Copilot: `copilot/<tarea>`).
+   `git switch -c cline/<tarea> origin/main` (Copilot: `copilot/<tarea>`; Freebuff: `freebuff/<tarea>`).
+   Claude Code trabaja en la rama `claude/…` que le da su sesión.
 2. **Nunca trabajes en `main`, ni en la copia local:** todo commit va en tu rama.
-   - Nunca subas a `main`, a `claude/*` ni a ramas ajenas.
+   - Nunca subas a `main`, a `claude/*` (Claude Code, solo a la suya) ni a ramas ajenas. Para seguir lo que
+     dejó otro, lo traes a tu rama: `git merge origin/<su rama>`.
    - Nunca `--force`, ni `rebase` de algo ya subido.
-   - Nunca `gh pr merge`, ni con `--admin` ni con `--auto`: fusiona Claude, con el CI verde (o tú, con la
-     excepción de arriba: squash, con el CI verde y sin `--admin`).
-3. **Al terminar cada sesión, sube tu rama aunque falte algo:** `git push -u origin cline/<tarea>`. Lo que
-   vive solo en el Codespace se pierde. A medias, el PR va como borrador (`gh pr create --draft`).
+   - Nunca `gh pr merge` con `--admin` ni con `--auto`. Fusionan Claude Code o Freebuff: squash, con el CI
+     verde (Cline y Copilot, solo con la excepción de arriba).
+3. **Al terminar cada sesión, sube tu rama aunque falte algo:** `git push -u origin <tu rama>`. Lo que vive
+   solo en el Codespace se pierde. A medias, el PR va como borrador (`gh pr create --draft`).
 4. **Antes de cada push:**
    - `git fetch origin && git merge origin/main` (con conflictos, lo de `main` manda);
    - compilar de cero y correr todas las pruebas de abajo;
@@ -143,16 +147,18 @@ Además:
 
 ## Al terminar
 - **En el PR,** llena la sección «Para Claude»: qué hiciste, qué falta, cómo lo probaste (con números),
-  dónde mirar y tus dudas.
+  dónde mirar y tus dudas. Si lo hicieron Claude Code o Freebuff, es para el otro cuando vuelva.
+- **Claude Code y Freebuff** ponen al día `docs/RELEVO.md` (cómo queda todo y una línea en el registro) en
+  su rama, antes de fusionar o de dejar algo a medias.
 - **Al usuario,** en español y en pocas líneas: lo que cambió, el enlace del PR y lo pendiente. Lo que no
   se pudo, con el error exacto.
 <!-- reglas-comunes:fin -->
 
 ## Solo para Copilot
 - **Tu rama es `copilot/<tarea>`.** El agente de Copilot que abre PRs solo sigue estas mismas reglas: sus PRs
-  también los verifica Claude Code antes de fusionar.
-- **Si Cline también trabaja en el Codespace,** cada herramienta en su propia rama y su propia tarea: nunca
-  los dos sobre la misma.
+  también los verifican Claude Code o Freebuff antes de fusionar.
+- **Si Cline o Freebuff también trabajan en el Codespace,** cada herramienta en su propia rama y su propia
+  tarea: nunca dos sobre la misma.
 - **Antes de cerrar la sesión,** commit y push de tu rama: nada queda solo en el Codespace.
 - **La línea `Co-authored-by: Copilot`** que agregas a los commits se deja: dice quién hizo qué.
 

@@ -14,7 +14,8 @@ Codespace. Cada guarda nacio de un error real (docs/GUIA_IA.md, seccion 5):
       - pruebas borradas o recortadas (mil lineas menos en tests/test_main.c), RUN repetidos o sin funcion;
       - un enum que crece por el medio (KA_TARGET_LEFT antes de KA_MARK): las partidas guardan numeros;
       - VERSION que sube sin su seccion en el README y en docs/ROADMAP.md, o sin cambiar el juego;
-      - las reglas de Cline y de Copilot, que dicen lo mismo (el bloque comun).
+      - las reglas de Cline, de Copilot y de Freebuff (AGENTS.md), que dicen lo mismo (el bloque comun), y
+        CLAUDE.md, que importa AGENTS.md: Claude Code y Freebuff se turnan con las mismas reglas.
 
 Uso:
   python3 tools/ci/guardas.py                 # contra el punto donde la rama salio de origin/main
@@ -35,7 +36,9 @@ import sys
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Lo que puede haber en la raiz y en src/ (algo nuevo se agrega aca, a la vista en el PR).
-RAIZ_ARCHIVOS = {".clineignore", ".clinerules", ".gitignore", ".gitattributes", "CMakeLists.txt", "README.md", "VERSION"}
+# AGENTS.md: las reglas de Freebuff; CLAUDE.md las importa para Claude Code (docs/RELEVO.md, el relevo entre los dos).
+RAIZ_ARCHIVOS = {".clineignore", ".clinerules", ".gitignore", ".gitattributes", "AGENTS.md", "CLAUDE.md", "CMakeLists.txt",
+                 "README.md", "VERSION"}
 # third_party: el codigo de otros, tal cual y con su licencia (docs/PLAN_MOTOR_PRESTADO.md, «Créditos y licencias»).
 RAIZ_CARPETAS = {".claude", ".devcontainer", ".githooks", ".github", "android", "arte", "assets", "docs", "src", "tests", "third_party",
                  "tools"}
@@ -59,9 +62,10 @@ ROTO = re.compile("Ã[ -¿]|Ã[‘-„]|Â[¡¿°º·]|â€|\\bx[cdef][0-9a-f]
 HERRAMIENTAS = re.compile(r"^(tools/assets/|tools/save/|tools/modelos/|tools/ci/|tools/android/|tools/release/|\.github/workflows/|CMakeLists\.txt$|\.devcontainer/)")
 # Lo que cuenta como un cambio del juego (para subir VERSION).
 JUEGO = re.compile(r"^(src/|assets/|tools/|tests/|android/|CMakeLists\.txt$)")
-# El bloque comun de las reglas de Cline y de Copilot.
-REGLAS = (".clinerules", ".github/copilot-instructions.md")
+# El bloque comun de las reglas de Cline, de Copilot y de Freebuff; Claude Code las lee desde CLAUDE.md, que importa AGENTS.md.
+REGLAS = (".clinerules", ".github/copilot-instructions.md", "AGENTS.md")
 MARCA_INICIO, MARCA_FIN = "<!-- reglas-comunes:inicio -->", "<!-- reglas-comunes:fin -->"
+CLAUDE_MD, IMPORTA_AGENTS = "CLAUDE.md", "@AGENTS.md"
 
 errores, avisos = [], []
 
@@ -202,15 +206,21 @@ def guarda_reglas():
     for f in REGLAS:
         ruta = os.path.join(RAIZ, f)
         if not os.path.isfile(ruta):
-            error("reglas", f"falta {f} (las reglas de Cline y de Copilot).")
+            error("reglas", f"falta {f} (las reglas de Cline, de Copilot y de Freebuff).")
             return
         t = leer(f)
         if MARCA_INICIO not in t or MARCA_FIN not in t:
             error("reglas", f"{f}: falta el bloque comun ({MARCA_INICIO} ... {MARCA_FIN}).")
             return
         bloques.append(t.split(MARCA_INICIO, 1)[1].split(MARCA_FIN, 1)[0].strip())
-    if bloques[0] != bloques[1]:
-        error("reglas", f"el bloque comun de {REGLAS[0]} y de {REGLAS[1]} no es igual: se cambian los dos juntos.")
+    for f, bloque in zip(REGLAS[1:], bloques[1:]):
+        if bloque != bloques[0]:
+            error("reglas", f"el bloque comun de {REGLAS[0]} y de {f} no es igual: se cambian los tres juntos.")
+    # Claude Code no lee AGENTS.md por su cuenta: sin la linea que lo importa, se turnaria con otras reglas.
+    if not os.path.isfile(os.path.join(RAIZ, CLAUDE_MD)):
+        error("reglas", f"falta {CLAUDE_MD} (importa AGENTS.md para Claude Code).")
+    elif IMPORTA_AGENTS not in leer(CLAUDE_MD).split():
+        error("reglas", f"{CLAUDE_MD} no importa AGENTS.md: falta la linea {IMPORTA_AGENTS}.")
 
 
 # --------------------------------------------------------------------------- contra la base
