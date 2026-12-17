@@ -8,7 +8,8 @@ Nada de esto va en el juego: `assets/` es lo que se empaqueta (el APK y el zip d
 
 | Carpeta | Qué es | Licencia | La lee |
 |---|---|---|---|
-| `sonidos/` | Los 55 sonidos de origen del juego, en sus paquetes: *Free Fantasy 200 SFX Pack* de TomMusic (con su `ReadMe.txt`), *400 Sounds Pack* de Chequered Ink y *96 Extra SFX* | Los de cada paquete: `assets/sonidos/CREDITOS.md` | `tools/sonido/sonidos.py` (a `assets/sonidos`) |
+| `texturas/` | Los grafos de nodos de las 16 texturas del suelo (`terreno.json`), a la manera de Material Maker: cada una, un mapa de alturas que se ilumina. Se editan acá, no en el PNG | Del proyecto | `tools/assets/nodos.py terreno` (a `assets/terrain/texturas.png` y su guía) |
+| `sonidos/` | Los 55 sonidos de origen del juego, en sus paquetes: *Free Fantasy 200 SFX Pack* de TomMusic (con su `ReadMe.txt`), *400 Sounds Pack* de Chequered Ink y *96 Extra SFX*. Las gotas y el aleteo de las cuevas no tienen origen: los sintetiza el mismo script (D11) | Los de cada paquete: `assets/sonidos/CREDITOS.md` | `tools/sonido/sonidos.py` (a `assets/sonidos`; `--solo gota_1,aleteo` rehace solo esos) |
 | `animaciones/UAL1`, `animaciones/UAL2` | La *Universal Animation Library* 1 y 2 de Quaternius (las versiones para Unreal y Godot, sin root motion) y el maniquí femenino de la 2 (`Mannequin_F.glb`) | CC0 (`License.txt`) | `tools/modelos/humanoide.py --ual` |
 | `humanoide/` | El esqueleto con sus 50 clips (`exported-model.glb`) y la malla riggeada con Mixamo (`rigged-model.glb`) de los cuerpos humanos; en `imagenes/`, las referencias del cuerpo | Del usuario | `tools/modelos/humanoide.py` |
 | `animales/modelos/` | Las 20 mallas de Hunyuan3D de la ficha de los animales (`white_mesh(n).glb`, `hy3d-model(n).glb`, `01-glb.glb`); las nueve que reemplazó `animales/mejores` (n.º 3, 8, 11, 12, 15 y 17 a 20) siguen acá, pero `FICHA` ya no las arma | Del usuario | `tools/modelos/animales.py` (`FICHA`) |

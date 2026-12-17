@@ -72,18 +72,38 @@ bool props_has_model(Props *p, const InvItem *item);
 void props_draw_item_anim(Props *p, const InvItem *item, Vector3 pos, float yaw, const char *clip, float time);
 // El clip que esta jugando un personaje y desde cuando: un golpe empieza en su primer cuadro y, si no se repite
 // (anim_loops), queda en el ultimo. Uno por personaje (el jugador, cada uno de la tropa, cada enemigo).
+// Al cambiar de clip, el nuevo se funde con el de antes en POSE_FADE s (src/sim/pose.h; docs/PLAN_MOTOR_PRESTADO.md,
+// paso 2), que sigue andando mientras se va. Quien arma un track a mano ({ clip, arranque, ritmo, 0 }) no lo funde: from
+// queda en NULL.
 typedef struct {
     const char *clip;
     float start, rate; // desde cuando y a que velocidad (1, o la que hace caber el golpe en su ventana)
     float left;        // la ventana que quedaba en el cuadro anterior: si crece, es otro golpe con el mismo clip
+    const char *from;  // el clip de antes, que se funde (NULL: ninguno)
+    float from_start, from_rate, fade_at; // su arranque, su ritmo y cuando cambio
 } AnimTrack;
-// Como props_draw_item_anim, con el arranque del clip en track (si cambia de clip, empieza de cero). fit: los
+// El track como lo deja props_draw_item_track al pedir clip en time (sin golpe): si cambia de clip, el nuevo empieza de
+// cero y se funde con el de antes. Para saber donde va un hueso antes de dibujar (la pelvis del jinete en la montura).
+AnimTrack anim_track_next(const AnimTrack *track, const char *clip, float time);
+// Como props_draw_item_anim, con el arranque del clip en track (si cambia de clip, empieza de cero, fundido con el de
+// antes). Entre dos cuadros del clip, la pose de en medio. fit: los
 // segundos que le quedan al golpe en curso (anim_is_stroke), para que el clip quepa entero; 0, a su ritmo.
 // Una persona (personaje.gente.pNN, src/sim/gente.h) no trae clips: lleva los del cuerpo de su clase (el comun o el de
 // la mujer) a su medida, y lo mismo vale para props_bone_point, props_socket_matrix y props_clip_seconds. Lo puesto
 // (props_draw_worn) no: la gente lleva su ropa en su malla.
 void props_draw_item_track(Props *p, const InvItem *item, Vector3 pos, float yaw, const char *clip, float time, float fit,
                            AnimTrack *track);
+// Cada cuadro, antes de dibujar: donde esta el ojo. Con el, la piel de quien esta lejos (props_draw_item_track) se rehace
+// menos seguido: a mas de PROPS_FAR_SKIN m, cada 2 cuadros; a mas del doble, cada 4. Entre medio se dibuja la ultima,
+// guardada en su propio buffer (docs/PLAN_MOTOR_PRESTADO.md, paso 3). Sin llamarla, como siempre: en cada cuadro.
+#define PROPS_FAR_SKIN 30.0f
+void props_frame(Vector3 eye);
+// El suelo bajo los pies (docs/PLAN_MOTOR_PRESTADO.md, paso 9): su altura en (x, z), o false si alli no hay. Con el,
+// quien camina parado en el suelo (props_draw_item_track) pisa la ladera o el escalon con cada pie: la pelvis baja lo que
+// hace falta y cada pierna se dobla (la IK de dos huesos, src/sim/ik.h). Cada cuadro, antes de dibujar: el terreno, o el
+// piso de la cueva. NULL: los pies, como en el clip.
+typedef bool (*PropsGround)(void *ctx, float x, float z, float *y);
+void props_set_ground(PropsGround ground, void *ctx);
 // Los colores de las capas (src/sim/gente.h: GENTE_CAPAS, de gente_colores) de las personas que se dibujen hasta
 // props_set_colors(NULL): sin ellos, los de su imagen.
 void props_set_colors(const unsigned *colors);

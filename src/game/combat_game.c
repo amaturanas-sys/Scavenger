@@ -13,6 +13,8 @@
 #include "game/city_game.h"
 #include "game/cave_game.h"
 #include "game/cave_scene.h"
+#include "game/fx_game.h"
+#include "game/nav_game.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -37,6 +39,7 @@
 #define CORPSE_SECONDS 30.0f
 #define NPC_FAR 150.0f      // m: mas lejos, la IA del campamento va a menos frecuencia (y no se dibuja)
 #define GUARD_WALK 1.8f     // m/s haciendo la ronda
+#define MEMBER_RADIUS 0.35f // m: el de quien va a pie, como el jugador (los caminos y el esquive, src/game/nav_game.h)
 #define RAID_NEAR 150.0f    // m: con el jugador asi de cerca de un campamento puede haber asaltos
 #define RAID_FROM 70.0f     // m: de donde sale la banda
 #define HOSTAGE_AHEAD 0.55f    // m delante del jugador
@@ -876,6 +879,8 @@ static void hit_enemy(Combat *cb, Enemy *e, MeleeMove m, const MeleeResult *r, P
     if (r->damage > 0.5f)
         wi = combat_apply_strike(&e->h, &e->armor, &cb->rng, r->damage, r->wound, PART_RANDOM, r->pierce, r->crush, &absorbed, &broke);
     if (r->landed) e->hit_anim = 0.3f, e->shown = 6.0f;
+    if (r->landed) // la sangre o las chispas: el golpe le llega de delante (mira a quien pelea)
+        fxg_strike((Vector3){ e->pos.x + sinf(e->yaw), e->pos.y, e->pos.z + cosf(e->yaw) }, e->pos, r->blocked, wi >= 0);
     if (r->staggered) e->stagger = STAGGER_SECONDS, e->blocking = false;
     if (r->knocked_down) e->knock = KNOCKDOWN_SECONDS, e->blocking = false;
     bool unhorsed = false, chariot = e->kind == ENEMY_CHARIOT;
@@ -1288,6 +1293,7 @@ static void enemy_strike(Combat *cb, Enemy *e, Player *p, GameActions *ga, Troop
     e->move = (int)mv + 1;
     e->move_anim = 0.45f;
     if (r.attacker_staggered) e->stagger = STAGGER_SECONDS;
+    if (r.landed) fxg_strike(e->pos, at, r.blocked, !r.blocked && r.damage > 0.5f); // la sangre o las chispas
     if (m) hit_member(cb, ga, troop, m, &r, log, len);
     else hit_player(cb, ga, mv, &r, T(def->name), log, len);
     (void)props;
@@ -1373,6 +1379,7 @@ void cb_beast_strike(Combat *cb, Player *p, GameActions *ga, Troop *troop, int k
         float absorbed = 0.0f;
         bool broke = false;
         int wi = combat_apply_hit(&cb->player, &cb->armor, &cb->rng, dmg, wound, PART_RANDOM, false, &absorbed, &broke);
+        fxg_strike(from, p->pos, false, !blocked && wi >= 0); // la mordedura que pasa sangra
         // El veneno entra si la mordedura paso la armadura.
         if (!blocked && wi >= 0) health_poison(&cb->player, venom);
         cb->hit_anim = 0.3f;
@@ -1386,16 +1393,16 @@ void cb_beast_strike(Combat *cb, Player *p, GameActions *ga, Troop *troop, int k
     if (kind == 1) {
         Member *m = troop_find(troop, id);
         if (!m || m->status != STATUS_ACTIVE || m->health.down) return;
-        if (combat_apply_hit(&m->health, &m->armor, &cb->rng, dmg, wound, PART_RANDOM, false, NULL, NULL) >= 0)
-            health_poison(&m->health, venom);
+        bool wounded = combat_apply_hit(&m->health, &m->armor, &cb->rng, dmg, wound, PART_RANDOM, false, NULL, NULL) >= 0;
+        if (wounded) health_poison(&m->health, venom);
         for (int i = 0; i < troop->count && i < TROOP_MAX; i++)
-            if (ga->npcs[i].member_id == m->id) ga->npcs[i].hurt_anim = 0.3f;
+            if (ga->npcs[i].member_id == m->id) ga->npcs[i].hurt_anim = 0.3f, fxg_strike(from, ga->npcs[i].pos, false, wounded);
         if (m->health.down) snprintf(log, len, T("¡Un %s derriba a %s! Acércate y pulsa B."), name, m->name);
         return;
     }
     if (id < 0 || id >= CB_MAX_ENEMIES || !cb->enemies[id].used || cb->enemies[id].state == EN_DEAD) return;
     Enemy *e = &cb->enemies[id];
-    combat_apply_hit(&e->h, &e->armor, &cb->rng, dmg, wound, PART_RANDOM, false, NULL, NULL);
+    fxg_strike(from, e->pos, false, combat_apply_hit(&e->h, &e->armor, &cb->rng, dmg, wound, PART_RANDOM, false, NULL, NULL) >= 0);
     e->hit_anim = 0.3f;
     e->shown = 6.0f;
     EnemyState before = e->state;
@@ -1527,6 +1534,7 @@ static void shot_hits_player(Combat *cb, Shot *s, int part, Player *p, const Gam
     bool broke = false;
     int wi = combat_apply_hit(&cb->player, &cb->armor, &cb->rng, dmg, pd->wound, part, true, &absorbed, &broke);
     cb->hit_anim = 0.3f;
+    if (wi >= 0) fxg_blood(to_vec(s->p.pos), (Vector3){ s->p.vel.x, 0.0f, s->p.vel.z }, p->pos.y); // donde entro
     if (hostage_jolted(dmg, false, false, player_ring(ga))) g_jolt = true; // un flechazo fuerte suelta al rehen
     char d[128], what[32];
     describe_hit(&cb->player, wi, absorbed, broke, d, sizeof(d));
@@ -1641,7 +1649,8 @@ static void update_shots(Combat *cb, Player *p, GameActions *ga, Troop *troop, P
                 shot_hits_player(cb, s, part, p, ga, log, len);
             } else if (kind == 1) {
                 Member *m = &troop->members[idx];
-                combat_apply_hit(&m->health, &m->armor, &cb->rng, dmg, pd->wound, part, true, NULL, NULL);
+                if (combat_apply_hit(&m->health, &m->armor, &cb->rng, dmg, pd->wound, part, true, NULL, NULL) >= 0) // si hiere, sangra donde entra
+                    fxg_blood(hit_at, (Vector3){ d.x, 0.0f, d.z }, ga->npcs[idx].pos.y);
                 ga->npcs[idx].hurt_anim = 0.3f;
                 char what[32];
                 if (s->p.kind == PROJ_BOLT) snprintf(log, len, T("Un virote alcanza a %s en %s."), m->name, part_name((BodyPart)part, false));
@@ -1656,6 +1665,7 @@ static void update_shots(Combat *cb, Player *p, GameActions *ga, Troop *troop, P
                 float absorbed = 0.0f;
                 bool broke = false;
                 int wi = combat_apply_hit(&e->h, &e->armor, &cb->rng, dmg, pd->wound, part, true, &absorbed, &broke);
+                if (wi >= 0) fxg_blood(hit_at, (Vector3){ d.x, 0.0f, d.z }, e->pos.y); // si hiere, sangra donde entra
                 e->hit_anim = 0.3f;
                 e->shown = 6.0f;
                 if (s->owner == 0 && e->target < 0) e->target = 0;
@@ -2024,6 +2034,15 @@ static void update_formations(Combat *cb, const Terrain *t, float dt) {
     }
 }
 
+// A quien va a pelear un enemigo, como se lo registra para esquivar (src/game/nav_game.h): el jugador (target 0) o el Npc
+// del integrante (target, su id); NULL si no va contra nadie.
+static const void *target_who(const GameActions *ga, const Troop *troop, const Player *p, int target) {
+    if (target == 0) return p;
+    for (int k = 0; target > 0 && k < troop->count && k < TROOP_MAX; k++)
+        if (ga->npcs[k].member_id == target) return &ga->npcs[k];
+    return NULL;
+}
+
 static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop, Props *props, const Terrain *t, bool night,
                            float dt, char *log, size_t len) {
     for (int i = 0; i < CB_MAX_ENEMIES; i++) {
@@ -2302,10 +2321,16 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
         speed *= health_speed_scale(&e->h) * armor_speed_scale(&e->armor);
         float d = dist2(e->pos, goal);
         e->speed = 0.0f;
+        float radius = e->mounted ? 0.8f : MEMBER_RADIUS;
         if (speed > 0.0f && d > 0.2f) {
-            float step = fminf(speed * dt, d), x0 = e->pos.x, z0 = e->pos.z;
-            e->pos.x += (goal.x - e->pos.x) / d * step;
-            e->pos.z += (goal.z - e->pos.z) / d * step;
+            float x0 = e->pos.x, z0 = e->pos.z;
+            if (g_cave || fm) { // adentro, por los pasillos; en la formacion, a su lugar y todos juntos: derecho
+                float step = fminf(speed * dt, d);
+                e->pos.x += (goal.x - e->pos.x) / d * step;
+                e->pos.z += (goal.z - e->pos.z) / d * step;
+            } else { // rodea lo que haya y esquiva a los demas, menos a su blanco (src/game/nav_game.h)
+                ng_step(e, &e->pos, goal, radius, speed, dt, target_who(ga, troop, p, target));
+            }
             walk_step(t, x0, z0, &e->pos.x, &e->pos.z); // vadea y cruza un rio a nado; rodea los lagos
             if (e->state != EN_CHASE) e->yaw = atan2f(goal.x - e->pos.x, goal.z - e->pos.z);
             e->speed = speed;
@@ -2313,8 +2338,9 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
                 float want = atan2f(e->pos.x - x0, e->pos.z - z0);
                 e->ride_yaw += atan2f(sinf(want - e->ride_yaw), cosf(want - e->ride_yaw)) * fminf(1.0f, dt * 6.0f);
             }
-        } else if (e->mounted) {
-            e->ride_yaw += atan2f(sinf(e->yaw - e->ride_yaw), cosf(e->yaw - e->ride_yaw)) * fminf(1.0f, dt * 3.0f);
+        } else {
+            if (e->mounted) e->ride_yaw += atan2f(sinf(e->yaw - e->ride_yaw), cosf(e->yaw - e->ride_yaw)) * fminf(1.0f, dt * 3.0f);
+            if (!g_cave) ng_agent(e, e->pos, 0.0f, 0.0f, radius); // quieto (peleando, esperando): que lo esquiven
         }
         if (e->mounted) e->ride_yaw = atan2f(sinf(e->ride_yaw), cosf(e->ride_yaw)); // en [-pi, pi]
         if (face_front && d < 1.0f) e->yaw = fm->yaw;
@@ -2352,11 +2378,10 @@ static void member_fight(Combat *cb, GameActions *ga, Troop *troop, Props *props
         n->fighting = true;
         n->yaw = atan2f(apos.x - n->pos.x, apos.z - n->pos.z);
         n->moving = d > 1.6f && n->sunk <= 0.0f;
-        if (n->moving) {
-            float speed = 5.0f * health_speed_scale(&m->health) * armor_speed_scale(&m->armor);
-            float step = fminf(speed * dt, d - 1.5f), x0 = n->pos.x, z0 = n->pos.z;
-            n->pos.x += (apos.x - n->pos.x) / d * step;
-            n->pos.z += (apos.z - n->pos.z) / d * step;
+        if (n->moving) { // hasta 1,5 m de la fiera, rodeando lo que haya (src/game/nav_game.h)
+            float speed = 5.0f * health_speed_scale(&m->health) * armor_speed_scale(&m->armor), x0 = n->pos.x, z0 = n->pos.z;
+            Vector3 stop = { apos.x - (apos.x - n->pos.x) / d * 1.5f, n->pos.y, apos.z - (apos.z - n->pos.z) / d * 1.5f };
+            ng_step(n, &n->pos, stop, MEMBER_RADIUS, speed, dt, NULL);
             terrain_wade_step(t, x0, z0, &n->pos.x, &n->pos.z);
             n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z);
         } else if (cb->comp_cd[k] <= 0.0f) {
@@ -2367,18 +2392,20 @@ static void member_fight(Combat *cb, GameActions *ga, Troop *troop, Props *props
             cb->comp_cd[k] = COMPANION_COOLDOWN;
             n->fight_anim = 0.4f;
         }
+        if (!n->moving) ng_agent(n, n->pos, 0.0f, 0.0f, MEMBER_RADIUS); // peleando, quieto: que lo esquiven
         return;
     }
     if (!best) return;
+    if (dist2(n->pos, best->pos) <= 1.5f) ng_agent(n, n->pos, 0.0f, 0.0f, MEMBER_RADIUS);
     n->fighting = true;
     float d = dist2(n->pos, best->pos);
     n->yaw = atan2f(best->pos.x - n->pos.x, best->pos.z - n->pos.z);
     float speed = 5.0f * health_speed_scale(&m->health) * armor_speed_scale(&m->armor);
     n->moving = d > 1.5f && n->sunk <= 0.0f;
-    if (n->moving) {
-        float step = fminf(speed * dt, d - 1.4f), x0 = n->pos.x, z0 = n->pos.z;
-        n->pos.x += (best->pos.x - n->pos.x) / d * step;
-        n->pos.z += (best->pos.z - n->pos.z) / d * step;
+    if (n->moving) { // hasta 1,4 m de su rival, rodeando lo que haya; a el no lo esquiva (src/game/nav_game.h)
+        float x0 = n->pos.x, z0 = n->pos.z;
+        Vector3 stop = { best->pos.x - (best->pos.x - n->pos.x) / d * 1.4f, n->pos.y, best->pos.z - (best->pos.z - n->pos.z) / d * 1.4f };
+        ng_step(n, &n->pos, stop, MEMBER_RADIUS, speed, dt, best);
         terrain_wade_step(t, x0, z0, &n->pos.x, &n->pos.z);
         n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z);
     } else if (cb->comp_cd[k] <= 0.0f && n->stagger <= 0.0f && n->sunk <= 0.0f) {
@@ -2435,13 +2462,16 @@ static Vector3 shelter_near(const Props *props, Vector3 from, float cx, float cz
 static void npc_step(Npc *n, const Terrain *t, Vector3 to, float speed, float dt) {
     float d = dist2(n->pos, to);
     n->moving = d > 0.4f && n->sunk <= 0.0f; // en el agua helada no se mueve (src/game/hazards_game.c)
-    if (!n->moving) return;
-    float step = fminf(speed * dt, d), x0 = n->pos.x, z0 = n->pos.z;
-    n->pos.x += (to.x - n->pos.x) / d * step;
-    n->pos.z += (to.z - n->pos.z) / d * step;
+    if (!n->moving) {
+        ng_agent(n, n->pos, 0.0f, 0.0f, MEMBER_RADIUS); // quieto: que lo esquiven
+        return;
+    }
+    float x0 = n->pos.x, z0 = n->pos.z;
+    ng_step(n, &n->pos, to, MEMBER_RADIUS, speed, dt, NULL); // rodea lo que hay y esquiva (src/game/nav_game.h)
     terrain_wade_step(t, x0, z0, &n->pos.x, &n->pos.z);
     n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z);
-    n->yaw = atan2f(to.x - n->pos.x, to.z - n->pos.z);
+    float mx = n->pos.x - x0, mz = n->pos.z - z0;
+    n->yaw = mx * mx + mz * mz > 1e-8f ? atan2f(mx, mz) : atan2f(to.x - n->pos.x, to.z - n->pos.z);
 }
 
 // Los que se quedan en el campamento (src/sim/squad.h): los soldados (y los guardias) hacen la
@@ -3311,8 +3341,7 @@ static bool draw_enemy_mount(Props *props, const GameActions *ga, const Enemy *e
     float yaw = e->ride_yaw - PI / 2.0f, tt = time + (float)i * 0.53f; // el modelo mira a +X
     AnimTrack *tr = &tracks[i % CB_MAX_ENEMIES];
     if (e->speed > 0.2f) anim_track_rate(tr, gait, tt, mount_gait_rate(gait, e->speed, horse->h)); // los cascos no patinan
-    AnimTrack now = *tr;
-    if (!now.clip || strcmp(now.clip, gait) != 0) now = (AnimTrack){ gait, tt, 1.0f, 0.0f }; // como props_draw_item_track
+    AnimTrack now = anim_track_next(tr, gait, tt); // como props_draw_item_track: fundida
     if (!props_bone_point(props, horse, e->pos, yaw, &now, tt, "asiento", seat)) return false;
     props_draw_item_track(props, horse, e->pos, yaw, gait, tt, 0.0f, tr);
     fg_draw_saddle(ga, props, *seat, yaw);
@@ -3434,7 +3463,7 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             bool striking = e->attack_anim > 0.0f || e->windup > 0.0f;
             const char *clip = e->state == EN_SLEEP ? ANIM_IDLE : anim_quadruped_fight(e->speed, striking, e->hit_anim > 0.0f, dead);
             AnimTrack *tr = &beast_tracks[i];
-            if (dead) *tr = (AnimTrack){ clip, tt - (CORPSE_SECONDS - e->corpse), 1.0f, 0.0f };
+            if (dead) *tr = (AnimTrack){ .clip = clip, .start = tt - (CORPSE_SECONDS - e->corpse), .rate = 1.0f };
             if (props_has_model(props, it)) {
                 float fit = !strcmp(clip, "atacar") ? (e->windup > 0.0f ? e->windup + 0.45f : e->attack_anim) : 0.0f;
                 props_draw_item_track(props, it, e->pos, e->yaw - PI / 2.0f, clip, tt, fit, tr);
@@ -3491,8 +3520,7 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             static AnimTrack tracks[CB_MAX_ENEMIES]; // el arranque del clip de cada uno (morir queda en su ultimo cuadro)
             float tt = time + (float)i * 0.31f;
             if (seated) { // la pelvis en el asiento, como el jugador (ga_draw_player): sube y baja con el lomo
-                AnimTrack tr = tracks[i % CB_MAX_ENEMIES];
-                if (!tr.clip || strcmp(tr.clip, clip) != 0) tr = (AnimTrack){ clip, tt, 1.0f, 0.0f };
+                AnimTrack tr = anim_track_next(&tracks[i % CB_MAX_ENEMIES], clip, tt); // fundida, como al dibujarlo
                 Vector3 pelvis;
                 if (props_bone_point(props, own ? it : base, (Vector3){ 0.0f, 0.0f, 0.0f }, e->yaw - PI / 2.0f, &tr, tt, "pelvis", &pelvis))
                     at = Vector3Subtract(seat, pelvis);

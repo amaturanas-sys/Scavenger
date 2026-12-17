@@ -6,6 +6,12 @@
 
 #include "../src/sim/actions.h"
 #include "../src/sim/anim_index.h"
+#include "../src/sim/pose.h"
+#include "../src/sim/skin.h"
+#include "../src/sim/sweep.h"
+#include "../src/sim/particles.h"
+#include "../src/sim/nav.h"
+#include "../src/sim/ik.h"
 #include "../src/sim/animals.h"
 #include "../src/sim/coats.h"
 #include "../src/sim/gente.h"
@@ -731,6 +737,16 @@ static void test_sonido_ambiente(void) {
     CHECK(amb_suelo(true, true, true) == SUELO_AGUA && amb_suelo(false, true, true) == SUELO_MADERA);
     CHECK(amb_suelo(false, false, true) == SUELO_PIEDRA && amb_suelo(false, false, false) == SUELO_TIERRA);
     CHECK(amb_paso_cada(true) < amb_paso_cada(false) && fabsf(amb_paso_cada(false) - 0.6665f) < 0.01f);
+    // El eco de los pasos (D11): afuera no vuelve; en la cueva, cada vez mas tarde y mas bajo, y el de la piedra, con mas
+    // cola que el de la tierra.
+    float ed[AMB_ECOS_MAX], eg[AMB_ECOS_MAX];
+    CHECK(amb_eco(SUELO_PIEDRA, false, ed, eg, AMB_ECOS_MAX) == 0 && amb_eco(SUELO_TIERRA, false, ed, eg, AMB_ECOS_MAX) == 0);
+    int ne_tierra = amb_eco(SUELO_TIERRA, true, ed, eg, AMB_ECOS_MAX), ne = amb_eco(SUELO_PIEDRA, true, ed, eg, AMB_ECOS_MAX);
+    CHECK(ne_tierra >= 1 && ne > ne_tierra && ne <= AMB_ECOS_MAX && amb_eco(SUELO_PIEDRA, true, ed, eg, 2) == 2);
+    for (int i = 0; i < ne; i++) {
+        CHECK(ed[i] > 0.05f && ed[i] < 1.0f && eg[i] > 0.0f && eg[i] < 0.5f);
+        if (i) CHECK(ed[i] > ed[i - 1] && eg[i] < eg[i - 1]);
+    }
 }
 
 static void test_troop_health_daily(void) {
@@ -2919,6 +2935,547 @@ static void test_anim_index_names_exist(void) {
         }
     }
     free(text);
+}
+
+// ---------------------------------------------------------------- las poses (src/sim/pose.h)
+static float pose_gap(const PoseXf *a, const PoseXf *b) {
+    float dx = a->t[0] - b->t[0], dy = a->t[1] - b->t[1], dz = a->t[2] - b->t[2];
+    return sqrtf(dx * dx + dy * dy + dz * dz);
+}
+
+static bool pose_same(const PoseXf *a, const PoseXf *b, float eps) {
+    for (int c = 0; c < 3; c++)
+        if (fabsf(a->t[c] - b->t[c]) > eps || fabsf(a->s[c] - b->s[c]) > eps) return false;
+    float d = 0.0f; // el mismo giro (q y -q tambien)
+    for (int c = 0; c < 4; c++) d += a->q[c] * b->q[c];
+    return fabsf(fabsf(d) - 1.0f) < eps;
+}
+
+static void test_pose_blend_keeps_bones(void) {
+    // Un brazo: el hombro en el origen, el codo a 30 cm y la mano a 25 cm del codo. En a, recto; en b, el codo doblado
+    // un cuarto de vuelta (alrededor de z). En el espacio del modelo, como raylib.
+    const float h = sqrtf(0.5f);
+    const int parent[3] = { -1, 0, 1 };
+    PoseXf a[3] = { { { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } }, { { 0.3f, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } },
+                    { { 0.55f, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } } };
+    PoseXf b[3] = { { { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } }, { { 0.3f, 0, 0 }, { 0, 0, h, h }, { 1, 1, 1 } },
+                    { { 0.3f, 0.25f, 0 }, { 0, 0, h, h }, { 1, 1, 1 } } };
+    PoseXf m[3];
+    pose_blend(parent, 3, a, b, 0.0f, m); // los extremos, tal cual
+    for (int i = 0; i < 3; i++) CHECK(pose_same(&m[i], &a[i], 1e-4f));
+    pose_blend(parent, 3, a, b, 1.0f, m);
+    for (int i = 0; i < 3; i++) CHECK(pose_same(&m[i], &b[i], 1e-4f));
+    // A la mitad, la mano a 25 cm del codo, girada 45 grados (en linea, en el espacio del modelo, quedaria a 18 cm).
+    pose_blend(parent, 3, a, b, 0.5f, m);
+    CHECK(fabsf(pose_gap(&m[2], &m[1]) - 0.25f) < 1e-4f);
+    CHECK(fabsf(m[2].t[0] - (0.3f + 0.25f * h)) < 1e-4f && fabsf(m[2].t[1] - 0.25f * h) < 1e-4f);
+    CHECK(fabsf(pose_gap(&m[1], &m[0]) - 0.3f) < 1e-4f);
+    // Una raiz que se mueve: en linea, y los hijos la siguen con sus largos.
+    b[0].t[1] = b[1].t[1] = 1.0f, b[2].t[1] = 1.25f;
+    pose_blend(parent, 3, a, b, 0.5f, m);
+    CHECK(fabsf(m[0].t[1] - 0.5f) < 1e-4f);
+    CHECK(fabsf(pose_gap(&m[2], &m[1]) - 0.25f) < 1e-4f && fabsf(pose_gap(&m[1], &m[0]) - 0.3f) < 1e-4f);
+}
+
+static void test_pose_frames_and_fade(void) {
+    int f0, f1;
+    float fr;
+    pose_frames(10, 10.0f, 0.25f, true, &f0, &f1, &fr); // entre el 2 y el 3, a la mitad
+    CHECK(f0 == 2 && f1 == 3 && fabsf(fr - 0.5f) < 1e-3f);
+    pose_frames(10, 10.0f, 0.95f, true, &f0, &f1, &fr); // del ultimo vuelve al primero
+    CHECK(f0 == 9 && f1 == 0 && fabsf(fr - 0.5f) < 1e-3f);
+    pose_frames(10, 10.0f, 2.5f, true, &f0, &f1, &fr); // la tercera vuelta
+    CHECK(f0 == 5 && f1 == 6 && fr < 1e-3f);
+    pose_frames(10, 10.0f, 0.85f, false, &f0, &f1, &fr); // uno que no se repite: entre el 8 y el 9...
+    CHECK(f0 == 8 && f1 == 9 && fabsf(fr - 0.5f) < 1e-3f);
+    pose_frames(10, 10.0f, 3.0f, false, &f0, &f1, &fr); // ...y despues, quieto en el ultimo
+    CHECK(f0 == 9 && f1 == 9 && fr == 0.0f);
+    pose_frames(10, 10.0f, -1.0f, true, &f0, &f1, &fr); // antes de empezar, el primero
+    CHECK(f0 == 0 && f1 == 1 && fr == 0.0f);
+    pose_frames(0, 10.0f, 1.0f, true, &f0, &f1, &fr); // un clip vacio no se sale del arreglo
+    CHECK(f0 == 0 && f1 == 0);
+    // El fundido: de 0 a 1 en POSE_FADE, suave en los extremos y a la mitad en la mitad.
+    CHECK(pose_fade(0.0f, POSE_FADE) == 0.0f && pose_fade(POSE_FADE, POSE_FADE) == 1.0f);
+    CHECK(fabsf(pose_fade(POSE_FADE * 0.5f, POSE_FADE) - 0.5f) < 1e-5f);
+    CHECK(pose_fade(POSE_FADE * 0.25f, POSE_FADE) < 0.25f && pose_fade(POSE_FADE * 0.75f, POSE_FADE) > 0.75f);
+    CHECK(pose_fade(1.0f, 0.0f) == 1.0f && pose_fade(-0.1f, POSE_FADE) == 0.0f);
+    float last = -1.0f;
+    for (int k = 0; k <= 20; k++) {
+        float f = pose_fade(POSE_FADE * (float)k / 20.0f, POSE_FADE);
+        CHECK(f >= last);
+        last = f;
+    }
+}
+
+// ---------------------------------------------------------------- la piel (src/sim/skin.h)
+// Un hueso como el Matrix de raylib (src/sim/skin.h): girado deg grados alrededor de y, y corrido (tx, ty, tz).
+static void skin_test_bone(float *m, float deg, float tx, float ty, float tz) {
+    float c = cosf(deg * 3.14159265f / 180.0f), s = sinf(deg * 3.14159265f / 180.0f);
+    const float r[16] = { c, 0, s, tx, 0, 1, 0, ty, -s, 0, c, tz, 0, 0, 0, 1 };
+    memcpy(m, r, sizeof r);
+}
+
+static void test_skin_map_matches_direct(void) {
+    // Un cubo de 1 m cara por cara, como las mallas sin indices: 12 triangulos, 36 vertices, 8 posiciones y, con la
+    // normal de cada cara, 24 pares posicion-normal. Arriba, el hueso 1; abajo, mitad del 0 y mitad del 2.
+    static const int FACE[6][4] = { { 1, 3, 7, 5 }, { 0, 4, 6, 2 }, { 2, 6, 7, 3 }, { 0, 1, 5, 4 }, { 4, 5, 7, 6 }, { 0, 2, 3, 1 } };
+    static const float NORMAL[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+    float pos[36 * 3], nor[36 * 3], w[36 * 4];
+    unsigned char ids[36 * 4];
+    int v = 0;
+    for (int f = 0; f < 6; f++) {
+        const int tri[6] = { 0, 1, 2, 0, 2, 3 };
+        for (int k = 0; k < 6; k++, v++) {
+            int c = FACE[f][tri[k]];
+            pos[v * 3] = (c & 1) ? 0.5f : -0.5f, pos[v * 3 + 1] = (c & 2) ? 0.5f : -0.5f, pos[v * 3 + 2] = (c & 4) ? 0.5f : -0.5f;
+            memcpy(&nor[v * 3], NORMAL[f], sizeof NORMAL[f]);
+            bool top = pos[v * 3 + 1] > 0.0f;
+            const unsigned char id[4] = { top ? 1 : 0, top ? 0 : 2, 0, 0 };
+            const float wt[4] = { top ? 1.0f : 0.5f, top ? 0.0f : 0.5f, 0.0f, 0.0f };
+            memcpy(&ids[v * 4], id, 4), memcpy(&w[v * 4], wt, sizeof wt);
+        }
+    }
+    float bones[3 * 16];
+    skin_test_bone(&bones[0], 0.0f, 0.0f, 0.0f, 0.0f);
+    skin_test_bone(&bones[16], 90.0f, 1.0f, 2.0f, 3.0f);
+    skin_test_bone(&bones[32], 30.0f, 0.0f, -1.0f, 0.0f);
+    SkinMap s;
+    CHECK(skin_map_build(&s, 36, pos, nor, ids, w));
+    CHECK(s.vertices == 36 && s.npos == 8 && s.nnor == 24);
+    // Con el mapa y vertice por vertice, lo mismo, cuenta por cuenta; el mapa mueve 32 cosas en vez de 72.
+    float mp[36 * 3], mn[36 * 3], dp[36 * 3], dn[36 * 3];
+    CHECK(skin_map_apply(&s, bones, mp, mn) == 32);
+    CHECK(skin_apply(36, bones, pos, nor, ids, w, dp, dn) == 72);
+    CHECK(memcmp(mp, dp, sizeof mp) == 0 && memcmp(mn, dn, sizeof mn) == 0);
+    for (int i = 0; i < 36; i++) { // arriba: girado un cuarto de vuelta y corrido; la normal, girada sin correrse
+        float l = sqrtf(mn[i * 3] * mn[i * 3] + mn[i * 3 + 1] * mn[i * 3 + 1] + mn[i * 3 + 2] * mn[i * 3 + 2]);
+        CHECK(fabsf(l - 1.0f) < 1e-5f);
+        if (pos[i * 3 + 1] < 0.0f) continue;
+        CHECK(fabsf(mp[i * 3] - (pos[i * 3 + 2] + 1.0f)) < 1e-5f && fabsf(mp[i * 3 + 1] - 2.5f) < 1e-5f &&
+              fabsf(mp[i * 3 + 2] - (-pos[i * 3] + 3.0f)) < 1e-5f);
+        if (nor[i * 3 + 1] > 0.5f) CHECK(fabsf(mn[i * 3 + 1] - 1.0f) < 1e-5f);
+    }
+    skin_map_free(&s);
+    CHECK(s.npos == 0 && s.pos_of == NULL);
+    // Sin normales: solo las posiciones, y las normales de afuera quedan como estaban.
+    CHECK(skin_map_build(&s, 36, pos, NULL, ids, w) && s.npos == 8 && s.nnor == 0);
+    mn[0] = 7.0f;
+    CHECK(skin_map_apply(&s, bones, mp, mn) == 8 && mn[0] == 7.0f && memcmp(mp, dp, sizeof mp) == 0);
+    skin_map_free(&s);
+    // Lo que no se puede mapear: vacia, o mas de 65535 vertices (va vertice por vertice).
+    CHECK(!skin_map_build(&s, 0, pos, nor, ids, w) && !skin_map_build(&s, 70000, pos, nor, ids, w) && s.npos == 0);
+}
+
+// ---------------------------------------------------------------- barrer y deslizar (src/sim/sweep.h)
+static void test_sweep_shapes(void) {
+    const float r = 0.35f; // el jugador a pie
+    // Un tronco de 0,45 m a 10 m: al galope, 20 m de un saque, no lo atraviesa. De frente la tangente no deja nada: lo
+    // rodea por un costado, sin trabarse, a 0,8 m del eje o mas.
+    const SweepShape tree = { SWEEP_CIRCLE, 10.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.45f };
+    float x = 0.0f, z = 0.0f;
+    CHECK(sweep_move(&tree, 1, r, &x, &z, 20.0f, 0.0f) == 1);
+    CHECK(fabsf(x - 9.2f) < 0.01f && z > 1.0f);
+    // Caminando contra el, de frente, cuadro a cuadro: lo rodea y sigue, sin meterse nunca.
+    x = 0.0f, z = 0.0f;
+    bool inside = false;
+    for (int f = 0; f < 60; f++) {
+        sweep_move(&tree, 1, r, &x, &z, 0.4f, 0.0f);
+        inside = inside || (x - 10.0f) * (x - 10.0f) + z * z < 0.8f * 0.8f - 1e-4f;
+    }
+    CHECK(x > 11.0f && !inside);
+    // Un poco de costado lo rodea: sigue por la tangente, sin meterse.
+    x = 0.0f, z = 0.3f;
+    sweep_move(&tree, 1, r, &x, &z, 20.0f, 0.0f);
+    CHECK(x > 10.0f && z > 0.3f);
+    // Metido en el (aparecio ahi), sale por el lado mas corto.
+    x = 10.2f, z = 0.0f;
+    sweep_move(&tree, 1, r, &x, &z, 0.0f, 0.0f);
+    CHECK(fabsf(x - 10.8f) < 0.01f && fabsf(z) < 1e-4f);
+    // Una pared larga (una caja de 20 x 1 m a lo largo de x, de z = 5 a 6): en diagonal, se desliza por ella con todo
+    // lo que tenia a lo largo.
+    const SweepShape wall = { SWEEP_BOX, 0.0f, 5.5f, 1.0f, 0.0f, 10.0f, 0.5f, 0.0f };
+    x = 0.0f, z = 0.0f;
+    CHECK(sweep_move(&wall, 1, r, &x, &z, 6.0f, 6.0f) >= 1);
+    CHECK(fabsf(z - (5.0f - r)) < 0.01f && fabsf(x - 6.0f) < 0.01f);
+    // De frente contra la pared, se queda: no la rodea como a un tronco.
+    x = 0.0f, z = 0.0f;
+    sweep_move(&wall, 1, r, &x, &z, 0.0f, 6.0f);
+    CHECK(fabsf(z - (5.0f - r)) < 0.01f && fabsf(x) < 1e-4f);
+    // Una esquina en L (las dos paredes a la vez): se para en ella, sin meterse en ninguna. Igual a 4,5 km del centro,
+    // donde un float va de a medio milimetro.
+    for (int far = 0; far < 2; far++) {
+        float o = far ? 4500.0f : 0.0f;
+        const SweepShape corner[2] = { { SWEEP_BOX, o, o + 5.5f, 1.0f, 0.0f, 10.0f, 0.5f, 0.0f },
+                                       { SWEEP_BOX, o + 5.5f, o, 1.0f, 0.0f, 0.5f, 10.0f, 0.0f } };
+        x = o, z = o;
+        for (int f = 0; f < 30; f++) sweep_move(corner, 2, r, &x, &z, 0.5f, 0.5f); // 30 cuadros empujando
+        CHECK(fabsf(x - (o + 5.0f - r)) < 0.01f && fabsf(z - (o + 5.0f - r)) < 0.01f);
+        for (int k = 0; k < 2; k++) {
+            float depth, nx, nz;
+            CHECK(!sweep_overlap(&corner[k], x, z, r, &depth, &nx, &nz));
+        }
+    }
+    // Una caja de 2 x 1 m girada 30 grados: yendo derecho hacia ella, toca su cara larga, con la normal de esa cara
+    // (-sin 30, -cos 30), a 3,02 m.
+    float t, nx, nz, c30 = cosf(0.5235988f), s30 = sinf(0.5235988f);
+    const SweepShape crate = { SWEEP_BOX, 0.0f, 4.0f, c30, -s30, 1.0f, 0.5f, 0.0f };
+    CHECK(sweep_cast(&crate, 0.0f, 0.0f, 0.0f, 5.0f, r, &t, &nx, &nz));
+    CHECK(fabsf(nx + s30) < 1e-3f && fabsf(nz + c30) < 1e-3f && fabsf(t * 5.0f - 3.019f) < 0.01f);
+    // Una cerca a 45 grados (una capsula de 4 m y 10 cm de radio): la toca de costado, con la normal de costado...
+    const SweepShape fence = { SWEEP_CAPSULE, 0.0f, 3.0f, 0.70710678f, -0.70710678f, 2.0f, 0.0f, 0.1f };
+    CHECK(sweep_cast(&fence, 0.0f, 0.0f, 0.0f, 6.0f, r, &t, &nx, &nz));
+    CHECK(fabsf(nx + 0.70710678f) < 1e-3f && fabsf(nz + 0.70710678f) < 1e-3f && fabsf(t - 0.394f) < 0.01f);
+    // ...y pasando lejos de su punta, no.
+    CHECK(!sweep_cast(&fence, 5.0f, 0.0f, 0.0f, 6.0f, r, &t, &nx, &nz));
+    // Alejandose de lo que toca (o a lo largo), no lo toca.
+    x = 9.2f - SWEEP_SKIN, z = 0.0f;
+    CHECK(!sweep_cast(&tree, x, z, -1.0f, 0.0f, r, &t, &nx, &nz) && !sweep_cast(&tree, x, z, 0.0f, 1.0f, r, &t, &nx, &nz));
+}
+
+// Las obras de voxeles, punto por punto: una pared (todo z > 5), y una pared de 40 cm en z = 5 con una puerta de 2 m.
+static bool sweep_test_wall(void *ctx, float x, float z) {
+    (void)ctx, (void)x;
+    return z > 5.0f;
+}
+static bool sweep_test_door(void *ctx, float x, float z) {
+    (void)ctx;
+    return z > 5.0f && z < 5.4f && (x < -1.0f || x > 1.0f);
+}
+
+static void test_sweep_field(void) {
+    const float r = 0.35f;
+    // De frente a la pared, se queda pegado a ella (a menos de un paso), sin pasarla.
+    float x = 0.0f, z = 0.0f;
+    CHECK(sweep_move_field(sweep_test_wall, NULL, r, &x, &z, 0.0f, 10.0f) >= 1);
+    CHECK(z > 4.4f && z <= 5.0f - r && fabsf(x) < 1e-4f);
+    // En diagonal, se desliza a lo largo de ella, sin meterse (el costado del frente la mira).
+    x = 0.0f, z = 0.0f;
+    sweep_move_field(sweep_test_wall, NULL, r, &x, &z, 6.0f, 6.0f);
+    CHECK(z > 4.4f && z <= 5.0f - r + 0.005f && x > 5.5f);
+    // Derecho por la puerta, pasa; contra la pared de al lado, no.
+    x = 0.0f, z = 0.0f;
+    sweep_move_field(sweep_test_door, NULL, r, &x, &z, 0.0f, 10.0f);
+    CHECK(fabsf(z - 10.0f) < 1e-3f);
+    x = 3.0f, z = 0.0f;
+    sweep_move_field(sweep_test_door, NULL, r, &x, &z, 0.0f, 10.0f);
+    CHECK(z < 5.0f && fabsf(x - 3.0f) < 1e-4f);
+    // Sin nada que lo pare, todo el paso.
+    x = 0.0f, z = 0.0f;
+    CHECK(sweep_move_field(sweep_test_door, NULL, r, &x, &z, 2.0f, -3.0f) == 0 && fabsf(x - 2.0f) < 1e-4f && fabsf(z + 3.0f) < 1e-4f);
+}
+
+// ---------------------------------------------------------------- las particulas (src/sim/particles.h)
+static void test_particles(void) {
+    FxSystem fx;
+    fx_init(&fx, 7u);
+    const char *table = "# comentario\n"
+                        "chispa\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0.03\t0\t1\n"
+                        "\n"
+                        "gota\t10\t1.0\t0.2\t2\t0.5\t60\t1\t9.8\t0.3\t0.06\t0.04\t8a1010ff\t4a080880\t0.05\t1\t0\t0\t1\r\n";
+    CHECK(fx_parse(&fx, table) == 2);
+    CHECK(fx_find(&fx, "gota") == 1 && fx_find(&fx, "nada") == -1);
+    CHECK(fx.def[0].count == 5 && fabsf(fx.def[0].spread - 30.0f * 3.14159265f / 180.0f) < 1e-5f && fx.def[1].sticks && !fx.def[0].sticks);
+    CHECK(fx.def[1].color0[0] == 0x8a && fx.def[1].color1[3] == 0x80);
+    CHECK(fabsf(fx.def[0].trail - 0.03f) < 1e-6f && fx.def[1].trail == 0.0f); // la estela: las chispas se estiran
+    CHECK(fx.def[0].sway == 0.0f && fx.def[0].fade == 1.0f);
+    // Lo mal escrito dice su linea: faltan columnas, un color que no es hexadecimal, una vida negativa, una estela
+    // negativa, una fila sin la estela (las 16 columnas de antes) y una sin el vaiven ni el apagar (las 17 de antes), un
+    // vaiven negativo y un apagar de 0 (no se apagaria nunca) o de mas de 1.
+    FxSystem bad;
+    fx_init(&bad, 1u);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\n") == -1);
+    CHECK(fx_parse(&bad, "# c\nx\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tzzcc66ff\tff440000\t0.02\t0\t0\t0\t1\n") == -2);
+    CHECK(fx_parse(&bad, "x\t5\t-1\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0\t0\t1\n") == -1);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t-0.1\t0\t1\n") == -1);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\n") == -1);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0\n") == -1);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0\t-0.5\t1\n") == -1);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0\t0\t0\n") == -1);
+    CHECK(fx_parse(&bad, "x\t5\t0.5\t0.1\t3\t1\t30\t0\t9.8\t0.5\t0.05\t0.01\tffcc66ff\tff440000\t0.02\t0\t0\t0\t1.5\n") == -1);
+    // Un disparo de chispas hacia +x: nacen las 5, cerca del punto, dentro del cono de 30 grados.
+    int k = fx_find(&fx, "chispa");
+    CHECK(fx_emit(&fx, k, 0.0f, 1.0f, 0.0f, 2.0f, 0.0f, 0.0f, 0.0f) == 5 && fx.count == 5);
+    for (int i = 0; i < fx.count; i++) {
+        const FxParticle *p = &fx.p[i];
+        float v = sqrtf(p->vx * p->vx + p->vy * p->vy + p->vz * p->vz);
+        CHECK(v > 1.9f && v < 4.1f && p->vx / v > cosf(30.0f * 3.14159265f / 180.0f) - 1e-4f);
+        CHECK(fabsf(p->x) <= 0.02f && fabsf(p->y - 1.0f) <= 0.02f && fabsf(p->z) <= 0.02f);
+    }
+    // Al moverlas, avanzan y la gravedad las baja; cumplida su vida (0,5 s, mas o menos 0,1), se van.
+    float x0 = fx.p[0].x;
+    fx_update(&fx, 0.1f);
+    CHECK(fx.count == 5 && fx.p[0].x > x0 && fx.p[0].vy < 0.0f);
+    for (int i = 0; i < 12; i++) fx_update(&fx, 0.05f);
+    CHECK(fx.count == 0);
+    // Las gotas caen y se quedan en el suelo, quietas; ninguna lo atraviesa.
+    int g = fx_find(&fx, "gota");
+    fx_emit(&fx, g, 0.0f, 1.2f, 0.0f, 0.0f, 1.0f, 0.0f, 0.25f);
+    for (int i = 0; i < 15; i++) fx_update(&fx, 0.05f);
+    int landed = 0;
+    for (int i = 0; i < fx.count; i++) {
+        CHECK(fx.p[i].y >= 0.25f);
+        if (!fx.p[i].landed) continue;
+        landed++;
+        CHECK(fx.p[i].vx == 0.0f && fx.p[i].vy == 0.0f && fx.p[i].y == 0.25f);
+    }
+    CHECK(fx.count == 10 && landed >= 1);
+    // Como se ve: a mitad de su vida, el tamaño y el color de en medio.
+    FxParticle q = { .kind = (unsigned char)g, .age = 0.5f, .life = 1.0f };
+    float size;
+    unsigned char c[4];
+    fx_look(&fx, &q, &size, c);
+    CHECK(fabsf(size - 0.05f) < 1e-5f && c[0] == (0x8a + 0x4a) / 2 && c[3] == 192);
+    // Lo que no cabe no nace: nunca mas de FX_MAX.
+    for (int i = 0; i < 200; i++) fx_emit(&fx, g, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
+    CHECK(fx.count == FX_MAX && fx_emit(&fx, g, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f) == 0);
+    // La misma semilla, las mismas particulas.
+    FxSystem a, b;
+    fx_init(&a, 99u), fx_init(&b, 99u);
+    fx_parse(&a, table), fx_parse(&b, table);
+    fx_emit(&a, 0, 1.0f, 2.0f, 3.0f, 0.0f, 0.0f, 1.0f, 0.0f), fx_emit(&b, 0, 1.0f, 2.0f, 3.0f, 0.0f, 0.0f, 1.0f, 0.0f);
+    fx_update(&a, 0.2f), fx_update(&b, 0.2f);
+    CHECK(a.count == b.count && memcmp(a.p, b.p, sizeof(FxParticle) * (size_t)a.count) == 0);
+    // El viento: el freno del aire lleva a la hoja hacia su velocidad, en la planta y sin pasarse; sin gravedad no cae.
+    FxSystem w;
+    fx_init(&w, 5u);
+    CHECK(fx_parse(&w, "hoja\t1\t9\t0\t0\t0\t0\t0\t0\t2\t0.08\t0.08\tc4462aff\tc4462a00\t0\t1\t0\t0.5\t0.25\n"
+                       "quieta\t1\t9\t0\t0\t0\t0\t0\t0\t2\t0.08\t0.08\tc4462aff\tc4462a00\t0\t1\t0\t0\t0.25\n") == 2);
+    CHECK(fabsf(w.def[0].sway - 0.5f) < 1e-6f && fabsf(w.def[0].fade - 0.25f) < 1e-6f);
+    fx_set_wind(&w, 3.0f, 0.0f);
+    fx_emit(&w, 0, 0.0f, 5.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
+    for (int i = 0; i < 40; i++) fx_update(&w, 0.05f);
+    CHECK(w.count == 1 && w.p[0].vx > 2.9f && w.p[0].vx <= 3.0f && fabsf(w.p[0].vz) < 1e-4f && fabsf(w.p[0].y - 5.0f) < 1e-4f);
+    CHECK(w.p[0].x > 3.5f && w.p[0].x < 5.6f); // unos 4,5 m a favor del viento, mas o menos el vaiven
+    // El vaiven: sin viento ni velocidad, la hoja va de lado a lado y la otra, quieta, no se mueve; las dos, sin velocidad.
+    fx_init(&w, 5u);
+    fx_parse(&w, "hoja\t1\t9\t0\t0\t0\t0\t0\t0\t2\t0.08\t0.08\tc4462aff\tc4462a00\t0\t1\t0\t0.5\t0.25\n"
+                 "quieta\t1\t9\t0\t0\t0\t0\t0\t0\t2\t0.08\t0.08\tc4462aff\tc4462a00\t0\t1\t0\t0\t0.25\n");
+    fx_emit(&w, 0, 0.0f, 5.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f), fx_emit(&w, 1, 0.0f, 5.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
+    float swayed = 0.0f; // lo mas lejos que llego del punto en ese segundo
+    for (int i = 0; i < 20; i++) {
+        fx_update(&w, 0.05f);
+        swayed = fmaxf(swayed, sqrtf(w.p[0].x * w.p[0].x + w.p[0].z * w.p[0].z));
+    }
+    CHECK(swayed > 0.05f && swayed < 0.5f * 1.0f * 1.5f && w.p[0].vx == 0.0f && w.p[0].vz == 0.0f);
+    CHECK(w.p[1].x == 0.0f && w.p[1].z == 0.0f);
+    // El apagar: entera hasta el ultimo cuarto de su vida, y de ahi se apaga; el color cambia toda la vida.
+    FxParticle leaf = { .kind = 0, .age = 4.5f, .life = 9.0f };
+    fx_look(&w, &leaf, &size, c);
+    CHECK(c[3] == 255 && c[0] == 0xc4);
+    leaf.age = 9.0f * 0.875f;
+    fx_look(&w, &leaf, &size, c);
+    CHECK(c[3] == 128);
+    // La tabla del juego se lee entera, con los efectos que usa src/game/fx_game.c.
+    char *text = read_file(ESTEPA_SOURCE_DIR "/assets/efectos.tsv");
+    CHECK(text != NULL);
+    if (!text) return;
+    FxSystem game;
+    fx_init(&game, 1u);
+    CHECK(fx_parse(&game, text) >= 8);
+    static const char *USED[] = { "sangre", "chispas", "polvo", "nieve", "arena", "yunque", "esquirlas", "hojas_arce" };
+    for (size_t i = 0; i < sizeof USED / sizeof USED[0]; i++) CHECK(fx_find(&game, USED[i]) >= 0);
+    free(text);
+}
+
+// ---------------------------------------------------------------- los caminos (src/sim/nav.h)
+// Que cada tramo, desde la partida y de punto a punto, vaya por casillas libres.
+static bool nav_path_clear(const NavGrid *g, float sx, float sz, const float *pts, int n) {
+    float x = sx, z = sz;
+    for (int i = 0; i < n; i++) {
+        if (!nav_line(g, x, z, pts[2 * i], pts[2 * i + 1])) return false;
+        x = pts[2 * i], z = pts[2 * i + 1];
+    }
+    return true;
+}
+
+static float nav_path_length(float sx, float sz, const float *pts, int n) {
+    float len = 0.0f, x = sx, z = sz;
+    for (int i = 0; i < n; i++) {
+        len += hypotf(pts[2 * i] - x, pts[2 * i + 1] - z);
+        x = pts[2 * i], z = pts[2 * i + 1];
+    }
+    return len;
+}
+
+static void test_nav_paths(void) {
+    static NavGrid g;
+    float pts[2 * NAV_PATH];
+    // Sin nada en el medio: derecho a la meta, un solo punto (la meta misma, no el centro de su casilla).
+    nav_clear(&g, 100.0f, 200.0f);
+    CHECK(fabsf(g.x0 - 76.0f) < 1e-4f && fabsf(g.z0 - 176.0f) < 1e-4f);
+    int n = nav_find(&g, 95.0f, 195.0f, 108.5f, 207.25f, pts, NAV_PATH);
+    CHECK(n == 1 && fabsf(pts[0] - 108.5f) < 1e-4f && fabsf(pts[1] - 207.25f) < 1e-4f);
+    // Un tronco tapa las casillas donde quien camina lo tocaria parado en su centro, y nada mas.
+    SweepShape trunk = { SWEEP_CIRCLE, 100.0f, 200.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.5f };
+    nav_block_shapes(&g, &trunk, 1, 0.35f);
+    CHECK(nav_blocked(&g, 100.2f, 200.2f) && nav_blocked(&g, 100.6f, 199.4f));
+    CHECK(!nav_blocked(&g, 101.6f, 200.5f) && !nav_blocked(&g, 103.0f, 200.0f));
+    // Un muro de 16 m entre la partida y la meta: el camino lo rodea por la punta mas cercana, sin cruzarlo.
+    nav_clear(&g, 0.0f, 0.0f);
+    SweepShape wall = { SWEEP_CAPSULE, -2.0f, 0.0f, 1.0f, 0.0f, 8.0f, 0.0f, 0.3f }; // de x = -10 a x = 6, en z = 0
+    nav_block_shapes(&g, &wall, 1, 0.35f);
+    CHECK(!nav_line(&g, 0.0f, -6.0f, 0.0f, 6.0f));
+    n = nav_find(&g, 0.0f, -6.0f, 0.0f, 6.0f, pts, NAV_PATH);
+    CHECK(n >= 2 && fabsf(pts[2 * (n - 1)]) < 1e-4f && fabsf(pts[2 * (n - 1) + 1] - 6.0f) < 1e-4f);
+    CHECK(nav_path_clear(&g, 0.0f, -6.0f, pts, n));
+    float right = -1e9f;
+    for (int i = 0; i < n; i++) right = fmaxf(right, pts[2 * i]);
+    float len = nav_path_length(0.0f, -6.0f, pts, n);
+    CHECK(right > 6.0f && len > 12.5f && len < 20.0f); // por la punta de la derecha, y la cuerda tirada (no en zigzag)
+    // La meta encerrada entre cuatro paredes: llega a la casilla libre mas cercana, de este lado, sin cruzar ninguna.
+    nav_clear(&g, 0.0f, 0.0f);
+    SweepShape box[4] = {
+        { SWEEP_BOX, 10.0f, 7.0f, 1.0f, 0.0f, 3.5f, 0.3f, 0.0f },  { SWEEP_BOX, 10.0f, 13.0f, 1.0f, 0.0f, 3.5f, 0.3f, 0.0f },
+        { SWEEP_BOX, 7.0f, 10.0f, 1.0f, 0.0f, 0.3f, 3.5f, 0.0f },  { SWEEP_BOX, 13.0f, 10.0f, 1.0f, 0.0f, 0.3f, 3.5f, 0.0f },
+    };
+    nav_block_shapes(&g, box, 4, 0.35f);
+    n = nav_find(&g, 0.0f, 0.0f, 10.0f, 10.0f, pts, NAV_PATH);
+    CHECK(n >= 1 && nav_path_clear(&g, 0.0f, 0.0f, pts, n));
+    float ex = pts[2 * (n - 1)], ez = pts[2 * (n - 1) + 1];
+    CHECK((ex < 7.0f || ex > 13.0f || ez < 7.0f || ez > 13.0f) && hypotf(ex - 10.0f, ez - 10.0f) < 5.5f);
+    // Pegado a un tronco (en una casilla tapada): sale primero por la libre de al lado.
+    nav_clear(&g, 0.0f, 0.0f);
+    SweepShape post = { SWEEP_CIRCLE, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.5f };
+    nav_block_shapes(&g, &post, 1, 0.35f);
+    CHECK(nav_blocked(&g, 0.3f, 0.3f));
+    n = nav_find(&g, 0.3f, 0.3f, 10.0f, 0.0f, pts, NAV_PATH);
+    CHECK(n >= 2 && !nav_blocked(&g, pts[0], pts[1]) && hypotf(pts[0] - 0.3f, pts[1] - 0.3f) < 3.0f);
+    CHECK(fabsf(pts[2 * (n - 1)] - 10.0f) < 1e-4f && fabsf(pts[2 * (n - 1) + 1]) < 1e-4f);
+    // La meta fuera de la grilla: hasta el borde, por la recta; y desde afuera, nada.
+    nav_clear(&g, 0.0f, 0.0f);
+    n = nav_find(&g, 0.0f, 0.0f, 100.0f, 0.0f, pts, NAV_PATH);
+    CHECK(n == 1 && fabsf(pts[0] - 23.5f) < 1e-3f && fabsf(pts[1]) < 1e-3f);
+    CHECK(nav_find(&g, 50.0f, 0.0f, 0.0f, 0.0f, pts, NAV_PATH) == 0);
+    // Lo que se pregunta punto por punto tapa su casilla.
+    nav_block_point(&g, 3.2f, -4.7f);
+    CHECK(nav_blocked(&g, 3.9f, -4.1f) && !nav_blocked(&g, 4.1f, -4.1f) && !nav_blocked(&g, 3.9f, -3.9f));
+}
+
+static void test_nav_avoid(void) {
+    // Solo: la que quiere, sin pasar de vmax.
+    NavAgent a = { 0.0f, 0.0f, 1.5f, 0.0f, 0.4f };
+    float vx, vz;
+    nav_avoid(&a, 1.5f, 0.0f, 2.0f, NULL, 0, 2.0f, &vx, &vz);
+    CHECK(vx == 1.5f && vz == 0.0f);
+    nav_avoid(&a, 3.0f, 4.0f, 2.0f, NULL, 0, 2.0f, &vx, &vz);
+    CHECK(fabsf(vx - 1.2f) < 1e-5f && fabsf(vz - 1.6f) < 1e-5f);
+    // Uno lejos (mas de lo que se alcanza en el horizonte) no lo aparta.
+    NavAgent far_one = { 30.0f, 0.0f, 0.0f, 0.0f, 0.4f };
+    nav_avoid(&a, 1.5f, 0.0f, 2.0f, &far_one, 1, 2.0f, &vx, &vz);
+    CHECK(vx == 1.5f && vz == 0.0f);
+    // Ya se tocan: alejarse vale, acercarse no.
+    NavAgent touching = { 0.5f, 0.0f, 0.0f, 0.0f, 0.4f };
+    a.vx = 0.0f;
+    nav_avoid(&a, -1.0f, 0.0f, 2.0f, &touching, 1, 2.0f, &vx, &vz);
+    CHECK(vx == -1.0f && vz == 0.0f);
+    nav_avoid(&a, 1.0f, 0.0f, 2.0f, &touching, 1, 2.0f, &vx, &vz);
+    CHECK(vx < 0.5f);
+    // Dos de frente: cada uno se corre a su derecha (el que va hacia +x, hacia +z), se cruzan sin tocarse y siguen.
+    NavAgent p[2] = { { -5.0f, 0.0f, 1.5f, 0.0f, 0.4f }, { 5.0f, 0.0f, -1.5f, 0.0f, 0.4f } };
+    float closest = 1e9f, side = 0.0f;
+    for (int step = 0; step < 160; step++) { // 8 s
+        float v[2][2];
+        for (int i = 0; i < 2; i++) nav_avoid(&p[i], i == 0 ? 1.5f : -1.5f, 0.0f, 1.5f, &p[1 - i], 1, 2.0f, &v[i][0], &v[i][1]);
+        for (int i = 0; i < 2; i++) p[i].vx = v[i][0], p[i].vz = v[i][1], p[i].x += v[i][0] * 0.05f, p[i].z += v[i][1] * 0.05f;
+        float d = hypotf(p[0].x - p[1].x, p[0].z - p[1].z);
+        if (d < closest) closest = d, side = p[0].z - p[1].z;
+    }
+    CHECK(closest >= 0.78f && side > 0.0f);
+    CHECK(p[0].x > 2.0f && p[1].x < -2.0f);
+}
+
+// ---------------------------------------------------------------- la IK de los pies y las colas (src/sim/ik.h)
+static float dist3(const float a[3], const float b[3]) { return sqrtf((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2])); }
+
+// Una pierna de pie: el muslo en la cadera (0, 1, 0), la rodilla un poco adelante (+z) o derecha, el pie en el suelo y
+// los dedos adelante. Los giros, sin girar (el del pie, uno cualquiera: debe quedar).
+static void leg_pose(PoseXf *p, float knee_z) {
+    memset(p, 0, sizeof(PoseXf) * 4);
+    const float at[4][3] = { { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.52f, knee_z }, { 0.0f, 0.08f, 0.0f }, { 0.0f, 0.0f, 0.14f } };
+    for (int i = 0; i < 4; i++) {
+        memcpy(p[i].t, at[i], sizeof at[i]);
+        p[i].q[3] = 1.0f, p[i].s[0] = p[i].s[1] = p[i].s[2] = 1.0f;
+    }
+    p[2].q[0] = 0.0998f, p[2].q[3] = 0.995f; // el pie, un poco girado
+    p[3].q[0] = 0.0998f, p[3].q[3] = 0.995f;
+}
+
+static void test_ik_legs(void) {
+    const int parent[4] = { -1, 0, 1, 2 };
+    const float pole[3] = { 0.0f, 0.0f, 1.0f };
+    PoseXf p[4];
+    // El pie sube 25 cm (la pendiente, del lado de arriba): llega, los huesos no cambian de largo, la rodilla se dobla
+    // hacia adelante y el pie (con los dedos) queda con el giro del clip.
+    leg_pose(p, 0.04f);
+    float a0 = dist3(p[0].t, p[1].t), b0 = dist3(p[1].t, p[2].t), toe0 = dist3(p[2].t, p[3].t);
+    float q0[4];
+    memcpy(q0, p[2].q, sizeof q0);
+    float lift[3] = { 0.0f, 0.25f, 0.0f }, goal[3] = { p[2].t[0], p[2].t[1] + 0.25f, p[2].t[2] };
+    CHECK(ik_leg(parent, 4, p, 0, 1, 2, lift, pole));
+    CHECK(dist3(p[2].t, goal) < 1e-3f);
+    CHECK(fabsf(dist3(p[0].t, p[1].t) - a0) < 1e-4f && fabsf(dist3(p[1].t, p[2].t) - b0) < 1e-4f);
+    CHECK(p[1].t[2] > 0.1f); // la rodilla, adelante
+    CHECK(fabsf(fabsf(p[2].q[0] * q0[0] + p[2].q[1] * q0[1] + p[2].q[2] * q0[2] + p[2].q[3] * q0[3]) - 1.0f) < 1e-4f);
+    CHECK(fabsf(dist3(p[2].t, p[3].t) - toe0) < 1e-4f && fabsf(p[3].t[2] - p[2].t[2] - 0.14f) < 0.03f);
+    CHECK(p[0].t[1] == 1.0f && p[0].t[0] == 0.0f); // la cadera no se mueve
+    // La pierna derecha (sin plano): se dobla hacia pole.
+    leg_pose(p, 0.0f);
+    CHECK(ik_leg(parent, 4, p, 0, 1, 2, lift, pole));
+    CHECK(dist3(p[2].t, goal) < 1e-3f && p[1].t[2] > 0.1f);
+    // La meta, lejos (un metro mas abajo): la pierna se estira hacia ella, sin romperse.
+    leg_pose(p, 0.04f);
+    float down[3] = { 0.0f, -1.0f, 0.0f };
+    CHECK(ik_leg(parent, 4, p, 0, 1, 2, down, pole));
+    CHECK(fabsf(dist3(p[0].t, p[2].t) - (a0 + b0)) < 0.01f && p[2].t[1] < 0.08f && isfinite(p[1].t[2]));
+    // Un hueso de largo cero: no se toca.
+    leg_pose(p, 0.04f);
+    memcpy(p[1].t, p[0].t, sizeof p[1].t);
+    CHECK(!ik_leg(parent, 4, p, 0, 1, 2, lift, pole));
+    // Girar una rama: el padre queda, los hijos giran alrededor del punto.
+    leg_pose(p, 0.04f);
+    const float half[4] = { 0.0f, 0.70710678f, 0.0f, 0.70710678f }; // un cuarto de vuelta alrededor de y
+    float o[3] = { 0.0f, 0.08f, 0.0f };
+    pose_turn_branch(parent, 4, p, 2, o, half);
+    CHECK(p[1].t[1] == 0.52f && fabsf(p[3].t[0] - 0.14f) < 1e-4f && fabsf(p[3].t[2]) < 1e-4f);
+    // Correr una rama (bajar la pelvis): la rodilla y lo de abajo bajan, el muslo no.
+    leg_pose(p, 0.04f);
+    const float down10[3] = { 0.0f, -0.1f, 0.0f };
+    pose_move_branch(parent, 4, p, 1, down10);
+    CHECK(p[0].t[1] == 1.0f && fabsf(p[1].t[1] - 0.42f) < 1e-6f && fabsf(p[3].t[1] + 0.1f) < 1e-6f);
+}
+
+static void test_spring_tails(void) {
+    // Una cola de tres huesos que cuelga de la grupa, hacia atras y abajo.
+    float anim[4][3] = { { 0.0f, 1.2f, -0.5f }, { 0.0f, 1.0f, -0.62f }, { 0.0f, 0.8f, -0.7f }, { 0.0f, 0.6f, -0.74f } };
+    SpringChain s;
+    memset(&s, 0, sizeof s);
+    spring_chain_step(&s, (const float(*)[3])anim, 4, 1.0f / 60.0f, 120.0f, 9.0f, 0.0f);
+    CHECK(s.ok && s.n == 4 && dist3(s.p[3], anim[3]) < 1e-6f); // la primera vez, donde dice el clip
+    // Quieta: se queda con el clip.
+    for (int i = 0; i < 120; i++) spring_chain_step(&s, (const float(*)[3])anim, 4, 1.0f / 60.0f, 120.0f, 9.0f, 0.0f);
+    CHECK(dist3(s.p[3], anim[3]) < 0.01f);
+    // El animal arranca hacia +z: la punta se queda atras un momento, sin que los huesos cambien de largo, y despues lo
+    // alcanza.
+    float lag = 0.0f;
+    for (int i = 0; i < 60; i++) {
+        for (int j = 0; j < 4; j++) anim[j][2] += 0.1f; // 6 m/s
+        spring_chain_step(&s, (const float(*)[3])anim, 4, 1.0f / 60.0f, 120.0f, 9.0f, 0.0f);
+        lag = fmaxf(lag, anim[3][2] - s.p[3][2]);
+        for (int j = 1; j < 4; j++) CHECK(fabsf(dist3(s.p[j], s.p[j - 1]) - dist3(anim[j], anim[j - 1])) < 1e-4f);
+    }
+    CHECK(lag > 0.05f && dist3(s.p[0], anim[0]) < 1e-6f);
+    for (int i = 0; i < 180; i++) spring_chain_step(&s, (const float(*)[3])anim, 4, 1.0f / 60.0f, 120.0f, 9.0f, 0.0f);
+    CHECK(dist3(s.p[3], anim[3]) < 0.01f);
+    // Con gravedad, cuelga un poco mas que en el clip.
+    for (int i = 0; i < 180; i++) spring_chain_step(&s, (const float(*)[3])anim, 4, 1.0f / 60.0f, 120.0f, 9.0f, 9.8f);
+    CHECK(s.p[3][1] < anim[3][1] - 0.01f);
+    // Un salto (cargar una partida, un animal que aparece lejos): arranca de nuevo, donde dice el clip.
+    for (int j = 0; j < 4; j++) anim[j][0] += 30.0f;
+    spring_chain_step(&s, (const float(*)[3])anim, 4, 1.0f / 60.0f, 120.0f, 9.0f, 9.8f);
+    CHECK(dist3(s.p[3], anim[3]) < 1e-6f);
+    // Un cuadro largo (mas de un cuarto de segundo), lo mismo; uno de 0,2 s, en pasos, sin dispararse.
+    spring_chain_step(&s, (const float(*)[3])anim, 4, 0.2f, 120.0f, 9.0f, 9.8f);
+    CHECK(isfinite(s.p[3][1]) && dist3(s.p[3], anim[3]) < 0.3f);
 }
 
 static void test_hand_crafting_and_repairs(void) {
@@ -7483,6 +8040,40 @@ static void test_cave_style(const Cave *c) {
     if (c->kind != CAVE_EMPIRE) CHECK(!has[CDEC_BRAZIER] || c->kind == CAVE_BANDITS);
     if (c->kind == CAVE_BANDITS) CHECK(!has[CDEC_SHAFT]);
     if (c->kind != CAVE_ABANDONED) CHECK(!has[CDEC_RUIN_COLUMN]);
+    // Las trampas (D9): en las del imperio y las abandonadas, una o dos, cada una en su pasillo (no la bajada, sin escalera),
+    // lejos de las salas y de la boca, siempre las mismas. Quien va por el medio la pisa; por el lado libre se pasa.
+    CaveTrap tr[CAVE_TRAPS_MAX], tr2[CAVE_TRAPS_MAX];
+    int nt = cave_traps(c, tr, CAVE_TRAPS_MAX);
+    CHECK(nt == cave_traps(c, tr2, CAVE_TRAPS_MAX) && memcmp(tr, tr2, sizeof(CaveTrap) * (size_t)nt) == 0);
+    if (c->kind == CAVE_EMPIRE || c->kind == CAVE_ABANDONED) CHECK(nt >= 1 && nt <= 2);
+    else CHECK(nt == 0);
+    for (int i = 0; i < nt; i++) {
+        const CaveTrap *t = &tr[i];
+        const CaveCorridor *cr = &c->corridors[t->corridor];
+        CHECK(t->corridor > 0 && t->corridor < c->corridor_count && !cr->one_way && cave_corridor_steps(c, t->corridor, NULL) == 0);
+        CHECK(t->along >= 3.0f + CAVE_TRAP_LEN * 0.5f - 1e-3f && t->along <= cr->length - 3.0f - CAVE_TRAP_LEN * 0.5f + 1e-3f);
+        CHECK(sqrtf(t->x * t->x + t->z * t->z) >= CAVE_TRAP_MOUTH);
+        for (int j = 0; j < i; j++) CHECK(tr[j].corridor != t->corridor);
+        int where = -1;
+        float px = 0.0f, pz = 0.0f;
+        CHECK(cave_floor(c, t->x, t->z, NULL, &where) && where == CAVE_IN_CORRIDOR + t->corridor);
+        cave_trap_point(t, 0.0f, 0.9f, &px, &pz);
+        CHECK(cave_trap_under(t, t->x, t->z) && cave_trap_under(t, px, pz));
+        cave_trap_point(t, 0.0f, -0.5f, &px, &pz);
+        CHECK(!cave_trap_under(t, px, pz));
+        // A lo largo del pasillo, de 3 m antes a 3 m despues: por el medio se la pisa; por el lado libre, a paso, nunca.
+        bool mid = false, ok = true;
+        float lx = 0.0f, lz = 0.0f;
+        for (int s = 0; s <= 24; s++) {
+            float along = t->along - 3.0f + 0.25f * (float)s, x, z, y, dx, dz;
+            cave_corridor_at(c, t->corridor, along / cr->length, &x, &z, &y, &dx, &dz);
+            mid |= cave_trap_under(t, x, z);
+            float fx = x + dz * 0.65f * t->side, fz = z - dx * 0.65f * t->side;
+            ok &= !cave_trap_under(t, fx, fz) && (s == 0 || cave_step_ok(c, lx, lz, fx, fz));
+            lx = fx, lz = fz;
+        }
+        CHECK(mid && ok);
+    }
 }
 
 static void test_caves(void) {
@@ -7505,6 +8096,33 @@ static void test_caves(void) {
             CHECK(memcmp(c, &b.caves[i], sizeof(Cave)) == 0); // determinista
             CHECK(cave_layout_valid(c));
             test_cave_style(c);
+            // Los escondites (D10): en las abandonadas, las del imperio y las de los forajidos, uno en una recamara, delante
+            // de un tramo libre de la pared, siempre el mismo; lo que trae existe (el trozo de mapa, primero), y el trozo marca
+            // un lugar que no es la cueva misma (con ese ya marcado, otro, a mas de 60 m).
+            {
+                static CaveDecor dd[CAVE_DECOR_MAX];
+                int nd = cave_decor(c, dd, CAVE_DECOR_MAX), nl = 0;
+                CaveHideout h, h2;
+                CaveLoot lt[CAVE_HIDEOUT_ITEMS];
+                bool want = c->kind == CAVE_ABANDONED || c->kind == CAVE_EMPIRE || c->kind == CAVE_BANDITS, has = cave_hideout(c, dd, nd, &h);
+                nl = cave_hideout_loot(c, lt, CAVE_HIDEOUT_ITEMS);
+                CHECK(has == want && (want ? nl == 7 : nl == 0));
+                if (has) {
+                    int where = -1;
+                    CHECK(cave_hideout(c, dd, nd, &h2) && memcmp(&h, &h2, sizeof(h)) == 0);
+                    CHECK(h.room >= 1 && h.room < c->room_count && cave_floor(c, h.x, h.z, NULL, &where) && where == h.room &&
+                          !cave_decor_blocked(dd, nd, h.x, h.z) && h.y == c->rooms[h.room].floor_y);
+                    for (int j = -3; j <= 3; j++) CHECK(!cave_door_at(c, h.room, h.a + (float)j * 0.5f / c->rooms[h.room].radius));
+                    CHECK(!strcmp(lt[0].id, CAVE_MAP_PIECE_ID));
+                    for (int j = 0; j < nl; j++) CHECK(lt[j].count > 0 && inventory_find(&inv, lt[j].id) != NULL);
+                    float px = 0.0f, pz = 0.0f, qx = 0.0f, qz = 0.0f;
+                    MapPieceKind pk = MAP_PIECE_KINDS;
+                    CHECK(world_map_piece_place(&a, i, NULL, 0, &px, &pz, &pk) && pk < MAP_PIECE_KINDS && cave_map_piece_name(pk)[0] != '?');
+                    CHECK(sqrtf((px - c->x) * (px - c->x) + (pz - c->z) * (pz - c->z)) > 1.0f);
+                    float skip[2] = { px, pz };
+                    if (world_map_piece_place(&a, i, skip, 1, &qx, &qz, NULL)) CHECK(sqrtf((qx - px) * (qx - px) + (qz - pz) * (qz - pz)) >= 60.0f);
+                }
+            }
             for (int k = 0; k < c->corridor_count; k++) stairs += cave_corridor_steps(c, k, NULL) > 0;
             CHECK(c->x == a.dens[i].x && c->z == a.dens[i].z);
             CHECK(world_water(&a, c->x, c->z, 0.0f, NULL) < world_height(&a, c->x, c->z) - 0.5f); // la boca, en seco
@@ -7706,6 +8324,16 @@ int main(void) {
     RUN(test_inventory_parses_and_maps_paths);
     RUN(test_anim_index_states);
     RUN(test_anim_index_names_exist);
+    RUN(test_pose_blend_keeps_bones);
+    RUN(test_pose_frames_and_fade);
+    RUN(test_skin_map_matches_direct);
+    RUN(test_sweep_shapes);
+    RUN(test_sweep_field);
+    RUN(test_particles);
+    RUN(test_nav_paths);
+    RUN(test_nav_avoid);
+    RUN(test_ik_legs);
+    RUN(test_spring_tails);
     RUN(test_inventory_repo_file_is_valid);
     RUN(test_clock_seasonal_day_night);
     RUN(test_climate_seasons_and_weather);

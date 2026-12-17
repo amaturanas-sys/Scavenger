@@ -13,6 +13,9 @@
 #include "game/trade_game.h"
 #include "game/forge_game.h"
 #include "game/city_game.h"
+#include "game/audio_game.h"
+#include "game/fx_game.h"
+#include "game/nav_game.h"
 #include "sim/riding.h"
 
 #include <math.h>
@@ -62,6 +65,7 @@ static const char *PRESETS[][2] = {
 #define HELP_RANGE 8.0f     // m: el jugador ayuda en una obra si esta cerca
 #define AT_SITE 2.6f        // m: un NPC ya esta en la obra
 #define NPC_SPEED 2.6f      // m/s
+#define NPC_RADIUS 0.35f    // m: el del jugador a pie (los caminos y el esquive, src/game/nav_game.h)
 #define CAMP_RADIUS 45.0f   // m: lo construido dentro de este radio cuenta para el campamento
 #define MENU_ROWS 21        // filas visibles del menu (se desplaza)
 
@@ -819,16 +823,16 @@ static void sync_npcs(GameActions *ga, const Troop *troop, const Terrain *t) {
 static bool npc_walk(Npc *n, const Terrain *t, Vector3 to, float dt) {
     float d = dist2d(n->pos, to);
     n->moving = d >= 0.3f && n->sunk <= 0.0f; // en el agua helada no se mueve (src/game/hazards_game.c)
-    if (d < 0.3f) return true;
-    if (n->sunk > 0.0f) return false;
-    float step = fminf(NPC_SPEED * dt, d);
-    float dx = (to.x - n->pos.x) / d, dz = (to.z - n->pos.z) / d;
+    if (d < 0.3f || n->sunk > 0.0f) {
+        ng_agent(n, n->pos, 0.0f, 0.0f, NPC_RADIUS); // quieto: que lo esquiven
+        return d < 0.3f;
+    }
     float x0 = n->pos.x, z0 = n->pos.z;
-    n->pos.x += dx * step;
-    n->pos.z += dz * step;
+    ng_step(n, &n->pos, to, NPC_RADIUS, NPC_SPEED, dt, NULL); // rodea lo que hay y esquiva a los demas (src/game/nav_game.h)
     terrain_wade_step(t, x0, z0, &n->pos.x, &n->pos.z); // vadea y cruza un rio a nado; rodea los lagos
     n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z);
-    n->yaw = atan2f(dx, dz);
+    float mx = n->pos.x - x0, mz = n->pos.z - z0;
+    if (mx * mx + mz * mz > 1e-8f) n->yaw = atan2f(mx, mz); // mira hacia donde va
     return false;
 }
 
@@ -1560,6 +1564,21 @@ static bool body_drawn(const GameActions *ga, Props *props) {
 
 static void draw_held_model(const GameActions *ga, Props *props, const Player *p, float time, Color light);
 
+// La llama de la antorcha que se lleva: si tira el aire (la grieta de un escondite, D10), se inclina hacia alla y le sale
+// una lengua.
+static float g_draft_x, g_draft_z;
+void ga_set_flame_draft(float dx, float dz) { g_draft_x = dx, g_draft_z = dz; }
+
+static void torch_flame(Vector3 tip, float time) {
+    float r = 0.11f * (0.8f + 0.2f * sinf(time * 17.0f)), pull = sqrtf(g_draft_x * g_draft_x + g_draft_z * g_draft_z);
+    DrawSphere((Vector3){ tip.x + g_draft_x * 0.05f, tip.y, tip.z + g_draft_z * 0.05f }, r, (Color){ 250, 160, 50, 255 });
+    if (pull > 0.05f) {
+        float k = 0.9f + 0.1f * sinf(time * 23.0f);
+        DrawSphere((Vector3){ tip.x + g_draft_x * 0.15f * k, tip.y + 0.03f, tip.z + g_draft_z * 0.15f * k }, r * 0.62f, (Color){ 255, 206, 96, 255 });
+        DrawSphere((Vector3){ tip.x + g_draft_x * 0.24f * k, tip.y + 0.05f, tip.z + g_draft_z * 0.24f * k }, r * 0.34f, (Color){ 255, 232, 150, 255 });
+    }
+}
+
 void ga_draw_held(const GameActions *ga, Props *props, const Player *p, float time, Color light) {
     // Lo que el jugador tiene en las manos: con el modelo del protagonista, en sus manos (draw_held_model).
     if (!body_drawn(ga, props)) draw_held_model(ga, props, p, time, light);
@@ -1782,7 +1801,7 @@ static void draw_held_model(const GameActions *ga, Props *props, const Player *p
     if (l && l_out && l->hands != INV_HANDS_SHIELD && ga->torch_lit) { // la llama, en la punta de lo que lleva
         Matrix m = props_socket_matrix(props, body, pos, my, &g_player_track, g_player_time, GEAR_HAND_LEFT);
         Vector3 tip = Vector3Transform((Vector3){ 0, fmaxf(l->h, 0.3f) * 0.75f, 0 }, m);
-        DrawSphere(tip, 0.11f * (0.8f + 0.2f * sinf(time * 17.0f)), (Color){ 250, 160, 50, 255 });
+        torch_flame(tip, time);
     }
 }
 
@@ -1799,7 +1818,7 @@ void ga_draw_held_body(const GameActions *ga, Props *props, const BodyPose *b, V
         held_item(props, r, held_frame(body_point((V3){ 0.2f, 0.95f, 0.12f }, pos, yaw), left, body_dir((V3){ 0, -0.55f, -1.0f }, yaw)), light);
     if (l && l_out && l->hands != INV_HANDS_SHIELD) { // la antorcha o un arma corta (el escudo en el brazo: combat_game.c)
         Vector3 tip = held_in_hand(props, l, &b->seg[PART_FOREARM_L], pos, yaw, light);
-        if (ga->torch_lit) DrawSphere(tip, 0.11f * (0.8f + 0.2f * sinf(time * 17.0f)), (Color){ 250, 160, 50, 255 });
+        if (ga->torch_lit) torch_flame(tip, time);
     } else if (l && !l_out && l->hands == INV_HANDS_SHIELD) // a la espalda, mirando atras
         held_item(props, l, held_frame(body_point((V3){ 0, 1.15f, -0.2f }, pos, yaw), back, up), light);
     else if (l && !l_out) // al cinto, del lado derecho
@@ -1837,6 +1856,42 @@ int ga_lights(const GameActions *ga, const Props *props, const Troop *troop, con
     return n;
 }
 
+// El martillo (el clip forjar: al forjar y al picar una veta). Cuando la mano derecha baja al menos 12 cm y vuelve a
+// subir, dio el golpe: las chispas del yunque (o las esquirlas de la veta) y su sonido, donde dio la cabeza del martillo,
+// un poco delante de la mano. Asi van con el clip, sea cual sea su ritmo.
+static struct {
+    bool valid, falling;
+    float y, top; // la altura de la mano en el cuadro anterior y la mas alta desde el ultimo golpe
+    Vector3 low;  // donde estaba al bajar
+} g_hammer;
+
+static void hammer_watch(GameActions *ga, Props *props, const InvItem *body, const Player *p, Vector3 pos, float my,
+                         const char *clip, float time) {
+    Vector3 hand;
+    if (strcmp(clip, "forjar") != 0 || !props_bone_point(props, body, pos, my, &g_player_track, time, "hand_r", &hand)) {
+        g_hammer.valid = false;
+        return;
+    }
+    if (!g_hammer.valid) {
+        g_hammer.valid = true, g_hammer.falling = false, g_hammer.y = g_hammer.top = hand.y, g_hammer.low = hand;
+        return;
+    }
+    if (hand.y < g_hammer.y - 1e-4f) {
+        g_hammer.falling = true, g_hammer.low = hand;
+    } else if (hand.y > g_hammer.y + 1e-4f) {
+        if (g_hammer.falling && g_hammer.top - g_hammer.y > 0.12f) { // dio
+            float fx = sinf(p->yaw), fz = cosf(p->yaw);
+            Vector3 at = { g_hammer.low.x + fx * 0.22f, g_hammer.low.y - 0.04f, g_hammer.low.z + fz * 0.22f };
+            fxg_anvil(at, fminf(p->pos.y, at.y), ga->doing == ACTION_MINE);
+            au_play(SND_MARTILLO, &at, 1.0f);
+            g_hammer.top = hand.y;
+        }
+        g_hammer.falling = false;
+        g_hammer.top = fmaxf(g_hammer.top, hand.y);
+    }
+    g_hammer.y = hand.y;
+}
+
 bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector3 *seat, float time) {
     const InvItem *body = inventory_find(ga->inv, "personaje.narrativo.protagonista");
     g_seat_lift = -1.0f;
@@ -1847,6 +1902,8 @@ bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector
         .hidden = ga->hidden, .climbing = ga->climbing, .climb_top = ga->climbing && ga->climb_t > 1.6f,
         .mounted = ga->mounted >= 0, .carrying = ga->hands.carried[0] != '\0', .sheathed = drawn.sheathed,
         .grip = hands_grip(&drawn), .doing = ga->doing, .building = -1,
+        // Quieto, martilla en el yunque: lo que pide una estacion (la forja movil, los hornos o el taller), aunque no un oficio.
+        .forging = ga->crafting >= 0 && craft_def((CraftId)ga->crafting)->building != NULL,
         .down = ga->pl_down, .hit = ga->pl_hit, .attacking = ga->pl_attacking, .spear = ga->pl_spear,
         .blocking = ga->pl_blocking, .limping = ga->pl_limping, .ranged = ga->pl_ranged, .move = ga->pl_move, .holding = ga->pl_holding,
         .knocked = ga->pl_knocked, .swapping = ga->swap_anim > 0.0f,
@@ -1857,8 +1914,7 @@ bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector
     const char *clip = anim_humanoid(&hs);
     float my = p->yaw - PI / 2.0f;
     if (hs.mounted && seat) { // la pelvis en el asiento de la montura (fg_mount_seat): sube y baja con su lomo
-        AnimTrack tr = g_player_track;
-        if (!tr.clip || strcmp(tr.clip, clip) != 0) tr = (AnimTrack){ clip, time, 1.0f, 0.0f };
+        AnimTrack tr = anim_track_next(&g_player_track, clip, time); // como props_draw_item_track: fundida
         Vector3 pelvis;
         if (props_bone_point(props, body, (Vector3){ 0.0f, 0.0f, 0.0f }, my, &tr, time, "pelvis", &pelvis)) {
             pos = Vector3Subtract(*seat, pelvis);
@@ -1868,6 +1924,7 @@ bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector
     g_player_time = time;
     g_player_at = pos;
     props_draw_item_track(props, body, pos, my, clip, time, anim_is_stroke(clip) ? ga->pl_stroke : 0.0f, &g_player_track);
+    hammer_watch(ga, props, body, p, pos, my, clip, time);
     return true;
 }
 

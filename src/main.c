@@ -27,7 +27,7 @@
 // con la espada en la mano, o todo guardado (como pulsar 1, 2 o enfundar todo; prueba de los botones).
 // --cubierto: junto al obstaculo mas cercano (un tronco, una roca, una peña), a cubierto (C).
 // --sin-teclado simula un dispositivo Android sin teclado (prueba del aviso).
-// --sin-shader dibuja el agua sin su shader, como si no compilara (prueba del respaldo).
+// --sin-shader dibuja el agua y el suelo sin sus shaders, como si no compilaran (prueba del respaldo).
 #include <math.h>
 #include <stdio.h>
 #include <time.h>
@@ -77,8 +77,11 @@
 #include "world/camp.h"
 #include "world/hearth.h"
 #include "world/model_light.h"
+#include "world/perf.h"
 #include "game/death_game.h"
 #include "game/hud_game.h"
+#include "game/fx_game.h"
+#include "game/nav_game.h"
 #include "world/gallery.h"
 #include "world/sky.h"
 #include "world/clouds.h"
@@ -132,6 +135,7 @@ typedef struct {
 
 static bool g_decor_census; // --censo-decorado
 static bool g_no_decor; // --sin-decorado: sin el decorado de OpenGameArt (para comparar antes y despues)
+static bool g_perf;     // --perf: al terminar la captura, lo que tardo cada parte del cuadro (src/world/perf.h)
 static float g_drone; // --dron: la camara a tantos metros (pruebas y capturas de una ciudad entera)
 
 // La vista v: la camara va hacia sus medidas (snap: llega ya, al empezar).
@@ -175,26 +179,6 @@ static bool in_prop(const Prop *pr, Vector3 q, bool flat) {
     return fabsf(lx) < it->l * 0.5f && fabsf(lz) < it->w * 0.5f && (flat || (q.y > pr->pos.y - 0.5f && q.y < pr->pos.y + it->h));
 }
 
-// Empuja q afuera del circulo (cx, cz, r), en la planta.
-static void push_circle(Vector3 *q, float cx, float cz, float r) {
-    float dx = q->x - cx, dz = q->z - cz, d2 = dx * dx + dz * dz;
-    if (d2 >= r * r) return;
-    float d = sqrtf(d2);
-    if (d < 1e-4f) dx = 1.0f, dz = 0.0f, d = 1.0f;
-    q->x = cx + dx / d * r, q->z = cz + dz / d * r;
-}
-// Empuja q afuera de la caja de pr (sus medidas, con su giro) mas radius, por el lado mas cercano.
-static void push_box(Vector3 *q, const Prop *pr, float radius) {
-    float dx = q->x - pr->pos.x, dz = q->z - pr->pos.z;
-    if (fabsf(dx) > 8.0f || fabsf(dz) > 8.0f) return;
-    float c = cosf(pr->yaw), s = sinf(pr->yaw);
-    float lx = dx * c - dz * s, lz = dx * s + dz * c; // como in_prop
-    float px = pr->item->l * 0.5f + radius - fabsf(lx), pz = pr->item->w * 0.5f + radius - fabsf(lz);
-    if (px <= 0.0f || pz <= 0.0f) return;
-    if (px < pz) lx += copysignf(px, lx);
-    else lz += copysignf(pz, lz);
-    q->x = pr->pos.x + lx * c + lz * s, q->z = pr->pos.z - lx * s + lz * c;
-}
 
 // Lo que puede tapar la camara en este cuadro: las yurtas del campamento inicial, las estructuras del inventario
 // puestas en el mundo a menos de 25 m del jugador (salvo la que lo tiene adentro: se puede entrar en una yurta, y la
@@ -231,58 +215,81 @@ static bool structure_at(const Blockers *b, Vector3 q) {
     return b->vox && voxs_solid_at(q, b->who);
 }
 
-// Las colisiones del jugador (y su montura), lo mas sencillo posible: lo que esta en el suelo (los troncos, las rocas,
-// el decorado: terrain_collide) lo empuja afuera; las obras (los edificios, las ruinas y las formaciones de voxeles
-// dibujadas cerca, y las estructuras del campamento) lo frenan a la altura de las rodillas y del pecho, un radio por
-// delante: se desliza a lo largo de ellas (el paso, girado) o se queda donde estaba. El campamento inicial (sus pinos,
-// sus yurtas, el fogon y sus cosas) lo empuja afuera: a una yurta no se entra desde afuera (v0.15.2).
-static bool obra_ahead(const Blockers *b, Vector3 from, Vector3 to, float ux, float uz, float radius) {
-    Vector3 q = { to.x + ux * radius, to.y, to.z + uz * radius };
-    for (int i = 0; i < b->np; i++)
-        if (in_prop(b->prop[i], q, true) && !in_prop(b->prop[i], from, true)) return true;
-    for (int k = 0; b->vox && k < 2; k++) {
+// Las colisiones del jugador (y su montura): barre y desliza (src/sim/sweep.h; docs/PLAN_MOTOR_PRESTADO.md, paso 4).
+// - Lo que esta en el suelo (los troncos, las rocas que no se trepan, el decorado: terrain_obstacles) y el campamento
+//   inicial (v0.15.2: el tronco de sus pinos, sus yurtas, el fogon y sus cosas de 50 cm o mas, la caja de sus medidas
+//   con su giro) son formas en la planta: el paso no los atraviesa aunque vaya al galope, y sigue a lo largo de lo
+//   que toca. A una yurta no se entra desde afuera; las hierbas, los pastos y las matas se atraviesan (v0.15.3).
+// - Las obras (los edificios, las ruinas y las formaciones de voxeles dibujadas cerca, y las estructuras del
+//   campamento) solo se preguntan punto por punto (obra_solid): a la altura de las rodillas y del pecho, el frente del
+//   cuerpo a un radio; al chocar, sigue a lo largo de la pared, o se queda.
+typedef struct {
+    const Blockers *b;
+    Vector3 from;
+} ObraCtx;
+
+static bool obra_solid(void *ctx, float x, float z) {
+    const ObraCtx *o = ctx;
+    Vector3 q = { x, o->from.y, z };
+    for (int i = 0; i < o->b->np; i++)
+        if (in_prop(o->b->prop[i], q, true) && !in_prop(o->b->prop[i], o->from, true)) return true;
+    for (int k = 0; o->b->vox && k < 2; k++) {
         float lift = k ? 1.3f : 0.5f;
-        if (voxs_solid_at((Vector3){ q.x, q.y + lift, q.z }, (Vector3){ from.x, from.y + lift, from.z })) return true;
+        if (voxs_solid_at((Vector3){ x, o->from.y + lift, z }, (Vector3){ o->from.x, o->from.y + lift, o->from.z })) return true;
     }
     return false;
 }
 
+// El suelo de los pies (props_set_ground): afuera, el terreno; adentro de una cueva, su piso.
+static bool feet_world(void *ctx, float x, float z, float *y) {
+    *y = terrain_height((const Terrain *)ctx, x, z);
+    return true;
+}
+static bool feet_cave(void *ctx, float x, float z, float *y) {
+    (void)ctx;
+    return cv_floor(x, z, y);
+}
+
+#define COLLIDE_SHAPES 192
 static void collide_player(const Terrain *t, const Camp *camp, Vector3 from, Player *p, bool mounted) {
-    float radius = mounted ? 0.55f : 0.35f;
-    terrain_collide(t, &p->pos.x, &p->pos.z, p->pos.y, radius, p->grounded ? 0.5f : 1.9f); // saltando, se trepa una roca
-    // El campamento inicial (v0.15.2): el tronco de sus pinos, sus yurtas (de afuera no se entra), el fogon y sus cosas
-    // de 50 cm o mas (cajas, carros, bancos: la caja de sus medidas, con su giro) lo empujan afuera; las hierbas, los
-    // pastos y las matas no (v0.15.3).
-    for (int i = 0; i < camp->tree_count; i++) push_circle(&p->pos, camp->trees[i].x, camp->trees[i].z, 0.3f + 0.05f * camp->tree_h[i] + radius);
-    for (int i = 0; i < camp->yurt_count; i++)
-        if (!in_yurt(camp->yurts[i], from, true)) push_circle(&p->pos, camp->yurts[i].x, camp->yurts[i].z, 2.25f + radius);
-    push_circle(&p->pos, camp->fire.x, camp->fire.z, 0.5f + radius);
-    for (int i = 0; i < g_props.count; i++) {
-        const Prop *pr = &g_props.items[i];
-        if (!pr->flying && pr->item->h >= 0.5f && strncmp(pr->item->id, "estructura.", 11) != 0 &&
-            strncmp(pr->item->id, "mapa.vegetacion.", 16) != 0) // la hierba alta y las matas se atraviesan (v0.15.3)
-            push_box(&p->pos, pr, radius);
+    float radius = mounted ? 0.55f : 0.35f, reach = p->grounded ? 0.5f : 1.9f; // saltando, se trepa una roca
+    float dx = p->pos.x - from.x, dz = p->pos.z - from.z, range = sqrtf(dx * dx + dz * dz) + radius + 1.0f;
+    SweepShape sh[COLLIDE_SHAPES];
+    int n = terrain_obstacles(t, from.x, from.z, from.y, range, reach, sh, COLLIDE_SHAPES);
+    for (int i = 0; i < camp->tree_count && n < COLLIDE_SHAPES; i++) {
+        float r = 0.3f + 0.05f * camp->tree_h[i];
+        if (Vector2Distance((Vector2){ camp->trees[i].x, camp->trees[i].z }, (Vector2){ from.x, from.z }) < range + r)
+            sh[n++] = (SweepShape){ SWEEP_CIRCLE, camp->trees[i].x, camp->trees[i].z, 1.0f, 0.0f, 0.0f, 0.0f, r };
     }
-    float dx = p->pos.x - from.x, dz = p->pos.z - from.z, len = sqrtf(dx * dx + dz * dz);
-    if (len > 1e-4f) {
-        Blockers b;
-        blockers_near(&b, camp, &g_props, from);
-        Vector3 to = p->pos;
-        if ((b.np || b.vox) && obra_ahead(&b, from, to, dx / len, dz / len, radius)) {
-            // Se desliza: el paso, girado a uno y otro lado (cada vez mas) y mas corto, lo que avanzaria a lo largo de
-            // la pared; si nada pasa, se queda.
-            static const float TURN[] = { 0.5f, -0.5f, 1.0f, -1.0f, 1.4f, -1.4f };
-            p->pos.x = from.x, p->pos.z = from.z;
-            for (int k = 0; k < 6; k++) {
-                float c = cosf(TURN[k]), sn = sinf(TURN[k]), ux = (dx * c - dz * sn) / len, uz = (dx * sn + dz * c) / len, step = len * c;
-                Vector3 q = { from.x + ux * step, to.y, from.z + uz * step };
-                if (!obra_ahead(&b, from, q, ux, uz, radius)) {
-                    p->pos.x = q.x, p->pos.z = q.z;
-                    break;
-                }
-            }
+    for (int i = 0; i < camp->yurt_count && n < COLLIDE_SHAPES; i++)
+        if (!in_yurt(camp->yurts[i], from, true) &&
+            Vector2Distance((Vector2){ camp->yurts[i].x, camp->yurts[i].z }, (Vector2){ from.x, from.z }) < range + 2.25f)
+            sh[n++] = (SweepShape){ SWEEP_CIRCLE, camp->yurts[i].x, camp->yurts[i].z, 1.0f, 0.0f, 0.0f, 0.0f, 2.25f };
+    if (n < COLLIDE_SHAPES && Vector2Distance((Vector2){ camp->fire.x, camp->fire.z }, (Vector2){ from.x, from.z }) < range + 0.5f)
+        sh[n++] = (SweepShape){ SWEEP_CIRCLE, camp->fire.x, camp->fire.z, 1.0f, 0.0f, 0.0f, 0.0f, 0.5f };
+    for (int i = 0; i < g_props.count && n < COLLIDE_SHAPES; i++) {
+        const Prop *pr = &g_props.items[i];
+        float ex = pr->pos.x - from.x, ez = pr->pos.z - from.z, far = range + 0.5f * (pr->item->l + pr->item->w);
+        if (pr->flying || pr->item->h < 0.5f || !strncmp(pr->item->id, "estructura.", 11) || ex * ex + ez * ez > far * far ||
+            !strncmp(pr->item->id, "mapa.vegetacion.", 16)) // la hierba alta y las matas se atraviesan (v0.15.3)
+            continue;
+        sh[n++] = (SweepShape){ SWEEP_BOX, pr->pos.x, pr->pos.z, cosf(pr->yaw), -sinf(pr->yaw), pr->item->l * 0.5f, pr->item->w * 0.5f, 0.0f };
+    }
+    float x = from.x, z = from.z;
+    sweep_move(sh, n, radius, &x, &z, dx, dz);
+    // Las obras, por el mismo camino; si lo frenaron y lo corrieron, que no quede metido en lo de antes.
+    Blockers b;
+    if (x != from.x || z != from.z) blockers_near(&b, camp, &g_props, from);
+    else b.np = 0, b.vox = false;
+    if (b.np || b.vox) {
+        ObraCtx ctx = { &b, from };
+        float ox = from.x, oz = from.z;
+        if (sweep_move_field(obra_solid, &ctx, radius, &ox, &oz, x - from.x, z - from.z)) {
+            x = ox, z = oz;
+            sweep_move(sh, n, radius, &x, &z, 0.0f, 0.0f);
         }
     }
+    p->pos.x = x, p->pos.z = z;
     if (p->grounded) p->pos.y = terrain_ground(t, p->pos.x, p->pos.z, p->pos.y, 0.5f);
 }
 
@@ -947,9 +954,9 @@ static void draw_diagnostics(bool has_keyboard) {
     const char *fails[8];
     int nf = platform_asset_failures(fails, 8);
     bool cave = cs_loaded(); // adentro de una cueva: las cifras de su escena (C15, para medir en la tableta)
-    int h = 70 + 11 * (nf < 8 ? nf : 8) + (cave ? 36 : 0);
-    DrawRectangle(8, 60, 300, h, (Color){ 8, 6, 5, 220 });
-    DrawRectangleLines(8, 60, 300, h, UI_GOLD);
+    int h = 70 + 11 * (nf < 8 ? nf : 8) + (cave ? 36 : 0) + 48;
+    DrawRectangle(8, 60, 340, h, (Color){ 8, 6, 5, 220 });
+    DrawRectangleLines(8, 60, 340, h, UI_GOLD);
     int y = 66;
     ui_text(TextFormat(T("Diagnóstico · OpenGL %s · %dx%d · %d fps"), (v >= 0 && v < 7) ? GL[v] : "?", GetScreenWidth(), GetScreenHeight(), GetFPS()), 14, y, 10, UI_GOLD_LIGHT);
     y += 12;
@@ -957,6 +964,19 @@ static void draw_diagnostics(bool has_keyboard) {
     y += 12;
     ui_text(TextFormat(T("Assets cargados: %d · fallidos: %d"), platform_asset_loaded(), nf), 14, y, 10, UI_BONE);
     y += 12;
+    { // lo que tarda cada parte del cuadro en la CPU, en ms (src/world/perf.h; el paso 3 de docs/PLAN_MOTOR_PRESTADO.md)
+        PerfStats ps = perf_recent();
+        const float *ms = ps.ms;
+        ui_text(TextFormat(T("CPU por cuadro: simulación %.1f ms · dibujo %.1f ms"), ms[PERF_SIM], ms[PERF_DRAW]), 14, y, 10, UI_BONE);
+        y += 12;
+        if (cave) ui_text(TextFormat(T("Cueva %.1f ms, con su gente"), ms[PERF_CAVE]), 14, y, 10, UI_BONE);
+        else ui_text(TextFormat(T("Suelo %.1f · árboles %.1f · decorado %.1f · hierba %.1f · agua %.1f"), ms[PERF_GROUND], ms[PERF_TREES], ms[PERF_DECOR], ms[PERF_GRASS], ms[PERF_WATER]), 14, y, 10, UI_BONE);
+        y += 12;
+        ui_text(TextFormat(T("Gente %.1f · lugares %.1f · fauna %.1f"), ms[PERF_PEOPLE], ms[PERF_PLACES], ms[PERF_FAUNA]), 14, y, 10, UI_BONE);
+        y += 12;
+        ui_text(TextFormat(T("Piel %.1f ms · %.0f pieles (%.0f guardadas) · %.1f mil vértices (%.1f mil calculados)"), ms[PERF_SKIN], ps.skins, ps.kept, ps.vertices / 1000.0f, ps.moved / 1000.0f), 14, y, 10, UI_BONE);
+        y += 12;
+    }
     if (cave) {
         CsStats s = cs_stats();
         ui_text(TextFormat(T("Cueva: trozos %d de %d · decorado %d de %d"), s.drawn_chunks, s.chunks, s.drawn_decor, s.decor), 14, y, 10, UI_BONE);
@@ -1090,6 +1110,7 @@ int main(int argc, char **argv) {
     float start_cam_turn = 0.0f;      // --giro-camara grados: la camara girada respecto del jinete (--montado) o del jugador (90: de lado)
     bool start_breed = false;         // --cria: en el campamento inicial, una yegua por parir, un semental y un potro por crecer
     const char *start_hare = NULL;    // --liebre paso|galope: una liebre que cruza de lado delante de la camara (fg_test_hare)
+    const char *start_effect = NULL;  // --efecto <nombre>: ese efecto de assets/efectos.tsv delante del jugador, cada 15 cuadros
     bool start_forge = false;         // --forja: la forja movil, hierro, carbon y un sable fragil empuñado; pica la veta y hace puntas
     const char *start_migrate = NULL; // --migrar: marcha (levanta el campamento inicial y camina) o plantar (y lo planta a 170 m)
     bool start_diag = false;          // --diagnostico: el panel de Ctrl+D abierto
@@ -1182,8 +1203,9 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--ir") && i + 1 < argc) start_goto = argv[++i];
         else if (!strcmp(argv[i], "--diagnostico")) start_diag = true;
         else if (!strcmp(argv[i], "--tactil")) g_force_touch = true;
-        else if (!strcmp(argv[i], "--sin-shader")) terrain_water_shader_off(); // el agua de antes (prueba del respaldo)
+        else if (!strcmp(argv[i], "--sin-shader")) terrain_water_shader_off(), terrain_ground_shader_off(); // el agua y el suelo de antes (prueba del respaldo)
         else if (!strcmp(argv[i], "--sin-decorado")) g_no_decor = true; // sin el decorado de OpenGameArt (src/sim/decor.h)
+        else if (!strcmp(argv[i], "--perf")) g_perf = true; // lo que tarda cada parte del cuadro, desde el cuadro 10
         else if (!strcmp(argv[i], "--censo-decorado")) g_decor_census = true; // cuantos de cada modelo en el mundo entero, y sale
         else if (!strcmp(argv[i], "--selector") && i + 1 < argc) start_picker = atoi(argv[++i]) - 1; // prueba: el selector de una casilla
         else if (!strcmp(argv[i], "--tecla") && i + 2 < argc && start_key_n < 6) { // prueba: una accion de combate o F/T en un cuadro
@@ -1224,6 +1246,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--giro-camara") && i + 1 < argc) start_cam_turn = (float)atof(argv[++i]);
         else if (!strcmp(argv[i], "--cria")) start_breed = true;
         else if (!strcmp(argv[i], "--liebre") && i + 1 < argc) start_hare = argv[++i];
+        else if (!strcmp(argv[i], "--efecto") && i + 1 < argc) start_effect = argv[++i];
         else if (!strcmp(argv[i], "--forja")) start_forge = true; // con --ir veta, la pica
         else if (!strcmp(argv[i], "--migrar") && i + 1 < argc) start_migrate = argv[++i];
         else if (!strcmp(argv[i], "--hablar") && i + 1 < argc) {
@@ -1322,6 +1345,7 @@ int main(int argc, char **argv) {
     int last_champion = -1;  // id del ultimo gran guerrero encontrado
     bool show_card = false;
     memmap_init(&g_memory);
+    cv_set_memory(&g_memory); // D10: lo que marcan los trozos de mapa de los escondites
     Minimap minimap;
     minimap_init(&minimap, MINIMAP_RADIUS, 3.0f); // 3 m por pixel: 150 m de radio
     char log[128] = "";
@@ -1330,6 +1354,7 @@ int main(int argc, char **argv) {
         inventory_parse(&g_inventory, inv_text);
         UnloadFileText(inv_text);
     }
+    fxg_init(); // las particulas: assets/efectos.tsv
     props_init(&g_props, &g_inventory);
     ga_set_player_armor(&g_combat.armor); // lo que lleva puesto el protagonista (sobre su modelo)
     trees_init(&g_inventory); // los arboles del mundo: su .vox y su alto, del inventario
@@ -1445,6 +1470,7 @@ int main(int argc, char **argv) {
     SetExitKey(KEY_NULL); // Esc abre el menu
     while (!WindowShouldClose() && !quit) {
         float dt = fminf(GetFrameTime(), 0.05f);
+        perf_begin(PERF_SIM);
         input_update();
         if (input_last_key() && !simulate_no_keyboard) {
             keyboard_override = true;
@@ -1469,6 +1495,7 @@ int main(int argc, char **argv) {
         }
         if (frame % 30 == 0) has_keyboard = (platform_has_keyboard() && !simulate_no_keyboard) || keyboard_override; // conexion en caliente
         frame++;
+        if (frame == 10) perf_restart(); // --perf: lo de despues de cargar
         hud_frame_begin();
         if (start_picker >= 0 && frame == 10) hud_open_picker(start_picker), start_picker = -1;
         if (start_slot >= 0 && frame == start_slot_frame) hud_test_press(start_slot), start_slot = -1;
@@ -1740,12 +1767,38 @@ int main(int argc, char **argv) {
             // el frio, con el aire de la cueva (hz_update_cave).
             bool cave = cv_inside();
             Vector3 before_move = player.pos;
+            ng_frame(cave ? NULL : &terrain, &camp, &g_props, (float)GetTime()); // los caminos (src/game/nav_game.h); en la cueva, sin grilla
             if (!g_actions.climbing && !cave) player_update(&player, &terrain, in, rig.yaw, dt);
             if (!g_actions.climbing && !cave) collide_player(&terrain, &camp, before_move, &player, g_actions.mounted >= 0); // troncos, rocas, decorado y obras
+            if (!cave && dt > 0.0f) // el jugador, para que lo esquiven (montado, mas ancho)
+                ng_agent(&player, player.pos, (player.pos.x - before_move.x) / dt, (player.pos.z - before_move.z) / dt,
+                         g_actions.mounted >= 0 ? 0.8f : 0.35f);
             if (!cave) wd_keep_out_of_rock(&terrain, &player.pos); // el peñasco de la boca de una cueva no se atraviesa
+            if (!cave) { // el polvo de los pasos al correr, y de los cascos al trote y al galope (src/game/fx_game.h)
+                bool mounted = g_actions.mounted >= 0;
+                bool kicking = player.moving && player.grounded && !g_hazards.wading && !g_hazards.swimming &&
+                               (mounted ? g_actions.animals[g_actions.mounted].speed > 5.0f : player.stance == STANCE_RUN);
+                FxgGround ground = g_climate.snow_cover > 0.5f ? FXG_SNOW
+                                   : terrain_region(&terrain, player.pos.x, player.pos.z) == REGION_DESERT ? FXG_SAND
+                                                                                                           : FXG_DUST;
+                fxg_steps(player.pos, player.yaw, kicking, mounted, ground);
+                fxg_leaves(&terrain, player.pos, dt); // las hojas de los arces de otoño
+            }
+            fxg_wind(cave ? 0.0f : g_climate.wind); // el viento que las lleva (en la cueva, el aire quieto)
+            if (start_effect && frame >= 20 && frame % 15 == 0) { // prueba: el efecto a 2 m delante y 1 m a la derecha, a la altura del pecho
+                const Player *pp = cave && cv_player() ? cv_player() : &player; // adentro, el de la cueva
+                float fx = sinf(pp->yaw), fz = cosf(pp->yaw);
+                Vector3 at = { pp->pos.x + fx * 2.0f - fz, pp->pos.y + 1.2f, pp->pos.z + fz * 2.0f + fx };
+                if (!fxg_fire(start_effect, at, (Vector3){ fx * 0.3f, 1.0f, fz * 0.3f }, pp->pos.y)) {
+                    printf("--efecto: %s no esta en assets/efectos.tsv\n", start_effect);
+                    start_effect = NULL;
+                }
+            }
+            fxg_update(dt);
             if (in.toggle_sneak && !cave) ga_toggle_cover(&g_actions, &g_props, &terrain, &player); // C: junto a un obstaculo, cobertura
             cv_update(&g_actions, &g_combat, &troop, &g_props, &player, &terrain, in, &rig.yaw, world_time,
                       !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), dt, log, sizeof(log)); // la boca: entrar y salir
+            if (cv_inside() != cave) fxg_clear(); // adentro es un espacio aparte: lo que volaba afuera no entra
             cave = cv_inside();
             if (!cave && world_clamp(terrain.world, &player.pos.x, &player.pos.z)) { // la frontera invisible del gran circulo
                 static float told = -100.0f;
@@ -1964,7 +2017,7 @@ int main(int argc, char **argv) {
                 float size = fmaxf(fmaxf(it->w, it->h), it->l), hgt = fmaxf(it->h, 0.05f);
                 Vector3 from_dir = Vector3Normalize(view_from_dir(view_from, (Vector3){ 1.0f, 0.55f, 0.75f }));
                 cam.target = (Vector3){ seen->pos.x, seen->pos.y + hgt * 0.5f, seen->pos.z };
-                cam.position = Vector3Add(cam.target, Vector3Scale(from_dir, fmaxf(0.45f, size * 2.2f)));
+                cam.position = Vector3Add(cam.target, Vector3Scale(from_dir, g_drone > 0.0f ? g_drone : fmaxf(0.45f, size * 2.2f))); // --dron: a tantos m
                 if (helmet_body) { // un casco puesto: la cabeza de cerca, con su pose (el origen del casco es el centro del craneo)
                     Matrix hm = ga_helmet_demo_matrix(&g_props, helmet_body, seen->pos, helmet_time);
                     float head = sqrtf(hm.m0 * hm.m0 + hm.m1 * hm.m1 + hm.m2 * hm.m2); // la escala de la cabeza (1: el comun)
@@ -2003,6 +2056,10 @@ int main(int argc, char **argv) {
             au_update(&af, dt);
         }
 
+        perf_end(PERF_SIM);
+        perf_begin(PERF_DRAW);
+        props_frame(cam.position); // la piel de lo lejano, menos seguido (props.h)
+        props_set_ground(cv_inside() ? feet_cave : feet_world, &terrain); // los pies en el suelo (la IK, props.h)
         BeginTextureMode(lowres);
         ClearBackground(sky_clear_color(climate.clouds));
         if (in_game && orbital) { // el mundo entero desde lo alto
@@ -2019,7 +2076,10 @@ int main(int argc, char **argv) {
             ClearBackground(cs_loaded() ? cs_fog() : BLACK); // detras de todo, la bruma de la cueva
             rlSetClipPlanes(0.05, 600.0);
             BeginMode3D(cam);
+            perf_begin(PERF_CAVE);
             cv_draw(&g_actions, &g_combat, &g_props, &terrain, world_time, (float)GetTime());
+            fxg_draw(cam, cs_shade); // la sangre y las chispas de adentro, con la luz de las llamas
+            perf_end(PERF_CAVE);
             EndMode3D();
             cb_draw_overlay(&g_combat, &g_actions, &troop, cam, VIRTUAL_W, VIRTUAL_H); // las barras de los de adentro (D8)
         } else {
@@ -2030,18 +2090,26 @@ int main(int argc, char **argv) {
         hearth_frame_begin();
         voxs_set_lod(cam.position, gallery_mode ? 1e9f : VOXS_KIT_NEAR); // la galeria y el kit, todo de cerca
         BeginMode3D(cam);
+        perf_begin(PERF_GROUND);
         terrain_draw(&terrain);
+        perf_end(PERF_GROUND);
+        perf_begin(PERF_TREES);
         terrain_draw_trees(&terrain, cam); // el pino, el sauce y el arce de voxeles (src/world/trees.h)
+        perf_end(PERF_TREES);
+        perf_begin(PERF_DECOR);
         if (!gallery_mode && !g_no_decor) decor_draw(&terrain, &g_props, &g_inventory, cam); // el decorado de OpenGameArt (src/sim/decor.h)
         camp_draw(&camp, (float)GetTime(), climate.snow_cover, !g_actions.fires_out && g_actions.camps[0].used && !g_actions.camps[0].moved,
                   g_dz.tree_burn); // migrado, su fogata queda apagada
+        perf_end(PERF_DECOR);
         if (!gallery_mode) { // el pasto, la stipa, las flores, los helechos y los juncos cercanos
             VegClearing clear[CAMPS_MAX];
             int nclear = 0;
             for (int i = 0; i < CAMPS_MAX; i++) // los campamentos de la tribu: el pasto pisoteado
                 if (g_actions.camps[i].used && !g_actions.camps[i].migrating)
                     clear[nclear++] = (VegClearing){ g_actions.camps[i].x, g_actions.camps[i].z, 16.0f };
+            perf_begin(PERF_GRASS);
             vegetation_draw(&terrain, cam, &climate, (float)GetTime(), &g_dz.fire, clear, nclear, &player.pos, 1);
+            perf_end(PERF_GRASS);
         } else {
             vegetation_look(cam, &climate, (float)GetTime()); // las matas del inventario en la galeria (props)
         }
@@ -2060,6 +2128,7 @@ int main(int argc, char **argv) {
             for (int row = 0; row < (kit_region >= 0 ? 1 : REGION_COUNT); row++)
                 for (int v = 0; v < BK_VARIANTS; v++)
                     voxs_draw_kit((BkType)kit_type, (Region)(kit_region >= 0 ? kit_region : row), v, kit_spot(&terrain, kit_type, row, v), 0.0f, 1.0f, WHITE);
+        perf_begin(PERF_PEOPLE);
         Vector3 seat; // montado: la pelvis del jinete, en el asiento de la montura (con su clip, antes de dibujarla)
         bool seated = !gallery_mode && fg_mount_seat(&g_actions, &g_props, &terrain, (float)GetTime(), &seat);
         bool player_model = !gallery_mode && ga_draw_player(&g_actions, &g_props, &player, seated ? &seat : NULL, (float)GetTime());
@@ -2067,24 +2136,34 @@ int main(int argc, char **argv) {
         else if (!gallery_mode) cb_draw_world(&g_combat, &g_props, &g_actions, &terrain, &player, player_model, (float)GetTime());
         if (!gallery_mode) forge_draw_world(&terrain, player.pos); // las vetas de hierro cercanas
         if (!gallery_mode) ga_draw_world(&g_actions, &g_props, &terrain, &troop, &player, (float)GetTime(), clock_is_night(world_time));
+        perf_end(PERF_PEOPLE);
+        perf_begin(PERF_PLACES);
         if (!gallery_mode) wd_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime());
         if (!gallery_mode) ct_draw_world(&g_actions, &terrain, &player, (float)GetTime(), world_time); // las ciudades y aldeas
+        perf_end(PERF_PLACES);
         if (!gallery_mode) dg_draw_world(&terrain); // calaveras y huesos donde murio el jugador
+        perf_begin(PERF_FAUNA);
         if (!gallery_mode) fg_draw_world(&g_actions, &g_props, &terrain, (float)GetTime());
+        perf_end(PERF_FAUNA);
         if (!gallery_mode) ig_draw_world(&g_actions, &terrain, (float)GetTime());
         if (!gallery_mode) trv_draw_world(&g_actions, &troop, (float)GetTime());
+        perf_begin(PERF_PEOPLE); // las caravanas, con su gente y sus animales
         if (!gallery_mode) td_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime()); // las caravanas
+        perf_end(PERF_PEOPLE);
         if (!gallery_mode) dz_draw_world(&g_dz, &terrain, (float)GetTime());
+        perf_begin(PERF_WATER);
         if (!gallery_mode) { // translucida: despues de lo opaco; con la espuma de quien esta en el agua
             Vector4 ripples[TERRAIN_RIPPLES];
             terrain_set_ripples(ripples, wg_ripples(&g_actions, &troop, &g_combat, &player, &terrain, ripples, TERRAIN_RIPPLES));
             terrain_draw_water(&terrain, (float)GetTime());
         }
         if (!gallery_mode) terrain_draw_falls(&terrain, (float)GetTime());
+        perf_end(PERF_WATER);
         if (!gallery_mode) pg_draw_world(&g_actions, &g_props, &terrain, (float)GetTime()); // la obra por ubicar, translucida
         hearth_draw_smoke(cam, (float)GetTime(), climate.wind, gallery_mode ? 1.0f : clock_light(world_time)); // el humo, oscurecido de noche como todo
         if (gallery_mode) hearth_draw_flames((float)GetTime(), climate.wind);
         if (!gallery_mode) hz_draw_world(&g_hazards, &terrain, &g_actions, &troop, (float)GetTime());
+        if (!gallery_mode) fxg_draw(cam, NULL); // las particulas: la sangre, las chispas y el polvo
         if (!gallery_mode) clouds_draw(&terrain, cam, world_time, climate.clouds, climate.wind, sky_clear_color(climate.clouds));
         EndMode3D();
         if (!gallery_mode) { // la galeria se ve siempre de dia
@@ -2215,7 +2294,9 @@ int main(int argc, char **argv) {
         BeginDrawing();
         ClearBackground(BLACK);
         DrawTexturePro(lowres.texture, src, dst, (Vector2){ 0, 0 }, 0.0f, WHITE);
+        perf_end(PERF_DRAW);
         EndDrawing();
+        perf_frame();
 
         if (start_save >= 0 && frame >= shot_frames) { // prueba: guardar con la foto del ultimo cuadro
             Image shot = LoadImageFromTexture(lowres.texture);
@@ -2268,6 +2349,20 @@ int main(int argc, char **argv) {
             }
             printf("Jugador: (%.2f, %.2f, %.2f)%s\n", player.pos.x, player.pos.y, player.pos.z,
                    g_hazards.swimming ? ", nadando" : g_hazards.wading ? ", vadeando" : ""); // (las colisiones, al caminar)
+            printf("Particulas: %d vivas (assets/efectos.tsv)\n", fxg_alive());
+            int nav_grid = 0, nav_straight = 0;
+            ng_stats(&nav_grid, &nav_straight);
+            printf("Caminos: %d con la grilla, %d derechos (src/game/nav_game.h)\n", nav_grid, nav_straight);
+            if (g_perf) { // --perf: ms de CPU por cuadro, desde el cuadro 10
+                PerfStats ps = perf_total();
+                char sl[400] = "";
+                for (int i = 0, n = 0; i < PERF_PARTS; i++)
+                    if (i != PERF_SKIN && i != PERF_DRAW && ps.ms[i] >= 0.005f)
+                        n += snprintf(sl + n, sizeof(sl) - (size_t)n, "%s%s %.2f", n ? ", " : "", perf_name((PerfPart)i), ps.ms[i]);
+                printf("Rendimiento: %d cuadros; ms de CPU por cuadro: dibujo %.2f (%s); piel %.2f (%.1f pieles, %.0f vertices, %.0f calculados; "
+                       "%.1f guardadas)\n",
+                       ps.frames, ps.ms[PERF_DRAW], sl, ps.ms[PERF_SKIN], ps.skins, ps.vertices, ps.moved, ps.kept);
+            }
             if (g_actions.mounted >= 0) { // --montado: la marcha de la montura (mount_follow y anim_quadruped)
                 const Animal *m = &g_actions.animals[g_actions.mounted];
                 printf("Montura: %s a %.2f m/s\n", anim_quadruped(m), m->speed);
@@ -2282,6 +2377,7 @@ int main(int argc, char **argv) {
     menu_unload(&menu);
     if (gallery_mode) gallery_unload(&gallery);
     props_unload(&g_props);
+    fxg_unload();
     inventory_free(&g_inventory);
     minimap_unload(&minimap);
     memmap_free(&g_memory);

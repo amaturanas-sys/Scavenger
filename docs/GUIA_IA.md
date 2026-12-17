@@ -31,6 +31,8 @@ que ya salió mal y el estado del proyecto.
   - `arte/`: lo que no va en el juego. Las fuentes que subió el usuario están en `arte/fuentes`, con la herramienta que
     lee cada una (`arte/fuentes/README.md`). Antes estaban en `IMPORTED/`, en una rama que ya no existe.
   - `tests/`: las pruebas del núcleo y las partidas de referencia (`tests/partidas/`).
+  - `third_party/`: el código de otros, tal cual y con su licencia al lado (hoy, FastNoise Lite). No se edita: se
+    cambia de versión entera, con su línea en `docs/FUENTES_ASSETS.md`.
   - `docs/`: la documentación, siempre en español.
 - **Los documentos:**
 
@@ -277,7 +279,8 @@ El script del entorno (en claude.ai, fuera del repo) prepara cada contenedor nue
 - **Los modelos 3D** entran solo con `tools/modelos/modelos.py traer`, nunca a mano: cada id tiene una
   ruta fija.
 - **Los generados no se editan a mano:** `src/game/save_schema.inc`, `docs/INVENTARIO.md`,
-  `docs/ANIMACIONES.md`, el atlas de íconos.
+  `docs/ANIMACIONES.md`, el atlas de íconos y el del suelo (`assets/terrain/texturas.png`: sale de los grafos de
+  `arte/fuentes/texturas/terreno.json` con `tools/assets/nodos.py terreno`).
 
 **Git:**
 - Ramas `cline/<tarea>` o `copilot/<tarea>` desde `origin/main`, una tarea por rama, nunca en `main`.
@@ -333,7 +336,11 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | El equipo del patrón puesto | `--ver personaje.base.cuerpo_comun --patron guardado` (o `empunado`; `--patron-atras`, de espaldas): el cuerpo con el equipo de `arte/fuentes/patron`, junto al de la galería. Con un animal (`--ver animal.salvaje.lobo --patron guardado`), una copia animada, con la luz del shader, al lado de la de la galería (`assets/models/README.md`, «El equipo de los humanoides») |
 | Una persona de la gente | `--ver personaje.gente.p05 --patron empunado` (o `guardado`): animada con los clips de su clase, con el arma y el escudo en las manos (guardado, nada: las NPC no llevan nada encima, ni casco ni aljaba) y la textura pintada por partes, de frente y de espaldas (`tools/modelos/personajes.py`); la de la galería, quieta. Con `--enemigos bandidos`, una banda delante del jugador, cada uno con su persona y sus colores (`docs/PLAN_BIBLIOTECAS_Y_MONTURA.md`, «Lo hecho en la fase 3») |
 | A caballo | `--montado quieto`: el jugador en la silla de su caballo, quieto, con los pies en los estribos. Con `lanza`, `pesada`, `parto` o `galope`, al galope tendido (17-20 m/s); con `agotado`, sin correr (galopa a 8-10 m/s); con `trote`, con sigilo (trota a unos 4 m/s). `--giro-camara 90` gira la cámara esos grados alrededor del jinete, que sigue derecho: con 90, de lado, se ven la silla, el asiento, las piernas y las patas del caballo (mejor con `--vista media`). La captura dice el clip y la velocidad de la montura (`Montura: galopar a 17.31 m/s`) |
+| Lo que tarda cada parte | `--perf` con `--screenshot` y `--frames N` (N de 60 para arriba): al terminar, la línea `Rendimiento:` da los ms de CPU por cuadro, desde el cuadro 10, de la simulación, el suelo, los árboles, el decorado, la hierba, la gente, los lugares, la fauna, el agua y la piel (con cuántas pieles y vértices, y cuántas se dibujaron guardadas, sin rehacerlas, por estar lejos). En el juego, el panel de Ctrl+D (o `--diagnostico`) da lo mismo cada medio segundo. Con OpenGL por software, el dibujo cuenta como CPU: lo que vale es la piel y la simulación, o el panel en la tableta (`docs/PLAN_MOTOR_PRESTADO.md`, paso 3) |
 | Una animación, cuadro a cuadro | `--secuencia K [cada]` con `--screenshot foto.png --frames N`: además de la final, K fotos antes, una cada `cada` cuadros (`foto_00.png`...). Con `montage foto_0*.png -tile 4x2 ...` se ve si las patas cambian (`--montado galope --giro-camara 90 --vista media --frames 70 --secuencia 8 2`) |
+| Las partículas | `--efecto <nombre>` (una fila de `assets/efectos.tsv`: `sangre`, `chispas`, `polvo`, `nieve`, `arena`, `yunque`, `esquirlas`, `hojas_arce`): lo dispara 2 m delante del jugador y 1 m a su derecha, a la altura del pecho, cada 15 cuadros desde el 20. Con `--vista cerca --frames 52 --secuencia 8 1` se lo ve nacer, volar y apagarse. La captura dice cuántas hay vivas (`Particulas: N vivas`). En el juego: la sangre y las chispas, con `--enemigos bandidos` (y `--tecla k 60 90`, la guardia); el polvo, con `--montado galope --giro-camara 90 --vista media --dia 10`; el yunque, con `--forja --vista cerca --giro-camara 90 --frames 80` (martilla las puntas); las esquirlas, con `--ir veta --forja`; las hojas, con `--ir bosque --dia 18` (otoño: días 15 a 21) (`docs/PLAN_MOTOR_PRESTADO.md`, paso 5) |
+| Los pies en la ladera y las colas | `--pos 114 -1.5 --rumbo 37 --vista media --camara 0.2` (semilla 1206): el jugador de través en una ladera de 17°, el pie de arriba con la rodilla doblada, el de abajo estirado y la pelvis más baja (con el binario de antes, un pie flota y el otro se hunde); las colas, con `--montado galope --giro-camara 90 --vista media --frames 70 --secuencia 8 3` (`docs/PLAN_MOTOR_PRESTADO.md`, paso 9) |
+| Los caminos | La captura dice cuántos se pidieron: `Caminos: N con la grilla, M derechos` (la recta libre no arma la grilla). En una pelea en el campamento, `--enemigos bandidos`: los bandidos y la tropa rodean las yurtas y la fogata, y se esquivan; con `--pos 300 300`, el jugador solo, lo rodean y llegan a pegarle. La escolta entre los troncos: `--ir bosque --escolta seguir --caminar adelante` (`docs/PLAN_MOTOR_PRESTADO.md`, paso 6) |
 | La liebre a saltos | `--liebre paso` (o `galope`) con `--vista media`: una liebre cruza de lado entre la cámara y el jugador, a 1,2 m/s (se sienta y salta: `anim_hop_frame`) o a 8 m/s (huye). Con `--dia 10`, de verano (parda); sin él, con la nieve del arranque (blanca). Para verla saltar, `--frames 150 --secuencia 16 4` y los recortes de la franja de abajo (`montage "foto_[01][0-9].png[640x110+0+195]" ...`) |
 | El rebaño de ovejas | `--pos -12 17 --rumbo 319 --dron 7 --camara 0.55 --dia 10`: el rebaño del campamento desde arriba, cada oveja con su pelaje (`src/sim/coats.h`) |
 | El asedio | `--asedio puerta`, `fuego`, `salida`, `quemada`, `tomada`… |
@@ -343,7 +350,7 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | La guardia que se cansa | `--aguante 0.01 --tecla k 21 400`: el aguante casi vacío en el cuadro 20 y `K` sostenida desde el 21; al medio segundo la guardia cae («Se te cansa el brazo...», el clip `guardia_rota`) y `K` queda gris hasta recobrar el aliento (1,8 s). El juego avanza con el tiempo de cada cuadro: con `--frames 60 --screenshot`, la captura la muestra caída a cualquier ritmo entre 20 y 60 fps |
 | El último aliento | `--ultimo-aliento rodillas` (de rodillas, con la cuenta y el halo oscuro), `en_pie` (levantado, con el halo de túnel) o `muerte` (cae muerto y vuelve donde descansaba), en el cuadro 20 |
 | Las cuevas | `--ir boca-forajidos` (`animal`, `abandonada`, `tribu`, `imperio`): la boca, afuera (`boca-<tipo>-ladera`: la de ese tipo con más desnivel; con `-lado` al final, desde un costado); `--cueva forajidos:0 --antorcha`: adentro (lugar: una sala o `boca`, `pasilloN`, `celda`, `dialogo`, `nido`, `cofre`, `fogata`, `estalagmita`, `huesos`, `roca`…); `--cueva-f` pulsa F; `--explorar`: F en la boca más cercana (carga la cueva); `--caminar adelante` (o `atras`). La línea `CUEVA` de la consola dice lo que pesa cada cueva cargada |
-| El sonido | Cualquier captura (`--screenshot`) dice en la consola lo que suena (`Sonido: viento 0.36, rio 0.35 (el rio a 29 m...)`) y cuántas veces se pidió cada sonido suelto (`Sonidos sueltos: paso_tierra_1 x9...`), aun sin tarjeta de sonido. Con `--ir cascada`, `meandro`, `bosque`, `mar` o `--cueva forajidos:fogata`; la noche, la lluvia o la tormenta, con `--dia` y `--minuto`; los pasos, con `--caminar adelante`. Los sonidos se rehacen con `python3 tools/sonido/sonidos.py <IMPORTED/Sound/SFX>` |
+| El sonido | Cualquier captura (`--screenshot`) dice en la consola lo que suena (`Sonido: viento 0.36, rio 0.35 (el rio a 29 m...)`) y cuántas veces se pidió cada sonido suelto (`Sonidos sueltos: paso_tierra_1 x9...`), aun sin tarjeta de sonido. Con `--ir cascada`, `meandro`, `bosque`, `mar` o `--cueva forajidos:fogata`; la noche, la lluvia o la tormenta, con `--dia` y `--minuto`; los pasos, con `--caminar adelante` (en una cueva, con su eco); las gotas y los murciélagos, con `--cueva animal:racimo --antorcha`; la trampa, con `--cueva imperio:trampa --caminar adelante`. Los sonidos se rehacen con `python3 tools/sonido/sonidos.py <IMPORTED/Sound/SFX>` (los sintetizados, sin los paquetes: `--solo gota_1,gota_2,gota_3,aleteo`) |
 | La galería de assets | `--galeria` |
 | El mapa del mundo | `--semilla 42 --mapa-mundo mapa.png` |
 | Las partidas de referencia | `--probar-partidas ../tests/partidas` |
@@ -546,7 +553,11 @@ traba.
     imperio con su arco, la boca vista desde adentro y las cifras de la escena en el diagnóstico;
   - las cuevas vivas (v0.18.5): las gotas, los murciélagos, el humo y la niebla, lo verde de la boca, las vetas que
     destellan, el agua de adentro para el odre, el aire de la roca que abriga y el combate adentro con el renombre; y
-    la excepción para publicar sin Claude Code (sección 4).
+    la excepción para publicar sin Claude Code (sección 4);
+  - lo que tomamos de otros motores, las trampas y los escondites (v0.18.6): las losas que se hunden y las paredes
+    falsas con su nicho y su trozo de mapa (guardadas en la partida), los sonidos de adentro, la gente sin manchas de
+    color, y los nueve pasos de [PLAN_MOTOR_PRESTADO.md](PLAN_MOTOR_PRESTADO.md) (el suelo, la animación, moverse, los
+    caminos, las partículas, el ruido de FastNoise Lite, las texturas con nodos, los pies y las colas).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -556,15 +567,34 @@ traba.
   - **Lo que falta de la fase 3 y la 4 de [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md):** las
     personas en las caravanas, las ciudades, las tribus y las cuevas, los niños a su escala y los legendarios en el
     mundo; los props como armas y armaduras, el cofre en los camellos y el pez en los cardúmenes.
-  - **Lo que queda de las cuevas grandes** ([PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), sección 6): D9, las
-    trampas (guardadas en la partida); D10, los escondites con su botín y los trozos de mapa; D11, los sonidos de
-    adentro; y D12, las capturas y los documentos de la segunda tanda. Y comparar cada tipo con las referencias de
-    Perchance cuando el usuario las genere.
+  - **Lo que queda de las cuevas grandes** ([PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), sección 6): la segunda
+    tanda salió en la v0.18.6 (D9, las trampas; D10, los escondites con su trozo de mapa; D11, los sonidos de adentro;
+    D12, sus capturas y documentos). Falta el gruñido de la fiera, que espera un sonido que suba el usuario, y comparar
+    cada tipo con las referencias de Perchance cuando el usuario las genere.
   - **Lo que queda de las hojas** ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md)): las bestias
     terribles (el tipo B de cueva), la comida desde la barra (cuando el jugador tenga hambre) y el gancho en
     las torres con la cuerda como tirolesa.
   - **Lo que espera material del usuario** (PLAN_HERRAMIENTAS_IA.md): las imágenes de la D.2 y los
     cuerpos riggeados y los videos de la C.1.
+  - **Lo que se toma de otros motores** ([PLAN_MOTOR_PRESTADO.md](PLAN_MOTOR_PRESTADO.md)): nueve repositorios
+    revisados el 15/12, con el orden propuesto:
+    - el shader del suelo (Terrain3D);
+    - el fundido de los clips (ozz-animation);
+    - el costo de la piel (meshoptimizer);
+    - el barrido y deslizamiento (Jolt), las partículas por datos (Effekseer) y los caminos (Recast/Detour).
+
+    Ya están hechas las capas de color por prendas (sin manchas), el paso 1, el shader del suelo (`docs/MUNDO.md`),
+    el paso 2, el fundido de los clips (`src/sim/pose.c`), el paso 3, la medida (`--perf` y Ctrl+D) y la piel en
+    una pasada (`src/sim/skin.c`), el paso 4, moverse barriendo y deslizando (`src/sim/sweep.c`), y el paso 5, las
+    partículas por datos (`src/sim/particles.c` y `assets/efectos.tsv`: la sangre, las chispas, el polvo, el yunque, las
+    esquirlas de la veta y las hojas de otoño, con su viento). Del paso 3 ya está también la piel de lo lejano (cada 2 o
+    4 cuadros, con la guardada entre medio: `props_frame`); falta la malla reducida. El paso 6, los caminos
+    (`src/sim/nav.c` y `src/game/nav_game.c`: A* en una grilla y esquivarse), está hecho afuera; faltan las salas de las
+    cuevas y los animales. El paso 7, el ruido de lo que se ve con FastNoise Lite (`third_party/fastnoise/` y
+    `src/world/fastnoise.c`: las manchas del suelo, los frentes de nubes y la roca de las cuevas), está hecho, y del
+    paso 8 las texturas del suelo con nodos (`arte/fuentes/texturas/terreno.json` y `tools/assets/nodos.py`; las de
+    las cuevas siguen con su pintor en C), y el paso 9, los pies de la gente en la ladera y las colas con resorte
+    (`src/sim/ik.c` y `pose_post` en `src/world/props.c`). Con eso sale la v0.18.6.
 
 ## 10. Cómo informar al usuario
 

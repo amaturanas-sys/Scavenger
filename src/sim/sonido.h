@@ -54,5 +54,10 @@ Suelo amb_suelo(bool en_agua, bool en_madera, bool en_roca);
 // Los segundos entre un paso y el siguiente: medio ciclo de la animacion de los cuerpos (caminar dura 1,33 s y correr
 // 0,67 s, con dos pasos cada una), asi el paso suena cuando el pie toca el suelo.
 float amb_paso_cada(bool corre);
+// El eco de un paso (D11, docs/PLAN_CUEVAS_GRANDES.md): las veces que vuelve, cada una a sus segundos (delay) y con su
+// volumen sobre el del paso (gain), de la mas cercana a la mas lejana; hasta max. Afuera no vuelve; en una cueva, si, y
+// el de la piedra con una cola mas larga. Devuelve cuantas.
+#define AMB_ECOS_MAX 4
+int amb_eco(Suelo s, bool cueva, float *delay, float *gain, int max);
 
 #endif

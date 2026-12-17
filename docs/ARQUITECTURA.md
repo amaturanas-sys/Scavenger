@@ -55,6 +55,12 @@ src/
     storage.*    contenedores: bolsillos, mochila, alforjas, carreta, acopio; peso y estado de las piezas
     loadout.*    amuletos (y tatuajes) con sus efectos
     anim_index.* que clip de animacion corresponde a cada estado
+    pose.*       las poses del esqueleto: la de en medio entre dos cuadros y el fundido de dos clips (en el espacio de cada hueso, sin estirarlos), y cuanto va del fundido
+    ik.*         lo de despues del clip: la IK de dos huesos (la idea del IKTwoBoneJob de ozz-animation; la pierna que lleva el pie a su suelo, con la planta como en el clip) y las cadenas con resorte (los spring bones de WickedEngine: las colas que se mecen con retraso)
+    skin.*       la piel en la CPU: cada vertice movido por sus huesos, con el mapa de las posiciones y normales unicas de cada malla (la idea del remapeo de meshoptimizer)
+    sweep.*      moverse barriendo y deslizando (la idea del CharacterVirtual de JoltPhysics): un circulo contra circulos, capsulas y cajas en la planta, o contra lo que solo se pregunta punto por punto (las obras de voxeles)
+    nav.*        los caminos (las ideas de Recast/Detour): una grilla de 48 x 48 casillas de 1 m con los obstaculos de sweep.h inflados por el radio de quien camina, A* con ocho vecinos y el camino tirado como una cuerda; y esquivarse con velocidades reciprocas (la idea de DetourCrowd)
+    particles.*  las particulas por datos (la idea de Effekseer): lee los efectos de assets/efectos.tsv, los dispara en un cono y los mueve (gravedad, freno del aire hacia el viento, el vaiven de las hojas, el suelo que las para o donde se pegan), en un arreglo fijo
     save_format.* partida por bloques con esquema: escribir, leer y convertir campo por campo
   world/    Mundo (raylib)
     terrain.*    chunks con streaming, altura consultable
@@ -67,7 +73,9 @@ src/
     sky.*        cielo, tinte de noche, estrellas y brillo de los fuegos
     weather.*    lluvia, nieve, ventisca, relampagos y bruma
     body_draw.*  dibuja el cuerpo articulado con su armadura (body_set_tint: teñido con la luz del lugar, en una cueva)
-    props.*      objetos sueltos en el mundo (modelo, el kit para las obras de la tribu, o marcador; props_set_tint: la luz del lugar)
+    props.*      objetos sueltos en el mundo (modelo, el kit para las obras de la tribu, o marcador; props_set_tint: la luz del lugar), y lo animado con su piel: la de quien esta lejos, guardada en su propia copia y rehecha cada 2 o 4 cuadros (props_frame)
+    perf.*       lo que tarda cada parte del cuadro en la CPU: el panel de Ctrl+D y --perf
+    fastnoise.*  el ruido de lo que se ve, con FastNoise Lite (third_party/fastnoise): manchas de OpenSimplex2 con el dominio torcido, para las manchas grandes del suelo, los frentes de nubes y la roca, el musgo y los charcos de las cuevas. No es el de las reglas (sim/noise.*): no promete el mismo numero en todas las plataformas
   game/     Jugador e input
     player.*
     actions_game.*  menu de acciones, atajos, obras en curso
@@ -79,6 +87,8 @@ src/
     hazards_game.*  peligros en el juego: calor corporal, hielo, socavones, escolta, rescates
     combat_game.*   combate (a pie y montado), enemigos (y el ejercito de los reinos: la formacion cerrada, el pavés que para flechas, el carro de guerra que hace pasadas y arrolla), botin, vendajes, salud de la tribu y del jugador
     fauna_game.*    fauna en el mundo: aparicion por bioma (y las fieras de las guaridas de animales y abandonadas), ataques, K (comer, despiezar, ordeñar)
+    nav_game.*      los caminos en el juego (src/sim/nav.c): la tropa, la escolta y los enemigos rodean troncos, rocas, decorado, yurtas y lo puesto (la recta, si esta libre; si no, la grilla, a lo sumo 3 por cuadro) y se esquivan entre ellos y con el jugador
+    fx_game.*       las particulas en el juego: la sangre al herir, las chispas al parar un golpe, el polvo de los pasos y los cascos, las chispas del yunque y las esquirlas de la veta (en el golpe del martillo) y las hojas de los arces de otoño (src/sim/particles.c), dibujadas juntas como carteles que miran a la camara (un disco suave, de 2,5 px o mas; las de estela, estiradas a lo largo de su velocidad)
     world_game.*    los pueblos, las tribus, las estructuras y las guaridas del mundo al verlos (al mapa); la boca de cada cueva desde afuera (la roca de voxstruct, el tunel oscuro y lo de cada tipo delante: escaleras, salientes, estacada, estandartes, la fachada de las abandonadas), sus antorchas de noche, y la camara y quien camina, que no se meten en la roca
     cave_game.*     adentro de una cueva: explorar desde la boca (F) y salir por ella, moverse por cave_floor (y el decorado), la camara bajo la boveda, F (tomar, encender, mirar, liberar), el dialogo con un prisionero, los guardias de las habitadas y el plano
     cave_scene.*    la escena de una cueva, que se carga al explorar y se libera al salir: las mallas de la roca (el vestibulo, las salas y los pasillos, en trozos), el decorado, la luz por vertice (solo en lo que esta cerca, con las llamas que lo alcanzan) y la boca vista desde adentro
@@ -96,8 +106,9 @@ src/
   entities/ Andamiaje sin conectar (v0.10.8): personajes 3D con piezas de armadura en los huesos (ver abajo)
   main.c    Bucle principal, render low-res, HUD
 tests/      Tests del nucleo (arnes propio, sin dependencias)
+third_party/ El codigo de otros, tal cual y con su licencia (docs/FUENTES_ASSETS.md): fastnoise/ (FastNoise Lite 1.1.1, MIT)
 assets/     Assets de runtime: inventario.tsv, animaciones.tsv, models/<categoria>/<sub>/<nombre>.glb, textures/
-tools/      Herramientas de produccion (programas Kiln, validadores, text-to-cad; modelos/: la tuberia de TRELLIS.2 y RigNet al juego; ci/guardas.py: las guardas del CI)
+tools/      Herramientas de produccion (programas Kiln, validadores, text-to-cad; modelos/: la tuberia de TRELLIS.2 y RigNet al juego; assets/nodos.py: las texturas del suelo desde sus grafos de nodos; ci/guardas.py: las guardas del CI)
 .githooks/  El pre-push del Codespace: nada a main ni a claude/*, y las guardas a la vista
 .claude/skills/cad/  Skill CAD de text-to-cad (MIT, earthtojake/text-to-cad)
 docs/       Diseño, roadmap, arquitectura

@@ -83,6 +83,7 @@ static const PriceRule RULES[] = {
     { "utileria.objeto.vela", 1.0f, 0, 0 },
     { "utileria.objeto.antorcha", 2.0f, FOREST, DESERT },
     { "utileria.objeto.peine", 5.0f, 0, 0 },
+    { "utileria.objeto.trozo_mapa", 6.0f, 0, 0 }, // de un escondite de las cuevas (D10): ya leido, vale poco
     { "utileria.objeto.aljaba", 14.0f, STEPPE, 0 },
     { "utileria.objeto.odre", 4.0f, 0, 0 },
     { "utileria.objeto.caldero", 20.0f, 0, 0 },

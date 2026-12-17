@@ -37,6 +37,8 @@ typedef enum {
     SND_PUNO,
     SND_PATADA,
     SND_MARTILLO, // martillar, forjar, picar piedra
+    SND_GOTA,     // D11: una gota que cae de una estalactita (con el eco de la roca)
+    SND_ALETEO,   // D11: los murcielagos que se echan a volar
     SND_COUNT
 } SoundId;
 
@@ -65,6 +67,9 @@ void au_update(const AuFrame *f, float dt);
 // Un sonido suelto en un lugar del mundo (baja con la distancia y suena del lado en que esta) o, con at NULL, el del
 // propio jugador. vol [0, 1] sobre el de su grupo.
 void au_play(SoundId id, const Vector3 *at, float vol);
+// Lo mismo, dentro de delay segundos (el eco de un paso, el dardo que da en la pared despues de salir): hasta 24 a la vez;
+// si no hay lugar, no suena.
+void au_play_later(SoundId id, const Vector3 *at, float vol, float delay);
 // El diagnostico de --screenshot: cuanto suena ahora cada bucle, y cuantas veces se pidio cada sonido suelto (aun sin
 // dispositivo de audio: se mezcla igual).
 void au_levels(float out[AMB_COUNT]);

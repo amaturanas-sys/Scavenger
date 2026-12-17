@@ -64,7 +64,16 @@ manchas · la de la estepa al desierto, seca · la frontera del bosque con el de
   - suelo del bosque, tundra del altiplano y musgo de la costa;
   - arena con ondas, estratos, grava de los ríos trenzados, nieve de glaciar, roca, barro cuarteado de las orillas y muro de hielo.
 
-  La celda lleva luces y sombras en grises; la región y la estación ponen el color. En las paredes la textura va de pie y sin estirarse (v0.14.2, `push_tri`): cada triángulo empinado se corta en franjas horizontales de 8 m, cada una con su pedazo de la celda y su color por la altura (los estratos del muro del cañón y las capas del muro de hielo, `strata_band` e `ice_band`); lo ancho sigue el eje de la pared que no mira (antes, una celda de 8 m se estiraba sobre todo el muro y se corría de costado: se veía en bloques y rayas). El atlas se rehace con `python3 tools/assets/texturas_terreno.py generar --forzar`; `guia` dibuja la guía con los nombres.
+  La celda lleva luces y sombras en grises; la región y la estación ponen el color. En las paredes la textura va de pie y sin estirarse (v0.14.2, `push_tri`): cada triángulo empinado se corta en franjas horizontales de 8 m, cada una con su pedazo de la celda y su color por la altura (los estratos del muro del cañón y las capas del muro de hielo, `strata_band` e `ice_band`); lo ancho sigue el eje de la pared que no mira (antes, una celda de 8 m se estiraba sobre todo el muro y se corría de costado: se veía en bloques y rayas). Cada celda es un grafo de nodos (`arte/fuentes/texturas/terreno.json`, a la manera de Material Maker, v0.18.6): un mapa de alturas (matas, cantos, ondas de arena, grietas) que se ilumina desde arriba a la izquierda, así el brillo sigue a la altura y el shader, que mezcla dos texturas por su brillo, deja la piedra sobre la junta. El atlas se rehace con `.venv/bin/python tools/assets/nodos.py terreno` (también la guía con los nombres); `nodos.py ver <nombre> <png>` muestra una sola, repetida.
+- **El color y el shader del suelo** (paso 1 de `docs/PLAN_MOTOR_PRESTADO.md`, con las ideas de Terrain3D):
+  - **El color va por vértice** (`paint_chunk`). Cada vértice de la rejilla lleva el color medio de los triángulos de suelo que lo tocan, también los del chunk vecino (`Chunk.grid_at` guarda una vuelta de celdas alrededor), por una variación grande de ±6 % en manchas de unos 80 m. Así el color no salta de celda en celda (el damero de 2 m); la luz sigue siendo la de cada cara: el facetado. Las paredes, las rocas y las matas conservan el color de cada triángulo.
+  - **El shader del suelo** (GLSL 330 y ES 100) hace tres cosas:
+    - **La mezcla por alturas:** cerca del borde con un vecino de otra textura, gana en cada píxel la de más relieve (el brillo del texel). La frontera queda dentada al píxel, sin la línea recta del triángulo; en el borde, los dos lados pesan lo mismo, así que no hay costura, tampoco entre chunks.
+    - **Sin repetición:** cada textura se toma dos veces, la de siempre y otra girada un cuarto de vuelta, a 3/4 y corrida. En cada píxel gana la de más relieve más una mancha de unos 40 m, así que el patrón de 8 m se pierde. Las texturas con dirección (las ondas de la arena, los estratos, el muro de hielo, los seracs) no se giran.
+    - **Al píxel:** cada texel se toma al centro de su píxel del atlas, nítido y sin tomar la celda vecina.
+
+    Las paredes, las rocas y las matas usan su celda tal cual, como antes. El brillo de cada textura (`g_tex_boost`) lo pone el shader para cada una.
+  - **Sin shader** (OpenGL 1.1 o 2.1, si no compila, o con `--sin-shader`): cada triángulo con su celda del atlas, como antes, y el color por vértice igual.
 - **Rocas y matas:** se generan por chunk, siempre iguales en cada sitio.
   - **Lo que se recoge junto a los campamentos** (v0.14.1): las rocas que se rompen, el pedernal, el montón de piedras, el barro, la leña, el caldero, el odre y el arrecife de coral de los lagos tienen su modelo de voxeles (`tools/voxeles/estructuras.py`, de las fotos de referencia del usuario); el cofre espera un modelo animado (se abre y se cierra).
   - **Rocas facetadas:** pedreros en el altiplano y la costa, cantos rojizos en el desierto, con nieve encima en invierno.
@@ -122,7 +131,8 @@ manchas · la de la estepa al desierto, seca · la frontera del bosque con el de
   - **las matas sueltas del inventario** (v0.14.1, `vegetation_draw_prop`): la hierba alta del escondite (stipa con sus plumas y pasto, de 1 m), las hierbas curativas (salvia, menta y tomillo, en flor mientras están verdes) y el arbusto, con las mismas hojas: se mecen con el viento y toman el color de la estación.
 - **Árboles** (v0.10.3, más que antes): densidad 0,85 en el bosque, 0,20 en los fiordos, 0,10 en las faldas del altiplano y hasta 0,36 junto al agua en la estepa; 160 alrededor del campamento inicial (fuera de sus 30 m).
   - **De voxeles** (v0.14.1, `src/world/trees.c`): el pino, el sauce y el arce del inventario (`mapa.vegetacion.*`), del 60 al 100 % de su alto y girados al azar. Junto a los lagos y los ríos (no el mar), sauces: sobre todo en el bosque y la costa, menos en la estepa y el desierto, pocos en el altiplano. En el bosque, uno de cada seis es un arce (de cada diez casillas, tres le tocan al arce y la mitad de esas queda vacía, en damero). Los demás, pinos; los del campamento inicial, también. Los de copa ancha (el sauce y el arce), en una casilla de cada dos (`flora_tree_kind`).
-  - **Las estaciones** (`flora_tree_season`): en otoño el arce se pone rojo y naranja; al caer la hoja (y hasta que reverdece) queda pelado, con el tronco y las ramas; con nieve, el pino lleva nieve sobre cada piso de ramas. El sauce es perenne (v0.15.1): como el pino, conserva la hoja todo el año y se nieva. Al pie del glaciar, nevados todo el año.
+  - **Las estaciones** (`flora_tree_season`): en otoño el arce se pone rojo y naranja, y suelta hojas que caen con
+    vaivén y las lleva el viento (`terrain_shedding_trees` y `fxg_leaves`, `src/game/fx_game.c`); al caer la hoja (y hasta que reverdece) queda pelado, con el tronco y las ramas; con nieve, el pino lleva nieve sobre cada piso de ramas. El sauce es perenne (v0.15.1): como el pino, conserva la hoja todo el año y se nieva. Al pie del glaciar, nevados todo el año.
   - **En la transición al desierto** (v0.17.0, `flora_tree_state`): secos (la copa parda y rala) o muertos (el tronco y las ramas), todo el año; casi la mitad, muertos. Junto al agua, verdes.
   - **El detalle:** de cerca (34 m; en Android, 16), el modelo tal cual; a media distancia (72 m; en Android, 40), con celdas del doble; más lejos, del cuádruple (`vox_downsample`). Solo los que caen delante de la cámara; en Android, hasta 85 m. La copa que tapa al personaje, entre él y la cámara lejana, no se dibuja.
   - **Quemados:** los del campamento inicial, en un incendio, se oscurecen; calcinados, queda el tronco negro.
@@ -139,6 +149,9 @@ manchas · la de la estepa al desierto, seca · la frontera del bosque con el de
   - las **estrellas** giran alrededor del polo norte.
 - **Nubes de voxeles** (`src/world/clouds.c`, `src/sim/voxel.c`), al modo de Nubis (Guerrilla, *Horizon*):
   - una capa a altura fija, 80 m sobre el llano del campamento; el viento la arrastra y la cobertura sale del clima;
+  - las nubes van en **frentes** (`cell_front`, con FastNoise Lite): bandas torcidas de un par de kilómetros que viajan
+    con el viento; en el frente hay más nubes, y más grandes, y entre dos frentes el cielo queda limpio. La cobertura
+    del clima es la media: los frentes no agregan nubes, las juntan;
   - cada nube es una rejilla de voxeles de 8 m. La densidad sale de un **perfil dimensional** (gradiente de abajo, de arriba y del borde) erosionado por ruido 3D: `densidad = saturar(ruido − (1 − perfil))`;
   - la luz de cada voxel se hornea en su color:
     - **directa:** transmitancia de Beer-Lambert, marchando por la rejilla hacia el sol, con un toque de polvo en el borde;
@@ -225,10 +238,17 @@ Para mirarlo: `--ir puente`, `--ir muelle` y `--sin-decorado`, para comparar ant
 
 ## Las colisiones
 
-Lo más sencillo posible (v0.15.0): sin física, círculos y cápsulas en el suelo, y solo para el jugador (y su
-montura). Cada cuadro mira los nueve trozos de alrededor.
+Sin física: círculos, cápsulas y cajas en el suelo. El jugador (y su montura) chocan con ellos; la tropa, la escolta y
+los enemigos a pie **los rodean** con un camino (paso 6, `src/sim/nav.c` y `src/game/nav_game.c`: las mismas formas en
+una grilla de 1 m, con A*) y se esquivan entre ellos. Cada cuadro mira los nueve trozos de alrededor. Desde el paso 4 de
+`docs/PLAN_MOTOR_PRESTADO.md`, el jugador **barre y desliza**
+(`src/sim/sweep.c`, la idea del CharacterVirtual de JoltPhysics):
+- el paso no atraviesa nada, aunque vaya al galope (un metro por cuadro);
+- al tocar algo, sigue a lo largo (hasta 3 rebotes por cuadro);
+- de frente contra algo redondo, lo rodea; de frente contra una pared, se queda;
+- si aparece metido en algo, sale por el lado más corto.
 
-- **Lo que está en el suelo lo empuja afuera** (`terrain_collide`, `src/world/terrain.c`):
+- **Lo que está en el suelo** (`terrain_obstacles`, `src/world/terrain.c`):
   - el tronco de los árboles;
   - las rocas de 60 cm o más (cada trozo anota las suyas al armarse);
   - el decorado que choca (`decor_collider`, `src/sim/decor.h`): un círculo para el tronco de los árboles, dos postes
@@ -237,22 +257,23 @@ montura). Cada cuadro mira los nueve trozos de alrededor.
 
   Lo que no pasa de las rodillas (45 cm) se pisa: los hongos, las ramas, las raíces, las tablas y la cerca caída.
 - **Las obras lo frenan** (`collide_player`, `src/main.c`): los edificios, las ruinas y las formaciones de vóxeles
-  dibujados cerca (su ocupación, `voxs_solid_at`) y las estructuras del campamento.
-  - Se miran a la altura de las rodillas y del pecho, un radio por delante.
-  - Si el paso choca, prueba girado a uno y otro lado (y más corto), así se desliza a lo largo de la pared o rodea
-    lo redondo; si nada pasa, se queda.
+  dibujados cerca (su ocupación, `voxs_solid_at`) y las estructuras del campamento. Solo se pueden preguntar punto
+  por punto (`sweep_move_field`):
+  - se miran a la altura de las rodillas y del pecho, el frente del cuerpo a un radio: derecho y a 50° de cada lado;
+  - si el paso choca, la normal sale de lo que hay alrededor del punto tocado y sigue a lo largo de la pared; si por
+    ahí tampoco pasa, se queda.
 - **Lo que se camina** (`terrain_ground`): el puente, los muelles y la tarima son suelo para quien viene a su altura
   (hasta 60 cm por debajo). Sobre ellos no se nada, y por debajo se puede pasar a nado.
 - **Las rocas se trepan** (v0.15.1): cada roca (las del trozo y el decorado de `decor_climbable`, de la cresta a la
-  roca baja) es una cúpula sobre su huella, un círculo o una cápsula a lo largo del modelo. Empuja afuera solo si su
-  superficie, junto al jugador, pasa de su alcance: 50 cm en el suelo (un paso) y 1,9 m en el aire (toma el borde al
-  saltar). Si no, es suelo (`terrain_ground`).
-- **Los árboles chocan:** el tronco de los pinos y los demás árboles del trozo empuja afuera con un radio de
-  0,3 m + 0,15 m por su escala.
+  roca baja) es una cúpula sobre su huella, un círculo o una cápsula a lo largo del modelo. Frena solo la parte de la
+  cúpula que pasa del alcance del jugador: 50 cm en el suelo (un paso) y 1,9 m en el aire (toma el borde al saltar).
+  Lo demás es suelo (`terrain_ground`).
+- **Los árboles chocan:** el tronco de los pinos y los demás árboles del trozo es un círculo de 0,3 m + 0,15 m por su
+  escala.
 - **Lo que crece se atraviesa** (v0.15.3): las hierbas, los pastos, las matas, la hierba alta del campamento
   (`mapa.vegetacion.*`) y el arbusto seco del decorado no chocan.
 - **El campamento inicial choca** (v0.15.2, `collide_player`): el tronco de sus pinos, sus yurtas (a una yurta no se
-  entra desde afuera), el fogón y sus cosas de 50 cm o más (la caja de sus medidas, con su giro) lo empujan afuera.
+  entra desde afuera), el fogón (círculos) y sus cosas de 50 cm o más (la caja de sus medidas, con su giro).
 - **Las transiciones de lo que se ve** (v0.15.3, `world_region_weights_soft`): el suelo, la vegetación, las rocas, el
   decorado y la vista orbital usan pesos con el paso de la estepa de 520 m (festoneado con ruido) y 11° entre las
   regiones de afuera. El relieve, el agua y los lugares siguen con `world_region_weights` (140 m y 7°): suavizar el

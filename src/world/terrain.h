@@ -10,6 +10,7 @@
 #include "raylib.h"
 #include "sim/hazards.h"
 #include "sim/decor.h"
+#include "sim/sweep.h"
 #include "sim/world.h"
 
 #define CHUNK_SIZE 48.0f   // metros por lado
@@ -59,7 +60,7 @@ typedef struct {
     unsigned char biome;       // la region de mas peso: la variante de las rocas (props_draw_item_biome)
 } ChunkDecor;
 
-// Las rocas de cada chunk que se alzan (de 60 cm o mas, de prop_slot): para las colisiones (terrain_collide).
+// Las rocas de cada chunk que se alzan (de 60 cm o mas, de prop_slot): para las colisiones (terrain_obstacles).
 #define CHUNK_ROCKS 96
 typedef struct {
     float x, y, z, r, top; // el centro (y: su base), el radio que choca y el alto de la punta
@@ -79,6 +80,14 @@ typedef struct {
     int rock_count;
     Model model;
     float *tri;             // por triangulo: lo que hace falta para recolorear con la estacion
+    // El color del suelo va por vertice (paint_chunk): el de cada vertice de la rejilla es el medio de los
+    // triangulos que lo tocan, tambien los del trozo de al lado (asi no hay cuadros de color de celda en celda ni
+    // costuras entre trozos). gv: el vertice de la rejilla de cada vertice de la malla (-1: una pared, una roca o una
+    // mata, con su propio color); grid_at: los datos de cada triangulo de la rejilla, con una vuelta de celdas
+    // alrededor del trozo.
+    short *gv;
+    float *grid_at;
+    float *tone; // por vertice de la rejilla: la mancha grande del color (ground_macro), de una vez al armar el trozo
     Model water[TERRAIN_WATER_MESHES];
     bool has_water[TERRAIN_WATER_MESHES];
     // Las aguas que llegan a cada vertice (no cambian con la estacion; NULL si el chunk no tiene agua) y el
@@ -154,13 +163,16 @@ void terrain_decor_census(const Terrain *t, int per_kind[DECOR_KINDS], int why[D
 // El primer puente (pier: muelle) del decorado, de pueblo en pueblo: su lugar y su direccion (--ir puente, muelle).
 bool terrain_find_water_decor(const Terrain *t, bool pier, float *x, float *z, float *dx, float *dz);
 bool terrain_near_feature(const Terrain *t, float x, float z, float margin);
-// Las colisiones, lo mas sencillo posible: circulos y capsulas en el suelo, sin fisica. Saca a (x, z) (un cuerpo de
-// radius m con los pies a y) de los troncos de los arboles, las rocas que se alzan y el decorado que choca
-// (decor_collider, src/sim/decor.h) de los trozos cargados de alrededor. Lo que no pasa de las rodillas (45 cm sobre
-// los pies) se pisa. Las obras de voxeles (edificios, ruinas, formaciones) frenan aparte: voxs_solid_at (src/main.c).
-// reach: lo que sube de un paso (caminando) o, saltando, el borde que alcanza a agarrar: las rocas mas bajas que eso se
-// trepan (terrain_ground lo sube encima); las mas altas lo frenan.
-void terrain_collide(const Terrain *t, float *x, float *z, float y, float radius, float reach);
+// Las colisiones, sin fisica: los obstaculos del suelo a menos de range de (x, z), como formas en la planta para
+// barrer y deslizar (src/sim/sweep.h; docs/PLAN_MOTOR_PRESTADO.md, paso 4). Para un cuerpo con los pies a y:
+// - el tronco de los arboles (circulos);
+// - las rocas que se alzan: de cada una, lo que pasa de reach sobre los pies (lo que sube de un paso caminando o,
+//   saltando, el borde que alcanza a agarrar). Lo mas bajo se trepa (terrain_ground lo sube encima);
+// - el decorado que choca (decor_collider, src/sim/decor.h): circulos, dos postes o una capsula a lo largo. Lo que no
+//   pasa de las rodillas (45 cm sobre los pies) se pisa.
+// Las obras de voxeles (edificios, ruinas, formaciones) frenan aparte: voxs_solid_at (src/main.c). Devuelve cuantas
+// formas puso en out (a lo sumo max).
+int terrain_obstacles(const Terrain *t, float x, float z, float y, float range, float reach, SweepShape *out, int max);
 // El suelo que se pisa en (x, z): el terreno o, si alli hay un tablero (el puente, un muelle, la tarima) y quien
 // camina venia a su altura (y_hint, sus pies: a lo sumo 60 cm por debajo), el tablero.
 // Tambien las rocas (las de prop_slot y las del decorado que se trepan): una cupula sobre su planta, para quien llega a
@@ -177,6 +189,10 @@ bool terrain_cover_near(const Terrain *t, float x, float z, float reach, Vector3
 bool terrain_water_shader(void);
 // Sin el shader del agua (--sin-shader: prueba del respaldo). Antes del primer chunk.
 void terrain_water_shader_off(void);
+// ¿Se dibuja el suelo con su shader (docs/PLAN_MOTOR_PRESTADO.md, paso 1)? Falso si no compilo o con --sin-shader.
+bool terrain_ground_shader(void);
+// Sin el shader del suelo (--sin-shader): el atlas tal cual, como antes. Antes de terrain_init.
+void terrain_ground_shader_off(void);
 // Las cascadas del area cargada (docs/AGUA.md, pagina 4 y fase 4): la cortina de agua, que baja, y la espuma y
 // la bruma al pie (helada si su rio esta helado: sin espuma ni bruma; ninguna si esta seco). Despues del agua.
 void terrain_draw_falls(const Terrain *t, float time);
@@ -189,6 +205,16 @@ void terrain_draw(const Terrain *t);
 // Los arboles de los chunks cargados, en su estacion (despues de terrain_draw, dentro de BeginMode3D): los de cerca con
 // todo su detalle y solo los que caen delante de la camara (src/world/trees.h).
 void terrain_draw_trees(const Terrain *t, Camera3D cam);
+// La copa de un arbol que suelta hojas: su centro, su radio y su clase (TreeKind).
+typedef struct {
+    Vector3 at;
+    float radius;
+    int kind;
+} TreeCrown;
+// Los arboles a menos de radius de (x, z) que sueltan hojas ahora: los arces de otoño (el pino y el sauce son perennes),
+// como se dibujan (ni los nevados al pie del glaciar ni los secos o muertos del borde del desierto). Hasta max, en out;
+// devuelve cuantos.
+int terrain_shedding_trees(const Terrain *t, float x, float z, float radius, TreeCrown *out, int max);
 // Color de la bruma del horizonte (el del cielo); recolorea si cambio.
 void terrain_set_haze(Terrain *t, Color haze);
 void terrain_unload(Terrain *t);

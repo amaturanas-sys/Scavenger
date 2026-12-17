@@ -589,6 +589,7 @@ Trinchera	Trench
 Trineo	Sled
 Tronco	Log
 Troncos	Logs
+Trozo de mapa	Map fragment
 Tumba helada del padre	Father's frozen tomb
 Turquesa	Turquoise
 Témpano de hielo	Ice floe
@@ -941,19 +942,25 @@ F: deshacer el nido (%s)	F: pull apart the nest (%s)
 F: encender la antorcha de la pared	F: light the wall torch
 F: encender la fogata	F: light the fire
 F: explorar la cueva	F: explore the cave
+F: golpear la pared (el aire pasa por una grieta)	F: knock on the wall (air flows through a crack)
 F: juntar los huesos	F: gather the bones
 F: mirar las pinturas	F: look at the paintings
 F: recoger el botín	F: pick up the loot
+F: romper la pared falsa	F: break the false wall
 F: tomar del depósito de armas (%s)	F: take from the weapon rack (%s)
 F: tomar el arma abandonada (%s)	F: take the abandoned weapon (%s)
 F: tomar el botín de la fiera (%s)	F: take the beast's hoard (%s)
 F: tomar el ánfora (%s)	F: take the amphora (%s)
+F: trabar la losa suelta con una piedra	F: jam the loose slab with a stone
 Hace falta tu antorcha encendida (la barra rápida).	You need your torch lit (quick bar).
 Hace mucho que nadie vive aquí.	Nobody has lived here for a long time.
 Hay antorchas al fondo: alguien vive aquí.	Torches burn further in: someone lives here.
 Hay enemigos en pie junto a la boca: no te dejan entrar.	Enemies stand by the mouth: they won't let you in.
 Huele a fiera.	It smells of beasts.
 La bajada es demasiado empinada para subirla: busca otra salida por las recámaras.	The slope down is too steep to climb: find another way out through the chambers.
+La pared suena hueca.	The wall sounds hollow.
+Lees el trozo de mapa: lo que marca ya lo conocías.	You read the map fragment: you already knew the place it marks.
+Lees el trozo de mapa: marca %s a %s al %s (M).	You read the map fragment: it marks %s, %s to the %s (M).
 Marcas de los forajidos: rayas por cada caravana asaltada.	Outlaw marks: a stroke for every caravan they raided.
 Me agarraron con mis ovejas. Sácame de aquí y te seguiré a donde vayas.	They took me with my sheep. Get me out of here and I'll follow you anywhere.
 Me tienen forjando sus armas. Libérame y forjaré las tuyas.	They keep me forging their weapons. Free me and I'll forge yours.
@@ -967,6 +974,8 @@ Recoges el botín: %s y más.	You pick up the loot: %s and more.
 Recoges el botín: %s.	You pick up the loot: %s.
 Recoges lo que cabe del botín (%s...): el resto queda en la bolsa.	You take what fits of the loot (%s...): the rest stays in the bag.
 Romper las cadenas	Break the chains
+Rompes la pared falsa y vacías el nicho: plata, armas y un trozo de mapa.	You break the false wall and empty the niche: silver, weapons and a map fragment.
+Rompes la pared falsa: plata, armas, un trozo de mapa... Lo que no cabe queda ahí.	You break the false wall: silver, weapons, a map fragment... What does not fit stays there.
 Sale huyendo por la boca: volverá otro día.	It runs out through the mouth: it will be back another day.
 Sales de la cueva.	You leave the cave.
 Se lo ve sincero.	He seems sincere.
@@ -975,6 +984,7 @@ Sigue encadenado: puedes volver	He stays chained: you can come back
 Tiene mirada de lobo: puede traicionarte.	He has a wolf's look: he may betray you.
 Tomas %d × %s (el resto no te cabe).	You take %d × %s (the rest doesn't fit).
 Tomas %d × %s.	You take %d × %s.
+Trabas la losa con una piedra: ya no se hunde.	You jam the slab with a stone: it won't sink now.
 Un relieve del imperio: soldados en fila ante un rey, y una lista de lo que guardan aquí.	An imperial relief: soldiers lined up before a king, and a list of what is stored here.
 Una antorcha apagada: enciende la tuya para prenderla	An unlit torch: light yours to kindle it
 Una fogata apagada: hace falta tu antorcha encendida	A cold fire: it needs your lit torch
@@ -982,6 +992,7 @@ agua de la fuente, limpia	spring water, clean
 agua quieta, cruda	still water, raw
 ¡%s (%s) te traiciona: te golpea y huye a la oscuridad!	%s (%s) betrays you: strikes you and flees into the dark!
 ¡%s (%s) te traiciona: te golpea, te roba %s y huye!	%s (%s) betrays you: strikes you, steals %s and flees!
+¡La losa se hunde bajo tus pies y de la pared salen dardos!	The slab sinks under your feet and darts fly out of the wall!
 # --- src/game/city_game.c
  y cercada	 and under siege
 %s está cercada: no entra grano y la gente del campo se refugia adentro.	%s is besieged: no grain comes in and the country folk take refuge inside.
@@ -1979,10 +1990,12 @@ rival	rival
 %s: no tiene	%s: none
 Arma: %s	Weapon: %s
 Assets cargados: %d · fallidos: %d	Assets loaded: %d · failed: %d
+CPU por cuadro: simulación %.1f ms · dibujo %.1f ms	CPU per frame: simulation %.1f ms · drawing %.1f ms
 Capturaste a un gran guerrero: %s, %s.	You captured a great warrior: %s, %s.
 Cautivo	Captive
 Conecta un teclado para jugar	Connect a keyboard to play
 Ctrl+D: cerrar	Ctrl+D: close
+Cueva %.1f ms, con su gente	Cave %.1f ms, with its people
 Cueva: trozos %d de %d · decorado %d de %d	Cave: chunks %d of %d · decor %d of %d
 Cámara: %s (N cambia).	Camera: %s (N switches).
 Del otro lado del gran canal se alza un muro de roca: no hay vado.	Beyond the great canal rises a wall of rock: there is no ford.
@@ -2002,6 +2015,7 @@ F1 o Ctrl+H: controles · Esc o Ctrl+P: menú	F1 or Ctrl+H: controls · Esc or C
 Flechas: girar e inclinar · F5 o Esc: volver	Arrows: rotate and tilt · F5 or Esc: back
 Formaciones del paisaje · cuatro variantes de cada una	Landscape formations · four variants of each
 Galeria: %d objetos (%d con modelo).	Gallery: %d objects (%d with model).
+Gente %.1f · lugares %.1f · fauna %.1f	People %.1f · places %.1f · fauna %.1f
 Kit de edificios: %s · cuatro ruinas, una por sitio	Building kit: %s · four ruins, one per site
 Kit de edificios: %s · las obras de la tribu sin modelo: 0 y 1, las chicas; 2 y 3, las grandes	Building kit: %s · the tribe's works without a model: 0 and 1, the small ones; 2 and 3, the big ones
 Kit de edificios: %s · variantes 0 y 1, chicas (aldeas y tribus); 2 y 3, grandes (capitales)	Building kit: %s · variants 0 and 1, small (villages and tribes); 2 and 3, large (capitals)
@@ -2012,6 +2026,7 @@ Más allá solo hay mar abierto: la tropa no se aventura.	Beyond lies only open 
 Partida cargada (hueco %d).	Game loaded (slot %d).
 Partida cargada (hueco %d): donde estabas ahora hay agua y apareces en la orilla.	Game loaded (slot %d): there is water where you stood now, so you appear on the shore.
 Partida guardada en el hueco %d.	Game saved in slot %d.
+Piel %.1f ms · %.0f pieles (%.0f guardadas) · %.1f mil vértices (%.1f mil calculados)	Skin %.1f ms · %.0f skins (%.0f kept) · %.1fk vertices (%.1fk computed)
 Puntería x%.2f  Monta x%.2f	Aim x%.2f  Riding x%.2f
 Puntería x%.2f  Monta x%.2f  Sanación %.0f%%	Aim x%.2f  Riding x%.2f  Healing %.0f%%
 Quitaste la marca.	You removed the mark.
@@ -2021,6 +2036,7 @@ Riesgo de rebelión %d%%	Rebellion risk %d%%
 Rojo: guaridas y cuevas · pardo: ruinas · gris: estructuras · torres: pueblos	Red: dens and caves · brown: ruins · grey: structures · towers: towns
 Scavengers Thrive se juega con teclado físico (ratón o mando opcionales).	Scavengers Thrive is played with a physical keyboard (mouse or gamepad optional).
 Si ya tienes uno, pulsa una tecla o toca la pantalla para jugar igual.	If you already have one, press a key or tap the screen to play anyway.
+Suelo %.1f · árboles %.1f · decorado %.1f · hierba %.1f · agua %.1f	Ground %.1f · trees %.1f · decor %.1f · grass %.1f · water %.1f
 Talla x%.2f  Rapidez x%.2f  Fuerza x%.2f  Aguante x%.2f	Size x%.2f  Speed x%.2f  Strength x%.2f  Stamina x%.2f
 Teclado: %s · última tecla: %d	Keyboard: %s · last key: %d
 Tomaste un prisionero.	You took a prisoner.
@@ -2243,9 +2259,13 @@ cueva abandonada	abandoned cave
 cueva de fieras	beasts' cave
 forajido	outlaw
 herrero	smith
+otra cueva	another cave
 pastor	herder
 refugio de forajidos	outlaws' hideout
 refugio de una tribu	tribal refuge
+un oasis	an oasis
+una ciudad enterrada	a buried city
+una ruina	a ruin
 # --- src/sim/champion.c
 Acero Rizado	Rippled Steel
 Arco de Cuerno	Horn Bow

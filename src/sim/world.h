@@ -232,6 +232,11 @@ const char *world_compass(float dx, float dz);
 float region_altitude(Region r);        // altitud media (m sobre el mar)
 // Habitat de la fauna de cada region (HAB_* de src/sim/animals.h).
 int region_habitat(Region r);
+// El lugar que marca el trozo de mapa del escondite de la cueva cave (D10; su indice en w->caves; esta en src/sim/caves.c):
+// de la clase que le toca (cave_map_piece_kind: una ruina, una ciudad enterrada, otra cueva o un oasis), el mas cercano a
+// la cueva que no este en skip (nskip pares x, z: lo ya marcado en el mapa; a menos de 60 m es lo mismo); si no queda
+// ninguno de esa clase, de las otras, en orden. kind (si no es NULL): la clase del lugar. false si no queda nada.
+bool world_map_piece_place(const World *w, int cave, const float *skip, int nskip, float *x, float *z, MapPieceKind *kind);
 
 // Altura del suelo (con lagos, rios, canal, mar y muros ya excavados).
 float world_height(const World *w, float x, float z);

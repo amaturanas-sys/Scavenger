@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "game/audio_game.h"
 #include "game/cave_props.h"
 #include "game/cave_scene.h"
 #include "game/dialog.h"
@@ -25,7 +26,7 @@
 
 // GameActions guarda una casilla por cueva del mundo (su indice es el de la guarida, src/sim/world.c) y un bit por
 // objeto: si cambian CAVES_MAX o CAVE_OBJECTS_MAX, esto no compila.
-typedef char cave_slots_match[(GA_CAVES == CAVES_MAX && CAVE_OBJECTS_MAX <= 64) ? 1 : -1];
+typedef char cave_slots_match[(GA_CAVES == CAVES_MAX && CAVE_OBJECTS_MAX <= 64 && GA_CAVES <= 64) ? 1 : -1]; // y un bit por cueva (D10)
 
 #define EXPLORE_HALF 2.4f   // m: de costado, lo que alcanza la boca para explorar (F)
 #define EXPLORE_FRONT -3.2f // m: desde cuan afuera de la boca (en el plano de la cueva, +z adentro)
@@ -69,6 +70,27 @@ static int g_dwell_enemy[CAVE_DWELLERS_MAX];
 static int g_dwell_n;
 static CaveBag g_bags[CAVE_BAGS];
 static int g_bag = -1; // la bolsa que alcanza F, o -1
+
+// Las trampas (D9): las placas de esta cueva (cave_traps; lo que paso con cada una, en GameActions.cave_traps) y, en el
+// reloj de esta visita, cuando disparo cada una (los dardos en el aire).
+static CaveTrap g_traps[CAVE_TRAPS_MAX];
+static int g_ntraps;
+static int g_trap = -1;                   // la placa que alcanza F (trabarla), o -1
+static float g_trap_shot[CAVE_TRAPS_MAX]; // s del reloj de la visita; < 0: no disparo en esta visita
+static float g_clock;                     // s desde que se entro
+static float g_now;                       // el tiempo del juego del ultimo cv_update (el mapa: cuando se marco)
+
+// El escondite (D10): el de esta cueva (cave_hideout; si ya se abrio, en GameActions.cave_hideouts), si se lo golpeo en esta
+// visita y lo que se lee un rato despues de abrirlo (lo que marca el trozo de mapa).
+static CaveHideout g_hide;
+static bool g_has_hide, g_hide_knocked, g_hide_near;
+static char g_later[128]; // el registro del juego tiene 128 (src/main.c)
+static float g_later_t;
+static MemoryMap *g_mem;
+
+// Los sonidos de adentro (D11): el reloj de las gotas (el de GetTime, como cs_draw) y lo que falta para el proximo aleteo.
+static float g_drip_clock = -1.0f;
+static float g_flutter_t;
 
 // ---------------------------------------------------------------- utiles
 static const Cave *cave_at(const Terrain *t, int i) { return i >= 0 && i < t->world->cave_count ? &t->world->caves[i] : NULL; }
@@ -464,6 +486,121 @@ static void watch_dwellers(GameActions *ga, Combat *cb, int day, char *log, size
 
 Player *cv_player_mut(void) { return g_cave >= 0 ? &g_in : NULL; }
 
+// ---------------------------------------------------------------- las trampas (D9)
+static unsigned trap_bits(const GameActions *ga) { return g_cave >= 0 && g_cave < GA_CAVES ? ga->cave_traps[g_cave] : 0u; }
+static bool trap_armed(const GameActions *ga, int i) { return ((trap_bits(ga) >> (2 * i)) & 3u) == 0u; }
+
+static void reset_traps(void) {
+    g_ntraps = 0, g_trap = -1, g_clock = 0.0f;
+    for (int i = 0; i < CAVE_TRAPS_MAX; i++) g_trap_shot[i] = -1.0f;
+}
+
+// Pisar una placa armada (en el paso de (px, pz) a donde quedo): la losa se hunde y de la pared de su lado salen los dardos,
+// a las piernas: uno que corta y sangra un poco, otro que apenas roza. Queda disparada, vacia, en la partida.
+static void step_traps(GameActions *ga, Combat *cb, float px, float pz, char *log, size_t len) {
+    float mx = (px + g_in.pos.x) * 0.5f, mz = (pz + g_in.pos.z) * 0.5f;
+    for (int i = 0; i < g_ntraps; i++) {
+        const CaveTrap *plate = &g_traps[i];
+        if (!trap_armed(ga, i) || (!cave_trap_under(plate, g_in.pos.x, g_in.pos.z) && !cave_trap_under(plate, mx, mz))) continue;
+        ga->cave_traps[g_cave] |= (uint8_t)(1u << (2 * i));
+        g_trap_shot[i] = g_clock;
+        Vector3 out = { 0.0f, plate->y + 0.6f, 0.0f }, hit = out; // D11: el disparo, de la pared de su lado; el golpe, en la otra
+        cave_trap_point(plate, 0.0f, CAVE_CORRIDOR_HALF, &out.x, &out.z);
+        cave_trap_point(plate, 0.0f, -CAVE_CORRIDOR_HALF, &hit.x, &hit.z);
+        au_play(SND_ARCO, &out, 1.0f);
+        au_play_later(SND_FLECHA, &hit, 0.9f, 0.16f);
+        bool left = rng_float(&ga->rng) < 0.5f;
+        health_hit(&cb->player, &ga->rng, 14.0f, WOUND_CUT, left ? PART_THIGH_L : PART_THIGH_R);
+        health_hit(&cb->player, &ga->rng, 6.0f, WOUND_CUT, left ? PART_SHIN_R : PART_SHIN_L);
+        snprintf(log, len, "%s", T("¡La losa se hunde bajo tus pies y de la pared salen dardos!"));
+        TraceLog(LOG_INFO, "CUEVA %d: la trampa %d se dispara", g_cave, i);
+    }
+}
+
+// La placa que se alcanza para trabarla: armada, a la vista (con la antorcha encendida), delante y a un paso.
+static int nearest_trap(const GameActions *ga) {
+    if (!ga->torch_lit) return -1;
+    int best = -1;
+    float bd = REACH * REACH, fx = sinf(g_in.yaw), fz = cosf(g_in.yaw);
+    for (int i = 0; i < g_ntraps; i++) {
+        float x, z;
+        cave_trap_point(&g_traps[i], 0.0f, (CAVE_CORRIDOR_HALF - CAVE_TRAP_OVER) * 0.5f, &x, &z); // su medio
+        float dx = x - g_in.pos.x, dz = z - g_in.pos.z, d = dx * dx + dz * dz;
+        if (trap_armed(ga, i) && d < bd && dx * fx + dz * fz > 0.0f && fabsf(g_traps[i].y - g_in.pos.y) < 1.5f) bd = d, best = i;
+    }
+    return best;
+}
+
+static void jam_trap(GameActions *ga, int i, char *log, size_t len) {
+    ga->cave_traps[g_cave] |= (uint8_t)(2u << (2 * i));
+    snprintf(log, len, "%s", T("Trabas la losa con una piedra: ya no se hunde."));
+    TraceLog(LOG_INFO, "CUEVA %d: la trampa %d, trabada", g_cave, i);
+}
+
+// ---------------------------------------------------------------- el escondite (D10)
+void cv_set_memory(MemoryMap *m) { g_mem = m; }
+
+static bool hide_open(const GameActions *ga) { return g_cave >= 0 && g_cave < 64 && ((ga->cave_hideouts >> g_cave) & 1u); }
+
+// La grieta: en la roca, a media altura de la pared falsa.
+static Vector3 hide_crack(const Cave *c) {
+    const CaveRoom *r = &c->rooms[g_hide.room];
+    float wr = cave_wall_radius(c, g_hide.room, g_hide.a) - 0.1f;
+    return (Vector3){ r->x + sinf(g_hide.a) * wr, r->floor_y + 1.0f, r->z + cosf(g_hide.a) * wr };
+}
+
+// La pared falsa a mano: cerrada, a la vista (con la antorcha encendida se ve la grieta) y el jugador delante, mirandola.
+static bool near_hideout(const GameActions *ga) {
+    if (!g_has_hide || hide_open(ga) || !ga->torch_lit) return false;
+    float dx = g_hide.x - g_in.pos.x, dz = g_hide.z - g_in.pos.z;
+    return dx * dx + dz * dz < 1.2f * 1.2f && sinf(g_in.yaw) * sinf(g_hide.a) + cosf(g_in.yaw) * cosf(g_hide.a) > 0.3f;
+}
+
+static const char *dist_text(float d) {
+    if (d < 1000.0f) return TextFormat(T("%d m"), (int)(d / 10.0f + 0.5f) * 10);
+    return TextFormat(T("%d,%d km"), (int)(d / 1000.0f), (int)(fmodf(d, 1000.0f) / 100.0f));
+}
+
+// Romperla: lo del nicho va a lo que se lleva (lo que no cabe queda en una bolsa, delante); el trozo de mapa marca su lugar
+// en el mapa (M), y lo que marca se lee un rato despues. Queda abierto y vacio en la partida.
+static void open_hideout(GameActions *ga, const Props *props, const Player *outside, const Terrain *t, float now, char *log, size_t len) {
+    const Cave *c = g_cur;
+    CaveLoot lt[CAVE_HIDEOUT_ITEMS];
+    LootItem rest[CAVE_HIDEOUT_ITEMS];
+    int n = cave_hideout_loot(c, lt, CAVE_HIDEOUT_ITEMS), left = 0;
+    ga->cave_hideouts |= (uint64_t)1 << g_cave;
+    for (int i = 0; i < n; i++) {
+        float cond = !strncmp(lt[i].id, "arma.", 5) || !strncmp(lt[i].id, "armadura.", 9) ? 0.7f : 1.0f; // viejas, pero sirven
+        int put = ig_store(ga, props, outside, lt[i].id, lt[i].count, cond);
+        if (put < lt[i].count) rest[left++] = (LootItem){ lt[i].id, lt[i].count - put, cond };
+    }
+    if (left) cv_drop_loot((Vector3){ g_hide.x, g_hide.y, g_hide.z }, rest, left);
+    snprintf(log, len, "%s", left ? T("Rompes la pared falsa: plata, armas, un trozo de mapa... Lo que no cabe queda ahí.")
+                                  : T("Rompes la pared falsa y vacías el nicho: plata, armas y un trozo de mapa."));
+    float skip[2 * MEMMAP_MAX_MARKERS], x = 0.0f, z = 0.0f;
+    int ns = 0;
+    for (int i = 0; g_mem && i < g_mem->marker_count; i++) skip[2 * ns] = g_mem->markers[i].x, skip[2 * ns + 1] = g_mem->markers[i].z, ns++;
+    MapPieceKind k = MAP_PIECE_RUIN;
+    if (g_mem && t && t->world && world_map_piece_place(t->world, g_cave, skip, ns, &x, &z, &k) && memmap_add_marker(g_mem, x, z, MARKER_INTEREST, 30.0f) >= 0) {
+        memmap_reveal(g_mem, x, z, 45.0f, 90.0f, now);
+        float dx = x - c->x, dz = z - c->z;
+        snprintf(g_later, sizeof(g_later), T("Lees el trozo de mapa: marca %s a %s al %s (M)."), T(cave_map_piece_name(k)),
+                 dist_text(sqrtf(dx * dx + dz * dz)), world_compass(dx, dz));
+        TraceLog(LOG_INFO, "CUEVA %d: el trozo de mapa marca %s en (%.0f, %.0f)", g_cave, cave_map_piece_name(k), (double)x, (double)z);
+    } else snprintf(g_later, sizeof(g_later), "%s", T("Lees el trozo de mapa: lo que marca ya lo conocías."));
+    g_later_t = g_clock + 3.5f;
+    TraceLog(LOG_INFO, "CUEVA %d: el escondite, abierto (%d cosas, %d quedan en la bolsa)", g_cave, n, left);
+}
+
+static void knock_hideout(GameActions *ga, const Props *props, const Player *outside, const Terrain *t, float now, char *log, size_t len) {
+    if (!g_hide_knocked) {
+        g_hide_knocked = true;
+        snprintf(log, len, "%s", T("La pared suena hueca."));
+        return;
+    }
+    open_hideout(ga, props, outside, t, now, log, len);
+}
+
 // ---------------------------------------------------------------- entrar y salir
 // Entrar: primero se arma la escena de la cueva (src/game/cave_scene.c, aparte del mundo); si no cupo, no se entra.
 static bool enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, int idx, float *cam_yaw, int day, char *log, size_t len) {
@@ -501,6 +638,9 @@ static bool enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, int 
     const CaveDecor *d = cs_decor(&nd);
     cb_cave_enter(cb, c, d, nd, p);
     spawn_dwellers(ga, cb, c, day);
+    reset_traps();
+    g_ntraps = cave_traps(c, g_traps, CAVE_TRAPS_MAX); // D9: como quedaron (GameActions.cave_traps)
+    g_has_hide = cave_hideout(c, d, nd, &g_hide), g_hide_knocked = g_hide_near = false, g_later[0] = '\0'; // D10
     char kind[48];
     snprintf(kind, sizeof(kind), "%s", T(cave_kind_name(c->kind)));
     const char *how = c->kind == CAVE_ANIMAL      ? T("Huele a fiera.")
@@ -515,6 +655,9 @@ static void leave(GameActions *ga, Combat *cb, Player *p, const Terrain *t, floa
     const Cave *c = cave_at(t, g_cave);
     cb_cave_leave(cb); // los de afuera vuelven; los de adentro quedan alli (los vivos aparecen otra vez al volver)
     memset(g_bags, 0, sizeof(g_bags)), g_bag = -1, g_dwell_n = 0;
+    reset_traps();
+    g_has_hide = g_hide_near = false, g_later[0] = '\0';
+    ga_set_flame_draft(0.0f, 0.0f);
     if (c) {
         cave_to_world(c, 0.0f, -1.6f, &p->pos.x, &p->pos.z);
         p->pos.y = terrain_height(t, p->pos.x, p->pos.z);
@@ -574,6 +717,7 @@ static void outside(GameActions *ga, Combat *cb, const Props *props, Player *p, 
 const Player *cv_player(void) { return g_cave >= 0 ? &g_in : NULL; }
 bool cv_inside(void) { return g_cave >= 0; }
 int cv_cave(void) { return g_cave; }
+bool cv_floor(float x, float z, float *y) { return g_cave >= 0 && g_cur && cave_floor(g_cur, x, z, y, NULL); }
 
 int cv_water(void) {
     if (g_cave < 0 || !g_cur) return CAVE_WATER_NONE;
@@ -602,6 +746,9 @@ void cv_reset(void) {
     props_set_tint(WHITE);
     cb_cave_leave(NULL); // el combate, afuera (la partida cargada trae a los de afuera)
     memset(g_bags, 0, sizeof(g_bags)), g_bag = -1, g_dwell_n = 0;
+    reset_traps();
+    g_has_hide = g_hide_near = false, g_later[0] = '\0';
+    ga_set_flame_draft(0.0f, 0.0f);
     cp_unload(), cs_unload();
 }
 
@@ -644,19 +791,48 @@ void cv_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, Pl
     }
     watch_dwellers(ga, cb, clock_day(world_time), log, len);
     g_in.speed_scale = p->speed_scale;
+    float px = g_in.pos.x, pz = g_in.pos.z;
+    g_clock += dt, g_now = world_time;
     move_inside(ga, c, &g_in, in, *cam_yaw, dt, log, len);
     p->sneaking = g_in.sneaking, p->crouching = g_in.crouching, p->stance = g_in.stance; // el HUD
     if (cave_at_exit(c, g_in.pos.x, g_in.pos.z)) {
         leave(ga, cb, p, t, cam_yaw, log, len);
         return;
     }
+    step_traps(ga, cb, px, pz, log, len);
+    if (g_later[0] && g_clock >= g_later_t) { // D10: lo que marca el trozo de mapa, al leerlo
+        snprintf(log, len, "%s", g_later);
+        TraceLog(LOG_INFO, "CUEVA %d: %s", g_cave, g_later);
+        g_later[0] = '\0';
+    }
+    float draft_x = 0.0f, draft_z = 0.0f; // D10: la corriente de la grieta tira de la llama de la antorcha (hasta 3,5 m)
+    if (g_has_hide && !hide_open(ga)) {
+        Vector3 k = hide_crack(c);
+        float dx = k.x - g_in.pos.x, dz = k.z - g_in.pos.z, d = sqrtf(dx * dx + dz * dz), f = 1.0f - d / 3.5f;
+        if (f > 0.0f && d > 1e-3f && fabsf(k.y - 1.0f - g_in.pos.y) < 2.0f) draft_x = dx / d * f, draft_z = dz / d * f;
+    }
+    ga_set_flame_draft(draft_x, draft_z);
+    float now = (float)GetTime(); // D11: las gotas que llegan, cerca, y el aleteo de los murcielagos mientras revolotean
+    Vector3 drops[3], bats;
+    int nd = g_drip_clock >= 0.0f ? cs_drip_landings(g_drip_clock, now, g_in.pos, 16.0f, drops, 3) : 0;
+    for (int i = 0; i < nd; i++) au_play(SND_GOTA, &drops[i], 1.0f);
+    g_drip_clock = now;
+    if (cs_bats_flying(&bats)) {
+        if ((g_flutter_t -= dt) <= 0.0f) au_play(SND_ALETEO, &bats, 1.0f), g_flutter_t = 1.5f;
+    } else g_flutter_t = 0.0f;
     g_obj = nearest_object(ga, c);
     hint_for(ga, c, g_obj);
-    // Un abatido a mano: F lo toma prisionero (el aviso es del combate). Si no, una bolsa de botin: F la recoge.
+    // Un abatido a mano: F lo toma prisionero (el aviso es del combate). Si no, una bolsa de botin: F la recoge; si no, una
+    // placa a la vista: F la traba.
     bool downed = cb_capture_dist() <= CB_DOWNED_REACH;
     g_bag = downed ? -1 : nearest_bag();
+    g_trap = downed || g_bag >= 0 ? -1 : nearest_trap(ga);
     if (downed) g_obj = -1, g_hint[0] = '\0';
     else if (g_bag >= 0) g_obj = -1, snprintf(g_hint, sizeof(g_hint), "%s", T("F: recoger el botín"));
+    else if (g_trap >= 0) g_obj = -1, snprintf(g_hint, sizeof(g_hint), "%s", T("F: trabar la losa suelta con una piedra"));
+    g_hide_near = !downed && g_bag < 0 && g_trap < 0 && near_hideout(ga); // D10: la pared falsa
+    if (g_hide_near)
+        g_obj = -1, snprintf(g_hint, sizeof(g_hint), "%s", g_hide_knocked ? T("F: romper la pared falsa") : T("F: golpear la pared (el aire pasa por una grieta)"));
     int water = cv_water();
     if (!g_hint[0] && water != CAVE_WATER_NONE) { // D6: con el odre se carga o se bebe, como afuera
         const char *key = wg_odre_key();
@@ -672,6 +848,11 @@ void cv_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, Pl
         cb_request_capture(); // en el proximo cb_update
     } else if (g_bag >= 0 && input_ok && ga->doing < 0 && !ga->dlg.open && (input_action_pressed(KA_INTERACT) || tap)) {
         take_bag(ga, props, p, g_bag, log, len);
+    } else if (g_trap >= 0 && input_ok && ga->doing < 0 && !ga->dlg.open && (input_action_pressed(KA_INTERACT) || tap)) {
+        jam_trap(ga, g_trap, log, len);
+        g_trap = -1;
+    } else if (g_hide_near && input_ok && ga->doing < 0 && !ga->dlg.open && (input_action_pressed(KA_INTERACT) || tap)) {
+        knock_hideout(ga, props, p, t, world_time, log, len);
     } else if (g_obj >= 0 && input_ok && ga->doing < 0 && !ga->dlg.open && (input_action_pressed(cell ? KA_TALK : KA_INTERACT) || tap)) {
         if (cell) input_use_enter(); // ese Enter no elige tambien «Romper las cadenas»
         interact(ga, troop, props, p, c, g_obj, log, len);
@@ -709,6 +890,10 @@ void cv_draw(GameActions *ga, const Combat *cb, Props *props, const Terrain *t, 
     rlDrawRenderBatchActive();
     rlDisableBackfaceCulling();
     cp_draw(c, done, g_in.pos, time); // src/game/cave_props.c
+    float age[CAVE_TRAPS_MAX];
+    for (int i = 0; i < CAVE_TRAPS_MAX; i++) age[i] = g_trap_shot[i] >= 0.0f ? g_clock - g_trap_shot[i] : -1.0f;
+    cs_draw_traps(c, g_traps, g_ntraps, trap_bits(ga), age, ga->torch_lit, g_in.pos); // D9
+    if (g_has_hide) cs_draw_hideout(c, &g_hide, hide_open(ga), ga->torch_lit, g_in.pos, time); // D10
     // El jugador, con la luz de donde esta (la llama de su antorcha, no).
     Color here = cs_shade(WHITE, (Vector3){ g_in.pos.x, g_in.pos.y + 1.0f, g_in.pos.z });
     props_set_tint(here);
@@ -869,6 +1054,24 @@ bool cv_test_enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, con
         }
         return true;
     }
+    if (!strcmp(where, "trampa") || !strcmp(where, "trampa_encima")) { // D9: por el medio del pasillo, a un paso de la primera
+        if (g_ntraps <= 0) return true;                                   // placa y mirando hacia ella; o encima (se dispara)
+        const CaveTrap *plate = &g_traps[0];
+        bool on = !strcmp(where, "trampa_encima");
+        float x, z, y;
+        cave_corridor_at(c, plate->corridor, (plate->along - (on ? 0.0f : 1.6f)) / c->corridors[plate->corridor].length, &x, &z, &y, NULL, NULL);
+        if (on) cave_trap_point(plate, 0.0f, 0.4f, &x, &z);
+        g_in.pos = (Vector3){ x, y, z };
+        g_in.yaw = atan2f(plate->dx, plate->dz), *cam_yaw = g_in.yaw + (on ? 0.7f * plate->side : 0.0f);
+        return true;
+    }
+    if (!strcmp(where, "escondite")) { // D10: delante de la pared falsa, mirandola, con la camara de costado
+        if (!g_has_hide) return true;
+        g_in.pos = (Vector3){ g_hide.x, g_hide.y, g_hide.z };
+        g_in.yaw = g_hide.a, *cam_yaw = g_hide.a + 0.6f;
+        g_seen |= 1u << g_hide.room;
+        return true;
+    }
     if (!strncmp(where, "pasillo", 7)) { // a mitad de un pasillo (pasillo1: el 1; de serie, el 1), mirando a lo largo
         int k = where[7] ? atoi(where + 7) : 1;
         if (k < 0 || k >= c->corridor_count) return true;
@@ -931,6 +1134,15 @@ void cv_test_press(GameActions *ga, Combat *cb, Troop *troop, const Props *props
         dlg_close(&ga->dlg);
         free_prisoner(ga, cb, troop, c, g_talk, log, len);
         g_talk = -1;
+        return;
+    }
+    int plate = nearest_trap(ga); // D9: una placa a la vista, delante, se traba
+    if (plate >= 0) {
+        jam_trap(ga, plate, log, len);
+        return;
+    }
+    if (near_hideout(ga)) { // D10: la pared falsa se golpea (y, otra vez, se rompe)
+        knock_hideout(ga, props, p, t, g_now, log, len);
         return;
     }
     g_obj = nearest_object(ga, c);

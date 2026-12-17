@@ -92,8 +92,9 @@ typedef enum {
 // rio; el mar no cuenta) y su azar r en [0, 1).
 TreeKind flora_tree_kind(const float k[REGION_COUNT], float near_water, float r);
 // Como estan los arboles con el aspecto del paisaje (greenness, autumn y snow_cover del clima, src/sim/climate.h):
-// en verano (y desde que brota la primavera), como en su modelo; en otoño, el arce rojo y el sauce amarillo; pelados el
-// arce y el sauce cuando caen las hojas y hasta que reverdece; con nieve, el pino nevado (el arce y el sauce, pelados).
+// en verano (y desde que brota la primavera), como en su modelo; en otoño, el arce rojo (y suelta sus hojas:
+// src/game/fx_game.c); pelado el arce cuando caen las hojas y hasta que reverdece; con nieve, el pino y el sauce
+// nevados (el arce, pelado). El sauce es perenne como el pino (v0.15.1): no cambia en otoño (src/world/trees.c).
 // TREES_DRY y TREES_DEAD (v0.17.0): los de la transicion al desierto, todo el año (flora_tree_state).
 typedef enum { TREES_SUMMER, TREES_AUTUMN, TREES_BARE, TREES_SNOW, TREES_DRY, TREES_DEAD, TREES_SEASONS } TreeSeason;
 TreeSeason flora_tree_season(float greenness, float autumn, float snow_cover);

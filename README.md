@@ -268,6 +268,38 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Lo que tomamos de otros motores, las trampas y los escondites (v0.18.6):
+- **Las trampas de los pasillos** (D9 de `docs/PLAN_CUEVAS_GRANDES.md`): en los pasillos del imperio y de las
+  abandonadas, una losa que se hunde ocupa la mitad del ancho. Con la antorcha se ve (más clara, con su junta y los
+  agujeros de los dardos en la pared) y se pasa por el costado, o `F` la traba con una piedra; a oscuras se la pisa, y
+  los dardos hieren y hacen sangrar. Trabada o disparada, así queda en la partida.
+- **Los escondites** (D10): en las abandonadas, las del imperio y las de los forajidos, una pared falsa en una recámara,
+  donde el polvo se mete y la llama se inclina. `F` la golpea (suena hueca) y la rompe: el nicho trae plata, especias,
+  provisiones, flechas, un arma, una armadura y un trozo de mapa, que al leerlo marca en el mapa un lugar que no se
+  conocía. Vacío, así queda en la partida.
+- **Los sonidos de adentro** (D11): el eco de los pasos, las gotas, el aleteo de los murciélagos y los dardos.
+- **La gente, sin manchas de color:** las capas de color de cada persona siguen sus prendas, y ya no salen parches de
+  otro color en la ropa.
+- **Lo que tomamos de otros motores** (`docs/PLAN_MOTOR_PRESTADO.md`; nueve repositorios revisados, sus ideas en C y,
+  de FastNoise Lite, el código, en `third_party/`):
+  - **el suelo:** su shader mezcla cada textura con la del vecino por alturas y la toma dos veces para que no se repita
+    (Terrain3D); cada textura es un grafo de nodos, un mapa de alturas que se ilumina (Material Maker,
+    `arte/fuentes/texturas/terreno.json`); y sus manchas grandes, en vetas (FastNoise Lite);
+  - **la animación:** los clips se funden y se dibuja la pose entre dos cuadros (ozz-animation); la piel va en una
+    pasada y, lejos, cada 2 o 4 cuadros (meshoptimizer); los pies de la gente pisan la ladera con la IK de dos huesos y
+    las colas de los animales se mecen con resorte (ozz-animation y WickedEngine);
+  - **moverse:** el jugador barre y desliza contra troncos, rocas y obras (JoltPhysics); la tropa, la escolta y los
+    enemigos rodean lo que hay (A* en una grilla) y se esquivan entre ellos (Recast/Detour);
+  - **los efectos:** la sangre, las chispas, el polvo, el yunque del herrero, las esquirlas de la veta y las hojas de
+    los arces de otoño son filas de `assets/efectos.tsv` (Effekseer);
+  - **el cielo y las cuevas:** las nubes van en frentes, con cielo limpio entre ellos, y la roca, el musgo y los charcos
+    de las cuevas siguen el lugar (FastNoise Lite);
+  - **la medida:** `--perf` y el panel de Ctrl+D dicen lo que tarda cada parte del cuadro.
+
+Pruebas: `--cueva imperio:trampa --antorcha` (y sin la antorcha), `--cueva abandonada:escondite --antorcha`, `--pos 114
+-1.5 --rumbo 37 --vista media --camara 0.2` (los pies en una ladera), `--ir estepa --dia 25 --minuto 7 --camara 0.05
+--vista lejos` (los frentes de nubes), `--enemigos bandidos` (los caminos) y `--perf`.
+
 Las cuevas vivas: el agua, el abrigo y el combate adentro (v0.18.5), las tareas D1 a D8 de `docs/PLAN_CUEVAS_GRANDES.md`:
 - **Lo que se mueve:** las gotas que caen de las estalactitas, con su anillo en el suelo o en el agua; los murciélagos de
   la bóveda de la Cisterna, que la antorcha espanta (revolotean y al rato vuelven a colgarse); el humo de las llamas, que
@@ -946,7 +978,7 @@ Prueba: `--ropa`.
 El mundo ([MUNDO.md](docs/MUNDO.md)):
 - **Una gran tierra casi redonda (4,8 km de radio, de borde fractal) con cinco regiones fijas:** la estepa en el centro (allí acampa la tribu), rodeada de ríos de meandros; el bosque de coníferas, muy tupido, al noroeste; el desierto al noreste; el altiplano glaciar al sureste; la costa de fiordos al suroeste. Cada una tiene su altitud media: la costa, la más baja; el altiplano, el más alto.
 - **El borde:** el mar tras los fiordos, un gran cañón y un muro de estratos en el desierto, un muro de hielo en el altiplano y un canal sinuoso en el bosque, del que salen ríos tributarios. Del altiplano bajan ríos trenzados por lechos de grava. No se puede salir.
-- **Texturas del suelo** low-res inspiradas en fotos de la estepa y del Altai (matas, pasto alto, tundra, grava, nieve, estratos, hielo): `tools/assets/texturas_terreno.py`.
+- **Texturas del suelo** low-res inspiradas en fotos de la estepa y del Altai (matas, pasto alto, tundra, grava, nieve, estratos, hielo), cada una un grafo de nodos a la manera de Material Maker (alturas que se iluminan): `arte/fuentes/texturas/terreno.json` y `tools/assets/nodos.py`.
 - **El cielo:** el sol sale por el este y se pone por el oeste; la luna cambia de fase (14 días) y las estrellas giran alrededor del polo. Las nubes van a una altura fija y el viento las lleva; las cumbres altas las atraviesan y quedan envueltas (dentro de una nube, niebla). A lo lejos se ve el horizonte: montañas, muros y mar a ~2,4 km.
 - **Cada partida nueva es otro mundo:** cambian los ríos, los lagos, las montañas, las fronteras entre regiones, los pueblos y las guaridas, siempre con las mismas reglas.
 - **Reinos vecinos:** uno por región, con su capital amurallada y sus aldeas al estilo de la región; al llegar quedan en el mapa.

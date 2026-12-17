@@ -120,7 +120,7 @@ static const IconRule RULES[] = {
     { "unguento", ICON_UNGUENTO },   { "grasa", ICON_UNGUENTO },       { "agua_hervida", ICON_HERVIR },
     { "cuero", ICON_PIELES },        { "fieltro", ICON_PIELES },       { "madera_labrada", ICON_LENA },
     { "adobe", ICON_PIEDRA },        { "objeto.vela", ICON_ANTORCHA }, { "peine", ICON_HUESO },
-    { "aljaba", ICON_FLECHA },       { "especias", ICON_HIERBAS },
+    { "aljaba", ICON_FLECHA },       { "especias", ICON_HIERBAS },     { "trozo_mapa", ICON_MAPA },
     { "vino", ICON_VINO },
     { "cerveza", ICON_JARRA },       { "agua", ICON_AGUA },            { "odre", ICON_AGUA },
     { "picahielo", ICON_PICAHIELO },

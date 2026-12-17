@@ -205,14 +205,22 @@ uno (la decisión de la revisión: nada declarado que no se vea o no se use):
 
 Lo tomado, encendido o rescatado queda en `GameActions.cave_done` (un bit por objeto), que se guarda.
 
+La segunda tanda de [PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md#6-la-segunda-tanda-más-vida-y-más-juego-adentro-d1-a-d12)
+(v0.18.5 y lo que sigue) suma, fuera de esta tabla: el agua de las fuentes y del lago, que llena el odre (D6); las
+**trampas** de los pasillos del imperio y de las abandonadas, que se ven con la antorcha, se pisan o se traban (D9); y el
+**escondite** de una recámara, una pared falsa con su nicho y un trozo de mapa (D10). Lo de las trampas y los escondites se
+guarda aparte, en `GameActions.cave_traps` y `cave_hideouts`.
+
 ### B3 — Los habitados
 
 - **Los tipos** (desde la semilla): de fieras (40 %), abandonadas (15 %), de forajidos (20 %), de una tribu (12 %) y
   almacenes del imperio (13 %). Las fieras de la guarida solo rondan las de fieras y las abandonadas.
 - **Los guardias:** al acercarte a menos de 38 m de una habitada, una vez por día salen a la boca (forajidos con un
   arquero; guerreros de la tribu; la guardia imperial con un ballestero) y pelean con el combate de siempre. **Mientras
-  sigan en pie junto a la boca, no te dejan entrar.** Adentro no hay combate: los enemigos de la cueva son los que salen a
-  la boca (decisión de la revisión: el combate del juego vive en el terreno de afuera).
+  sigan en pie junto a la boca, no te dejan entrar.** Adentro, desde la v0.18.5, también se pelea (D8 de
+  [PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md)): los que viven allí (la fiera de la guarida, los forajidos, la tribu o
+  la guardia del imperio) pelean con el combate de siempre, a muerte o hasta que el renombre del jugador los hace huir.
+  Lo decidió el usuario el 6 de diciembre de 2026, en lugar de la decisión de la revisión (el combate, solo afuera).
 - **Los prisioneros:** en las celdas del calabozo (una recámara del fondo), un pastor, un cazador, un herrero o un
   forajido. F abre el diálogo: lo que dice, si se lo ve sincero o con «mirada de lobo», y dos opciones: romper las
   cadenas o dejarlo. Liberado, **se une a la tribu** con su oficio (pastor, cazador, herrero, soldado) y más lealtad, y te
@@ -228,7 +236,8 @@ Lo tomado, encendido o rescatado queda en `GameActions.cave_done` (un bit por ob
 
 `--cueva tipo[:lugar]` (tipo: `animal`, `abandonada`, `forajidos`, `tribu`, `imperio`; lugar: una sala o `boca`, `celda`,
 `dialogo`, `nido`, `huevos`, `presa`, `botin`, `arma`, `cofre`, `anfora`, `deposito`, `pintura`, `fogata`, `antorcha`,
-`veta`, `columna`, o algo del decorado: `racimo`, `poza`, `claraboya`, `jergon`, `alfombra`, `brasero`, `estela`...; la
+`veta`, `columna`, `fiera`, `habitante`, `trampa`, `trampa_encima`, `escondite`, o algo del decorado: `racimo`, `poza`,
+`claraboya`, `jergon`, `alfombra`, `brasero`, `estela`, `murcielagos`, `fuente`...; la
 lista, en [PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md#1b-el-plan-de-cada-tipo-v0143-hecho)), `--cueva-f` (F en el cuadro 20; con el diálogo abierto, romper las cadenas), `--antorcha` (encendida
 en la mano), `--caminar adelante|atras` e `--ir boca-<tipo>` (la más cercana; `boca-<tipo>-ladera`, la de ese tipo con
 más desnivel en la boca; con `-lado` al final, desde un costado). Las capturas: [CAPTURAS.md](CAPTURAS.md#las-cuevas).

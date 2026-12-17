@@ -71,3 +71,12 @@ subido por el usuario a IMPORTED/Sound/SFX.
 - `grajilla.ogg`: jackdaw.wav
 - `chapoteo.ogg`: splash_quick.wav
 - `beber.ogg`: human_gulp.wav
+
+## Hechos aquí
+
+Sintetizados por `tools/sonido/sonidos.py` (ruido y tonos, con numpy): son del juego, con su misma licencia.
+
+- `gota_1.ogg`: una gota en el agua, con el eco de la roca
+- `gota_2.ogg`: otra, mas aguda
+- `gota_3.ogg`: otra, mas grave
+- `aleteo.ogg`: cinco murcielagos que se echan a volar

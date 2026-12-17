@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Los sonidos del juego: los que sirven de los paquetes subidos a IMPORTED/Sound/SFX, convertidos para el juego.
 
-  python3 tools/sonido/sonidos.py [<carpeta de los paquetes>] [--salida <carpeta>]
+  python3 tools/sonido/sonidos.py [<carpeta de los paquetes>] [--salida <carpeta>] [--solo <id>,<id>...]
 
 (Los paquetes, en arte/fuentes/sonidos: solo los archivos que se usan, arte/fuentes/README.md. La salida, de serie,
-assets/sonidos. Hace falta ffmpeg con libvorbis.)
+assets/sonidos. Hace falta ffmpeg con libvorbis. --solo rehace esos y nada mas: los otros quedan como estaban.)
+
+Lo que no esta en los paquetes y se puede hacer, se hace aqui (SINTETICOS, de docs/PLAN_CUEVAS_GRANDES.md, D11): las gotas
+que caen en el agua de una cueva, con su eco, y el aleteo de los murcielagos.
 
 El juego no lleva musica: el ambiente natural (el viento, el bosque de dia y de noche, la lluvia, la tormenta, el rio,
 la cascada, el mar, la cueva y el fuego, en bucle) y los sonidos de lo que pasa (los pasos segun el suelo, las aves, el
@@ -117,6 +120,76 @@ def convertir(origen, destino, bucle):
                     "-i", "-"] + cod, input=np.clip(y, -1.0, 1.0).astype(np.float32).tobytes(), check=True)
 
 
+# ------------------------------------------------------------------ los que se hacen aqui (D11)
+def banda(x, lo, hi):
+    """x con solo las frecuencias de lo a hi Hz (los bordes, suaves: media octava)."""
+    f = np.fft.rfftfreq(x.size, 1.0 / HZ)
+    m = np.clip((f - lo * 0.7) / (lo * 0.3), 0.0, 1.0) * np.clip((hi * 1.4 - f) / (hi * 0.4), 0.0, 1.0)
+    return np.fft.irfft(np.fft.rfft(x) * m, x.size)
+
+
+def eco_de_cueva(x, cola=0.6):
+    """El eco de la roca: el sonido que vuelve de las paredes, cada vez mas tarde, mas bajo y mas apagado."""
+    y = np.concatenate([x, np.zeros(int(cola * HZ))])
+    for k, (retardo, gan) in enumerate(((0.083, 0.34), (0.171, 0.22), (0.263, 0.14), (0.372, 0.09), (0.49, 0.05))):
+        d = int(retardo * HZ)
+        golpe = banda(x, 200.0, 4000.0 - 600.0 * k)  # la roca se come los agudos
+        y[d:d + x.size] += golpe * gan
+    return y
+
+
+def gota(semilla, tono):
+    """Una gota que cae en el agua quieta de una cueva: el chasquido del golpe y la burbuja, un tono que sube de golpe y se
+    apaga en unas centesimas; despues, su eco en la roca."""
+    rng = np.random.default_rng(semilla)
+    t = np.arange(int(0.25 * HZ)) / HZ
+    f = tono * (1.0 + 1.3 * (1.0 - np.exp(-t / 0.018)))
+    burbuja = np.sin(2.0 * np.pi * np.cumsum(f) / HZ) * np.exp(-t / 0.045)
+    golpe = banda(rng.standard_normal(t.size) * np.exp(-t / 0.003), 1500.0, 7000.0) * 0.35
+    return eco_de_cueva(burbuja + golpe)
+
+
+def aleteo(semilla):
+    """Los murcielagos que se echan a volar: cinco pares de alas, cada uno a su ritmo, cada golpe un soplo de ruido
+    (entre 500 y 3500 Hz) que sube y baja; entran juntos y se alejan."""
+    rng = np.random.default_rng(semilla)
+    dur = 1.8
+    n = int(dur * HZ)
+    y = np.zeros(n)
+    m = int(0.035 * HZ)
+    env = np.sin(np.linspace(0.0, np.pi, m)) ** 2
+    for _ in range(5):
+        ritmo = 10.0 + 4.0 * rng.random()
+        t = rng.random() * 0.25
+        fin = dur - rng.random() * 0.5
+        while t < fin:
+            k = int(t * HZ)
+            if k + m > n:
+                break
+            y[k:k + m] += rng.standard_normal(m) * env * (0.5 + 0.5 * rng.random())
+            t += 1.0 / ritmo
+    y = banda(y, 500.0, 3500.0)
+    tt = np.arange(n) / HZ
+    return y * np.minimum(1.0, np.minimum(tt / 0.12, (dur - tt) / 0.5))
+
+
+# id: (como se hace, de donde sale). Los ids son los de src/game/audio_game.c (SND_*).
+SINTETICOS = {
+    "gota_1": (lambda: gota(11, 1150.0), "una gota en el agua, con el eco de la roca"),
+    "gota_2": (lambda: gota(12, 1420.0), "otra, mas aguda"),
+    "gota_3": (lambda: gota(13, 960.0), "otra, mas grave"),
+    "aleteo": (lambda: aleteo(7), "cinco murcielagos que se echan a volar"),
+}
+
+
+def sintetizar(sid, destino):
+    """Con el pico a -3 dB, como los golpes de los paquetes."""
+    y = np.asarray(SINTETICOS[sid][0](), np.float64)
+    y *= 10.0 ** (-3.0 / 20.0) / max(1e-9, float(np.max(np.abs(y))))
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "f32le", "-ar", str(HZ), "-ac", "1", "-i", "-",
+                    "-c:a", "libvorbis", "-q:a", "2", destino], input=y.astype(np.float32).tobytes(), check=True)
+
+
 def main():
     global SALIDA
     args = sys.argv[1:]
@@ -124,31 +197,51 @@ def main():
         k = args.index("--salida")
         SALIDA = os.path.abspath(args[k + 1])
         del args[k:k + 2]
+    solo = None
+    if "--solo" in args:  # rehacer solo esos (los otros quedan como estan)
+        k = args.index("--solo")
+        solo = set(args[k + 1].split(","))
+        del args[k:k + 2]
+        malos = solo - set(SONIDOS) - set(SINTETICOS)
+        if malos:
+            raise SystemExit(f"--solo: no hay {', '.join(sorted(malos))}")
     if len(args) > 1 or (args and args[0].startswith("-")):
         raise SystemExit(__doc__)
     base = args[0] if args else os.path.join(ROOT, "arte", "fuentes", "sonidos")
     os.makedirs(SALIDA, exist_ok=True)
     usados = {}
     for sid, (paquete, archivo, bucle) in SONIDOS.items():
+        usados.setdefault(paquete, []).append((sid, archivo))
+        if solo is not None and sid not in solo:
+            continue
         origen = os.path.join(base, paquete, archivo)
         if not os.path.isfile(origen):
             raise SystemExit(f"{sid}: no esta {origen}")
         destino = os.path.join(SALIDA, sid + ".ogg")
         convertir(origen, destino, bucle)
-        usados.setdefault(paquete, []).append((sid, archivo))
         print(f"{sid}: {archivo} ({os.path.getsize(destino) // 1024} KB)")
-    for viejo in os.listdir(SALIDA):  # sin los que ya no estan en SONIDOS
-        if viejo.endswith(".ogg") and viejo[:-4] not in SONIDOS:
-            os.remove(os.path.join(SALIDA, viejo))
+    for sid, (_, que) in SINTETICOS.items():
+        if solo is not None and sid not in solo:
+            continue
+        destino = os.path.join(SALIDA, sid + ".ogg")
+        sintetizar(sid, destino)
+        print(f"{sid}: {que} ({os.path.getsize(destino) // 1024} KB)")
+    if solo is None:
+        for viejo in os.listdir(SALIDA):  # sin los que ya no estan en SONIDOS ni en SINTETICOS
+            if viejo.endswith(".ogg") and viejo[:-4] not in SONIDOS and viejo[:-4] not in SINTETICOS:
+                os.remove(os.path.join(SALIDA, viejo))
     lineas = ["# Créditos de los sonidos", "",
               "Generado por `tools/sonido/sonidos.py` (no editar a mano). Cada sonido del juego, de dónde sale.", ""]
     for paquete, lista in usados.items():
         nombre, url, licencia = PAQUETES[paquete]
         lineas += [f"## {nombre}", "", f"{url + ' · ' if url else ''}{licencia}.", ""]
         lineas += [f"- `{sid}.ogg`: {archivo}" for sid, archivo in lista] + [""]
+    lineas += ["## Hechos aquí", "", "Sintetizados por `tools/sonido/sonidos.py` (ruido y tonos, con numpy): son del juego, "
+               "con su misma licencia.", ""]
+    lineas += [f"- `{sid}.ogg`: {que}" for sid, (_, que) in SINTETICOS.items()] + [""]
     open(os.path.join(SALIDA, "CREDITOS.md"), "w", encoding="utf-8").write("\n".join(lineas))
     total = sum(os.path.getsize(os.path.join(SALIDA, f)) for f in os.listdir(SALIDA))
-    print(f"{len(SONIDOS)} sonidos, {total / 1048576:.1f} MB en {os.path.relpath(SALIDA, ROOT)}")
+    print(f"{len(SONIDOS) + len(SINTETICOS)} sonidos, {total / 1048576:.1f} MB en {os.path.relpath(SALIDA, ROOT)}")
 
 
 if __name__ == "__main__":

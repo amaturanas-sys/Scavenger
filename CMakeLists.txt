@@ -77,7 +77,13 @@ add_library(estepa_sim STATIC
   src/sim/decor.c
   src/sim/ancient.c
   src/sim/buildkit.c
-  src/sim/sonido.c)
+  src/sim/sonido.c
+  src/sim/pose.c
+  src/sim/skin.c
+  src/sim/sweep.c
+  src/sim/particles.c
+  src/sim/nav.c
+  src/sim/ik.c)
 target_include_directories(estepa_sim PUBLIC src)
 target_compile_options(estepa_sim PRIVATE ${ESTEPA_WARNINGS})
 if(NOT MSVC)
@@ -161,7 +167,10 @@ if(ESTEPA_BUILD_GAME)
     src/game/title_menu.c
     src/game/input.c
     src/game/inventory_game.c
+    src/game/fx_game.c
+    src/game/nav_game.c
     src/world/props.c
+    src/world/perf.c
     src/world/model_light.c
     src/ui/theme.c
     src/ui/minimap.c
@@ -182,6 +191,7 @@ if(ESTEPA_BUILD_GAME)
     src/world/body_draw.c
     src/world/vegetation.c
     src/world/trees.c
+    src/world/fastnoise.c
     src/entities/character.c
     src/entities/equipment.c)
 
@@ -204,6 +214,9 @@ if(ESTEPA_BUILD_GAME)
         ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:estepa>/assets)
   endif()
   target_link_libraries(estepa PRIVATE estepa_sim raylib)
+  # El codigo de terceros (third_party/<nombre>, con su licencia; docs/FUENTES_ASSETS.md), como de sistema: sus avisos
+  # no son nuestros. FastNoise Lite: el ruido de lo que se ve (src/world/fastnoise.h).
+  target_include_directories(estepa SYSTEM PRIVATE third_party/fastnoise)
   target_compile_options(estepa PRIVATE ${ESTEPA_WARNINGS})
   target_compile_definitions(estepa PRIVATE
     ESTEPA_VERSION="${ESTEPA_VERSION}" ESTEPA_BUILD_CODE=${ESTEPA_BUILD_CODE})

@@ -106,8 +106,9 @@ Una por guarida ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md), B1 a B3, 
 `--cueva tipo[:lugar]` (adentro; `--antorcha`, encendida; `--cueva-f`, como pulsar F). Los montajes:
 [`capturas/las_cuevas.png`](capturas/las_cuevas.png), cada tipo por dentro,
 [`capturas/cuevas_por_tipo.png`](capturas/cuevas_por_tipo.png), los detalles de adentro (C3 a C14),
-[`capturas/cuevas_detalles.png`](capturas/cuevas_detalles.png), y las cuevas vivas (D1 a D8),
-[`capturas/cuevas_vivas.png`](capturas/cuevas_vivas.png).
+[`capturas/cuevas_detalles.png`](capturas/cuevas_detalles.png), las cuevas vivas (D1 a D8),
+[`capturas/cuevas_vivas.png`](capturas/cuevas_vivas.png), y las trampas y el escondite (D9 y D10),
+[`capturas/cuevas_juego.png`](capturas/cuevas_juego.png).
 
 | | |
 |---|---|
@@ -157,6 +158,11 @@ Una por guarida ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md), B1 a B3, 
 | ![Fiera](capturas/cueva_fiera.png) | **La fiera de la guarida** (`--cueva animal:fiera --antorcha`): un coyote, que dormía junto al nido; la antorcha lo despierta y viene por ti («!»). |
 | ![Huye](capturas/cueva_huye.png) | **Huye malherida** (`--cueva animal:fiera --antorcha --renombre 10` y unos golpes): con renombre, la fiera herida huye de sala en sala hacia la boca (al fondo); vuelve al día siguiente. |
 | ![Botín](capturas/cueva_botin.png) | **Sin renombre, a muerte** (`--cueva animal:nido --antorcha` y unos golpes): la fiera cae y deja su botín (carne y piel); «F: recoger el botín». Ganar el combate suma renombre. |
+| ![Trampa](capturas/cueva_trampa.png) | **La losa que se hunde** (`--cueva imperio:trampa --antorcha --camara 0.75 --dron 2.4`): en un pasillo del imperio, con la antorcha, una losa más clara con su junta oscura ocupa la mitad del ancho; en la pared de su lado, los agujeros de los dardos. Por el otro lado se pasa, y «F: trabar la losa suelta con una piedra» (D9). |
+| ![A oscuras](capturas/cueva_trampa_oscura.png) | **La misma, a oscuras** (sin `--antorcha`): no se ve nada; quien va por el medio la pisa. |
+| ![Pisada](capturas/cueva_trampa_pisada.png) | **Pisada** (`--cueva imperio:trampa_encima --antorcha --camara 0.8 --dron 3`): los dardos quedan clavados en la otra pared y la pierna sangra («herido · sangra»). Disparada, la losa queda hundida y vacía, y así se guarda en la partida. |
+| ![Escondite](capturas/cueva_escondite.png) | **La pared falsa** (`--cueva abandonada:escondite --antorcha --camara 0.3 --dron 3`): con la antorcha, la grieta en la roca de una recámara; el polvo se mete en ella y la llama se inclina hacia allá. «F: golpear la pared (el aire pasa por una grieta)»: suena hueca (D10). |
+| ![Nicho](capturas/cueva_escondite_abierto.png) | **El nicho abierto** (lo mismo y F dos veces): la pared rota, con su borde de piedras y el escombro en el suelo; lo de adentro (plata, especias, provisiones, flechas, un arma, una armadura y un trozo de mapa) pasa a lo que llevas, y al rato «Lees el trozo de mapa: marca una ciudad enterrada a 590 m al oeste (M)». Abierto y vacío, así se guarda. |
 
 ## El mundo
 

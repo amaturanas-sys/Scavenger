@@ -487,6 +487,21 @@ otra tanda lo reescribía.
     los suyos, y solo en la cabeza, las manos o donde es lisa (un cuero o una lana beige no es piel). En la cara, con
     más margen: la frente iluminada y la mejilla en sombra también son piel; las cejas y la barba, pelo;
   - el tocado, lo de la cabeza que se aleja del cráneo; el metal y las pieles, por lo rugoso de la imagen;
+  - **por prendas** (desde el 15/12, `capas_por_prendas`). El juego tiñe cada capa de un color, así que una prenda
+    partida en capas salía a manchas: el manto de #22, de rojo, amarillo y beige texel por texel. Lo de arriba es
+    solo el voto de cada texel; la capa la decide la prenda:
+    - el cuerpo se parte en regiones del mismo color sobre los vecinos en 3D de cada texel (Felzenszwalb y
+      Huttenlocher, 2004). En el atlas, una prenda queda partida en cartas chicas. No se cruza de la piel a lo demás
+      ni de la cabeza al cuerpo;
+    - las regiones de color parecido son una prenda (ninguna a más de ΔE 15 de otra, en Lab): las dos mangas, el
+      ruedo y el pecho del mismo abrigo van juntos;
+    - la prenda es de cuero, pieles o metal si lo vota la mitad de sus texeles; si no, es ropa. En un abrigo pardo,
+      los votos van por tercios, y el material salía al azar de un pedazo a otro;
+    - las prendas de ropa van en dos colores si son bien distintas (ΔE 15): la ropa 1 y la ropa 2;
+    - en la cabeza, cada región es pelo, tocado o metal. Si un quinto de la región es tocado, toda la región es
+      tocado: el gorro entero;
+    - la piel que no toca la cabeza ni las manos (la túnica naranja de #22) es ropa;
+    - la ropa del tono de la cara y pegada a ella sigue saliendo piel: el manto claro de #27 y la túnica de #56;
   - el shader de modelos (`src/world/model_light.c`) multiplica cada capa por el color de la persona (`gente_colores`)
     sobre el medio de su textura (`gente_base`). En GLSL ES 100, con una cadena de si; sin shader, los de su imagen.
 - **El motor** (`src/world/props.c`):

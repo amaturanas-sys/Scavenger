@@ -9,6 +9,7 @@
 #include "rlgl.h"
 #include "sim/clock.h"
 #include "sim/world.h"
+#include "world/fastnoise.h"
 #include "world/hearth.h"
 #include "world/shapes.h"
 #include "world/voxcave.h"
@@ -40,6 +41,8 @@ static Vector3 g_prev_eye;
 static uint64_t g_done;   // lo hecho en la cueva (cs_gather_lights): las antorchas que encendio el jugador echan humo
 static int g_bat_state;   // 0: colgados; 1: volando
 static float g_bat_t;     // s desde que cambiaron
+static bool g_bat_fly;    // D11: revolotean (se los oye) ...
+static Vector3 g_bat_at;  // ... desde aqui
 
 // La roca va en facetas, como en las referencias (low poly): cada triangulo tiene sus tres vertices (la malla no
 // comparte) y su tono, segun hacia donde mira. La luz se calcula en los vertices compartidos (spos, base) y cada
@@ -72,6 +75,19 @@ static float hash01(int a, int b) {
     h ^= h >> 15, h *= 0x2C1B3C6Du, h ^= h >> 12;
     return (float)(h & 0xFFFFu) / 65535.0f;
 }
+
+// La roca, el musgo y lo mojado, con FastNoise Lite (src/world/fastnoise.h), en el lugar de cada vertice de la cueva (en
+// 3D): la pared de una sala da la vuelta y empalma sola, una pared y su boveda siguen la misma roca, y un bulto o una
+// mancha cruzan las filas y las columnas en vez de cambiar en cada una. Cada cueva, con los suyos (cs_load).
+static FnPatches g_rock, g_moss, g_wet;
+
+static void cave_noise(int cave) {
+    g_rock = fn_patches(cave * 7919 + 11, 0.2f, 3, 0.7f, 0.25f);  // bultos de unos 2,5 m, con su detalle
+    g_moss = fn_patches(cave * 7919 + 23, 0.16f, 3, 1.5f, 0.12f); // lenguas de musgo que suben por la pared
+    g_wet = fn_patches(cave * 7919 + 37, 0.08f, 2, 3.0f, 0.06f);  // charcos y musgo en el suelo, de unos 6 m
+}
+
+static float clamp1(float x) { return x < -1.0f ? -1.0f : x > 1.0f ? 1.0f : x; }
 
 static Color mixc(Color a, Color b, float t) {
     t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
@@ -304,14 +320,17 @@ static Color grain(Color base, int a, int b) {
                     (unsigned char)fminf(255.0f, (float)base.b * k), 255 };
 }
 
-// La pared a la altura h: abajo, el musgo, lo mojado o la mugre (hasta moss_h, mas en unos tramos que en otros; en las
-// labradas, el zocalo parejo).
-static Color wall_tone(const ClLook *lk, int seed, int k, int row, float h) {
+// La pared a la altura h, en (x, z): abajo, el musgo, lo mojado o la mugre (hasta moss_h; en las naturales, en lenguas
+// que suben mas en unos tramos que en otros: g_moss; en las labradas, el zocalo parejo).
+static Color wall_tone(const ClLook *lk, int seed, int k, int row, float h, float x, float z) {
     Color c = grain(lk->wall, seed * 1000 + row, k);
-    if (lk->moss_h > 0.0f && h < lk->moss_h) {
-        float patchy = lk->jag > 0.0f ? 0.4f + 0.6f * hash01(seed * 77 + k / 3, 5) : 1.0f;
-        c = mixc(c, lk->moss, (1.0f - fmaxf(h, 0.0f) / lk->moss_h) * patchy * 0.85f);
+    float top = lk->moss_h, patchy = 1.0f;
+    if (lk->jag > 0.0f) {
+        float m = 0.5f + 0.7f * fn_patches3(&g_moss, x, 0.5f * h, z); // de 0 a 1, casi siempre
+        m = m < 0.0f ? 0.0f : m > 1.0f ? 1.0f : m;
+        top *= 0.45f + 0.9f * m, patchy = 0.3f + 0.7f * m;
     }
+    if (top > 0.0f && h < top) c = mixc(c, lk->moss, (1.0f - fmaxf(h, 0.0f) / top) * patchy * 0.85f);
     return c;
 }
 
@@ -326,17 +345,34 @@ static Color floor_tone(const ClLook *lk, int seed, int ring, int k, float x, fl
     Color c = grain(lk->floor, seed * 1000 + 500 + ring, k);
     float edge = 1.0f - 0.07f * (float)ring / (float)FLOOR_RINGS;
     c = (Color){ (unsigned char)((float)c.r * edge), (unsigned char)((float)c.g * edge), (unsigned char)((float)c.b * edge), 255 };
-    if (lk->jag > 0.7f) { // en las naturales, manchas mojadas o de musgo
-        float n = 0.5f + 0.5f * sinf(x * 0.37f + z * 0.21f) * sinf(z * 0.43f - x * 0.17f);
+    if (lk->jag > 0.7f) { // en las naturales, manchas mojadas o de musgo (g_wet: charcos torcidos, no un enrejado de senos)
+        float n = 0.5f + 0.7f * fn_patches2(&g_wet, x, z);
         c = mixc(c, lk->moss, (n > 0.62f ? (n - 0.62f) * 1.6f : 0.0f));
     }
     return c;
 }
 
-// Lo desparejo de la roca en una columna de la pared (a) y una fila: de -1 a 1, siguiendo el angulo (sin costura).
-static float rock_noise(int seed, int row, float a, int k) {
-    return 0.6f * sinf(a * 5.0f + (float)row * 1.3f + (float)seed * 0.7f) * sinf(a * 3.0f + (float)seed * 1.9f) +
-           0.4f * (hash01(seed * 131 + row, k) * 2.0f - 1.0f);
+// Lo desparejo de la roca en (x, y, z): de -1 a 1. Los bultos de g_rock (que cruzan filas y columnas) y un poco de azar
+// por vertice (s, k), para que la faceta siga siendo de roca y no de arcilla. Antes, senos por columna y mas azar: una
+// ondulacion pareja con pinchos.
+static float rock_noise(float x, float y, float z, int s, int k) {
+    return clamp1(1.3f * fn_patches3(&g_rock, x, y, z) + 0.2f * (hash01(s * 131, k) * 2.0f - 1.0f));
+}
+
+// La roca de la pared de una sala en su columna kk, con el pie en (x, y0, z) y las filas a wh sobre el: lo que sale cada
+// fila (+) o entra (-), en m, antes de multiplicarlo por jag. Abajo solo hacia afuera (lo que cuelga de la pared queda
+// sobre ella), arriba hacia los dos lados. La usan build_room y room_wall_at (el escondite): la misma pared.
+static void column_out(int seed, int kk, float x, float y0, float z, const float *wh, float out[WALL_ROWS]) {
+    for (int i = 0; i < WALL_ROWS; i++) out[i] = rock_noise(x, y0 + wh[i], z, seed * 8 + i, kk);
+    out[0] = 0.0f, out[1] = 0.22f * (0.5f + 0.5f * out[1]), out[2] *= 0.08f, out[3] *= 0.35f, out[4] = -0.3f * (0.5f + 0.5f * out[4]);
+}
+
+// La pared de un pasillo en su tramo i, del lado sd, con el pie a WALL_HALF del eje en (wx, y, wz): lo lejos que esta del
+// eje (w) y lo que se abre a media altura (in_mid, negativo: hacia afuera). La usan build_corridor y corridor_wall_at (las
+// trampas): la misma pared.
+static void corridor_side(int k, int sd, int i, float wx, float y, float wz, float jag, float *w, float *in_mid) {
+    *w = WALL_HALF + jag * 0.14f * rock_noise(wx, y + 3.0f, wz, k * 7 + sd, i);
+    *in_mid = -0.18f * jag * (0.5f + 0.5f * rock_noise(wx, y + CAVE_CORRIDOR_HEIGHT * 0.5f, wz, k * 7 + sd + 3, i));
 }
 
 // Las columnas de la pared de una sala: una cada 1,1 m (la roca, en menos de 20000 triangulos). Donde hay una puerta, la
@@ -372,18 +408,21 @@ static bool build_room(const Cave *c, int room) {
     for (int k = 0; k <= segs; k++) {
         int kk = k % segs;
         float a = (float)kk * step, wr = cave_wall_radius(c, room, a), s = sinf(a), co = cosf(a), u = (float)k / (float)segs;
-        // La pared: el pie justo en la pared (ahi termina el suelo), abajo solo hacia afuera, arriba hacia los dos lados.
-        float out[WALL_ROWS] = { 0.0f, 0.22f * (0.5f + 0.5f * rock_noise(seed, 1, a, kk)), 0.08f * rock_noise(seed, 2, a, kk),
-                                 0.35f * rock_noise(seed, 3, a, kk), -0.3f * (0.5f + 0.5f * rock_noise(seed, 4, a, kk)) };
+        // La pared: el pie justo en la pared (ahi termina el suelo), abajo solo hacia afuera, arriba hacia los dos lados. La
+        // roca, la del lugar (rock_noise): la columna k = segs cae donde la 0 y empalma.
+        float out[WALL_ROWS];
+        column_out(seed, kk, cx + s * wr, fy, cz + co * wr, wh, out);
         for (int i = 0; i < WALL_ROWS; i++) {
             float rr = wr + out[i] * jag;
             bv(bw, (Vector3){ cx + s * rr, fy + wh[i], cz + co * rr }, (Vector2){ u * rep_w, -wh[i] / lk->tile[CL_WALL] },
-               wall_tone(lk, seed, kk, i, wh[i]));
+               wall_tone(lk, seed, kk, i, wh[i], cx + s * rr, cz + co * rr));
         }
-        // La boveda: desde la misma fila de arriba de la pared hasta la clave, con bultos en las naturales.
+        // La boveda: desde la misma fila de arriba de la pared hasta la clave, con bultos en las naturales (hacia adentro y
+        // hacia arriba: dos lugares del mismo ruido).
         for (int j = 2; j < CAVE_PROFILE_PTS; j++) {
-            float rr = j == 2 ? wr + out[WALL_ROWS - 1] * jag : wr * pf[j] * (1.0f - 0.07f * jag * (0.5f + 0.5f * rock_noise(seed, 10 + j, a, kk)));
-            float hh = ph[j] + (j > 2 && j < CAVE_PROFILE_PTS - 1 ? 0.35f * jag * rock_noise(seed, 20 + j, a, kk) : 0.0f);
+            float r0 = wr * pf[j], qx = cx + s * r0, qy = fy + ph[j], qz = cz + co * r0;
+            float rr = j == 2 ? wr + out[WALL_ROWS - 1] * jag : r0 * (1.0f - 0.07f * jag * (0.5f + 0.5f * rock_noise(qx, qy, qz, seed * 8 + 5, kk * 40 + j)));
+            float hh = ph[j] + (j > 2 && j < CAVE_PROFILE_PTS - 1 ? 0.35f * jag * rock_noise(qx + 41.0f, qy, qz - 17.0f, seed * 8 + 6, kk * 40 + j) : 0.0f);
             bv(bvt, (Vector3){ cx + s * rr, fy + hh, cz + co * rr }, (Vector2){ u * rep_v, -pv[j] / lk->tile[CL_VAULT] },
                vault_tone(lk, seed, kk, j, (float)(j - 2) / (float)(CAVE_PROFILE_PTS - 3)));
         }
@@ -500,19 +539,22 @@ static bool build_corridor(const Cave *c, int k) {
             cave_corridor_at(c, k, t, &x, &z, &y, &dx, &dz);
             float nx = -dz, nz = dx, top[2] = { 0.0f, 0.0f };
             for (int side = 0; side < 2; side++) {
-                float sg = side ? -1.0f : 1.0f, w = WALL_HALF + jag * 0.14f * sinf((float)i * 2.3f + (float)k * 1.1f + (float)side * 0.7f);
+                // La roca, la del lugar (rock_noise): un tramo que cae en dos trozos sale igual en los dos.
+                float sg = side ? -1.0f : 1.0f, w, in_mid;
+                corridor_side(k, side, i, x + nx * sg * WALL_HALF, y, z + nz * sg * WALL_HALF, jag, &w, &in_mid);
                 for (int h = 0; h < 3; h++) {
                     float lift = (float)h * CAVE_CORRIDOR_HEIGHT * 0.5f;
                     // natural: a media altura, la roca se abre un poco; arriba, la boveda se cierra
-                    float in = h == 2 ? 0.25f * jag : h == 1 ? -0.18f * jag * (0.5f + 0.5f * rock_noise(k * 7 + side, h, (float)i * 0.6f, i)) : 0.0f;
+                    float in = h == 2 ? 0.25f * jag : h == 1 ? in_mid : 0.0f;
                     float py = y + lift - (h == 0 ? 0.2f : 0.0f);
                     bv(bw, (Vector3){ x + nx * sg * (w - in), py, z + nz * sg * (w - in) }, (Vector2){ along / tw, -lift / tw },
-                       wall_tone(lk, k * 7 + side, i, h, lift));
+                       wall_tone(lk, k * 7 + side, i, h, lift, x + nx * sg * (w - in), z + nz * sg * (w - in)));
                     if (h == 2) top[side] = w - in;
                 }
             }
             // El techo: el borde de cada pared y la clave en el medio.
-            float key = CAVE_CORRIDOR_HEIGHT + (jag > 0.0f ? 0.18f + 0.22f * jag * (0.5f + 0.5f * rock_noise(k, 9, (float)i * 0.5f, i)) : 0.45f);
+            float key = CAVE_CORRIDOR_HEIGHT +
+                        (jag > 0.0f ? 0.18f + 0.22f * jag * (0.5f + 0.5f * rock_noise(x, y + CAVE_CORRIDOR_HEIGHT + 1.0f, z, k * 7 + 5, i)) : 0.45f);
             for (int p = 0; p < 3; p++) {
                 float lat = p == 0 ? top[0] : p == 2 ? -top[1] : 0.0f, hy = p == 1 ? key : CAVE_CORRIDOR_HEIGHT;
                 bv(bvt, (Vector3){ x + nx * lat, y + hy, z + nz * lat }, (Vector2){ along / tv, lat / tv },
@@ -585,6 +627,26 @@ static void add_drip(const Cave *c, int room, float x, float tip_y, float z, flo
     g_drips[g_ndrips++] = (Drip){ { x, tip_y, z }, floor_y, period, period * hash01(seed, 2), water };
 }
 
+int cs_drip_landings(float t0, float t1, Vector3 eye, float range, Vector3 *out, int max) {
+    const float G = 9.8f;
+    int n = 0;
+    if (g_loaded < 0 || t1 <= t0 || t1 - t0 > 1.0f) return 0;
+    for (int i = 0; i < g_ndrips && n < max; i++) {
+        const Drip *dp = &g_drips[i];
+        Vector3 at = { dp->tip.x, dp->floor_y, dp->tip.z };
+        if (Vector3Distance(eye, at) > range) continue;
+        float fall = sqrtf(2.0f * (dp->tip.y - dp->floor_y) / G); // llega cuando el reloj de su gota pasa por fall
+        if (floorf((t1 + dp->phase - fall) / dp->period) > floorf((t0 + dp->phase - fall) / dp->period)) out[n++] = at;
+    }
+    return n;
+}
+
+bool cs_bats_flying(Vector3 *at) {
+    if (g_loaded < 0 || !g_bat_fly) return false;
+    if (at) *at = g_bat_at;
+    return true;
+}
+
 static void drips_build(const Cave *c) {
     g_ndrips = 0;
     if (c->kind == CAVE_EMPIRE) return;
@@ -616,6 +678,7 @@ bool cs_load(const Cave *c, int cave) {
     // Las formaciones, del color de la cueva (en la de fieras, la calcita azulada de las referencias), y el musgo sobre los
     // bloques caidos y los cantos de las abandonadas.
     vc_set_growth(c->kind == CAVE_ANIMAL ? (Color){ 150, 196, 214, 255 } : (Color){ 0 }, c->kind == CAVE_ABANDONED ? (Color){ 66, 102, 56, 255 } : (Color){ 0 });
+    cave_noise(cave);
     bool ok = build_room(c, CAVE_VESTIBULE);
     for (int r = 0; r < c->room_count && ok; r++) ok = build_room(c, r);
     for (int k = 0; k < c->corridor_count && ok; k++) ok = build_corridor(c, k);
@@ -1793,6 +1856,7 @@ static void draw_mouth_green(const Cave *c) {
 #define BATS_FLIGHT 22.0f
 
 static void draw_bats(const Cave *c, float time) {
+    g_bat_fly = false;
     const CaveDecor *col = NULL;
     for (int i = 0; i < g_ndecor && !col; i++)
         if (g_decor[i].kind == CDEC_BATS) col = &g_decor[i];
@@ -1803,6 +1867,9 @@ static void draw_bats(const Cave *c, float time) {
     g_bat_t += dt > 0.0f && dt < 0.5f ? dt : 0.0f;
     if (g_bat_state == 0 && scare && g_bat_t > 6.0f) g_bat_state = 1, g_bat_t = 0.0f;
     else if (g_bat_state == 1 && g_bat_t > BATS_FLIGHT) g_bat_state = 0, g_bat_t = 0.0f;
+    // Donde se los oye (D11): en medio de su ronda, entre la colonia y quien los espanto, mientras vuelan.
+    g_bat_at = (Vector3){ col->x + (g_eye.x - col->x) * 0.4f, r->floor_y + 4.0f, col->z + (g_eye.z - col->z) * 0.4f };
+    g_bat_fly = g_bat_state == 1 && g_bat_t < BATS_FLIGHT - 2.5f;
     if (Vector3Distance(g_eye, (Vector3){ col->x, col->y, col->z }) > CS_VIEW) return;
     const Color fur = { 52, 40, 34, 255 }, skin = { 36, 28, 26, 255 };
     for (int k = 0; k < BATS_N; k++) {
@@ -1877,6 +1944,225 @@ static void draw_drips(float time) {
         }
     }
     EndBlendMode();
+    rlDrawRenderBatchActive();
+    rlEnableDepthMask();
+}
+
+// ---------------------------------------------------------------- las trampas (D9)
+// Un punto de la pared de un pasillo, del lado sd (0: el de (-dz, dx); 1: el otro), a along m de su comienzo y h m sobre su
+// suelo (hasta media altura): donde la pone build_corridor, entre sus tramos.
+static Vector3 corridor_wall_at(const Cave *c, int k, int sd, float along, float h) {
+    const ClLook *lk = cl_look();
+    const CaveCorridor *cr = &c->corridors[k];
+    int n = (int)ceilf(cr->length / SEG_LEN);
+    if (n < 2) n = 2;
+    float fi = fminf(fmaxf(along / cr->length * (float)n, 0.0f), (float)n - 1e-3f), sg = sd ? -1.0f : 1.0f;
+    int i0 = (int)fi;
+    Vector3 p[2];
+    for (int e = 0; e < 2; e++) {
+        int i = i0 + e;
+        float x, z, y, dx, dz;
+        cave_corridor_at(c, k, (float)i / (float)n, &x, &z, &y, &dx, &dz);
+        float w, in;
+        corridor_side(k, sd, i, x - dz * sg * WALL_HALF, y, z + dx * sg * WALL_HALF, lk->jag, &w, &in);
+        float f = fminf(fmaxf((h + 0.2f) / (CAVE_CORRIDOR_HEIGHT * 0.5f + 0.2f), 0.0f), 1.0f), lat = w - in * f;
+        p[e] = (Vector3){ x - dz * sg * lat, y + h, z + dx * sg * lat };
+    }
+    return Vector3Lerp(p[0], p[1], fi - (float)i0);
+}
+
+// Un rectangulo en el suelo de la placa: de a0 a a1 a lo largo y de s0 a s1 de costado (cave_trap_point), a lift sobre la
+// rampa del pasillo; con la textura del suelo o lisa.
+static void trap_quad(const Cave *c, const CaveTrap *t, float a0, float a1, float s0, float s1, float lift, Color col, bool textured) {
+    const CaveCorridor *cr = &c->corridors[t->corridor];
+    float A[4] = { a0, a1, a1, a0 }, S[4] = { s0, s0, s1, s1 }, tf = cl_look()->tile[CL_FLOOR];
+    rlSetTexture(textured ? cl_texture(CL_FLOOR).id : rlGetTextureIdDefault());
+    rlBegin(RL_QUADS);
+    for (int i = 0; i < 4; i++) {
+        float y = t->y;
+        Vector3 p;
+        cave_corridor_at(c, t->corridor, (t->along + A[i]) / cr->length, NULL, NULL, &y, NULL, NULL);
+        cave_trap_point(t, A[i], S[i], &p.x, &p.z);
+        p.y = y + lift;
+        Color cc = cs_shade(col, p);
+        rlColor4ub(cc.r, cc.g, cc.b, 255);
+        rlTexCoord2f((t->along + A[i]) / tf, S[i] * t->side / tf);
+        rlVertex3f(p.x, p.y, p.z);
+    }
+    rlEnd();
+    rlSetTexture(0);
+}
+
+// Un dardo: el asta de madera de tail a tip, que se afina, y las plumas, claras, junto a tail.
+static void dart(Vector3 tail, Vector3 tip) {
+    Vector3 d = Vector3Subtract(tip, tail), f = Vector3Add(tail, Vector3Scale(d, 0.25f));
+    cs_solid(tail, tip, 0.011f, 0.005f, 4, (Color){ 92, 66, 42, 255 }, false, 0);
+    Color pc = cs_shade((Color){ 214, 200, 170, 255 }, tail);
+    rlBegin(RL_TRIANGLES);
+    vtx(tail, pc), vtx(f, pc), vtx((Vector3){ tail.x, tail.y + 0.045f, tail.z }, pc);
+    vtx(tail, pc), vtx(f, pc), vtx((Vector3){ tail.x, tail.y - 0.045f, tail.z }, pc);
+    rlEnd();
+}
+
+void cs_draw_traps(const Cave *c, const CaveTrap *t, int n, unsigned bits, const float *age, bool torch, Vector3 eye) {
+    if (g_loaded < 0) return;
+    const ClLook *lk = cl_look();
+    static const float ROW[2] = { 0.35f, 0.8f }; // las dos hileras de agujeros: a las canillas y a los muslos
+    const float hl = CAVE_TRAP_LEN * 0.5f, s0 = -CAVE_TRAP_OVER, s1 = CAVE_CORRIDOR_HALF, FLY = 14.0f; // m/s
+    for (int i = 0; i < n; i++) {
+        const CaveTrap *tr = &t[i];
+        bool fired = (bits >> (2 * i)) & 1u, jammed = (bits >> (2 * i + 1)) & 1u;
+        bool seen = torch && Vector3Distance(eye, (Vector3){ tr->x, tr->y, tr->z }) < 12.0f;
+        int sd = tr->side > 0.0f ? 0 : 1;
+        if (seen) {
+            // La junta, oscura, y la losa, mas clara que el suelo; ya disparada, hundida: la junta mas ancha y la losa en sombra.
+            float j = fired ? 0.06f : 0.035f;
+            trap_quad(c, tr, -hl - j, hl + j, s0 - j, s1 + 0.1f, 0.022f, (Color){ 30, 26, 22, 255 }, false);
+            trap_quad(c, tr, -hl, hl, s0, s1, 0.03f, fired ? ColorBrightness(lk->floor, -0.4f) : ColorBrightness(lk->floor, 0.3f), true);
+            if (jammed) { // la piedra que la traba, metida en la junta del lado libre
+                float x, z;
+                cave_trap_point(tr, 0.1f, s0 - 0.03f, &x, &z);
+                cs_ellipsoid((Vector3){ x, tr->y + 0.07f, z }, 0.14f, 0.09f, 0.11f, atan2f(tr->dx, tr->dz), (Color){ 124, 118, 108, 255 });
+            }
+        }
+        for (int r = 0; r < 2; r++)
+            for (int k = 0; k < 4; k++) {
+                float a = -0.45f + 0.3f * (float)k;
+                Vector3 h = corridor_wall_at(c, tr->corridor, sd, tr->along + a, ROW[r]), o = corridor_wall_at(c, tr->corridor, 1 - sd, tr->along + a, ROW[r]);
+                Vector3 in = Vector3Normalize(Vector3Subtract(o, h)), along = { tr->dx, 0.0f, tr->dz };
+                if (seen) { // el agujero, un cuadrito oscuro sobre la roca
+                    Vector3 m = Vector3Add(h, Vector3Scale(in, 0.012f)), u = Vector3Scale(along, 0.035f), v = { 0.0f, 0.035f, 0.0f };
+                    Color hc = cs_shade((Color){ 16, 12, 10, 255 }, m);
+                    Vector3 q0 = Vector3Subtract(Vector3Subtract(m, u), v), q1 = Vector3Subtract(Vector3Add(m, u), v);
+                    Vector3 q2 = Vector3Add(Vector3Add(m, u), v), q3 = Vector3Add(Vector3Subtract(m, u), v);
+                    rlBegin(RL_TRIANGLES);
+                    vtx(q0, hc), vtx(q1, hc), vtx(q2, hc);
+                    vtx(q0, hc), vtx(q2, hc), vtx(q3, hc);
+                    rlEnd();
+                }
+                if (!fired) continue;
+                // Los dardos: en el aire, de los agujeros a la otra pared (se ven siempre, un instante); despues, clavados en ella.
+                float cross = Vector3Distance(h, o), go = age && age[i] >= 0.0f ? age[i] * FLY : 1e9f;
+                if (go < cross) {
+                    Vector3 tip = Vector3Add(h, Vector3Scale(in, go));
+                    dart(Vector3Add(h, Vector3Scale(in, fmaxf(go - 0.24f, 0.0f))), tip);
+                } else if (seen && ((r + k) & 1)) { // la mitad, clavados (los otros se rompieron contra la roca)
+                    Vector3 tip = Vector3Add(o, Vector3Scale(in, 0.02f));
+                    dart(Vector3Add(tip, Vector3Scale(in, -0.22f)), tip);
+                }
+            }
+    }
+}
+
+// ---------------------------------------------------------------- el escondite (D10)
+// La distancia del centro de una sala a su pared en el angulo a y a h sobre su suelo, como la arma build_room (la columna
+// de cada lado, con su roca que entra y sale, y la cuerda entre ellas).
+static float room_wall_at(const Cave *c, int room, float a, float h) {
+    const ClLook *lk = cl_look();
+    int segs = wall_columns(c->rooms[room].radius);
+    float step = 2.0f * PI / (float)segs, pf[3], ph[3];
+    for (int j = 0; j < 3; j++) cave_room_profile(c, room, j, &pf[j], &ph[j]);
+    const float wh[WALL_ROWS] = { ph[0], (ph[0] + ph[1]) * 0.5f, ph[1], (ph[1] + ph[2]) * 0.5f, ph[2] };
+    int i = 0;
+    while (i < WALL_ROWS - 2 && h > wh[i + 1]) i++;
+    float t = wh[i + 1] > wh[i] ? fminf(fmaxf((h - wh[i]) / (wh[i + 1] - wh[i]), 0.0f), 1.0f) : 0.0f;
+    float fa = fmodf(a, 2.0f * PI);
+    if (fa < 0.0f) fa += 2.0f * PI;
+    int k0 = (int)(fa / step) % segs;
+    float r[2];
+    for (int e = 0; e < 2; e++) {
+        int kk = (k0 + e) % segs;
+        float aa = (float)kk * step, wr = cave_wall_radius(c, room, aa), out[WALL_ROWS];
+        column_out(room, kk, c->rooms[room].x + sinf(aa) * wr, c->rooms[room].floor_y, c->rooms[room].z + cosf(aa) * wr, wh, out);
+        r[e] = wr + (out[i] + (out[i + 1] - out[i]) * t) * lk->jag;
+    }
+    float a0 = (float)k0 * step, a1 = a0 + step, dx = sinf(a), dz = cosf(a);
+    float p0x = sinf(a0) * r[0], p0z = cosf(a0) * r[0], ex = sinf(a1) * r[1] - p0x, ez = cosf(a1) * r[1] - p0z;
+    float den = dx * ez - dz * ex, s = fabsf(den) > 1e-6f ? -(dx * p0z - dz * p0x) / den : 0.5f;
+    return dx * (p0x + s * ex) + dz * (p0z + s * ez);
+}
+
+// Un punto sobre la pared de la sala del escondite: off m hacia adentro de la roca, along m de costado y h sobre el suelo.
+static Vector3 hide_point(const Cave *c, const CaveHideout *hd, float along, float h, float off) {
+    const CaveRoom *r = &c->rooms[hd->room];
+    float a = hd->a + along / r->radius, d = room_wall_at(c, hd->room, a, h) - off;
+    return (Vector3){ r->x + sinf(a) * d, r->floor_y + h, r->z + cosf(a) * d };
+}
+
+static void quad_lit(Vector3 a, Vector3 b, Vector3 c2, Vector3 d, Color col) {
+    Color ca = cs_shade(col, a), cb = cs_shade(col, b), cc = cs_shade(col, c2), cd = cs_shade(col, d);
+    rlBegin(RL_TRIANGLES);
+    vtx(a, ca), vtx(b, cb), vtx(c2, cc);
+    vtx(a, ca), vtx(c2, cc), vtx(d, cd);
+    rlEnd();
+}
+
+void cs_draw_hideout(const Cave *c, const CaveHideout *hd, bool open, bool torch, Vector3 eye, float time) {
+    if (g_loaded < 0 || !hd || hd->room <= 0 || hd->room >= c->room_count) return;
+    const ClLook *lk = cl_look();
+    float dist = Vector3Distance(eye, (Vector3){ hd->x, hd->y, hd->z });
+    if (dist > CS_VIEW) return;
+    const CaveRoom *rm = &c->rooms[hd->room];
+    Vector3 out = { -sinf(hd->a), 0.0f, -cosf(hd->a) }, side = { cosf(hd->a), 0.0f, -sinf(hd->a) }; // hacia la sala; a lo largo
+    if (open) { // el nicho: el hueco oscuro, su borde de piedras rotas y el escombro delante
+        static const float RIM[10][2] = { { -0.46f, 0.3f }, { -0.5f, 0.62f }, { -0.44f, 0.98f }, { -0.3f, 1.3f }, { 0.0f, 1.38f },
+                                          { 0.28f, 1.31f }, { 0.45f, 1.0f }, { 0.5f, 0.64f }, { 0.44f, 0.3f }, { 0.0f, 0.26f } };
+        Vector3 ctr = hide_point(c, hd, 0.0f, 0.82f, 0.03f);
+        Color hole = { 14, 11, 10, 255 };
+        rlBegin(RL_TRIANGLES);
+        for (int k = 0; k < 10; k++) {
+            Vector3 p = hide_point(c, hd, RIM[k][0], RIM[k][1], 0.03f), q = hide_point(c, hd, RIM[(k + 1) % 10][0], RIM[(k + 1) % 10][1], 0.03f);
+            vtx(ctr, hole), vtx(p, hole), vtx(q, hole);
+        }
+        rlEnd();
+        Vector3 l0 = hide_point(c, hd, -0.4f, 0.3f, 0.035f), l1 = hide_point(c, hd, 0.4f, 0.3f, 0.035f); // el piso del nicho
+        quad_lit(l0, l1, Vector3Add(l1, (Vector3){ 0.0f, 0.07f, 0.0f }), Vector3Add(l0, (Vector3){ 0.0f, 0.07f, 0.0f }), ColorBrightness(lk->floor, -0.55f));
+        for (int k = 0; k < 10; k++) { // las piedras del borde, salidas de la roca
+            Vector3 p = hide_point(c, hd, RIM[k][0] * 1.12f, RIM[k][1] + (RIM[k][1] > 0.8f ? 0.06f : -0.03f), 0.06f);
+            float s = 0.1f + 0.06f * hash01(hd->room * 31 + k, 7);
+            cs_box(p, s * 1.3f, s, s, hd->a + 0.4f * hash01(k, 3), ColorBrightness(lk->wall, -0.1f + 0.2f * hash01(k, 5)));
+        }
+        for (int k = 0; k < 7; k++) { // el escombro, en el suelo
+            float al = (hash01(k, 11) - 0.5f) * 1.4f, fr = 0.25f + 0.7f * hash01(k, 13), s = 0.08f + 0.1f * hash01(k, 17);
+            Vector3 p = hide_point(c, hd, al, 0.0f, fr);
+            p.y = rm->floor_y + s * 0.4f;
+            cs_box(p, s * 1.4f, s * 0.8f, s, hash01(k, 19) * 6.28f, ColorBrightness(lk->wall, -0.15f + 0.25f * hash01(k, 23)));
+        }
+        return;
+    }
+    if (!torch || dist > 12.0f) return; // la grieta y el polvo, solo con la luz de la antorcha
+    enum { CRACK = 9 };
+    Vector3 lft[CRACK], rgt[CRACK];
+    for (int k = 0; k < CRACK; k++) { // la grieta: un trazo oscuro que zigzaguea, mas fino en las puntas
+        float h = 0.22f + 1.5f * (float)k / (float)(CRACK - 1), zig = 0.06f * sinf((float)k * 2.1f + (float)hd->room), w = 0.03f * sinf(PI * (float)k / (float)(CRACK - 1)) + 0.006f;
+        lft[k] = hide_point(c, hd, zig - w, h, 0.02f), rgt[k] = hide_point(c, hd, zig + w, h, 0.02f);
+    }
+    Color dark = { 12, 10, 9, 255 };
+    rlBegin(RL_TRIANGLES);
+    for (int k = 0; k + 1 < CRACK; k++) {
+        vtx(lft[k], dark), vtx(rgt[k], dark), vtx(rgt[k + 1], dark);
+        vtx(lft[k], dark), vtx(rgt[k + 1], dark), vtx(lft[k + 1], dark);
+    }
+    for (int b = 0; b < 3; b++) { // tres ramas cortas, que se afinan
+        int k = 2 + b * 2;
+        float h = 0.22f + 1.5f * (float)k / (float)(CRACK - 1), zig = 0.06f * sinf((float)k * 2.1f + (float)hd->room), dir = b & 1 ? -1.0f : 1.0f;
+        Vector3 r0 = hide_point(c, hd, zig, h + 0.02f, 0.02f), r1 = hide_point(c, hd, zig, h - 0.03f, 0.02f);
+        Vector3 tip = hide_point(c, hd, zig + dir * (0.14f + 0.06f * (float)b), h - 0.12f - 0.05f * (float)b, 0.02f);
+        vtx(r0, dark), vtx(r1, dark), vtx(tip, dark);
+    }
+    rlEnd();
+    // El polvo que la corriente lleva hacia la grieta: motas que se acercan y se meten en ella.
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    for (int k = 0; k < 18; k++) {
+        float ph = fmodf(time * 0.3f + (float)k * 0.137f, 1.0f), go = ph * ph;
+        Vector3 end = hide_point(c, hd, 0.06f * sinf((float)k), 0.4f + 1.1f * hash01(k, 41), 0.02f);
+        Vector3 from = Vector3Add(Vector3Add(end, Vector3Scale(out, 1.0f + 0.8f * hash01(k, 43))), Vector3Add(Vector3Scale(side, (hash01(k, 47) - 0.5f) * 1.6f), (Vector3){ 0.0f, (hash01(k, 53) - 0.5f) * 0.8f, 0.0f }));
+        Vector3 p = Vector3Lerp(from, end, go);
+        Color dc = cs_shade((Color){ 214, 200, 176, 255 }, p);
+        dc.a = (unsigned char)(200.0f * sinf(PI * ph));
+        DrawCube(p, 0.018f, 0.018f, 0.018f, dc);
+    }
     rlDrawRenderBatchActive();
     rlEnableDepthMask();
 }

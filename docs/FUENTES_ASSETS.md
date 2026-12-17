@@ -31,6 +31,15 @@ hay que confirmar la licencia en su página y revisar que encaje en el juego.
 | [Sketchfab: Game Ready](https://sketchfab.com/tags/game-ready) | Distinta en cada modelo | Se revisa modelo por modelo, y pide cuenta. |
 | [Pixabay](https://pixabay.com/es/) | Pixabay License | Imágenes y sonido de referencia, no modelos. |
 
+## El código de otros
+
+Va en `third_party/<nombre>/`, tal cual y con su licencia al lado; el juego lo usa desde `src/` (las ideas sueltas, sin
+código, van citadas en el comentario de donde se usan: `docs/PLAN_MOTOR_PRESTADO.md`, «Créditos y licencias»).
+
+| Código | Licencia | Dónde y para qué |
+|---|---|---|
+| [FastNoise Lite](https://github.com/Auburn/FastNoiseLite) 1.1.1 (Jordan Peck), `C/FastNoiseLite.h` | MIT (`third_party/fastnoise/LICENSE`) | `third_party/fastnoise/`; lo compila `src/world/fastnoise.c`. El ruido de lo que se ve: las manchas grandes del suelo, los frentes de nubes y la roca, el musgo y los charcos de las cuevas (paso 7 del plan). |
+
 ## Lo que no entró del PR #165, y por qué
 
 - **El arbusto y la fogata de Poly Haven:**

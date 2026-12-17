@@ -1275,6 +1275,191 @@ bool cave_route(const Cave *c, float x, float z, float tx, float tz, float *wx, 
     return true;
 }
 
+// ---------------------------------------------------------------- las trampas (D9)
+#define TRAP_END_GAP 3.0f // m: lo menos que hay de la placa a cada extremo de su pasillo (la sala, el vestibulo)
+
+void cave_trap_point(const CaveTrap *t, float a, float s, float *x, float *z) {
+    *x = t->x + t->dx * a - t->dz * s * t->side;
+    *z = t->z + t->dz * a + t->dx * s * t->side;
+}
+
+bool cave_trap_under(const CaveTrap *t, float x, float z) {
+    float rx = x - t->x, rz = z - t->z, a = rx * t->dx + rz * t->dz, s = (rz * t->dx - rx * t->dz) * t->side;
+    return fabsf(a) <= CAVE_TRAP_LEN * 0.5f && s >= -CAVE_TRAP_OVER && s <= CAVE_CORRIDOR_HALF + 0.05f;
+}
+
+// Si la placa cabe alli: lejos de la boca, todo su lado y el lado libre en el suelo de ese pasillo (no en otro lugar), y
+// roca maciza mas alla de las dos paredes.
+static bool trap_fits(const Cave *c, const CaveTrap *t) {
+    if (dist_xz(t->x, t->z, 0.0f, 0.0f) < CAVE_TRAP_MOUTH) return false;
+    static const float A[3] = { -0.5f, 0.0f, 0.5f }, S[6] = { -1.1f, -0.6f, -CAVE_TRAP_OVER, 0.45f, 0.8f, 1.1f };
+    for (int i = 0; i < 3; i++) {
+        float a = A[i] * CAVE_TRAP_LEN, x, z;
+        for (int j = 0; j < 6; j++) {
+            int where = -1;
+            cave_trap_point(t, a, S[j], &x, &z);
+            if (!cave_floor(c, x, z, NULL, &where) || where != CAVE_IN_CORRIDOR + t->corridor) return false;
+        }
+        for (int side = 0; side < 2; side++) {
+            cave_trap_point(t, a, (side ? -1.0f : 1.0f) * (CAVE_CORRIDOR_HALF + 0.6f), &x, &z);
+            if (cave_floor(c, x, z, NULL, NULL)) return false;
+        }
+    }
+    return true;
+}
+
+int cave_traps(const Cave *c, CaveTrap *out, int max) {
+    if ((c->kind != CAVE_EMPIRE && c->kind != CAVE_ABANDONED) || max <= 0) return 0;
+    uint32_t s = mix((uint32_t)(int)(c->x * 8.0f) * 0x27D4EB2Fu ^ (uint32_t)(int)(c->z * 8.0f) * 0x165667B1u ^ 0x7A4Au);
+    int cand[CAVE_CORRIDORS_MAX], nc = 0, n = 0;
+    for (int k = 1; k < c->corridor_count; k++) {
+        const CaveCorridor *cr = &c->corridors[k];
+        if (!cr->one_way && cave_corridor_steps(c, k, NULL) == 0 && cr->length >= 2.0f * TRAP_END_GAP + CAVE_TRAP_LEN) cand[nc++] = k;
+    }
+    int want = unit(&s) < 0.5f ? 2 : 1;
+    if (want > max) want = max;
+    while (n < want && nc > 0) {
+        int pick = (int)(unit(&s) * (float)nc) % nc, k = cand[pick];
+        cand[pick] = cand[--nc]; // una por pasillo
+        const CaveCorridor *cr = &c->corridors[k];
+        float lo = TRAP_END_GAP + CAVE_TRAP_LEN * 0.5f, span = cr->length - 2.0f * lo;
+        for (int tryn = 0; tryn < 16; tryn++) {
+            CaveTrap t = { .corridor = k, .along = lo + unit(&s) * span, .side = unit(&s) < 0.5f ? -1.0f : 1.0f };
+            cave_corridor_at(c, k, t.along / cr->length, &t.x, &t.z, &t.y, &t.dx, &t.dz);
+            if (!trap_fits(c, &t)) continue;
+            out[n++] = t;
+            break;
+        }
+    }
+    return n;
+}
+
+// ---------------------------------------------------------------- los escondites (D10)
+#define HIDE_DOOR_GAP 1.5f // m: de una puerta, a lo largo de la pared
+#define HIDE_WALL_GAP 1.4f // m: de lo que cuelga de la pared
+#define HIDE_FRONT 1.0f    // m: de la roca a donde se para quien golpea
+
+static uint32_t hide_seed(const Cave *c) {
+    return mix((uint32_t)(int)(c->x * 8.0f) * 0x3C6EF372u ^ (uint32_t)(int)(c->z * 8.0f) * 0xA54FF53Au ^ 0x41D3u);
+}
+
+static bool hide_kind(const Cave *c) { return c->kind == CAVE_ABANDONED || c->kind == CAVE_EMPIRE || c->kind == CAVE_BANDITS; }
+
+bool cave_hideout(const Cave *c, const CaveDecor *d, int n, CaveHideout *out) {
+    if (!hide_kind(c) || c->room_count < 2) return false;
+    uint32_t s = hide_seed(c);
+    int rings = c->room_count - 1, first = (int)(unit(&s) * (float)rings) % rings;
+    float a0 = unit(&s) * 2.0f * CAVE_PI;
+    for (int ri = 0; ri < rings; ri++) { // las recamaras, desde una al azar
+        int rm = 1 + (first + ri) % rings;
+        const CaveRoom *r = &c->rooms[rm];
+        for (int k = 0; k < 32; k++) {
+            float a = a0 + (float)k * 2.0f * CAVE_PI / 32.0f, wr = cave_wall_radius(c, rm, a);
+            float x = r->x + sinf(a) * (wr - HIDE_FRONT), z = r->z + cosf(a) * (wr - HIDE_FRONT);
+            float fx = r->x + sinf(a) * (wr - 0.3f), fz = r->z + cosf(a) * (wr - 0.3f); // al pie de la roca
+            bool ok = wall_free_for(c, d, n, rm, a, HIDE_WALL_GAP);
+            for (int j = -3; j <= 3 && ok; j++) ok = !cave_door_at(c, rm, a + (float)j * HIDE_DOOR_GAP / 3.0f / r->radius);
+            int where = -1;
+            if (ok) ok = cave_floor(c, x, z, NULL, &where) && where == rm && !cave_decor_blocked(d, n, x, z);
+            for (int i = 0; i < c->object_count && ok; i++) { // ni junto a un objeto del suelo
+                const CaveObject *o = &c->objects[i];
+                if (o->room != rm || cave_object_on_wall(o->kind) || o->kind == COBJ_STALACTITE) continue;
+                ok = dist_xz(x, z, o->x, o->z) > 1.2f + object_room(o->kind) && dist_xz(fx, fz, o->x, o->z) > 0.8f + object_room(o->kind);
+            }
+            for (int i = 0; i < n && ok; i++) { // ni junto a lo del decorado del suelo
+                if (d[i].room != rm || cave_decor_on_ceiling(d[i].kind) || cave_decor_on_wall(d[i].kind)) continue;
+                float rad = d[i].kind == CDEC_POOL ? d[i].size * 0.5f : d[i].radius;
+                ok = dist_xz(x, z, d[i].x, d[i].z) > rad + 0.8f && dist_xz(fx, fz, d[i].x, d[i].z) > rad + 0.6f;
+            }
+            if (!ok) continue;
+            *out = (CaveHideout){ .room = rm, .a = a, .x = x, .z = z, .y = r->floor_y };
+            return true;
+        }
+    }
+    return false;
+}
+
+// Lo de cada tipo (las abandonadas, las de los forajidos, las del imperio): un arma y una armadura de las suyas.
+static const char *const HIDE_WEAPON[3][3] = {
+    { "arma.corta.akinakes", "arma.corta.hacha_mano", "arma.corta.daga" },
+    { "arma.corta.sable", "arma.corta.daga_anillo", "arma.distancia.arco_compuesto" },
+    { "arma.corta.sable_bronce", "arma.distancia.ballesta", "arma.larga.pica" },
+};
+static const char *const HIDE_ARMOR[3][3] = {
+    { "armadura.casco.bronce", "armadura.casco.laminar_cuero", "armadura.brazales.laminar_cuero" },
+    { "armadura.torso.laminar_cuero", "armadura.casco.fieltro", "armadura.torso.fieltro" },
+    { "armadura.casco.escamas_hierro", "armadura.torso.malla", "armadura.torso.escamas_hierro" },
+};
+
+int cave_hideout_loot(const Cave *c, CaveLoot *out, int max) {
+    int k = c->kind == CAVE_ABANDONED ? 0 : c->kind == CAVE_BANDITS ? 1 : c->kind == CAVE_EMPIRE ? 2 : -1;
+    if (k < 0 || max <= 0) return 0;
+    static const int SILVER[3][2] = { { 6, 15 }, { 12, 30 }, { 20, 45 } };
+    uint32_t s = hide_seed(c) ^ 0x10075u;
+    CaveLoot all[7]; // uno tras otro: el azar, en este orden
+    all[0] = (CaveLoot){ CAVE_MAP_PIECE_ID, 1 };
+    all[1] = (CaveLoot){ "utileria.material.plata", count(&s, SILVER[k][0], SILVER[k][1]) }; // la moneda (SILVER_ID, src/sim/trade.h)
+    all[2] = (CaveLoot){ "utileria.consumible.especias", count(&s, 1, k + 1) };
+    all[3].id = unit(&s) < 0.5f ? "utileria.consumible.carne_seca" : "utileria.consumible.queso_seco";
+    all[3].count = count(&s, 2, 4);
+    all[4] = (CaveLoot){ k == 2 ? "proyectil.virote.comun" : "proyectil.flecha.comun", count(&s, 6, 14) };
+    all[5] = (CaveLoot){ HIDE_WEAPON[k][(int)(unit(&s) * 3.0f) % 3], 1 };
+    all[6] = (CaveLoot){ HIDE_ARMOR[k][(int)(unit(&s) * 3.0f) % 3], 1 };
+    int n = 0;
+    for (int i = 0; i < 7 && n < max; i++) out[n++] = all[i];
+    return n;
+}
+
+MapPieceKind cave_map_piece_kind(const Cave *c) {
+    uint32_t s = hide_seed(c) ^ 0x3A9Bu;
+    return (MapPieceKind)((int)(unit(&s) * (float)MAP_PIECE_KINDS) % MAP_PIECE_KINDS);
+}
+
+const char *cave_map_piece_name(MapPieceKind k) {
+    switch (k) {
+    case MAP_PIECE_RUIN: return N_("una ruina");
+    case MAP_PIECE_BURIED_CITY: return N_("una ciudad enterrada");
+    case MAP_PIECE_CAVE: return N_("otra cueva");
+    case MAP_PIECE_OASIS: return N_("un oasis");
+    default: return "?";
+    }
+}
+
+bool world_map_piece_place(const World *w, int cave, const float *skip, int nskip, float *x, float *z, MapPieceKind *kind) {
+    if (!w || cave < 0 || cave >= w->cave_count) return false;
+    const Cave *c = &w->caves[cave];
+    MapPieceKind k0 = cave_map_piece_kind(c);
+    for (int t = 0; t < MAP_PIECE_KINDS; t++) {
+        MapPieceKind k = (MapPieceKind)(((int)k0 + t) % MAP_PIECE_KINDS);
+        int total = k == MAP_PIECE_CAVE ? w->cave_count : k == MAP_PIECE_OASIS ? w->lake_count : w->site_count;
+        float best = 1e30f, bx = 0.0f, bz = 0.0f;
+        for (int i = 0; i < total; i++) {
+            float px, pz;
+            if (k == MAP_PIECE_CAVE) {
+                if (i == cave) continue;
+                px = w->caves[i].x, pz = w->caves[i].z;
+            } else if (k == MAP_PIECE_OASIS) {
+                if (!w->lakes[i].oasis) continue;
+                px = w->lakes[i].x, pz = w->lakes[i].z;
+            } else {
+                int sk = (int)w->sites[i].kind;
+                if (k == MAP_PIECE_RUIN ? sk != SITE_RUINED_FORT && sk != SITE_ANCIENT_TOWN : sk != SITE_BURIED_CITY) continue;
+                px = w->sites[i].x, pz = w->sites[i].z;
+            }
+            bool known = false;
+            for (int j = 0; j < nskip && !known; j++) known = dist_xz(px, pz, skip[2 * j], skip[2 * j + 1]) < 60.0f;
+            float dd = dist_xz(px, pz, c->x, c->z);
+            if (!known && dd < best) best = dd, bx = px, bz = pz;
+        }
+        if (best < 1e29f) {
+            *x = bx, *z = bz;
+            if (kind) *kind = k;
+            return true;
+        }
+    }
+    return false;
+}
+
 // ---------------------------------------------------------------- botin y prisioneros
 const char *cave_object_loot(const Cave *c, int obj, int *count) {
     if (obj < 0 || obj >= c->object_count) return NULL;

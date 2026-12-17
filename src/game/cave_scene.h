@@ -40,6 +40,19 @@ bool cs_object_lit(const Cave *c, uint64_t done, int obj);
 // La roca (salas, vestibulo y pasillos), la boca vista desde adentro y el decorado, con la luz de este cuadro: solo lo que
 // esta a menos de CS_VIEW de eye. Entre BeginMode3D y EndMode3D.
 void cs_draw(const Cave *c, Vector3 eye, float world_time);
+// Las trampas de los pasillos (D9; bits: los de GameActions.cave_traps de esta cueva). Con la antorcha encendida (torch) y
+// a menos de 12 m de eye: la losa mas clara con su junta (hundida si ya disparo; con la piedra que la traba), los agujeros
+// de los dardos en la pared de su lado y, si ya disparo, la mitad de los dardos clavados en la otra pared. Los dardos en el
+// aire (age[i]: s desde que disparo en esta visita; < 0, no), siempre. Sin descartar las caras de atras.
+void cs_draw_traps(const Cave *c, const CaveTrap *t, int n, unsigned bits, const float *age, bool torch, Vector3 eye);
+// El escondite (D10). Cerrado, con la antorcha encendida (torch) y a menos de 12 m de eye: la grieta de la pared falsa y el
+// polvo que la corriente lleva hacia ella. Abierto (open): el nicho oscuro en la roca, con su borde de piedras rotas y el
+// escombro en el suelo. Sin descartar las caras de atras.
+void cs_draw_hideout(const Cave *c, const CaveHideout *h, bool open, bool torch, Vector3 eye, float time);
+// Los sonidos de adentro (D11): las gotas (D1) que llegaron al suelo o al agua entre t0 y t1 (s del reloj de GetTime, el
+// de cs_draw) a menos de range de eye, hasta max (out: donde); y si los murcielagos (D2) revolotean, y de donde se los oye.
+int cs_drip_landings(float t0, float t1, Vector3 eye, float range, Vector3 *out, int max);
+bool cs_bats_flying(Vector3 *at);
 // Una mancha chata y despareja en el suelo (charcos, musgo, pieles), con la luz en cada punto si lit.
 void cs_blob(Vector3 at, float radius, int seed, Color in, Color edge, bool lit);
 // Piezas con sombra por cara (como la roca de las referencias, low poly), con la luz de este cuadro en su medio:

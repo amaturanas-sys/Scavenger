@@ -46,3 +46,12 @@ Suelo amb_suelo(bool en_agua, bool en_madera, bool en_roca) {
 }
 
 float amb_paso_cada(bool corre) { return corre ? 0.667f * 0.5f : 1.333f * 0.5f; }
+
+int amb_eco(Suelo s, bool cueva, float *delay, float *gain, int max) {
+    static const float D[AMB_ECOS_MAX] = { 0.11f, 0.23f, 0.37f, 0.53f }, G[AMB_ECOS_MAX] = { 0.36f, 0.2f, 0.11f, 0.06f };
+    if (!cueva) return 0;
+    int n = s == SUELO_PIEDRA ? AMB_ECOS_MAX : 2;
+    if (n > max) n = max;
+    for (int i = 0; i < n; i++) delay[i] = D[i], gain[i] = G[i];
+    return n;
+}

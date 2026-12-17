@@ -242,6 +242,12 @@ typedef struct {
     int cave_fled_day[GA_CAVES];
     // El renombre del jugador (src/sim/combat.h): los combates ganados y la racha. Con el, quien lo enfrenta huye antes.
     Renown renown;
+    // Las trampas de los pasillos (D9), por cueva: dos bits por placa (la i de cave_traps, src/sim/caves.h): el 2i, que ya
+    // se disparo (queda vacia); el 2i + 1, que se la trabo con una piedra. Una partida vieja empieza con todas armadas.
+    uint8_t cave_traps[GA_CAVES];
+    // Los escondites (D10): un bit por cueva (el i de World.caves): su pared falsa ya se rompio y el nicho se vacio. Una
+    // partida vieja empieza con todos cerrados.
+    uint64_t cave_hideouts;
 } GameActions;
 
 void ga_init(GameActions *ga, const Inventory *inv, Props *props, const Terrain *t, unsigned seed);
@@ -281,6 +287,9 @@ void ga_draw_world(GameActions *ga, Props *props, const Terrain *t, const Troop 
 // Lo que el jugador tiene en las manos (las armas, el escudo, la antorcha encendida, lo que carga); ga_draw_world
 // lo dibuja, y adentro de una cueva src/game/cave_game.c, tenido con la luz del lugar (light; la llama, no).
 void ga_draw_held(const GameActions *ga, Props *props, const Player *p, float time, Color light);
+// El aire que tira de la llama de la antorcha (D10: la corriente de la grieta de un escondite): hacia (dx, dz), con su
+// fuerza en el largo (0..1); (0, 0), quieta. Vale hasta que se cambie.
+void ga_set_flame_draft(float dx, float dz);
 // Lo que lleva el jugador con modelo (y el maniqui de --patron), despues de dibujar su cuerpo con track
 // (props_draw_item_track, con los mismos pos, yaw y time): las prendas con piel (coraza, botas) con su pose, el casco
 // en la cabeza y lo de cada mano en su anclaje (src/world/anclajes.inc): empunado (out) o guardado (lo de la derecha
