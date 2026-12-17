@@ -268,6 +268,27 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+El choque de aceros, los golpes a caballo y la caída del jinete (v0.18.7):
+- **El choque de aceros:** a pie, si los dos golpean a la vez (`H` cuando al golpe del rival le quedan 0,25 s o menos,
+  la misma ventana del parry), las hojas se encuentran: un destello, chispas entre los dos y el tañido del acero.
+  Nadie se hiere y el golpe del rival no cae; los dos rebotan, y el pesado se impone al ligero (el otro se tambalea,
+  sin herida). En esa ventana, `J` gana y `H` empata. La tropa choca igual con quien va a por ella.
+- **Los golpes a caballo, según el arma:** las piernas siguen en los estribos y del torso para arriba va el golpe: el
+  tajo del sable o la espada, de costado; la estocada de la lanza; la lanza en ristre (`L`), horizontal a la cadera;
+  la carga al galope con el sable en alto; la lanza ligera en alto y arrojada; el arco tendido (también los arqueros a
+  caballo); y el golpe que se recibe, sin dejar la silla. Las caderas van con el caballo y el pecho se gira hacia el
+  blanco: el jinete ya no gira el cuerpo entero, piernas incluidas.
+- **La caída del jinete:** herido de muerte, abatido o derribado, sale de la silla de costado y cae con la carrera del
+  galope; muerto, muere cayendo; vivo, queda de rodillas o en el suelo. Su caballo se encabrita sin él y después queda
+  suelto; el botín, donde cae el cuerpo. El jugador también cae de la silla en su último aliento.
+- **Las chispas y la sangre** de un golpe a quien va montado salen a la altura de su cuerpo, no a la de uno a pie.
+- **Las partidas:** el bloque de combate pasa a la versión 2 (la cara de cada enemigo, `look`); las de antes cargan
+  igual.
+
+Pruebas: `--choque --giro-camara 80 --vista media` (los dos golpean a la vez), `--montado quieto --tecla h 20
+--giro-camara 90` (el tajo a caballo), `--montado lanza --giro-camara 90` (la lanza en ristre) y `--pos 400 400 --rumbo 0
+--caida 40 --giro-camara 35 --vista media` (el jinete que cae).
+
 Lo que tomamos de otros motores, las trampas y los escondites (v0.18.6):
 - **Las trampas de los pasillos** (D9 de `docs/PLAN_CUEVAS_GRANDES.md`): en los pasillos del imperio y de las
   abandonadas, una losa que se hunde ocupa la mitad del ancho. Con la antorcha se ve (más clara, con su junta y los

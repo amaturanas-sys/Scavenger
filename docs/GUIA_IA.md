@@ -560,7 +560,11 @@ traba.
   - lo que tomamos de otros motores, las trampas y los escondites (v0.18.6): las losas que se hunden y las paredes
     falsas con su nicho y su trozo de mapa (guardadas en la partida), los sonidos de adentro, la gente sin manchas de
     color, y los nueve pasos de [PLAN_MOTOR_PRESTADO.md](PLAN_MOTOR_PRESTADO.md) (el suelo, la animación, moverse, los
-    caminos, las partículas, el ruido de FastNoise Lite, las texturas con nodos, los pies y las colas).
+    caminos, las partículas, el ruido de FastNoise Lite, las texturas con nodos, los pies y las colas);
+  - el choque de aceros, los golpes a caballo y la caída del jinete (v0.18.7): los dos golpes a la vez chocan sin herir
+    (`melee_clash`, con chispas y el tañido del acero); a caballo, del torso para arriba el golpe según el arma, con las
+    capas por hueso (`pose_layer`, `anim_rider_layer`) y el pecho girado hacia el blanco (`rider_twist`); y el jinete
+    que cae de la silla mientras su caballo se encabrita (`rider_fall`), también el jugador en su último aliento.
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -597,7 +601,8 @@ traba.
     `src/world/fastnoise.c`: las manchas del suelo, los frentes de nubes y la roca de las cuevas), está hecho, y del
     paso 8 las texturas del suelo con nodos (`arte/fuentes/texturas/terreno.json` y `tools/assets/nodos.py`; las de
     las cuevas siguen con su pintor en C), y el paso 9, los pies de la gente en la ladera y las colas con resorte
-    (`src/sim/ik.c` y `pose_post` en `src/world/props.c`). Con eso sale la v0.18.6.
+    (`src/sim/ik.c` y `pose_post` en `src/world/props.c`). Con eso sale la v0.18.6. Después, las capas por hueso
+    del BlendingJob de ozz-animation (`pose_layer`), con las que se golpea a caballo (v0.18.7).
 
 ## 10. Cómo informar al usuario
 
