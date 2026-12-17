@@ -1,6 +1,34 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: las 67 personas de la estepa
+## Novedades: lo que tomamos de otros motores, las trampas y los escondites
+
+- **Las trampas de los pasillos:** en los pasillos del imperio y de las cuevas abandonadas, una losa que se hunde ocupa la mitad del ancho. Con la antorcha se ve (más clara, con su junta y los agujeros de los dardos en la pared) y se pasa por el costado, o `F` la traba con una piedra; a oscuras se la pisa, y los dardos hieren y hacen sangrar. Trabada o disparada, así queda en la partida.
+- **Los escondites:** en las abandonadas, las del imperio y las de los forajidos, una pared falsa en una recámara, donde el polvo se mete y la llama de la antorcha se inclina. `F` la golpea (suena hueca) y la rompe: el nicho trae plata, especias, provisiones, flechas, un arma, una armadura y un trozo de mapa que, al leerlo, marca en el mapa un lugar que no conocías. Vacío, así queda en la partida.
+- **Los sonidos de adentro:** el eco de los pasos en la piedra, las gotas, el aleteo de los murciélagos y los dardos.
+- **La gente, sin manchas:** las capas de color de cada persona siguen sus prendas; ya no salen parches de otro color en la ropa.
+- **Los pies en el suelo:** en una ladera o un escalón, la gente pisa con cada pie: el de arriba dobla la rodilla, el de abajo se estira y la cadera baja. Las colas de los animales se mecen al arrancar, frenar o girar.
+- **Rodear y esquivar:** la tropa, la escolta y los enemigos rodean los troncos, las rocas, las yurtas y la fogata en vez de atravesarlos, y se esquivan entre ellos y contigo. El jugador se desliza contra lo que choca.
+- **Las animaciones, más suaves:** al cambiar de una a otra se funden, y entre dos cuadros se dibuja la pose de en medio.
+- **El suelo y el cielo:** las texturas del suelo tienen relieve (las matas, los cantos, las dunas, las placas del barro) y no se repiten a la vista; sus manchas grandes van en vetas. Las nubes van en frentes, con cielo limpio entre ellos, y la roca de las cuevas sigue el lugar, sin enrejado.
+- **Los efectos:** la sangre al herir, las chispas al parar un golpe y en el yunque del herrero, el polvo de los pasos y de los cascos, las esquirlas de la veta al picar y las hojas que caen de los arces en otoño.
+- **Más liviano:** la gente lejana se anima cada 2 o 4 cuadros (en la capital, la piel de la gente cuesta menos de la mitad que antes), y `Ctrl+D` dice lo que tarda cada parte del cuadro.
+
+## De la v0.18.5: las cuevas vivas
+
+- **Lo que se mueve:** las gotas de las estalactitas, los murciélagos que la antorcha espanta, el humo que se junta bajo la bóveda y la niebla de las salas hondas.
+- **La luz:** lo verde de la boca, donde llega la luz de afuera, y las vetas de hierro y de cobre que destellan con la antorcha.
+- **El agua y el abrigo:** frente a una fuente o en la orilla del lago, el odre se llena (la fuente da agua limpia; el lago, cruda). Adentro no hay viento, ni lluvia, ni sol: el aire es el de la roca y se entibia junto a las llamas.
+- **El combate adentro:** la fiera de la guarida y los que viven en las cuevas habitadas pelean, persiguen y huyen de sala en sala. Sin renombre, pelean a muerte; con renombre, malheridos, huyen por la boca y vuelven al día siguiente.
+
+## De la v0.18.4: las cuevas por dentro
+
+- Los suelos de cada tipo, los cofres que se abren, las rocas y los derrumbes, las fuentes, el lago de las guaridas, los huesos, las antorchas de la pared, las celdas con sus cadenas, la puerta del calabozo, las escaleras del imperio y la boca vista desde adentro.
+
+## De la v0.18.1 a la v0.18.3: pintados de todos lados
+
+- Las 67 personas y los animales se ven de todos lados con los colores de su imagen: los caballos y los lobos con sus colas oscuras, y el coyote, el jabalí, el tigre, el oso polar y el perro salvaje con su pelaje.
+
+## De la v0.18.0: las 67 personas de la estepa
 
 - **Cada uno, una persona:** la tropa y los enemigos ya no comparten un cuerpo de maniquí. Cada uno es una de 67 personas distintas, con su cara, su ropa y su tocado, elegida por su oficio, si es hombre o mujer y la región de donde sale: la gente del desierto lleva turbantes y velos, y la de los glaciares, pieles y gorros de piel. Los comerciantes quedan para las caravanas, y los legendarios con piel de oso o de lobo, para más adelante. Cada uno lleva siempre la misma, con sus colores.
 - **Pintadas por partes:** la ropa se ve de frente como en su imagen, pixelada y como pinceladas, y de espaldas como en las hojas de espaldas del usuario. Lo que no se ve en ninguna lleva el color de esa misma prenda.
@@ -158,7 +186,7 @@ Cada boca de cueva se puso junto a cuatro imágenes de referencia y se cambió l
 
 Sigue lo de la v0.14.4 (cada cueva por dentro como sus referencias), la v0.14.3 (las cuevas por dentro según su tipo), la v0.14.2 (los bordes del mundo), la v0.14.1 (los árboles de voxeles, más hierbas y pasto, los carros a escala) y la v0.14.0 (la cámara cerca con `N`, `F` para las cosas y `Enter` para la gente, los asentamientos antiguos, las estructuras de voxeles, las cuevas grandes y los controles de combate).
 
-Las partidas de antes cargan igual: lo que ya estaba en el mundo queda en su lugar, y la casilla de la lanza con escudo pasa a ser la de la lanza sola. El rebaño de ovejas aparece en las partidas nuevas, y en las viejas cada integrante de la tropa toma su persona solo. El detalle, en el [README](https://github.com/amaturanas-sys/Scavenger/blob/v@VERSION@/README.md#controles) (en «Controles», los apartados de la v0.18.0, la v0.17.5 y la v0.17.4).
+Las partidas de antes cargan igual: lo que ya estaba en el mundo queda en su lugar, y la casilla de la lanza con escudo pasa a ser la de la lanza sola. El rebaño de ovejas aparece en las partidas nuevas, y en las viejas cada integrante de la tropa toma su persona solo. Las trampas y los escondites de las cuevas empiezan sin tocar en las partidas de antes; desde ahora, lo que hagas con ellos se guarda. El detalle, en el [README](https://github.com/amaturanas-sys/Scavenger/blob/v@VERSION@/README.md#controles) (en «Controles», los apartados de la v0.18.6 a la v0.18.0, la v0.17.5 y la v0.17.4).
 
 ## Android
 
