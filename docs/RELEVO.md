@@ -38,5 +38,8 @@ Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, l
 - **2026-12-17 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** el relevo con Freebuff. `AGENTS.md` (las
   reglas de Freebuff, con el bloque común de Cline y Copilot), `CLAUDE.md` (las importa para Claude Code), este
   archivo, la guarda del bloque común en los tres y la de `CLAUDE.md`, Freebuff en el Codespace (`setup.sh`) y la
-  guía al día. Pendiente: nada.
+  guía al día. Después, lo que usa Claude Code, en Freebuff: las 25 skills de `.claude/skills/` cargan con las
+  reglas de su cargador (comprobado con sus mismas bibliotecas) y la guarda `skills` lo mantiene; la tabla de
+  equivalentes en `AGENTS.md` (la web, el código, las capturas, `gh`) y `gdown` para el Drive del usuario.
+  Pendiente: nada.
 - **2026-12-17 · Claude Code · PR #204:** la v0.18.7 publicada, con el APK y el ZIP de Windows.

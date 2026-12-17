@@ -21,6 +21,9 @@ $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recomme
 python3 -m venv .venv
 .venv/bin/pip install --quiet --upgrade pip
 .venv/bin/pip install --quiet -r tools/modelos/requirements.txt
+# gdown: las referencias que el usuario comparte desde su Drive, para Freebuff (el conector de Drive es de la
+# cuenta de Claude; AGENTS.md). Si falla, el Codespace sirve igual: .venv/bin/pip install gdown
+.venv/bin/pip install --quiet gdown || echo "AVISO: gdown no se instalo; se reintenta con: .venv/bin/pip install gdown"
 rm -rf build # de cero, como el CI: una carpeta vieja esconde errores
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build

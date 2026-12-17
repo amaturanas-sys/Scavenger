@@ -49,7 +49,8 @@ sección 4).
 Freebuff se turna con Claude Code: los dos implementan, hacen commit y push, abren el PR, lo fusionan y
 publican la release, y uno sigue lo que dejó el otro. `setup.sh` lo instala; se abre con `freebuff` en la
 terminal, desde la carpeta del repo. Sus reglas están en `AGENTS.md` (Claude Code las lee desde `CLAUDE.md`),
-y el relevo entre los dos, en [docs/RELEVO.md](docs/RELEVO.md).
+y el relevo entre los dos, en [docs/RELEVO.md](docs/RELEVO.md). Usa las mismas skills de `.claude/skills/`, y
+lo demás que usa Claude Code tiene su equivalente en `AGENTS.md`.
 
 Si el Codespace se rompe (no compila, quedó en una rama vieja o con conflictos):
 - **Lo más simple:** borrarlo y crear uno nuevo desde `main` (Code → Codespaces → New codespace on main).

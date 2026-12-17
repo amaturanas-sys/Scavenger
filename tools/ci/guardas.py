@@ -10,19 +10,20 @@ Codespace. Cada guarda nacio de un error real (docs/GUIA_IA.md, seccion 5):
   - texto roto por la codificacion ("9 slots xc2x97 6");
   - un .c que no esta en CMakeLists.txt (vat_example.c);
   - el mismo tipo o enumerador declarado en dos headers (ChannelState en world.h y climate.h);
+  - las reglas de Cline, de Copilot y de Freebuff (AGENTS.md), que dicen lo mismo (el bloque comun), y
+    CLAUDE.md, que importa AGENTS.md: Claude Code y Freebuff se turnan con las mismas reglas;
+  - una skill que Freebuff no cargaria (el name distinto de su carpeta, sin frontmatter o sin description);
   - comparando con la base (--base: main, o el commit de antes):
       - pruebas borradas o recortadas (mil lineas menos en tests/test_main.c), RUN repetidos o sin funcion;
       - un enum que crece por el medio (KA_TARGET_LEFT antes de KA_MARK): las partidas guardan numeros;
-      - VERSION que sube sin su seccion en el README y en docs/ROADMAP.md, o sin cambiar el juego;
-      - las reglas de Cline, de Copilot y de Freebuff (AGENTS.md), que dicen lo mismo (el bloque comun), y
-        CLAUDE.md, que importa AGENTS.md: Claude Code y Freebuff se turnan con las mismas reglas.
+      - VERSION que sube sin su seccion en el README y en docs/ROADMAP.md, o sin cambiar el juego.
 
 Uso:
   python3 tools/ci/guardas.py                 # contra el punto donde la rama salio de origin/main
   python3 tools/ci/guardas.py --base HEAD^1   # el CI: contra el commit de antes (main en un PR)
 
 Mira el arbol de trabajo tal como esta (con lo que aun no se commiteo, menos lo ignorado). Sale con 1 si
-hay algun ERROR; los AVISOS no frenan, pero Claude los mira al verificar el PR.
+hay algun ERROR; los AVISOS no frenan, pero Claude Code o Freebuff los miran al verificar el PR.
 
 Si una prueba se retira a proposito, va en tests/retiradas.txt con el motivo (lo aprueba Claude).
 """
@@ -66,6 +67,9 @@ JUEGO = re.compile(r"^(src/|assets/|tools/|tests/|android/|CMakeLists\.txt$)")
 REGLAS = (".clinerules", ".github/copilot-instructions.md", "AGENTS.md")
 MARCA_INICIO, MARCA_FIN = "<!-- reglas-comunes:inicio -->", "<!-- reglas-comunes:fin -->"
 CLAUDE_MD, IMPORTA_AGENTS = "CLAUDE.md", "@AGENTS.md"
+# Las skills que cargan Claude Code, Copilot y Freebuff, y el nombre que Freebuff acepta (common/src/constants/skills.ts).
+SKILLS = (".claude/skills", ".agents/skills")
+SKILL_NOMBRE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 errores, avisos = [], []
 
@@ -223,6 +227,50 @@ def guarda_reglas():
         error("reglas", f"{CLAUDE_MD} no importa AGENTS.md: falta la linea {IMPORTA_AGENTS}.")
 
 
+def frontmatter(t):
+    """Las claves de arriba del frontmatter YAML de un SKILL.md ({} si no lo tiene), sin bibliotecas: los
+    valores en una linea, entre comillas o en un bloque (> o |) de varias."""
+    t = t.lstrip("\ufeff").replace("\r\n", "\n")
+    if not re.match(r"---[ \t]*\n", t):
+        return {}
+    fin = t.find("\n---", 3)
+    if fin < 0:
+        return {}
+    claves, clave = {}, None
+    for linea in t[t.index("\n") + 1:fin].split("\n"):
+        m = re.match(r"([A-Za-z0-9_-]+):[ \t]*(.*)$", linea)
+        if m:
+            clave, valor = m.group(1), m.group(2).strip()
+            claves[clave] = "" if valor in (">", "|", ">-", "|-", ">+", "|+") else valor.strip("\"'")
+        elif clave and linea[:1] in (" ", "\t") and linea.strip():
+            claves[clave] = (claves[clave] + " " + linea.strip()).strip()
+    return claves
+
+
+def guarda_skills():
+    # Freebuff carga las skills de .claude/skills y .agents/skills, y salta sin avisar la que no cumple sus
+    # reglas (sdk/src/skills/load-skills.ts): la carpeta con su nombre, el SKILL.md con frontmatter arriba,
+    # el name igual a la carpeta y una descripcion. Claude Code y Copilot leen las mismas.
+    for carpeta in SKILLS:
+        raiz = os.path.join(RAIZ, carpeta)
+        if not os.path.isdir(raiz):
+            continue
+        for nombre in sorted(os.listdir(raiz)):
+            skill = os.path.join(carpeta, nombre, "SKILL.md")
+            if not os.path.isfile(os.path.join(RAIZ, skill)):
+                continue
+            if not SKILL_NOMBRE.match(nombre) or len(nombre) > 64:
+                error("skills", f"{skill}: la carpeta '{nombre}' no es un nombre de skill (minusculas, cifras y guiones).")
+                continue
+            claves = frontmatter(leer(skill))
+            if not claves:
+                error("skills", f"{skill}: falta el frontmatter YAML entre dos lineas --- al principio.")
+            elif claves.get("name") != nombre:
+                error("skills", f"{skill}: name '{claves.get('name', '')}' tiene que ser igual a la carpeta, '{nombre}'.")
+            elif not claves.get("description"):
+                error("skills", f"{skill}: falta la description, que es por donde el agente la elige.")
+
+
 # --------------------------------------------------------------------------- contra la base
 PRUEBA = re.compile(r"^static void (test_\w+)\(void\) \{$", re.M)
 
@@ -355,6 +403,7 @@ def main():
     guarda_cmake(fs)
     guarda_tipos(fs)
     guarda_reglas()
+    guarda_skills()
 
     base = args.base
     if not base:

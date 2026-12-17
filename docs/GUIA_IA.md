@@ -105,6 +105,10 @@ Claude Code importa desde `CLAUDE.md` (la guarda comprueba las dos cosas).
 - **Freebuff en el Codespace:** `setup.sh` lo instala (`npm install -g freebuff`, con el Node de
   `devcontainer.json`) y deja el pre-push; se abre con `freebuff` en la terminal, desde la carpeta del repo. Ahí
   tiene todo lo que piden las pruebas, y `gh` con sesión. Los pedidos de ejemplo, en la sección 12.
+- **Las mismas skills y herramientas:** Freebuff carga solo las skills de `.claude/skills/`, y lo demás que usa
+  Claude Code tiene su equivalente en `AGENTS.md` («Lo que usa Claude Code, en Freebuff»): la web, explorar el
+  código, mirar las capturas y las referencias del Drive del usuario (con `gdown`, que también instala
+  `setup.sh`). Los conectores de la cuenta de Claude (Drive, Higgsfield) no llegan a Freebuff.
 
 ## 3. El flujo en el Codespace
 
@@ -179,6 +183,7 @@ gastar a Claude, y el flujo de arriba no cambia: rama, PR, y Claude verifica y f
 |---|---|
 | Copilot (modo agente de VS Code, con el harness Local o el de Copilot, y el agente que abre PRs) | Las carga por su cuenta desde `.claude/skills/` (también lee `.github/skills/` y `.agents/skills/`). Entra la que corresponde por su descripción, la que se pide con `/` (`/estetica`) o la que se nombra en el pedido. |
 | Claude Code | Las carga por su cuenta. |
+| Freebuff | Las carga por su cuenta desde `.claude/skills/` (también lee `.agents/skills/`): entra la que corresponde por su descripción, o la que se pide con `/skill:<nombre>`. Lo que Claude Code hace con otras herramientas (la web, explorar el código, mirar capturas, el Drive del usuario) tiene su equivalente en `AGENTS.md`, «Lo que usa Claude Code, en Freebuff». |
 | Cline | Se le pide que lea el `SKILL.md` de la que haga falta. |
 
 - **Para lo que se ve, la skill `estetica`:**
@@ -346,6 +351,7 @@ antes de cada push en el Codespace (`.githooks/pre-push`). Cada guarda nació de
 | `cmake` | Un `.c` de `src/` que no se compila. | `vat_example.c`. |
 | `tipos` | El mismo tipo o enumerador en dos headers. | `ChannelState`; `BoneIndex` en `src/entities/`. |
 | `reglas` | Que el bloque común de Cline, de Copilot y de Freebuff (`AGENTS.md`) no sea idéntico, o que `CLAUDE.md` no importe `AGENTS.md`. | — |
+| `skills` | Una skill de `.claude/skills/` o `.agents/skills/` que Freebuff no cargaría: la carpeta con un nombre no válido, sin frontmatter, con el `name` distinto de la carpeta o sin `description`. | — (Freebuff la salta sin avisar). |
 | `pruebas` | Pruebas borradas o recortadas, un `RUN` repetido, quitado o sin su función. | Mil líneas menos en `tests/test_main.c`. |
 | `enums` | Un enum que crece por el medio o pierde valores. | `KA_TARGET_LEFT` antes de `KA_MARK`. |
 | `version` | `VERSION` sin su sección en el `README.md` o el `ROADMAP`, o sin cambios del juego. | La v0.10.6, solo de documentos; la v0.10.8, sin novedades. |

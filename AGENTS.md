@@ -223,6 +223,28 @@ Además:
   dices al usuario con el error exacto (`docs/GUIA_IA.md`, sección 13).
 - **Las capturas se miran** (`docs/GUIA_IA.md`, sección 7). Si no puedes ver imágenes, pides al usuario que
   abra el PNG: nunca digas que algo se ve bien sin que alguien lo haya mirado.
-- **Las skills** están en `.claude/skills/<nombre>/SKILL.md`: lees la que pide la tarea (`estepa` siempre;
-  `mundo`, `estetica`, `modelos`, `animaciones` o `cad`). Los agentes `gamedev-*` y `/gamedev` son de
-  Claude Code: no los uses.
+- **Las skills y las herramientas** son las de Claude Code, con sus equivalentes (abajo).
+
+## Lo que usa Claude Code, en Freebuff
+Las skills son las mismas: Freebuff carga solas las 25 de `.claude/skills/` (y las de `.agents/skills/`, si
+las hubiera), igual que Claude Code y Copilot. Se las ofrece al modelo por su descripción, y cada una es
+también un comando: `/skill:<nombre>`. La guarda `skills` (`tools/ci/guardas.py`) comprueba que todas carguen.
+
+| En Claude Code | En Freebuff |
+|---|---|
+| Las skills del proyecto: `estepa` (siempre), `mundo`, `estetica`, `modelos`, `animaciones` y `cad` | Las mismas: entran solas o con `/skill:<nombre>`. |
+| Las de terceros: C/C++, pruebas, depuración, revisión, diseño de juego y Blender (`.claude/skills/THIRD_PARTY.md`) | Las mismas. |
+| Buscar y leer en la web (WebSearch y el agente web-fetch) | `web_search` y `read_url`. |
+| Explorar el código (el agente Explore) | Sus subagentes de búsqueda de archivos, que entran solos. |
+| Mirar una captura (leer el PNG) | `read_files` con la ruta del PNG, con un modelo que vea imágenes (Solar Pro y Solar Mini son solo texto). Si no puedes, se la pides al usuario. |
+| GitHub (`gh`) | `gh`, con la sesión del Codespace. |
+| Google Drive (las referencias del usuario) | El conector es de la cuenta de Claude y no llega a Freebuff. El usuario comparte la carpeta o el archivo («cualquier persona con el enlace») y se baja con `.venv/bin/gdown --folder "<enlace>" -O arte/referencias/<id>/` (un archivo solo, sin `--folder`). |
+| Higgsfield | También es un conector de la cuenta de Claude, y el juego no lo usa: no hace falta. |
+| Los agentes `gamedev-*` y `/gamedev` | Son de Claude Code: Freebuff tiene sus propios subagentes. |
+
+- **Las rutas de las skills:** Freebuff le dice al modelo que `scripts/`, `references/` y `assets/` van desde la
+  carpeta de la skill. Vale para las de terceros, que traen `references/` y `scripts/`. En las del proyecto,
+  `assets/`, `tools/` y `docs/` van desde la raíz del repo: `assets/inventario.tsv`, no
+  `.claude/skills/<skill>/assets/…`.
+- **Lo que una skill pide de Claude Code** (el tool `Skill`, el agente Explore, `TodoWrite`) se hace con lo
+  de la tabla. Las herramientas del repo (`tools/…`, el juego con `--screenshot`) son las mismas.
