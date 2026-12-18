@@ -9,8 +9,12 @@
 #include "game/player.h"
 #include "world/terrain.h"
 
+// Guarda el cuadro (el jugador y la hora del mundo) para el dibujo: se llama en ag_update.
+// world_time: segundos de juego desde el amanecer (clock.h).
+void bg_frame(const GameActions *ga, float world_time);
+
 // Dibuja los botes y los pescadores de los embarcaderos cercanos al jugador. Dentro de BeginMode3D.
-// time: reloj de la animacion; world_time: segundos de juego desde el amanecer (clock.h).
-void bg_draw_world(const GameActions *ga, const Terrain *t, const Player *p, float time, float world_time);
+// time: reloj de la animacion.
+void bg_draw(const Terrain *t, float time);
 
 #endif

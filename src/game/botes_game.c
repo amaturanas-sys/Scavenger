@@ -12,6 +12,18 @@
 #define BG_MAX_PUESTOS 96
 #define BG_DIST 140.0f // m: solo se dibuja lo que esta cerca del jugador
 
+// Lo que se guarda de cada cuadro (bg_frame): la hora del mundo, el jugador y su mundo.
+static const GameActions *g_ga;
+static float g_world_time, g_px, g_pz;
+static bool g_hay_cuadro;
+
+void bg_frame(const GameActions *ga, float world_time) {
+    if (!ga || !ga->terrain || !ga->terrain->world) return;
+    g_ga = ga, g_world_time = world_time;
+    g_px = ga->player_pos.x, g_pz = ga->player_pos.z;
+    g_hay_cuadro = true;
+}
+
 // Un embarcadero ya resuelto y donde esta su bote. La clave es el punto del amarre (o la punta del
 // muelle) redondeado al decimetro: asi el mismo muelle no se repite entre chunks.
 typedef struct {
@@ -107,11 +119,10 @@ static void dibujar_pescador(const NavegaEstado *e, float time) {
     }
 }
 
-void bg_draw_world(const GameActions *ga, const Terrain *t, const Player *p, float time, float world_time) {
-    (void)ga;
-    if (!t || !t->world || !p) return;
+void bg_draw(const Terrain *t, float time) {
+    if (!g_hay_cuadro || !t || !t->world || !g_ga) return;
     const World *w = t->world;
-    float px = p->pos.x, pz = p->pos.z;
+    float px = g_px, pz = g_pz, world_time = g_world_time;
 
     // Los embarcaderos de la costa: un sitio SITE_HARBOR, un bote.
     NavegaAmarre sitios[NAVEGA_PUESTOS_MAX];
