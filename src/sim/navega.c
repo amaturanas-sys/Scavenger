@@ -124,7 +124,7 @@ static bool fishing_spot(const World *w, const NavegaAmarre *a, float bx, float 
                 if (wk == WATER_CANAL && d >= 0.6f) last = dist;
             }
             if (last > best) {
-                best = last, *dx = bx + rx * best, *dz = bz + rz * best;
+                best = last, *dx = bx + rx * last, *dz = bz + rz * last;
             }
         }
         return best >= 10.0f;
