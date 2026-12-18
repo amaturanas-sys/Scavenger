@@ -1723,8 +1723,9 @@ static void seed_place(const Terrain *t, Chunk *ch, DecorPlace place, float px, 
     }
 }
 
-// Un muelle en la orilla baja de un lago o del mar a menos de 400 m del lugar: la tarima en tierra y dos tramos sobre
-// el agua, hacia donde el agua sigue honda 10 m. Devuelve la punta de tierra y la direccion al agua.
+// Un muelle en la orilla baja de un lago, del mar o del canal del bosque a menos de 400 m del lugar: la tarima en
+// tierra y dos tramos sobre el agua, hacia donde el agua sigue honda 10 m. Devuelve la punta de tierra y la direccion
+// al agua.
 static bool find_pier(const Terrain *t, float px, float pz, uint32_t seed, float *ox, float *oz, float *ux, float *uz, float *ground, float *water) {
     const World *w = t->world;
     float a0 = (float)((seed >> 8) & 0xFFFF) / 65536.0f * 2.0f * PI;
@@ -1734,7 +1735,9 @@ static bool find_pier(const Terrain *t, float px, float pz, uint32_t seed, float
             float x = px + cosf(a) * rr, z = pz + sinf(a) * rr;
             WaterKind wk = WATER_NONE;
             float h = terrain_height(t, x, z), wl = world_water(w, x, z, 0.0f, &wk);
-            if ((wk != WATER_LAKE && wk != WATER_SEA) || h < wl + 0.05f || h > wl + 1.2f || near_site(w, x, z)) continue;
+            if ((wk != WATER_LAKE && wk != WATER_SEA && wk != WATER_CANAL) || h < wl + 0.05f || h > wl + 1.2f ||
+                near_site(w, x, z))
+                continue;
             for (int di = 0; di < 16; di++) {
                 float b = (float)di * (PI / 8.0f), dx = cosf(b), dz = sinf(b);
                 bool deep = true;
