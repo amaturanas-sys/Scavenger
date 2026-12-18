@@ -124,7 +124,7 @@ static bool fishing_spot(const World *w, const NavegaAmarre *a, float bx, float 
                 if (wk == WATER_CANAL && d >= 0.6f) last = dist;
             }
             if (last > best) {
-                best = last, *dx = bx + rx * last, *dz = bz + rz * last;
+                best = last, *dx = bx + rx * best, *dz = bz + rz * best;
             }
         }
         return best >= 10.0f;
@@ -167,9 +167,9 @@ bool navega_puesto(const World *w, const NavegaAmarre *a, uint32_t seed, NavegaP
         float mx = a->x + ux * 4.5f, mz = a->z + uz * 4.5f, g = world_height(w, mx, mz);
         out->muelle_x = mx, out->muelle_z = mz;
         out->muelle_y = g > wl + 0.2f ? g : wl + 0.7f;
-    } else { // el muelle: sobre el tablero, a 0,7 m del agua (decor_deck)
+    } else { // el muelle: sobre el tablero, a 0,35 m del agua (seed_pier y decor_deck)
         out->muelle_x = a->x + ux * 2.2f, out->muelle_z = a->z + uz * 2.2f;
-        out->muelle_y = wl + 0.7f;
+        out->muelle_y = wl + 0.35f;
     }
     out->muelle_yaw = atan2f(ux, uz);
     out->valido = true;
