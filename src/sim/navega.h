@@ -1,0 +1,71 @@
+// Los botes y la gente que navega (C puro): en el mar, el canal y los lagos, un bote en cada
+// embarcadero de la costa y pescadores que salen al arrecife.
+//
+//  - Un amarre por embarcadero: los sitios SITE_HARBOR de la costa (navega_amarres_sitio) y los
+//    muelles del decorado (src/world/terrain.c, terrain_piers). El bote queda flotando en el agua
+//    junto a la punta del muelle o frente al embarcadero.
+//  - El destino del pescador: en el mar, el arrecife mas cercano frente al amarre (fondo entre
+//    0,5 m y FLORA_REEF_DEPTH m); en el lago y el canal, lo hondo de su agua. El camino es por
+//    agua: el bote no cruza la tierra.
+//  - La jornada: de dia sale en el bote, pesca y vuelve; al anochecer queda en el muelle con el
+//    bote amarrado. Todo sale de la semilla, la hora del dia (clock.h) y el reloj de la animacion.
+// Logica pura, sin raylib; se prueba en tests/test_main.c.
+#ifndef ESTEPA_NAVEGA_H
+#define ESTEPA_NAVEGA_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "world.h"
+
+#define NAVEGA_PUESTOS_MAX 64
+#define NAVEGA_PROF_MIN 0.25f // m de agua para que flote el bote
+#define NAVEGA_SALIDA 0.06f   // fraccion de la luz del dia: deja el muelle
+#define NAVEGA_VIAJE 0.14f    // fraccion de la luz del dia: lo que tarda en llegar o volver
+#define NAVEGA_LLEGADA 0.94f  // fraccion de la luz del dia: amarra de nuevo
+
+// Un embarcadero: la punta de tierra del muelle (site < 0) o el centro del sitio SITE_HARBOR
+// (site >= 0), hacia donde queda el agua (ux, uz), y el agua que lo baña.
+typedef struct {
+    float x, z;
+    float ux, uz;
+    WaterKind agua;
+    int site;
+} NavegaAmarre;
+
+// Un puesto con su amarre y su destino ya resueltos (se calcula una vez por mundo).
+typedef struct {
+    NavegaAmarre amarre;
+    float bote_x, bote_z, bote_y, bote_yaw; // el bote amarrado y la altura del agua
+    float dest_x, dest_z;                   // donde pesca (el arrecife o lo hondo)
+    float muelle_x, muelle_z, muelle_y, muelle_yaw; // donde espera el pescador, en el muelle
+    bool arrecife; // su destino es el arrecife del mar (fondo hasta FLORA_REEF_DEPTH)
+    bool valido;
+    uint32_t seed;
+} NavegaPuesto;
+
+// Lo que se ve de un puesto en un momento dado.
+typedef struct {
+    bool valido;
+    float bote_x, bote_z, bote_y, bote_yaw;     // el bote (flotando o amarrado)
+    float hombre_x, hombre_z, hombre_y, hombre_yaw; // el pescador (en el bote o en el muelle)
+    bool en_bote;  // el pescador va en el bote (si no, espera en el muelle)
+    bool remando;  // rema: el bote va de camino
+    bool pescando; // en el destino, con la cana
+    bool arrecife; // su destino es el arrecife
+} NavegaEstado;
+
+// Los amarres de los embarcaderos de la costa: un sitio SITE_HARBOR, un amarre. Devuelve cuantos
+// (hasta max).
+int navega_amarres_sitio(const World *w, NavegaAmarre *out, int max);
+
+// Resuelve el amarre y el destino de `a` en el mundo `w`. false si no hay agua donde amarrar el
+// bote (no se dibuja).
+bool navega_puesto(const World *w, const NavegaAmarre *a, uint32_t seed, NavegaPuesto *out);
+
+// El estado a la hora `world_time` (segundos de juego desde el amanecer, clock.h): de dia el
+// pescador sale en el bote a pescar y vuelve; de noche (o con el agua helada: no se hiela aca, el
+// hielo no lo frena) queda en el muelle. `time` es el reloj de la animacion (el vaiven del bote).
+void navega_estado(const World *w, const NavegaPuesto *p, float world_time, float time, NavegaEstado *out);
+
+#endif
