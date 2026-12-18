@@ -55,6 +55,7 @@ add_library(estepa_sim STATIC
   src/sim/jewelry.c
   src/sim/camps.c
   src/sim/travel.c
+  src/sim/navega.c
   src/sim/apparel.c
   src/sim/water.c
   src/sim/world.c
@@ -97,6 +98,10 @@ if(ESTEPA_BUILD_TESTS)
   target_compile_options(sim_tests PRIVATE ${ESTEPA_WARNINGS})
   target_compile_definitions(sim_tests PRIVATE ESTEPA_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
   add_test(NAME sim_tests COMMAND sim_tests)
+  add_executable(navega_tests tests/test_navega.c)
+  target_link_libraries(navega_tests PRIVATE estepa_sim)
+  target_compile_options(navega_tests PRIVATE ${ESTEPA_WARNINGS})
+  add_test(NAME navega_tests COMMAND navega_tests)
 endif()
 
 if(ESTEPA_BUILD_GAME)
@@ -169,6 +174,7 @@ if(ESTEPA_BUILD_GAME)
     src/game/inventory_game.c
     src/game/fx_game.c
     src/game/nav_game.c
+    src/game/botes_game.c
     src/world/props.c
     src/world/perf.c
     src/world/model_light.c

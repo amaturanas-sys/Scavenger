@@ -1,5 +1,7 @@
 #include "game/apparel_game.h"
 
+#include "game/botes_game.h"
+
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -67,6 +69,7 @@ static int dress(GameActions *ga, Member *m, Stockpile *stock, float temp, float
 }
 
 void ag_update(GameActions *ga, Troop *troop, const Climate *c, unsigned seed, float world_time, float dt, char *log, size_t len) {
+    bg_frame(ga, world_time); // el cuadro de los botes y los pescadores
     if ((ga->dress_t += dt) < DRESS_EVERY) return;
     float step = ga->dress_t;
     ga->dress_t = 0.0f;
