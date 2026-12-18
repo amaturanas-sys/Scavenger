@@ -12,9 +12,9 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 - **En `main`:** la v0.18.7 y el relevo anterior.
 - **A medias:** el PR `freebuff/los-botes`: los botes y la gente que navega (un bote en cada embarcadero y pescadores que
   salen al arrecife). Listo para revisar: `src/sim/navega.c`, el dibujo en `src/game/botes_game.c` (el cuadro se toma en
-  `ag_update` y se dibuja en `dg_draw_world`), la prueba `tests/test_navega.c` y los documentos. Pendiente: compilar el juego con raylib y mirar la
-  captura (`--ir muelle`, `--ir embarcadero`) en el CI o en el Codespace; los muelles del canal dependen de que
-  `find_pier` acepte `WATER_CANAL` (no se tocó `terrain.c`); no se tocó `VERSION`.
+  `ag_update` y se dibuja en `dg_draw_world`), los muelles del canal en `find_pier` (`src/world/terrain.c`), la prueba
+  `tests/test_navega.c` y los documentos. Pendiente: revisar la captura (`--ir muelle`, `--ir embarcadero`) en el CI o en
+  el Codespace; no se tocó `VERSION`.
 - **El turno:** libre. El próximo, Claude Code o Freebuff, empieza desde `origin/main`.
 - **Lo que sigue** (de [ROADMAP.md](ROADMAP.md); elige el usuario):
   - los botes y la gente que navega: en el mar, el canal y los lagos, un bote en cada embarcadero de la costa y
@@ -41,7 +41,8 @@ Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, l
 - **2026-12-18 · Freebuff · `freebuff/los-botes`:** los botes y la gente que navega: un bote en cada embarcadero de la
   costa (`SITE_HARBOR` y los muelles de lagos, mar y canal) y pescadores que salen al arrecife o a lo hondo del agua de
   día y vuelven al muelle al anochecer (`src/sim/navega.c`, el dibujo en `src/game/botes_game.c` y
-  `tests/test_navega.c`). Pendiente: compilar con raylib y mirar la captura; muelles del canal; CI y revisión.
+  `tests/test_navega.c`). El canal: `find_pier` acepta `WATER_CANAL` y la prueba cubre un muelle del canal; el amarre
+  usa la punta de tierra del muelle. Pendiente: revisar la captura y el CI.
 
 - **2026-12-17 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** el relevo con Freebuff. `AGENTS.md` (las
   reglas de Freebuff, con el bloque común de Cline y Copilot), `CLAUDE.md` (las importa para Claude Code), este

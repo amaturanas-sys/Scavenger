@@ -141,8 +141,8 @@ void bg_draw(const Terrain *t, float time) {
         dibujar_pescador(&es, time);
     }
 
-    // Los muelles del decorado (lagos, rios, canal y costa): la punta es DECOR_MUELLE_FIN; su yaw
-    // apunta a lo largo del muelle, desde tierra hacia el agua. Un bote por muelle.
+    // Los muelles del decorado (lagos, mar y canal): la punta es DECOR_MUELLE_FIN; el eje X del
+    // decorado (cos yaw, -sin yaw) va de tierra al agua, como en seed_pier. Un bote por muelle.
     for (int s = 0; s < CHUNK_SLOTS; s++) {
         const Chunk *ch = &t->slots[s];
         if (!ch->loaded) continue;
@@ -150,18 +150,16 @@ void bg_draw(const Terrain *t, float time) {
             const ChunkDecor *d = &ch->decor[i];
             if (d->kind != DECOR_MUELLE_FIN) continue;
             if (fabsf(d->x - px) > BG_DIST || fabsf(d->z - pz) > BG_DIST) continue;
-            float dx = sinf(d->yaw), dz = cosf(d->yaw);
+            float dx = cosf(d->yaw), dz = -sinf(d->yaw);
             WaterKind wk = WATER_NONE;
             float wl = world_water(w, d->x + dx * 2.0f, d->z + dz * 2.0f, 0.0f, &wk);
             if (wl < -1e8f || wk == WATER_NONE) continue; // el muelle no da al agua
-            NavegaAmarre a = { d->x, d->z, dx, dz, wk, -1 };
+            // La punta queda a 5,35 m de la orilla (seed_pier): el amarre es la punta de tierra del
+            // muelle, y desde ahi se colocan el tablero, el bote y el pescador.
+            NavegaAmarre a = { d->x - dx * 5.35f, d->z - dz * 5.35f, dx, dz, wk, -1 };
             BGEntrada *e = entrada_para(w->seed, &a);
             if (!e) continue;
-            if (!e->puesto.valido) {
-                float real = d->x + dx * 2.0f, realz = d->z + dz * 2.0f; // el centro del agua junto al muelle
-                NavegaAmarre am = { real, realz, dx, dz, wk, -1 };
-                if (!navega_puesto(w, &am, w->seed ^ (uint32_t)(s * 31 + i + 1) * 0x85EBCA77u, &e->puesto)) continue;
-            }
+            if (!e->puesto.valido && !navega_puesto(w, &a, w->seed ^ (uint32_t)(s * 31 + i + 1) * 0x85EBCA77u, &e->puesto)) continue;
             if (!e->puesto.valido) continue;
             NavegaEstado es;
             navega_estado(w, &e->puesto, world_time, time, &es);
