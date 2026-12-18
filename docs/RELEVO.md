@@ -11,8 +11,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   y el ZIP de Windows).
 - **En `main`:** la v0.18.7 y el relevo anterior.
 - **A medias:** el PR `freebuff/los-botes`: los botes y la gente que navega (un bote en cada embarcadero y pescadores que
-  salen al arrecife). Listo para revisar: `src/sim/navega.c`, el dibujo en `src/game/botes_game.c` (llamado desde
-  `ct_draw_world`), la prueba `tests/test_navega.c` y los documentos. Pendiente: compilar el juego con raylib y mirar la
+  salen al arrecife). Listo para revisar: `src/sim/navega.c`, el dibujo en `src/game/botes_game.c` (el cuadro se toma en
+  `ag_update` y se dibuja en `dg_draw_world`), la prueba `tests/test_navega.c` y los documentos. Pendiente: compilar el juego con raylib y mirar la
   captura (`--ir muelle`, `--ir embarcadero`) en el CI o en el Codespace; los muelles del canal dependen de que
   `find_pier` acepte `WATER_CANAL` (no se tocó `terrain.c`); no se tocó `VERSION`.
 - **El turno:** libre. El próximo, Claude Code o Freebuff, empieza desde `origin/main`.
