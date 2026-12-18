@@ -9,8 +9,11 @@
 - [ ] Las partidas de referencia (`--probar-partidas ../tests/partidas`)
 - [ ] Una captura mirada: <!-- el comando y lo que se ve -->
 
-## Para Claude (lo llena quien implementa en el Codespace)
-<!-- Claude Code verifica este PR antes de fusionarlo (docs/GUIA_IA.md, sección 2). -->
+## Para Claude (lo llena quien implementa)
+<!-- Claude Code o Freebuff verifican este PR antes de fusionarlo (docs/GUIA_IA.md, sección 2). Si lo hizo
+     uno de los dos, esto es para el otro cuando vuelva (docs/RELEVO.md). -->
+- **Lo hizo:** <!-- Cline, Copilot, Freebuff o Claude Code -->
+- **Hecho:**
 - **Hecho:**
 - **Falta o no estoy seguro:**
 - **Dónde mirar** (archivos, funciones, lugares del juego con su comando `--ir` o `--ver`):
@@ -19,6 +22,7 @@
 ## Documentos y versión
 - [ ] El documento del sistema (GDD, MUNDO, ARQUITECTURA…)
 - [ ] Si cambia lo que se ve: las capturas (`bash tools/capturas.sh build`) y `docs/CAPTURAS.md`
-- [ ] Lo completa Claude al verificar: `VERSION`, la sección de la versión en el `README.md`, su línea en `docs/ROADMAP.md`, `docs/GUIA_IA.md` (sección 9) y la release
+- [ ] `docs/RELEVO.md` al día (si lo hicieron Claude Code o Freebuff)
+- [ ] Lo completan Claude Code o Freebuff al publicar: `VERSION`, la sección de la versión en el `README.md`, su línea en `docs/ROADMAP.md`, `docs/GUIA_IA.md` (sección 9), `tools/release/notas.md` y la release
 
 ## Pendiente o para decidir

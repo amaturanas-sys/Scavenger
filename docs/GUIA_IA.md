@@ -1,11 +1,14 @@
 # Guía para trabajar con IA en SCAVENGERS THRIVE
 
-Para Cline y Copilot en el Codespace, y para Claude Code. Dice cómo se reparte el trabajo entre ellos, el
-flujo de cada cambio con sus comandos, las reglas que no se rompen, las guardas que las hacen cumplir, lo
-que ya salió mal y el estado del proyecto.
+Para Cline y Copilot en el Codespace, y para Claude Code y Freebuff. Dice cómo se reparte el trabajo entre
+ellos, el flujo de cada cambio con sus comandos, las reglas que no se rompen, las guardas que las hacen
+cumplir, lo que ya salió mal y el estado del proyecto.
 
-- **`.clinerules`** (Cline) y **`.github/copilot-instructions.md`** (Copilot) tienen las reglas en corto.
-  Cada herramienta carga las suyas en cada mensaje, y las dos comparten un bloque idéntico.
+- **`.clinerules`** (Cline), **`.github/copilot-instructions.md`** (Copilot) y **`AGENTS.md`** (Freebuff; Claude
+  Code lo importa desde `CLAUDE.md`) tienen las reglas en corto. Cada herramienta carga las suyas en cada sesión,
+  y las tres comparten un bloque idéntico.
+- **El relevo entre Claude Code y Freebuff** (cómo quedó todo, qué está a medias y qué sigue) está en
+  [RELEVO.md](RELEVO.md).
 - **Acá está el detalle.**
 - **Al final**, el prompt maestro para empezar una sesión y las plantillas para pedir cada tarea y su
   verificación.
@@ -54,29 +57,63 @@ que ya salió mal y el estado del proyecto.
 
 ## 2. Cómo se reparte el trabajo
 
-El Codespace hace la primera versión de cada cosa; Claude Code la verifica, la corrige y la publica. Así
-cada release sale revisada por quien conoce todo el proyecto, y nada se fusiona sin esa revisión.
+El Codespace hace la primera versión de cada cosa; Claude Code o Freebuff la verifican, la corrigen y la
+publican. Así cada release sale revisada por quien conoce todo el proyecto, y nada se fusiona sin esa revisión.
+Claude Code y Freebuff, además, implementan por su cuenta y se turnan (abajo, «El relevo»).
 
 | Paso | Quién | Qué hace |
 |---|---|---|
-| 1. Pedir | El usuario | Le pasa la tarea a Cline o a Copilot con la plantilla de la sección 12. |
+| 1. Pedir | El usuario | Le pasa la tarea a Cline o a Copilot con la plantilla de la sección 12 (o a Claude Code o a Freebuff, que la hacen entera). |
 | 2. Implementar | Cline o Copilot, en el Codespace | Rama `cline/<tarea>` o `copilot/<tarea>`: el código, sus pruebas nuevas y el documento del sistema. Abre el PR con la sección «Para Claude» llena. No toca `VERSION`, ni las novedades del `README.md`, ni el `ROADMAP`. No fusiona. |
-| 3. Verificar | Claude Code | Lee el diff entero, corre todo, mira capturas, corrige lo que esté mal y completa pruebas y documentos (sección 4). |
-| 4. Publicar | Claude Code | Sube la versión, abre su PR con todo, lo fusiona con el CI verde, cierra el PR original y publica la release con el ZIP y el APK. |
-| 5. Informar | Claude Code | Le cuenta al usuario qué encontró, qué corrigió y los enlaces. |
+| 3. Verificar | Claude Code o Freebuff | Lee el diff entero, corre todo, mira capturas, corrige lo que esté mal y completa pruebas y documentos (sección 4). |
+| 4. Publicar | Claude Code o Freebuff | Sube la versión, abre su PR con todo, lo fusiona con el CI verde, cierra el PR original y publica la release con el ZIP y el APK. |
+| 5. Informar | Claude Code o Freebuff | Le cuenta al usuario qué encontró, qué corrigió y los enlaces, y pone al día [RELEVO.md](RELEVO.md). |
 
-- **Por qué Claude abre su propio PR:** solo puede subir a su rama (`claude/…`). Toma la rama del
-  Codespace tal cual (con su historia y los `Co-authored-by`), le suma sus correcciones y abre el PR
-  desde ahí. El PR original se cierra con el enlace al nuevo.
+- **Por qué quien verifica abre su propio PR:** cada uno sube solo a su rama (`claude/…` o `freebuff/…`).
+  Toma la rama del Codespace tal cual (con su historia y los `Co-authored-by`), le suma sus correcciones y
+  abre el PR desde ahí. El PR original se cierra con el enlace al nuevo.
 - **Cada error nuevo que encuentre la verificación** se vuelve una regla (en el bloque común) o una
   guarda (en `tools/ci/guardas.py`), para que no se repita.
-- **Lo que Claude haga solo** (una fase grande, un arreglo) sigue el mismo flujo, con su PR.
-- **Sin tokens de Claude Code,** el usuario hace los pasos 3 y 4 por su cuenta, o se los pide a un agente (Freebuff,
-  Cline o Copilot): sección 4, «Sin Claude Code». Claude revisa después lo que se publicó.
+- **Lo que Claude Code o Freebuff hagan solos** (una fase grande, un arreglo) sigue el mismo flujo, con su PR.
+- **Sin Claude Code ni Freebuff,** el usuario hace los pasos 3 y 4 por su cuenta, o se los pide a Cline o a
+  Copilot: sección 4, «Sin Claude Code».
+
+### El relevo: Claude Code y Freebuff, por turnos
+
+Claude Code (en la nube, en claude.ai/code) y Freebuff (en la terminal del Codespace) hacen lo mismo:
+implementan, verifican, hacen commit y push, abren el PR, lo fusionan y publican la release. Cuando a uno se le
+acaban los tokens, sigue el otro. Las reglas son las mismas para los dos: `AGENTS.md`, que Freebuff lee solo y
+Claude Code importa desde `CLAUDE.md` (la guarda comprueba las dos cosas).
+
+- **Uno por vez,** el que diga el usuario: nunca los dos a la vez, ni sobre la misma tarea.
+- **El relevo es [RELEVO.md](RELEVO.md):** cómo quedó todo (la versión, lo que está a medias, lo que sigue) y
+  un registro de cada turno, lo más nuevo arriba. Quien termina lo pone al día en su rama, antes de fusionar o
+  de dejar algo a medias; quien empieza lo lee en `origin/main`, junto con los PR abiertos y las ramas subidas
+  hace poco.
+- **Las ramas:** Freebuff, `freebuff/<tarea>` desde `origin/main`; Claude Code, la `claude/…` que le da su
+  sesión. Ninguno sube a la rama del otro: para seguir lo que el otro dejó a medias, lo trae a la suya
+  (`git merge origin/<su rama>`), y el PR que queda es el de quien termina (el del otro se cierra con el
+  enlace).
+- **Mejor fusionar antes de pasar el turno:** con la tarea terminada y el OK del usuario, PR, CI verde y
+  squash merge, y el próximo empieza desde `main`. A medias, el PR en borrador.
+- **Los conflictos:** lo generado se vuelve a generar (`esquema.py`, `inventario.py doc`, `animaciones.py doc`,
+  `i18n.py extraer`); en `RELEVO.md` quedan las líneas de los dos; en lo demás manda `main`.
+- **La firma:** los commits de Freebuff terminan con la línea `Agente: Freebuff`; los de Claude Code, con sus
+  líneas de atribución. El PR dice quién lo hizo («Lo hizo», en la plantilla).
+- **Al volver,** cada uno lee lo que hizo el otro desde su último turno (el registro y `git log`) y corrige en
+  su PR lo que vea mal.
+- **Freebuff en el Codespace:** `setup.sh` lo instala (`npm install -g freebuff`, con el Node de
+  `devcontainer.json`) y deja el pre-push; se abre con `freebuff` en la terminal, desde la carpeta del repo. Ahí
+  tiene todo lo que piden las pruebas, y `gh` con sesión. Los pedidos de ejemplo, en la sección 12.
+- **Las mismas skills y herramientas:** Freebuff carga solo las skills de `.claude/skills/`, y lo demás que usa
+  Claude Code tiene su equivalente en `AGENTS.md` («Lo que usa Claude Code, en Freebuff»): la web, explorar el
+  código, mirar las capturas y las referencias del Drive del usuario (con `gdown`, que también instala
+  `setup.sh`). Los conectores de la cuenta de Claude (Drive, Higgsfield) no llegan a Freebuff.
 
 ## 3. El flujo en el Codespace
 
-Cada paso evita un error que ya pasó (ver la sección 8).
+Cada paso evita un error que ya pasó (ver la sección 8). Freebuff, que también trabaja en el Codespace, sigue
+estos pasos con su rama `freebuff/<tarea>` y además publica (sección 4).
 
 1. **Entender antes de tocar:**
    - Leer el documento del sistema y su código. Buscar con `git grep` si ya existe algo que lo haga: se
@@ -86,7 +123,7 @@ Cada paso evita un error que ya pasó (ver la sección 8).
 2. **Rama nueva desde el `main` al día** (nunca en `main`, tampoco en la copia local):
    ```bash
    git fetch origin
-   git switch -c cline/<tarea> origin/main    # Copilot: copilot/<tarea>
+   git switch -c cline/<tarea> origin/main    # Copilot: copilot/<tarea>; Freebuff: freebuff/<tarea>
    ```
 3. **Implementar:**
    - Las reglas, en `src/sim/`, con sus pruebas nuevas al final de `tests/test_main.c` (una función
@@ -134,7 +171,7 @@ Cada paso evita un error que ya pasó (ver la sección 8).
    - La sección «Para Claude» de la plantilla, llena: qué está hecho, qué falta, dónde mirar.
    - Al terminar la sesión, la rama siempre subida, aunque falte (como borrador).
 9. **El CI:** se mira una vez con `gh pr checks <número>`; si queda rojo, se arregla en la misma rama.
-   Nunca `gh pr merge`: fusiona Claude.
+   Cline y Copilot nunca `gh pr merge`: fusionan Claude Code o Freebuff.
 10. **Informar al usuario** (sección 10), con el enlace del PR.
 
 ### Las skills en el Codespace (para pulir lo que se ve)
@@ -146,6 +183,7 @@ gastar a Claude, y el flujo de arriba no cambia: rama, PR, y Claude verifica y f
 |---|---|
 | Copilot (modo agente de VS Code, con el harness Local o el de Copilot, y el agente que abre PRs) | Las carga por su cuenta desde `.claude/skills/` (también lee `.github/skills/` y `.agents/skills/`). Entra la que corresponde por su descripción, la que se pide con `/` (`/estetica`) o la que se nombra en el pedido. |
 | Claude Code | Las carga por su cuenta. |
+| Freebuff | Las carga por su cuenta desde `.claude/skills/` (también lee `.agents/skills/`): entra la que corresponde por su descripción, o la que se pide con `/skill:<nombre>`. Lo que Claude Code hace con otras herramientas (la web, explorar el código, mirar capturas, el Drive del usuario) tiene su equivalente en `AGENTS.md`, «Lo que usa Claude Code, en Freebuff». |
 | Cline | Se le pide que lea el `SKILL.md` de la que haga falta. |
 
 - **Para lo que se ve, la skill `estetica`:**
@@ -171,12 +209,14 @@ gastar a Claude, y el flujo de arriba no cambia: rama, PR, y Claude verifica y f
 - **Lo que solo existe en Claude Code** (los agentes `gamedev-*`, `/gamedev`) no está para Copilot ni para
   Cline. VS Code puede mostrar esos agentes en su selector, porque lee `.claude/agents/`: no se usan.
 
-## 4. La verificación de Claude Code
+## 4. La verificación de Claude Code (o de Freebuff)
 
-Lo que hace Claude con cada PR del Codespace, antes de publicar:
+Lo que hacen Claude Code o Freebuff con cada PR del Codespace, antes de publicar (con su propio trabajo, desde
+el paso 3):
 
 1. **Traer la rama** y crear la suya encima: `git fetch origin <rama>` y
-   `git switch -c claude/<…> FETCH_HEAD`.
+   `git switch -c claude/<…> FETCH_HEAD` (Freebuff: `freebuff/<…>`; Claude Code en la nube, en la rama de su
+   sesión: `git merge FETCH_HEAD`).
 2. **Leer el diff entero** contra `main`, no solo el resumen del PR. Mirar sobre todo:
    - que haga lo que el PR dice, y nada que no diga (archivos rehechos, código ajeno borrado);
    - que no arme un sistema paralelo, ni deje andamiajes sin conectar ni marcadores;
@@ -187,28 +227,33 @@ Lo que hace Claude con cada PR del Codespace, antes de publicar:
    capturas del lugar que cambió (también de noche, en invierno o donde la regla lo pida).
 4. **Corregir** en su rama lo que esté mal y completar lo que falte: pruebas, documentos, traducciones.
 5. **Versión y novedades:** `VERSION`, la sección «… (vX.Y.Z)» del `README.md`, la línea del
-   `docs/ROADMAP.md` y la sección 9 de esta guía.
-6. **PR propio, CI verde, squash merge** y cerrar el PR original con el enlace al nuevo.
-7. **La release:** `gh workflow run release.yml --ref main` (o Actions → Release → Run workflow), y
-   comprobar que tenga el ZIP de Windows y el APK.
+   `docs/ROADMAP.md`, la sección 9 de esta guía y `tools/release/notas.md` (las notas de la release: las
+   novedades nuevas arriba, y las de la versión anterior pasan a «De la vX.Y.Z»).
+6. **PR propio, CI verde, squash merge** y cerrar el PR original con el enlace al nuevo. `docs/RELEVO.md`, al
+   día en el mismo PR.
+7. **La release:** `gh workflow run release.yml --ref main` (o Actions → Release → Run workflow, o la
+   etiqueta: `git tag vX.Y.Z origin/main` y `git push origin vX.Y.Z`), y comprobar que tenga el ZIP de
+   Windows y el APK.
 8. **Informar** al usuario: qué encontró, qué corrigió, los enlaces y lo pendiente.
 
 ### Sin Claude Code: el PR y la release los hace el usuario
 
-Mientras Claude Code espera sus tokens, el usuario publica sin esperarlo, por su cuenta o pidiéndoselo a un agente
-(Freebuff, Cline o Copilot). Es la misma lista de arriba:
+Mientras Claude Code espera sus tokens, Freebuff sigue con el ciclo entero (sección 2, «El relevo»). Si tampoco
+está Freebuff, el usuario publica por su cuenta o se lo pide a Cline o a Copilot (la excepción de sus reglas). Es
+la misma lista de arriba:
 
-1. **La rama:** una propia, desde `origin/main`: `git switch -c freebuff/<tarea> origin/main` (o `cline/…`,
-   `copilot/…`). Si lo último de Claude todavía no está en `main` (una rama `claude/…` con commits que su PR no
-   fusionó), se sigue encima de ella, `git switch -c freebuff/<tarea> origin/claude/<su rama>`, y el PR sale de la
+1. **La rama:** una propia, desde `origin/main`: `git switch -c cline/<tarea> origin/main` (o `copilot/…`,
+   `freebuff/…`). Si lo último de Claude todavía no está en `main` (una rama `claude/…` con commits que su PR no
+   fusionó), se sigue encima de ella, `git switch -c cline/<tarea> origin/claude/<su rama>`, y el PR sale de la
    propia. A `claude/*` no se sube (`.githooks/pre-push`).
 2. **Probar todo de cero** (sección 3, paso 4), con las guardas y las partidas de referencia, y mirar las capturas.
 3. **Versión y novedades:** `VERSION`, la sección «… (vX.Y.Z)» del `README.md` (con la versión exacta: la guarda la
-   busca), la línea del `docs/ROADMAP.md` y la sección 9 de esta guía.
+   busca), la línea del `docs/ROADMAP.md`, la sección 9 de esta guía y `tools/release/notas.md`.
 4. **El PR** a `main` con `.github/pull_request_template.md` y, con el CI verde, **squash merge**.
 5. **La release:** Actions → Release → Run workflow sobre `main` (o `gh workflow run release.yml --ref main`, o la
    etiqueta: `git tag vX.Y.Z origin/main` y `git push origin vX.Y.Z`). Comprobar que tenga el APK y el ZIP de Windows.
-6. **El PR dice quién lo hizo y qué quedó sin revisar:** cuando Claude Code vuelve, lo lee y corrige en un PR propio.
+6. **El PR dice quién lo hizo y qué quedó sin revisar:** cuando Claude Code o Freebuff vuelven, lo leen y corrigen
+   en un PR propio, y anotan el turno en `docs/RELEVO.md`.
 
 ### El entorno de Claude Code en la nube
 
@@ -289,7 +334,7 @@ El script del entorno (en claude.ai, fuera del repo) prepara cada contenedor nue
 - Al terminar la sesión, la rama se sube aunque falte algo.
 - Solo Claude fusiona (squash, borrando la rama) y publica. Nunca `--admin` ni `--auto`.
 
-**Las versiones** (las sube Claude al verificar): `X.Y.Z`.
+**Las versiones** (las suben Claude Code o Freebuff al publicar): `X.Y.Z`.
 - Sube la Z en cada PR que cambia el juego (código, assets, reglas); la Y, en una fase o un sistema grande.
 - Lo que solo toca documentos o configuración no sube la versión ni publica.
 
@@ -305,7 +350,8 @@ antes de cada push en el Codespace (`.githooks/pre-push`). Cada guarda nació de
 | `texto` | Texto roto por la codificación. | El «×» de «9 slots × 6» escrito como los bytes `\xc2\x97`. |
 | `cmake` | Un `.c` de `src/` que no se compila. | `vat_example.c`. |
 | `tipos` | El mismo tipo o enumerador en dos headers. | `ChannelState`; `BoneIndex` en `src/entities/`. |
-| `reglas` | Que el bloque común de Cline y de Copilot no sea idéntico. | — |
+| `reglas` | Que el bloque común de Cline, de Copilot y de Freebuff (`AGENTS.md`) no sea idéntico, o que `CLAUDE.md` no importe `AGENTS.md`. | — |
+| `skills` | Una skill de `.claude/skills/` o `.agents/skills/` que Freebuff no cargaría: la carpeta con un nombre no válido, sin frontmatter, con el `name` distinto de la carpeta o sin `description`. | — (Freebuff la salta sin avisar). |
 | `pruebas` | Pruebas borradas o recortadas, un `RUN` repetido, quitado o sin su función. | Mil líneas menos en `tests/test_main.c`. |
 | `enums` | Un enum que crece por el medio o pierde valores. | `KA_TARGET_LEFT` antes de `KA_MARK`. |
 | `version` | `VERSION` sin su sección en el `README.md` o el `ROADMAP`, o sin cambios del juego. | La v0.10.6, solo de documentos; la v0.10.8, sin novedades. |
@@ -313,9 +359,10 @@ antes de cada push en el Codespace (`.githooks/pre-push`). Cada guarda nació de
 - **A mano:** `python3 tools/ci/guardas.py` compara con el punto donde la rama salió de `origin/main` y mira
   también lo que aún no se commiteó.
 - **Los errores** se arreglan; nunca se esquiva una guarda. Los avisos (herramientas tocadas, reglas sin
-  prueba, una prueba sin `RUN`) no frenan, pero Claude los revisa.
+  prueba, una prueba sin `RUN`) no frenan, pero Claude Code o Freebuff los revisan.
 - **El pre-push** también impide subir a `main` o a `claude/*`. En el Codespace lo activa
-  `.devcontainer/setup.sh`; en uno anterior, una vez: `git config core.hooksPath .githooks`.
+  `.devcontainer/setup.sh`; en uno anterior, o en otra copia donde trabaje Freebuff, una vez:
+  `git config core.hooksPath .githooks`.
 
 ## 7. Cómo mirar el juego sin pantalla
 
@@ -451,7 +498,8 @@ traba.
 
 ## 9. Estado actual y qué sigue
 
-*(Lo actualiza Claude al publicar cada versión: la versión, lo último y lo que sigue.)*
+*(Lo actualiza quien publica cada versión, Claude Code o Freebuff: la versión, lo último y lo que sigue. El día a
+día entre una versión y otra, lo que quedó a medias y de quién es el turno, en [RELEVO.md](RELEVO.md).)*
 
 - **Versión:** 0.18.4. Las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
   de cada tipo, los cofres de vóxeles, las rocas y los derrumbes, las fuentes, el lago, los huesos, las antorchas de
@@ -622,7 +670,8 @@ copia entero:
 ```text
 Vas a continuar el desarrollo de SCAVENGERS THRIVE (C11 + raylib, Windows y Android) en este
 Codespace. Trabajamos en español. Tú haces la primera versión de cada tarea, en tu rama y con su PR;
-Claude Code la verifica, la corrige, la fusiona y publica la release (docs/GUIA_IA.md, sección 2).
+Claude Code o Freebuff la verifican, la corrigen, la fusionan y publican la release (docs/GUIA_IA.md,
+sección 2).
 
 Antes de tocar nada:
 1. Lee completos, en este orden: tus reglas (.clinerules o .github/copilot-instructions.md),
@@ -647,8 +696,8 @@ En cada tarea, sin excepciones:
 - Sigue la sección 3 de docs/GUIA_IA.md: rama cline/<tarea> (o copilot/<tarea>) desde origin/main;
   solo lo que la tarea pide; pruebas nuevas al final de tests/test_main.c; todas las pruebas, las
   guardas y una captura que mires; el documento del sistema; PR con la sección «Para Claude» llena.
-- No toques VERSION, ni las novedades del README, ni el ROADMAP. No fusiones ni publiques: eso lo hace
-  Claude al verificar.
+- No toques VERSION, ni las novedades del README, ni el ROADMAP. No fusiones ni publiques: eso lo hacen
+  Claude Code o Freebuff al verificar.
 - Nunca trabajes en main. Nunca --force, --admin ni --auto. Nunca borres, recortes ni aflojes una
   prueba. Nunca cambies una herramienta compartida para que algo pase. Nunca armes un sistema paralelo
   a uno que ya existe (búscalo con git grep). Nunca subas archivos vacíos ni marcadores.
@@ -673,11 +722,26 @@ sección «Para Claude» llena.
 Para los modelos 3D alcanza con pasar la URL del `.glb` (de TRELLIS.2 o RigNet en Hugging Face): las
 reglas dicen qué hacer con ella.
 
-**Para pedir la verificación a Claude Code:**
+**Para pedir la verificación a Claude Code o a Freebuff:**
 
 ```text
 Verifica el PR #<número> (<lo que debía hacer, en una línea>). Si está bien o lo corriges, publícalo
 con su versión y su release.
+```
+
+**Para empezar una sesión de Freebuff** (en la terminal del Codespace, desde la carpeta del repo: `freebuff`):
+
+```text
+Sigue AGENTS.md. Lee docs/RELEVO.md en origin/main, mira los PR abiertos y dime en pocas líneas dónde
+quedamos. Tarea: <lo que quieres>. Antes de escribir código, dime qué vas a cambiar (archivos, pruebas
+y documentos) y espera mi OK. Al terminar: el PR con la plantilla, el CI verde y el squash merge, con
+docs/RELEVO.md al día.
+```
+
+**Para que Claude Code siga donde quedó Freebuff** (o al revés, cambiando el nombre):
+
+```text
+Lee docs/RELEVO.md y sigue donde quedó Freebuff: <la tarea, o «lo que quedó a medias»>.
 ```
 
 ## 13. Para el dueño del repositorio
@@ -692,3 +756,7 @@ Los ajustes de GitHub que hacen que ni una IA ni un descuido puedan romper `main
     el CI en rojo.
 - **Settings → General → Pull Requests → Automatically delete head branches:** cada rama se borra sola al
   fusionar su PR, y queda solo `main` (más la de archivo, `cline/rescate-codespace`).
+- **Freebuff necesita `gh` con permiso para fusionar y lanzar la release.** En el Codespace, `gh` usa el token
+  del Codespace (`gh auth status` lo muestra). Si `gh pr merge` o `gh workflow run` dicen que falta un permiso:
+  en esa terminal, `unset GITHUB_TOKEN` y `gh auth login` con tu cuenta, y `freebuff` desde ahí. La release
+  también sale con la etiqueta (`git push origin vX.Y.Z`), que solo pide poder subir al repositorio.
