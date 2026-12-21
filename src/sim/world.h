@@ -57,6 +57,7 @@ typedef enum { WATER_NONE, WATER_LAKE, WATER_RIVER, WATER_CANAL, WATER_SEA } Wat
 #define DENS_MAX 56
 #define CAVES_MAX DENS_MAX
 #define CANAL_SAMPLES 360
+#define WORLD_CANAL_PIERS 4 // muelles a lo largo de la orilla interior del canal del bosque
 
 typedef struct {
     float x, z, r;  // centro y radio (la orilla se deforma con ruido)
@@ -197,6 +198,9 @@ typedef struct {
     WorldSite sites[SITES_MAX];
     int site_count;
     float canal_level[CANAL_SAMPLES]; // nivel del agua del canal del bosque por grado
+    float canal_pier_x[WORLD_CANAL_PIERS], canal_pier_z[WORLD_CANAL_PIERS];   // la orilla interior del canal
+    float canal_pier_ux[WORLD_CANAL_PIERS], canal_pier_uz[WORLD_CANAL_PIERS]; // hacia el agua
+    int canal_pier_count;
     float camp_height;                // altura del llano del campamento (origen)
     Waterfall falls[FALLS_MAX];
     int fall_count;
@@ -346,6 +350,9 @@ float world_edge_radius(const World *w, float angle);
 float world_edge_distance(const World *w, float x, float z);
 // Distancia del eje del canal del bosque al borde, en un angulo (el canal serpentea).
 float world_canal_offset(const World *w, float angle);
+// Los muelles del canal del bosque (WORLD_CANAL_PIERS): la punta de tierra en la orilla interior, hacia
+// donde queda el agua (ux, uz) y el agua que lo baña (WATER_CANAL). Devuelve cuantos (hasta max).
+int world_canal_piers(const World *w, float *x, float *z, float *ux, float *uz, int max);
 // Lleva (x, z) dentro de la frontera invisible (antes del mar abierto, del muro, del canal
 // o del hielo). Devuelve true si lo movio.
 bool world_clamp(const World *w, float *x, float *z);

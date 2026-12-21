@@ -1137,7 +1137,9 @@ static bool dweller_place(const Cave *c, const CaveDecor *d, int n, int room, fl
         for (int s = 0; s < 16; s++) {
             float a = a0 + (float)s * CAVE_PI / 8.0f, x = cx + sinf(a) * r, z = cz + cosf(a) * r;
             if (!dweller_spot(c, d, n, room, x, z, out, k)) continue;
-            out[k] = (CaveDweller){ .kind = kind, .room = room, .guard = guard, .x = x, .z = z, .yaw = atan2f(cx - x, cz - z) };
+            memset(&out[k], 0, sizeof out[k]); // tambien los huecos del struct: memcmp los compara
+            out[k].kind = kind, out[k].room = room, out[k].guard = guard;
+            out[k].x = x, out[k].z = z, out[k].yaw = atan2f(cx - x, cz - z);
             return true;
         }
     return false;
