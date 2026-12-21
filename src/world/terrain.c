@@ -1838,6 +1838,22 @@ static void seed_decor(const Terrain *t, Chunk *ch) {
         seed_place(t, ch, DECOR_PLACE_CAMP, w->tribes[i].x, w->tribes[i].z, 26.0f, seed, -1);
         if (chunk_dist2(ch, w->tribes[i].x, w->tribes[i].z) < 420.0f * 420.0f) seed_pier(t, ch, w->tribes[i].x, w->tribes[i].z, seed);
     }
+    // Los muelles del canal del bosque (World.canal_pier_*): repartidos a lo largo de la orilla interior, para que
+    // el canal tenga botes aunque no haya pueblos ni tribus cerca.
+    {
+        float x[WORLD_CANAL_PIERS], z[WORLD_CANAL_PIERS], ux[WORLD_CANAL_PIERS], uz[WORLD_CANAL_PIERS];
+        int n = world_canal_piers(w, x, z, ux, uz, WORLD_CANAL_PIERS);
+        for (int i = 0; i < n; i++) {
+            if (!in_chunk(ch, x[i], z[i]) || near_bridge(t, x[i], z[i], 2.0f)) continue;
+            WaterKind wk;
+            float ground = terrain_height(t, x[i], z[i]), water = world_water(w, x[i], z[i], 0.0f, &wk);
+            if (wk != WATER_CANAL) continue;
+            float yw = yaw_along(ux[i], uz[i]), deck = water - 0.35f;
+            add_decor(ch, DECOR_TARIMA, x[i] - 1.1f * ux[i], ground, z[i] - 1.1f * uz[i], yw, 1.0f);
+            add_decor(ch, DECOR_MUELLE, x[i] + 1.79f * ux[i], deck, z[i] + 1.79f * uz[i], yw, 1.0f);
+            add_decor(ch, DECOR_MUELLE_FIN, x[i] + 5.35f * ux[i], deck, z[i] + 5.35f * uz[i], yw, 1.0f);
+        }
+    }
     for (int i = 0; i < w->site_count; i++) {
         SiteKind k = w->sites[i].kind;
         if (k != SITE_RUINED_FORT && k != SITE_BURIED_CITY && k != SITE_ANCIENT_TOWN) continue;

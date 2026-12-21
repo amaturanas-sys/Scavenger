@@ -12,7 +12,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 - **En `main`:** la v0.18.7 y el relevo anterior.
 - **A medias:** el PR `freebuff/los-botes`: los botes y la gente que navega (un bote en cada embarcadero y pescadores que
   salen al arrecife). Listo para revisar: `src/sim/navega.c`, el dibujo en `src/game/botes_game.c` (el cuadro se toma en
-  `ag_update` y se dibuja en `dg_draw_world`), los muelles del canal en `find_pier` (`src/world/terrain.c`), la prueba
+  `ag_update` y se dibuja en `dg_draw_world`), los muelles del canal en `find_pier` y los cuatro muelles fijos a lo
+  largo de la orilla interior del canal (`world_canal_piers`, `src/sim/world.c`, y `src/world/terrain.c`), la prueba
   `tests/test_navega.c` y los documentos. Pendiente: revisar la captura (`--ir muelle`, `--ir embarcadero`) en el CI o en
   el Codespace; no se tocó `VERSION`.
 - **El turno:** libre. El próximo, Claude Code o Freebuff, empieza desde `origin/main`.
@@ -41,8 +42,9 @@ Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, l
 - **2026-12-18 · Freebuff · `freebuff/los-botes`:** los botes y la gente que navega: un bote en cada embarcadero de la
   costa (`SITE_HARBOR` y los muelles de lagos, mar y canal) y pescadores que salen al arrecife o a lo hondo del agua de
   día y vuelven al muelle al anochecer (`src/sim/navega.c`, el dibujo en `src/game/botes_game.c` y
-  `tests/test_navega.c`). El canal: `find_pier` acepta `WATER_CANAL` y la prueba cubre un muelle del canal; el amarre
-  usa la punta de tierra del muelle. Pendiente: revisar la captura y el CI.
+  `tests/test_navega.c`). El canal: `find_pier` acepta `WATER_CANAL`, `world_canal_piers` pone cuatro muelles repartidos
+  en la orilla interior del canal y la prueba cubre esos muelles; el amarre usa la punta de tierra del muelle. Pendiente:
+  revisar la captura y el CI.
 
 - **2026-12-17 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** el relevo con Freebuff. `AGENTS.md` (las
   reglas de Freebuff, con el bloque común de Cline y Copilot), `CLAUDE.md` (las importa para Claude Code), este

@@ -118,66 +118,50 @@ int main(void) {
             }
         }
     }
-    // Un muelle del canal del bosque: el bote, en el agua del canal; el pescador sale a pescar a lo
-    // largo del canal, por agua, y vuelve.
+    // Los muelles del canal del bosque, puestos por el mundo (world_canal_piers) en la orilla interior: el bote,
+    // en el agua del canal; el pescador sale a pescar a lo largo del canal, por agua, y vuelve.
     const World *cw = world_for_seed(1206u);
-    bool cgot = false;
-    NavegaAmarre ca = { 0 };
-    for (float th = -2.75f; th <= -1.95f && !cgot; th += 0.02f) {
-        float ux = cosf(th), uz = sinf(th); // radial hacia afuera, hacia el borde del mundo
-        float deep_r = 0.0f;
-        for (float r = 2000.0f; r < 4700.0f; r += 4.0f) {
-            WaterKind wk;
-            float wl = world_water(cw, ux * r, uz * r, 0.0f, &wk);
-            if (wk == WATER_CANAL && wl > world_height(cw, ux * r, uz * r) + 0.8f) {
-                deep_r = r;
-                break;
-            }
-        }
-        if (deep_r <= 0.0f) continue;
-        for (float r = deep_r; r > 1000.0f && !cgot; r -= 1.0f) {
-            float x = ux * r, z = uz * r;
-            WaterKind wk;
-            float wl = world_water(cw, x, z, 0.0f, &wk), h = world_height(cw, x, z);
-            if (wk != WATER_CANAL || h < wl + 0.05f || h > wl + 1.2f) continue;
-            bool deep = true;
-            for (int q = 0; q < 3 && deep; q++) {
-                float d = 3.5f + 3.0f * (float)q, qx = x + ux * d, qz = z + uz * d;
-                WaterKind qk;
-                float qw = world_water(cw, qx, qz, 0.0f, &qk);
-                deep = qk == WATER_CANAL && qw > world_height(cw, qx, qz) + 0.5f;
-            }
-            if (deep) ca = (NavegaAmarre){ x, z, ux, uz, WATER_CANAL, -1 }, cgot = true;
-        }
-    }
-    CHECK(cgot);
-    if (cgot) {
+    float cpx[WORLD_CANAL_PIERS], cpz[WORLD_CANAL_PIERS], cpux[WORLD_CANAL_PIERS], cpuz[WORLD_CANAL_PIERS];
+    float cpx2[WORLD_CANAL_PIERS], cpz2[WORLD_CANAL_PIERS], cpux2[WORLD_CANAL_PIERS], cpuz2[WORLD_CANAL_PIERS];
+    int ncp = world_canal_piers(cw, cpx, cpz, cpux, cpuz, WORLD_CANAL_PIERS);
+    int ncp2 = world_canal_piers(cw, cpx2, cpz2, cpux2, cpuz2, WORLD_CANAL_PIERS);
+    CHECK(ncp > 0 && ncp <= WORLD_CANAL_PIERS && ncp == ncp2);
+    CHECK(memcmp(cpx, cpx2, sizeof(float) * (size_t)ncp) == 0 && memcmp(cpz, cpz2, sizeof(float) * (size_t)ncp) == 0);
+    for (int i = 0; i < ncp; i++) {
+        // La punta de tierra, en la orilla baja del canal; el agua honda, hacia (ux, uz).
+        WaterKind wk;
+        float wl = world_water(cw, cpx[i], cpz[i], 0.0f, &wk), g = world_height(cw, cpx[i], cpz[i]);
+        CHECK(wk == WATER_CANAL && g >= wl + 0.05f && g <= wl + 1.2f);
+        float fx = cpx[i] + cpux[i] * 9.5f, fz = cpz[i] + cpuz[i] * 9.5f;
+        WaterKind fk;
+        float fw = world_water(cw, fx, fz, 0.0f, &fk);
+        CHECK(fk == WATER_CANAL && fw > world_height(cw, fx, fz) + 0.5f);
+        NavegaAmarre ca = { cpx[i], cpz[i], cpux[i], cpuz[i], WATER_CANAL, -1 };
         NavegaPuesto cp;
         CHECK(navega_puesto(cw, &ca, 2u, &cp));
-        if (cp.valido) {
-            WaterKind wk;
-            float wl = world_water(cw, cp.bote_x, cp.bote_z, 0.0f, &wk);
-            CHECK(wk == WATER_CANAL && wl > world_height(cw, cp.bote_x, cp.bote_z) + NAVEGA_PROF_MIN);
-            CHECK(!cp.arrecife);
-            WaterKind dk;
-            float dw = world_water(cw, cp.dest_x, cp.dest_z, 0.0f, &dk);
-            CHECK(dk == WATER_CANAL && dw > world_height(cw, cp.dest_x, cp.dest_z) + 0.3f);
-            CHECK(fabsf(cp.dest_x - cp.bote_x) + fabsf(cp.dest_z - cp.bote_z) > 4.0f);
-            // El camino, por agua del canal.
-            float sx = cp.dest_x - cp.bote_x, sz = cp.dest_z - cp.bote_z, sl = sqrtf(sx * sx + sz * sz), path = sl > 0.0f;
-            for (float d = 0.0f; d <= sl && path; d += 2.0f) {
-                float x = cp.bote_x + sx * (d / sl), z = cp.bote_z + sz * (d / sl);
-                WaterKind pk;
-                float pw = world_water(cw, x, z, 0.0f, &pk);
-                path = pk == WATER_CANAL && pw > world_height(cw, x, z) + NAVEGA_PROF_MIN - 0.02f;
-            }
-            CHECK(path);
-            float light = clock_daylight_seconds(1);
-            NavegaEstado e;
-            navega_estado(cw, &cp, light * 0.5f, 0.0f, &e);
-            CHECK(e.valido && e.en_bote && e.pescando);
-            CHECK(fabsf(cp.muelle_y - (wl + 0.35f)) < 1e-3f);
+        if (!cp.valido) continue;
+        WaterKind bk;
+        float bw = world_water(cw, cp.bote_x, cp.bote_z, 0.0f, &bk);
+        CHECK(bk == WATER_CANAL && bw > world_height(cw, cp.bote_x, cp.bote_z) + NAVEGA_PROF_MIN);
+        CHECK(!cp.arrecife);
+        WaterKind dk;
+        float dw = world_water(cw, cp.dest_x, cp.dest_z, 0.0f, &dk);
+        CHECK(dk == WATER_CANAL && dw > world_height(cw, cp.dest_x, cp.dest_z) + 0.3f);
+        CHECK(fabsf(cp.dest_x - cp.bote_x) + fabsf(cp.dest_z - cp.bote_z) > 4.0f);
+        // El camino, por agua del canal.
+        float sx = cp.dest_x - cp.bote_x, sz = cp.dest_z - cp.bote_z, sl = sqrtf(sx * sx + sz * sz), path = sl > 0.0f;
+        for (float d = 0.0f; d <= sl && path; d += 2.0f) {
+            float x = cp.bote_x + sx * (d / sl), z = cp.bote_z + sz * (d / sl);
+            WaterKind pk;
+            float pw = world_water(cw, x, z, 0.0f, &pk);
+            path = pk == WATER_CANAL && pw > world_height(cw, x, z) + NAVEGA_PROF_MIN - 0.02f;
         }
+        CHECK(path);
+        float light = clock_daylight_seconds(1);
+        NavegaEstado e;
+        navega_estado(cw, &cp, light * 0.5f, 0.0f, &e);
+        CHECK(e.valido && e.en_bote && e.pescando);
+        CHECK(fabsf(cp.muelle_y - (bw + 0.35f)) < 1e-3f);
     }
     printf("%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
