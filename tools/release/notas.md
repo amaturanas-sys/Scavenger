@@ -1,6 +1,11 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: el choque de aceros, los golpes a caballo y la caída del jinete
+## Novedades: los botes y la gente que navega
+
+- **Un bote en cada embarcadero:** en los embarcaderos de la costa y en los muelles de lagos, mar y canal, un bote flota junto a la punta del muelle. En el canal del bosque hay cuatro muelles fijos repartidos en la orilla interior, además de los de los pueblos y las tribus.
+- **Los pescadores:** de día salen en el bote a pescar y al anochecer vuelven al muelle. En el mar van al arrecife más cercano frente al amarre; en el lago y el canal, a lo hondo de su agua. El camino es siempre por agua: el bote no cruza la tierra. De noche, el pescador espera en el muelle.
+
+## De la v0.18.7: el choque de aceros, los golpes a caballo y la caída del jinete
 
 - **El choque de aceros:** a pie, si golpeas (`H`) cuando el golpe del rival está por caer (la misma ventana del parry), las dos hojas se encuentran: salta un destello, llueven chispas entre los dos y suena el acero. Nadie se hiere y su golpe no llega; los dos rebotan medio segundo. El golpe pesado se impone al ligero: el que golpeaba ligero se tambalea, sin herida. En esa ventana, `J` (el parry) gana y `H` empata. Tu tropa choca igual con quien va a por ella.
 - **Los golpes a caballo, según el arma:** las piernas siguen en los estribos y el torso hace el movimiento: el tajo de costado con el sable o la espada, la estocada de la lanza, la lanza en ristre (`L`) horizontal a la cadera, la carga al galope con el sable en alto, la lanza ligera en alto y arrojada, y el arco tendido. Lo hacen tú, los jinetes enemigos y los arqueros a caballo.
