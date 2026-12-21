@@ -39,7 +39,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
-- **2026-12-18 · Freebuff · `freebuff/los-botes`:** los botes y la gente que navega: un bote en cada embarcadero de la
+- **2026-12-21 · Freebuff · `freebuff/los-botes`:** los botes y la gente que navega: un bote en cada embarcadero de la
   costa (`SITE_HARBOR` y los muelles de lagos, mar y canal) y pescadores que salen al arrecife o a lo hondo del agua de
   día y vuelven al muelle al anochecer (`src/sim/navega.c`, el dibujo en `src/game/botes_game.c` y
   `tests/test_navega.c`). El canal: `find_pier` acepta `WATER_CANAL`, `world_canal_piers` pone cuatro muelles repartidos
