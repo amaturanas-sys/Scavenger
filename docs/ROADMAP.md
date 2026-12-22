@@ -49,6 +49,11 @@ Decisión: el port de Android replica la experiencia de PC y se juega con **tecl
 - [x] Las naves y sus remeros (v0.18.9): las tres naves del usuario, una por embarcadero según el lugar (`navega_nave`),
   con el casco entero en el agua; los remeros en dos filas (`tools/modelos/naves.py`, `src/sim/naves.inc`) con el clip
   `remar_der`/`remar_izq` y el remo de pala, y el pescador al timón (`src/game/botes_game.c`).
+- [x] Los puentes del usuario, los ríos más anchos y las naves en el hielo (v0.18.10): el completo y sus módulos
+  (`tools/modelos/puentes.py`, `src/sim/puentes.inc`) sobre los ríos, los trenzados, el canal y los arroyos
+  (`decor_bridge_long`, `decor_bridge_canal` y `decor_bridge_creek`, en lugar del de OpenGameArt), caminados por
+  todos; los ríos y el canal más anchos sin mover los lugares (`widen_rivers`, `River.wide`); y las naves varadas y
+  abandonadas en el hielo (`navega_varar`).
 - [ ] Armas a distancia: arco, ballesta, mosquete, cañón.
 
 ## Fase 3 — Personaje

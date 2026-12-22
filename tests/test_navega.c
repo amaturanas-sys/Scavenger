@@ -19,6 +19,13 @@ static int g_failed = 0, g_checks = 0;
         }                                                                           \
     } while (0)
 
+// Un angulo llevado a (-pi, pi].
+static float angulo(float a) {
+    while (a > 3.14159265f) a -= 6.28318531f;
+    while (a <= -3.14159265f) a += 6.28318531f;
+    return a;
+}
+
 // El casco de la nave de p entero en el agua de su amarre: la proa, la popa y los costados, con fondo bajo el calado.
 static bool casco_en_el_agua(const World *w, const NavegaPuesto *p) {
     const NaveForma *f = navega_forma(p->nave);
@@ -105,6 +112,47 @@ static void probar_naves(void) {
     }
     printf("naves: %d de %d puertos y %d de %d muelles del canal con el casco entero en el agua\n", enteras, puestos,
            canal_enteras, nc);
+}
+
+// Con el hielo (v0.18.10), en los puertos y los muelles del canal: desde NAVEGA_HIELO en su amarre, la nave queda varada
+// a cualquier hora, en su amarre, con la quilla un poco mas arriba, torcida y ladeada (unas a estribor y otras a babor),
+// la proa algo arriba y sin nadie; con menos hielo, la jornada de siempre. Siempre igual para la misma nave.
+static void probar_varadas(void) {
+    const World *w = world_for_seed(1206u);
+    NavegaAmarre a[NAVEGA_PUESTOS_MAX];
+    int na = navega_amarres_sitio(w, a, NAVEGA_PUESTOS_MAX), varadas = 0, estribor = 0, babor = 0;
+    float cx[WORLD_CANAL_PIERS], cz[WORLD_CANAL_PIERS], cux[WORLD_CANAL_PIERS], cuz[WORLD_CANAL_PIERS];
+    int nc = world_canal_piers(w, cx, cz, cux, cuz, WORLD_CANAL_PIERS);
+    for (int i = 0; i < nc && na < NAVEGA_PUESTOS_MAX; i++) a[na++] = (NavegaAmarre){ cx[i], cz[i], cux[i], cuz[i], WATER_CANAL, -1 };
+    float light = clock_daylight_seconds(1);
+    for (int i = 0; i < na; i++) {
+        NavegaPuesto p;
+        if (!navega_puesto(w, &a[i], w->seed ^ (uint32_t)(i + 1) * 0x9E3779B1u, &p)) continue;
+        const NaveForma *f = navega_forma(p.nave);
+        const float horas[3] = { 0.0f, light * 0.5f, light * (NAVEGA_SALIDA + NAVEGA_VIAJE * 0.5f) }; // noche, pesca, de camino
+        for (int h = 0; h < 3; h++) {
+            NavegaEstado e, sin_hielo, otra;
+            navega_estado(w, &p, horas[h], 2.0f, &e);
+            sin_hielo = e;
+            navega_varar(&p, NAVEGA_HIELO - 0.01f, &sin_hielo);
+            CHECK(memcmp(&sin_hielo, &e, sizeof e) == 0 && !e.varada);
+            otra = e;
+            navega_varar(&p, NAVEGA_HIELO, &e);
+            navega_varar(&p, 1.0f, &otra);
+            CHECK(e.valido && e.varada && !e.en_bote && !e.remando && !e.pescando);
+            CHECK(fabsf(e.bote_x - p.bote_x) < 1e-4f && fabsf(e.bote_z - p.bote_z) < 1e-4f && fabsf(angulo(e.bote_yaw - p.bote_yaw)) <= 0.2f + 1e-4f);
+            CHECK(fabsf(e.bote_y - (p.bote_y - f->calado + NAVEGA_VARADA_SUBE)) < 1e-4f);
+            CHECK(fabsf(e.escora) >= 0.12f - 1e-4f && fabsf(e.escora) <= 0.22f + 1e-4f && e.cabeceo >= 0.04f - 1e-4f && e.cabeceo <= 0.08f + 1e-4f);
+            CHECK(memcmp(&e, &otra, sizeof e) == 0);
+            if (h == 0) varadas++, estribor += e.escora > 0.0f, babor += e.escora < 0.0f;
+        }
+    }
+    NavegaPuesto nada = { 0 };
+    NavegaEstado vacio = { 0 };
+    navega_varar(&nada, 1.0f, &vacio);
+    CHECK(!vacio.varada && !vacio.valido);
+    CHECK(varadas > 0 && estribor > 0 && babor > 0);
+    printf("varadas: %d naves en el hielo, %d ladeadas a estribor y %d a babor\n", varadas, estribor, babor);
 }
 
 int main(void) {
@@ -252,6 +300,7 @@ int main(void) {
         CHECK(fabsf(cp.muelle_y - (bw + 0.35f)) < 1e-3f);
     }
     probar_naves();
+    probar_varadas();
     printf("%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }

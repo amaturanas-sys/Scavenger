@@ -1207,6 +1207,30 @@ def test_remar_remo_de_pie(tmp):
             assert arriba[1] - abajo[1] >= 0.10, f"{clip}, cuadro {c}: la mano de arriba, {arriba[1] - abajo[1]:.2f} m mas alta"
 
 
+def test_puentes(tmp):
+    """Los modulos de los puentes (tools/modelos/puentes.py): src/sim/puentes.inc es el que sale de los GLB del juego (lo
+    que se camina de cada uno); Lab va y vuelve; y la igualacion lleva el color de una textura oscura (lo que usa la
+    malla) a la media de la imagen de referencia de su material, sin tocar lo que no usa."""
+    import trimesh
+    from PIL import Image
+    import puentes
+    with open(puentes.SALIDA, encoding="utf-8") as f:
+        assert f.read() == puentes.texto(puentes.medir()), "src/sim/puentes.inc no esta al dia: python3 tools/modelos/puentes.py"
+    rgb = np.random.RandomState(3).randint(0, 256, (500, 3)).astype(float)
+    assert np.abs(puentes.rgb(puentes.lab(rgb)) - rgb).max() < 1.0
+    img = Image.new("RGB", (64, 64), (40, 36, 25))
+    v = np.array([[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], float)
+    uv = np.array([[0.0, 0.0], [0.5, 0.0], [0.5, 1.0], [0.0, 1.0]])  # la mitad izquierda de la textura
+    f = np.array([[0, 1, 2], [0, 2, 3]])
+    me = trimesh.Trimesh(v, f, process=False, visual=trimesh.visual.TextureVisuals(
+        uv=uv, material=trimesh.visual.material.PBRMaterial(baseColorTexture=img)))
+    out = np.asarray(puentes.igualar(me, [("piedra", f)]), float)
+    usado = puentes.usados(img.size, uv, f)
+    mu, _ = puentes.referencia("piedra")
+    assert abs(puentes.lab(out[usado])[:, 0].mean() - mu[0]) < 1.5
+    assert np.all(out[~usado] == np.array([40, 36, 25]))
+
+
 def main():
     tests = [test_convertir, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -1217,7 +1241,7 @@ def main():
              test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada,
              test_personajes_colores_pintados, test_personajes_calibrar_pintada, test_hunyuan_sin_verde,
              test_hunyuan_lado_de, test_hunyuan_imagen_propia, test_animales_calibrar, test_hunyuan_rasterizar,
-             test_remar_remo_de_pie]
+             test_remar_remo_de_pie, test_puentes]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

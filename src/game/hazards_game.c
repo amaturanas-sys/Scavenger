@@ -161,7 +161,7 @@ static Vector3 beach_point(const Terrain *t, Vector3 from) {
         if (terrain_water_step(t, x, z) != WSTEP_DRY) continue;
         x += dx * 3.0f, z += dz * 3.0f;
         if (terrain_water_step(t, x, z) != WSTEP_DRY || terrain_near_feature(t, x, z, 1.5f)) continue; // no adentro de una roca
-        return (Vector3){ x, terrain_body_y(t, x, z), z };
+        return (Vector3){ x, terrain_body_y(t, x, z, -1e9f), z };
     }
     return (Vector3){ 0.0f, terrain_height(t, 0.0f, 22.0f), 22.0f }; // no deberia pasar: el campamento
 }
@@ -342,22 +342,23 @@ static void update_escort(Hazards *hz, GameActions *ga, Troop *troop, const Terr
         }
         // Detras del jugador, de a dos por fila.
         float side = slot % 2 == 0 ? 1.3f : -1.3f, back = 2.2f + (float)(slot / 2) * 1.8f;
-        Vector3 to = { p->pos.x - sinf(p->yaw) * back + cosf(p->yaw) * side, 0.0f,
+        Vector3 to = { p->pos.x - sinf(p->yaw) * back + cosf(p->yaw) * side, p->pos.y, // (a su altura: en un puente, arriba)
                        p->pos.z - cosf(p->yaw) * back - sinf(p->yaw) * side };
         float d = dist2(n->pos, to);
         n->moving = d > 0.6f;
         float speed = 0.0f;
         if (n->moving) {
             speed = fminf(ESCORT_SPEED * pack_speed((PackSize)troop->members[i].pack), d * 2.0f); // la mochila grande frena
-            speed *= hazard_water_speed(terrain_water_step(t, n->pos.x, n->pos.z));              // y el agua
+            speed *= hazard_water_speed(terrain_water_step_at(t, n->pos.x, n->pos.z, n->pos.y)); // y el agua (no en un puente)
             float x0 = n->pos.x, z0 = n->pos.z;
             ng_step(n, &n->pos, to, 0.35f, speed, dt, NULL); // rodea lo que hay y esquiva (src/game/nav_game.h)
+            terrain_deck_step(t, x0, z0, n->pos.y, &n->pos.x, &n->pos.z); // en un puente, no se cae por un costado
             float mx = n->pos.x - x0, mz = n->pos.z - z0;
             n->yaw = mx * mx + mz * mz > 1e-8f ? atan2f(mx, mz) : atan2f(to.x - n->pos.x, to.z - n->pos.z);
         } else {
             ng_agent(n, n->pos, 0.0f, 0.0f, 0.35f); // en su lugar: que lo esquiven
         }
-        n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z);
+        n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z, n->pos.y);
         if (!roll || hz->victim) continue;
         // La escolta tambien puede romper el hielo o pisar un socavon.
         bool over_water = terrain_water(t, n->pos.x, n->pos.z) > terrain_height(t, n->pos.x, n->pos.z) + 0.25f;
@@ -812,14 +813,14 @@ static void force_escort(Hazards *hz, Player *p, GameActions *ga, Troop *troop, 
     }
     if (ahead > 0.0f && shore > 3.0f) { // a la orilla
         p->pos.x += fx * (shore - 3.0f), p->pos.z += fz * (shore - 3.0f), ahead -= shore - 3.0f;
-        p->pos.y = terrain_body_y(t, p->pos.x, p->pos.z);
+        p->pos.y = terrain_body_y(t, p->pos.x, p->pos.z, -1e9f);
     }
     for (int i = 0, k = 0; i < troop->count && i < TROOP_MAX; i++) {
         Npc *n = &ga->npcs[i];
         if (!n->escort) continue;
         float side = k ? -1.3f : 1.3f, back = ahead > 0.0f ? ahead + 2.0f * (float)k : -2.2f;
         n->pos.x = p->pos.x + fx * back + fz * side, n->pos.z = p->pos.z + fz * back - fx * side;
-        n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z);
+        n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z, p->pos.y);
         k++;
     }
 }
@@ -831,7 +832,7 @@ static void onto_ice(Player *p, const Terrain *t) {
         float x = p->pos.x + fx * r, z = p->pos.z + fz * r, depth = terrain_water(t, x, z) - terrain_height(t, x, z);
         float x2 = x + fx * 1.6f, z2 = z + fz * 1.6f, depth2 = terrain_water(t, x2, z2) - terrain_height(t, x2, z2);
         if (terrain_water_step(t, x, z) != WSTEP_ICE || depth < 1.2f || depth2 < 1.2f || depth2 > 2.0f) continue;
-        p->pos = (Vector3){ x, terrain_body_y(t, x, z), z };
+        p->pos = (Vector3){ x, terrain_body_y(t, x, z, -1e9f), z };
         return;
     }
 }
@@ -857,7 +858,7 @@ void hz_force(Hazards *hz, const char *what, Player *p, GameActions *ga, Troop *
         for (float r = 0.0f; r < 600.0f; r += 2.0f) { // hacia afuera, hasta 25 m mas alla de la linea
             float x = p->pos.x + dx * r, z = p->pos.z + dz * r;
             if (world_open_sea(t->world, x, z) < 25.0f) continue;
-            p->pos = (Vector3){ x, terrain_body_y(t, x, z), z };
+            p->pos = (Vector3){ x, terrain_body_y(t, x, z, -1e9f), z };
             p->yaw = atan2f(-dx, -dz); // mirando a la costa
             break;
         }

@@ -654,7 +654,12 @@ static void game_new(GameState *g, Terrain *terrain, Camp *camp, unsigned seed, 
 // grande y su punto de desborde); capital, aldea, guarida. De la v0.17.0: arrecife (en la playa, mirando el arrecife y el
 // mar hondo), linde-bosque y linde-desierto (la mitad de la transicion de la estepa, mirando afuera) y bosque-seco (adentro
 // de lo seco de la frontera del bosque con el desierto, mirando a lo largo). bote y bote-lado: la nave del primer puerto,
-// donde este a la hora world_time (amarrada, de camino o pescando), de atras o de costado.
+// donde este a la hora world_time (amarrada, de camino o pescando), de atras o de costado. puente-largo y puente-canal:
+// el primer puente largo sobre un rio (o el primero del canal), de costado desde la primera orilla; puente-tablero: arriba
+// del primero sobre un rio, al pie de su primera rampa, mirando a lo largo (puente-canal-tablero: el del canal, para
+// cruzarlo hasta el pie del muro); puente-arco: nadando a su costado, frente al medio (el arco). puente-arroyo: el
+// primero sobre un arroyo (el completo, o rampas y tramos en una quebrada), desde su primera orilla;
+// puente-arroyo-tablero: al pie de su primera rampa, mirando a lo largo.
 static void go_to(const Terrain *t, Player *p, const char *what, float world_time) {
     const World *w = t->world;
     static const char *REG[REGION_COUNT] = { "estepa", "bosque", "altiplano", "fiordos", "desierto" };
@@ -671,6 +676,7 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
             NavegaEstado es;
             if (!navega_puesto(w, &am[i], w->seed ^ (uint32_t)(i + 1) * 0x9E3779B1u, &np)) continue; // la semilla de bg_draw
             navega_estado(w, &np, world_time, 0.0f, &es);
+            navega_varar(&np, terrain_ice(t, np.bote_x, np.bote_z), &es); // con el amarre helado, varada
             if (!es.valido) continue;
             // bote: en el agua, 8 m detras de la popa y un poco a estribor, mirando a la proa (la nave y sus remeros, de
             // atras); bote-lado: 7 m a un costado (estribor, o babor si ahi no hay agua), mirando al centro de la nave.
@@ -682,6 +688,29 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
                 float lado = 7.0f, sx = es.bote_x - fz * lado, sz = es.bote_z + fx * lado;
                 if (world_water(w, sx, sz, 0.0f, NULL) <= world_height(w, sx, sz)) lado = -lado; // estribor da a tierra
                 x = es.bote_x - fz * lado, z = es.bote_z + fx * lado, lx = es.bote_x, lz = es.bote_z;
+            }
+            ok = true;
+        }
+    }
+    float deck_y = -1e9f; // puente-tablero: arriba
+    if (!strncmp(what, "puente-", 7) && strcmp(what, "puente-")) {
+        bool canal = !strncmp(what, "puente-canal", 12), tablero = strstr(what, "tablero") != NULL, arroyo = !strncmp(what, "puente-arroyo", 13);
+        const PuenteLargo *pl = arroyo ? NULL : terrain_find_long_bridge(t, canal);
+        for (int i = TERRAIN_PUENTES_ARROYO; i < TERRAIN_PUENTES && arroyo && !pl; i++) // el primero sobre un arroyo
+            if (t->has_puente[i]) pl = &t->puente[i];
+        if (pl) {
+            float h = 0.5f * pl->luz, nx = -pl->uz, nz = pl->ux, punta = h + puente_forma(PUENTE_RAMPA)->largo;
+            if (tablero) { // al pie de la primera rampa, mirando a lo largo (subiendo)
+                float pie = punta - 0.3f;
+                x = pl->x - pl->ux * pie, z = pl->z - pl->uz * pie, deck_y = puente_tablero(pl, x, z, NULL);
+                lx = pl->x, lz = pl->z;
+            } else if (arroyo) { // en la primera orilla, 2 m mas alla de la punta y 5 m al costado, mirando el medio
+                x = pl->x - pl->ux * (punta + 2.0f) + nx * 5.0f, z = pl->z - pl->uz * (punta + 2.0f) + nz * 5.0f, lx = pl->x, lz = pl->z;
+            } else if (!strcmp(what, "puente-arco")) { // en el agua, 16 m al costado del medio: el puente entero, de lado
+                x = pl->x + nx * 16.0f, z = pl->z + nz * 16.0f, lx = pl->x, lz = pl->z;
+            } else { // 12 m al costado de la punta alta de la primera rampa, mirando el medio del cruce
+                x = pl->x - pl->ux * (h + 1.0f) + nx * 12.0f, z = pl->z - pl->uz * (h + 1.0f) + nz * 12.0f;
+                lx = pl->x + nx * 4.0f, lz = pl->z + nz * 4.0f;
             }
             ok = true;
         }
@@ -919,7 +948,7 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
     if (!ok) return;
     // En seco: si cayo en el agua, el punto seco mas cercano (en espiral). Sobre el arrecife y junto a la nave, no:
     // ahi se nada.
-    bool swim = !strcmp(what, "arrecife") || !strcmp(what, "bote") || !strcmp(what, "bote-lado");
+    bool swim = !strcmp(what, "arrecife") || !strcmp(what, "bote") || !strcmp(what, "bote-lado") || !strcmp(what, "puente-arco");
     for (float r = 0.0f; !swim && r < 400.0f && terrain_water(t, x, z) > terrain_height(t, x, z) - 0.2f; r += 6.0f) {
         bool found = false;
         for (int k = 0; k < 12 && !found; k++) {
@@ -930,6 +959,7 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
     p->pos = (Vector3){ x, terrain_height(t, x, z), z };
     float water = terrain_water(t, x, z);
     if (water > p->pos.y) p->pos.y = water;
+    if (deck_y > p->pos.y) p->pos.y = deck_y;
     p->yaw = atan2f(lx - x, lz - z);
 }
 
@@ -1840,7 +1870,7 @@ int main(int argc, char **argv) {
                       !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), dt, log, sizeof(log)); // la boca: entrar y salir
             if (cv_inside() != cave) fxg_clear(); // adentro es un espacio aparte: lo que volaba afuera no entra
             cave = cv_inside();
-            if (!cave && world_clamp(terrain.world, &player.pos.x, &player.pos.z)) { // la frontera invisible del gran circulo
+            if (!cave && terrain_clamp(&terrain, &player.pos.x, &player.pos.z)) { // la frontera invisible del gran circulo (y el paso de los puentes del canal)
                 static float told = -100.0f;
                 if (world_time - told > 30.0f) {
                     told = world_time;
@@ -2142,11 +2172,18 @@ int main(int argc, char **argv) {
                   g_dz.tree_burn); // migrado, su fogata queda apagada
         perf_end(PERF_DECOR);
         if (!gallery_mode) { // el pasto, la stipa, las flores, los helechos y los juncos cercanos
-            VegClearing clear[CAMPS_MAX];
+            VegClearing clear[CAMPS_MAX + 8];
             int nclear = 0;
             for (int i = 0; i < CAMPS_MAX; i++) // los campamentos de la tribu: el pasto pisoteado
                 if (g_actions.camps[i].used && !g_actions.camps[i].migrating)
                     clear[nclear++] = (VegClearing){ g_actions.camps[i].x, g_actions.camps[i].z, 16.0f };
+            for (int i = 0; i < TERRAIN_PUENTES && nclear + 2 <= CAMPS_MAX + 8; i++) { // las rampas de los puentes largos cercanos
+                const PuenteLargo *pl = &terrain.puente[i];
+                float dx = pl->x - cam.position.x, dz = pl->z - cam.position.z, h = 0.5f * pl->luz + 0.5f * puente_forma(PUENTE_RAMPA)->largo;
+                if (!terrain.has_puente[i] || dx * dx + dz * dz > (h + 60.0f) * (h + 60.0f)) continue;
+                for (int e = -1; e <= 1; e += 2)
+                    clear[nclear++] = (VegClearing){ pl->x + pl->ux * h * (float)e, pl->z + pl->uz * h * (float)e, 2.2f };
+            }
             perf_begin(PERF_GRASS);
             vegetation_draw(&terrain, cam, &climate, (float)GetTime(), &g_dz.fire, clear, nclear, &player.pos, 1);
             perf_end(PERF_GRASS);

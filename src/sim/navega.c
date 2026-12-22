@@ -274,3 +274,17 @@ void navega_estado(const World *w, const NavegaPuesto *p, float world_time, floa
         out->hombre_yaw = p->muelle_yaw;
     }
 }
+
+void navega_varar(const NavegaPuesto *p, float hielo, NavegaEstado *e) {
+    if (!p->valido || !e->valido || hielo < NAVEGA_HIELO) return;
+    const NaveForma *f = navega_forma(p->nave);
+    float r = (float)((p->seed >> 3) & 255u) / 255.0f, lado = (p->seed & 4u) ? 1.0f : -1.0f;
+    e->varada = true;
+    e->en_bote = e->remando = e->pescando = false;
+    e->bote_x = p->bote_x, e->bote_z = p->bote_z;
+    e->bote_y = p->bote_y - (f ? f->calado : 0.0f) + NAVEGA_VARADA_SUBE;
+    e->bote_yaw = p->bote_yaw + (r - 0.5f) * 0.4f; // torcida hasta 11 grados
+    e->escora = lado * (0.12f + 0.1f * r);         // de 7 a 13 grados
+    e->cabeceo = 0.04f + 0.04f * (1.0f - r);       // la proa, de 2 a 5 grados arriba
+    e->hombre_x = e->bote_x, e->hombre_z = e->bote_z, e->hombre_y = e->bote_y, e->hombre_yaw = e->bote_yaw;
+}

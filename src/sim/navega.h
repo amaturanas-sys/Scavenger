@@ -11,6 +11,7 @@
 //    agua: el bote no cruza la tierra.
 //  - La jornada: de dia sale en el bote, pesca y vuelve; al anochecer queda en el muelle con el
 //    bote amarrado. Todo sale de la semilla, la hora del dia (clock.h) y el reloj de la animacion.
+//  - El hielo (v0.18.10): con el agua del amarre helada, la nave queda varada y abandonada (navega_varar).
 // Logica pura, sin raylib; se prueba en tests/test_main.c.
 #ifndef ESTEPA_NAVEGA_H
 #define ESTEPA_NAVEGA_H
@@ -18,6 +19,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "hazards.h"
 #include "world.h"
 
 #define NAVEGA_PUESTOS_MAX 64
@@ -28,6 +30,8 @@
 #define NAVEGA_MUELLE_PUNTA 7.13f // m de la punta de tierra a la del muelle (seed_pier: el tramo del fin, a 5,35 m)
 #define NAVEGA_MUELLE_LADO 1.55f  // m del eje del muelle a su costado (decor_deck)
 #define NAVE_ASIENTOS_MAX 16
+#define NAVEGA_HIELO ICE_WALKABLE // el hielo del amarre con el que la nave queda varada (navega_varar)
+#define NAVEGA_VARADA_SUBE 0.12f  // m que el hielo levanta la quilla de una nave varada
 
 // Las naves (vehiculo.agua.nave_*, del PR #207): la de escudos en los puertos de los pueblos (SITE_HARBOR), la larga
 // en los muelles del mar y la de carga en los de los lagos y el canal. Crece al final.
@@ -80,6 +84,9 @@ typedef struct {
     bool pescando; // en el destino, con la cana
     bool arrecife; // su destino es el arrecife
     NaveTipo nave;
+    bool varada;   // el hielo la dejo varada en su amarre, sin nadie (navega_varar)
+    float escora;  // varada: lo que se ladea (rad; hacia estribor si es positivo)
+    float cabeceo; // varada: lo que sube la proa (rad)
 } NavegaEstado;
 
 // La nave de un amarre: la de escudos en un puerto (SITE_HARBOR), la larga en un muelle del mar y la de carga en los
@@ -98,5 +105,13 @@ bool navega_puesto(const World *w, const NavegaAmarre *a, uint32_t seed, NavegaP
 // pescador sale en el bote a pescar y vuelve; de noche (o con el agua helada: no se hiela aca, el
 // hielo no lo frena) queda en el muelle. `time` es el reloj de la animacion (el vaiven del bote).
 void navega_estado(const World *w, const NavegaPuesto *p, float world_time, float time, NavegaEstado *out);
+
+// Cuando el hielo ocupa la costa, el lago, el rio o el canal: con el agua del amarre helada (hielo, el de la estacion
+// en (bote_x, bote_z), como terrain_ice: desde NAVEGA_HIELO, el que aguanta), la nave de e queda varada en su amarre a
+// cualquier hora, encallada en el hielo (la quilla NAVEGA_VARADA_SUBE m mas arriba, sin vaiven), torcida, ladeada a un
+// costado y con la proa algo levantada (cada una a su manera, de su semilla), y abandonada: ni los remeros ni el
+// pescador, que tampoco espera en el muelle. Con menos hielo (o e sin nave), e queda como estaba: la jornada de
+// siempre.
+void navega_varar(const NavegaPuesto *p, float hielo, NavegaEstado *e);
 
 #endif

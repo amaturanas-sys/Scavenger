@@ -1,6 +1,13 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: las naves y sus remeros
+## Novedades: los puentes del usuario, los ríos más anchos y las naves en el hielo
+
+- **Los puentes del usuario:** el puente completo, de rampas de piedra y arco de madera, y sus partes (la rampa, el arco, el tramo recto y la pila), con el color de sus imágenes. Sobre los ríos y los trenzados, junto a los pueblos, van rampas, tramos sobre pilas y el arco en el medio; en el canal del bosque, tres puentes que se cruzan hasta el pie del muro; y sobre los arroyos, en lugar del de antes, el puente completo (o, en una quebrada, las rampas y un tramo).
+- **Se cruzan:** el jugador a pie y a caballo, la gente y los animales van por el tablero, entre las barandas, y la gente que va al otro lado de un río con puente sube por él.
+- **Los ríos y el canal más anchos:** los meandros y los tributarios, una vez y media más anchos lejos de los pueblos; el canal del bosque, de 60 a 90 m. Los pueblos y los demás lugares quedan donde estaban.
+- **Las naves en el hielo:** cuando el hielo cubre la costa, el lago, el río o el canal, la nave queda varada en su amarre, ladeada y abandonada, sin remeros ni pescador. Con el deshielo vuelve a salir.
+
+## De la v0.18.9: las naves y sus remeros
 
 - **Una nave por embarcadero, según el lugar:** la de escudos en los puertos de los pueblos, la larga en los muelles del mar y la de carga en los de los lagos y el canal. Queda amarrada con el casco entero en el agua y flota en el agua de la estación, con la crecida de primavera o sobre el hielo.
 - **Los remeros:** van en dos filas, junto a la borda, con el remo de pala casi de pie y la pala en el agua. El pescador va al timón; en el destino saca la caña y los remeros descansan con el remo en el agua. De noche, la nave queda amarrada y vacía.

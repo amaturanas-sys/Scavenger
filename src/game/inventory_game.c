@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "game/fauna_game.h"
 #include "game/forge_game.h"
 #include "game/hud_game.h"
 #include "game/input.h"
@@ -645,7 +646,7 @@ static void pack_follow(GameActions *ga, const Props *props) {
             ga->pack_where = PACKW_GROUND; // el animal cayo o se fue: la mochila queda en el suelo
         } else {
             ga->pack_pos = (Vector3){ ga->animals[a].x, ga->pack_pos.y, ga->animals[a].z };
-            if (ga->terrain) ga->pack_pos.y = terrain_height(ga->terrain, ga->animals[a].x, ga->animals[a].z);
+            if (ga->terrain) ga->pack_pos.y = fg_animal_ground(ga, ga->terrain, a); // (sobre un puente, arriba)
         }
     }
 }

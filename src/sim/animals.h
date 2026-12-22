@@ -244,6 +244,10 @@ void animal_init(Animal *a, Species s, float x, float z);
 // Toda la fauna a la vez (las relaciones entre animales necesitan verlos a todos).
 // events puede ser NULL.
 void fauna_update(Animal *a, int n, const FaunaCtx *ctx, Rng *rng, float dt, FaunaEvents *events);
+// Lo mismo, avisando antes de mover a cada animal cual es (current(ctx->water_ud, i); -1 al terminar). El juego mira asi
+// a que altura va: sobre el tablero de un puente, water_depth da 0 para el que va arriba y no para el que nada debajo.
+void fauna_update_each(Animal *a, int n, const FaunaCtx *ctx, void (*current)(void *ud, int i), Rng *rng, float dt,
+                       FaunaEvents *events);
 // Un solo animal con el jugador en (px, pz) (sin otros animales).
 void animal_update(Animal *a, float dt, float px, float pz, Rng *rng);
 

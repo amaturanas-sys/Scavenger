@@ -373,8 +373,9 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | El arranque | `./estepa --frames 60 --screenshot shot.png` |
 | Un lugar del mundo | `--ir estepa`, `bosque`, `altiplano`, `desierto`, `mar`, `capital`, `aldea`, `fortaleza`, `ciudad`, `plaza-<región>`… (con `--dia 11 --minuto 7` es verano al mediodía; `--camara`, `--dron 40` desde arriba; `--vista cerca\|media\|lejos`) |
 | El agua | `--ir lago`, `desborde`, `cascada`, `meandro`, `trenzado`, `arroyo`, `rapidos` |
-| El decorado de OpenGameArt | `--ir puente` y `--ir muelle` (el primero, de pueblo en pueblo); `--sin-decorado`, para comparar antes y después; `--censo-decorado`: cuántos hay de cada modelo en el mundo entero y por qué se descarta cada candidato (`docs/MUNDO.md`) |
-| Las naves y sus remeros | `--ir bote` (la nave del primer puerto, de atrás) o `--ir bote-lado` (de costado, desde el agua), donde esté a esa hora: con `--minuto 0.8`, sale a remo; con `--minuto 1.6`, va de camino; con `--minuto 6`, pesca (los remos quietos y la caña); con `--minuto 20`, amarrada y sin gente. Con `--vista media`. La nave de un muelle, con `--ir muelle` (`docs/AGUA.md`, «Las naves») |
+| El decorado de OpenGameArt | `--ir muelle` (el primero, de pueblo en pueblo; `--ir puente`, el puente de un arroyo, que desde la v0.18.10 es el del usuario); `--sin-decorado`, para comparar antes y después; `--censo-decorado`: cuántos hay de cada modelo en el mundo entero y por qué se descarta cada candidato (`docs/MUNDO.md`) |
+| Las naves y sus remeros | `--ir bote` (la nave del primer puerto, de atrás) o `--ir bote-lado` (de costado, desde el agua), donde esté a esa hora: con `--minuto 0.8`, sale a remo; con `--minuto 1.6`, va de camino; con `--minuto 6`, pesca (los remos quietos y la caña); con `--minuto 20`, amarrada y sin gente; con `--dia 26`, varada en el mar helado, ladeada y sin nadie. Con `--vista media`. La nave de un muelle, con `--ir muelle` (`docs/AGUA.md`, «Las naves») |
+| Los puentes largos | `--ir puente-largo` (el primero sobre un río, de costado desde la primera orilla), `--ir puente-arco` (nadando a su costado, el puente entero), `--ir puente-tablero` (al pie de su primera rampa, mirando a lo largo: con `--caminar adelante`, se cruza; con `--escolta seguir`, la escolta detrás; con `--montado trote`, a caballo), `--ir puente-canal` y `--ir puente-canal-tablero` (el primero del canal del bosque: con `--caminar adelante`, hasta el pie del muro), `--ir puente-arroyo` (el primero sobre un arroyo, el completo o el de módulos, desde su primera orilla) y `--ir puente-arroyo-tablero` (al pie de su primera rampa: con `--caminar adelante`, se cruza). Con `--vista media` (`docs/AGUA.md`, «Los puentes y el agua más ancha») |
 | Las colisiones | `--pos x z --rumbo g --caminar adelante --frames N`: la captura dice dónde terminó el jugador (`Jugador: (x, y, z)`, y si nada o vadea); con el binario de antes, el mismo camino lo atraviesa (`docs/MUNDO.md`, «Las colisiones») |
 | El kit de edificios | `--edificios casa` (o `palacio`, `muralla`, `puerta`, `fortaleza`, `refugio`… ; `:región` para una sola fila; `--dron 24` para verlas de cerca) |
 | Las formaciones del paisaje | `--formaciones desierto` (o `hielo`, `costa`): las cuatro variantes de cada una |
@@ -502,7 +503,8 @@ traba.
 *(Lo actualiza quien publica cada versión, Claude Code o Freebuff: la versión, lo último y lo que sigue. El día a
 día entre una versión y otra, lo que quedó a medias y de quién es el turno, en [RELEVO.md](RELEVO.md).)*
 
-- **Versión:** 0.18.4. Las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
+- **Versión:** 0.18.10: los puentes del usuario, los ríos más anchos y las naves en el hielo (en «Hecho», con las de la
+  0.18.5 a la 0.18.9). La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
   de cada tipo, los cofres de vóxeles, las rocas y los derrumbes, las fuentes, el lago, los huesos, las antorchas de
   la pared, las celdas, la puerta del calabozo, las escaleras del imperio con su arco, la boca vista desde adentro y
   las cifras de la escena en el diagnóstico. De la 0.15.1 a la 0.18.3, en «Hecho». La 0.15.0: el decorado, las cuencas, los puentes y las colisiones: los 41 modelos de OpenGameArt
@@ -620,7 +622,12 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
   - las naves y sus remeros (v0.18.9): las tres naves del usuario, una por embarcadero según el lugar, con el casco
     entero en el agua y en el agua de la estación; los remeros en dos filas con `remar_der`/`remar_izq` y el remo de
     pala apoyado en la mano de abajo; el pescador al timón, con la caña al pescar (`tools/modelos/naves.py`,
-    `src/game/botes_game.c`; para mirarlo, `--ir bote` y `--ir bote-lado`).
+    `src/game/botes_game.c`; para mirarlo, `--ir bote` y `--ir bote-lado`);
+  - los puentes del usuario, los ríos más anchos y las naves en el hielo (v0.18.10): el completo y sus módulos (la
+    rampa y el arco, cortados del completo; la pila y el tramo recto) sobre los ríos, los trenzados, el canal y los
+    arroyos (el completo en lugar del de OpenGameArt, o rampas y tramos en una quebrada), con los ríos y el canal más
+    anchos y el tablero para el jugador, el jinete, la gente y los animales; con el hielo, las naves varadas y
+    abandonadas en su amarre (`navega_varar`) ([AGUA.md](AGUA.md), «Los puentes y el agua más ancha» y «Las naves»).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -659,10 +666,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     las cuevas siguen con su pintor en C), y el paso 9, los pies de la gente en la ladera y las colas con resorte
     (`src/sim/ik.c` y `pose_post` en `src/world/props.c`). Con eso sale la v0.18.6. Después, las capas por hueso
     del BlendingJob de ozz-animation (`pose_layer`), con las que se golpea a caballo (v0.18.7). Después, los botes y la
-    gente que navega (v0.18.8) y las naves con sus remeros (v0.18.9).
-  - **Los puentes del usuario** (en curso): el completo y sus módulos (las rampas y el arco, cortados del completo; la
-    pila y el tramo recto) sobre los ríos, los trenzados y el canal, con los ríos y el canal más anchos, y el tablero
-    para el jugador, el jinete, la gente y los animales.
+    gente que navega (v0.18.8), las naves con sus remeros (v0.18.9) y los puentes del usuario con las naves en el hielo
+    (v0.18.10).
 
 ## 10. Cómo informar al usuario
 

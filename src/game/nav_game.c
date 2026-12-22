@@ -157,6 +157,7 @@ static Vector3 toward(const void *who, Vector3 from, Vector3 goal, float radius,
 }
 
 void ng_step(const void *who, Vector3 *pos, Vector3 goal, float radius, float speed, float dt, const void *ignore) {
+    if (g_t) terrain_bridge_waypoint(g_t, *pos, goal, &goal); // un rio con su puente largo: por el puente
     float dx = goal.x - pos->x, dz = goal.z - pos->z, d = sqrtf(dx * dx + dz * dz);
     if (d < 1e-3f || speed <= 0.0f || dt <= 0.0f) {
         ng_agent(who, *pos, 0.0f, 0.0f, radius);
