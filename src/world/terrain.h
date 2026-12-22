@@ -17,6 +17,7 @@
 #define CHUNK_CELLS 24     // celdas por lado (2 m/celda: facetado low-poly)
 #define CHUNK_RADIUS 2     // chunks cargados alrededor: (2r+1)^2 = 25
 #define CHUNK_SLOTS ((2 * CHUNK_RADIUS + 1) * (2 * CHUNK_RADIUS + 1))
+#define TERRAIN_PUENTES (SETTLEMENTS_MAX + PUENTES_CANAL) // los puentes largos: uno por pueblo y los del canal
 
 // La crecida maxima de lagos y rios sobre su nivel base (deshielo + lluvias), para la orilla.
 #define TERRAIN_LAKE_FLOOD 3.0f
@@ -111,6 +112,10 @@ typedef struct {
     // El puente de cada pueblo sobre un arroyo cercano (src/sim/decor.h, decor_bridge), si tiene: se buscan una vez.
     DecorBridge bridge[SETTLEMENTS_MAX];
     bool has_bridge[SETTLEMENTS_MAX];
+    // Los puentes largos (decor_bridge_long y decor_bridge_canal): el de cada pueblo sobre un rio o un trenzado cercano,
+    // si tiene, y despues los del canal del bosque. Tambien se buscan una vez; dos pueblos con el mismo cruce, uno solo.
+    PuenteLargo puente[TERRAIN_PUENTES];
+    bool has_puente[TERRAIN_PUENTES];
 } Terrain;
 
 float terrain_height(const Terrain *t, float x, float z);
@@ -137,13 +142,24 @@ void terrain_dry_step(const Terrain *t, float x0, float z0, float *x, float *z);
 // (src/sim/hazards.h); mas hondo, cruza nadando un agua angosta (un rio: hay donde hacer pie a menos de
 // TERRAIN_NARROW_WATER m en esa direccion) y rodea una ancha (un lago, el mar) como terrain_dry_step. El agua frena
 // el paso: vadeando y nadando avanza menos. El hielo que aguanta se camina.
+// Quien va sobre un tablero (y: sus pies en (x0, z0); terrain_deck) camina en seco, a todo paso (terrain_deck_step).
 #define TERRAIN_NARROW_WATER 40.0f
-void terrain_wade_step(const Terrain *t, float x0, float z0, float *x, float *z);
+void terrain_wade_step(const Terrain *t, float x0, float z0, float y, float *x, float *z);
+// Sobre un tablero (un puente, un muelle) no se baja por un costado: el paso de (x0, z0) a (x, z) gira a uno y otro lado
+// para seguir sobre el (o sobre un suelo a la altura de los pies: al pie de la rampa), o se queda. false si en (x0, z0)
+// no iba sobre un tablero.
+bool terrain_deck_step(const Terrain *t, float x0, float z0, float y, float *x, float *z);
 // Donde van los pies de alguien en (x, z): el suelo; sobre el hielo que aguanta, encima; nadando, con la cabeza
-// afuera (1,25 m bajo la superficie).
-float terrain_body_y(const Terrain *t, float x, float z);
+// afuera (1,25 m bajo la superficie); o, si venia a su altura (y: sus pies hasta ahora; -1e9 si aparece ahi), el
+// tablero de un puente o un muelle (terrain_deck).
+float terrain_body_y(const Terrain *t, float x, float z, float y);
 // Como esta alguien en (x, z): en seco, vadeando, nadando o sobre el hielo (src/sim/hazards.h).
 WaterStep terrain_water_step(const Terrain *t, float x, float z);
+// Lo mismo para quien tiene los pies a la altura y: sobre un tablero (terrain_deck), en seco.
+WaterStep terrain_water_step_at(const Terrain *t, float x, float z, float y);
+// El tablero que pisa en (x, z) quien tiene los pies en y (a lo sumo 60 cm por debajo, como terrain_ground): el de un
+// puente, un muelle, la tarima o un puente largo; el mas alto. -1e9 si no hay (o queda alto: pasa por debajo).
+float terrain_deck(const Terrain *t, float x, float z, float y);
 // Agua (o hielo) en el area cargada. Despues de lo opaco. Con el shader del agua (docs/AGUA.md, fase 4; GLSL 330,
 // o ES 100 en Android): el vaiven de los lagos, la corriente de los rios por su cauce, el oleaje del mar con las
 // olas que entran y se retiran en la playa, y la espuma de las orillas, las rocas, los rapidos y de quien esta en
@@ -162,6 +178,18 @@ int terrain_decor_count(const Terrain *t, int per_class[DECOR_CLASSES]);
 void terrain_decor_census(const Terrain *t, int per_kind[DECOR_KINDS], int why[DECOR_CLASSES][5]);
 // El primer puente (pier: muelle) del decorado, de pueblo en pueblo: su lugar y su direccion (--ir puente, muelle).
 bool terrain_find_water_decor(const Terrain *t, bool pier, float *x, float *z, float *dx, float *dz);
+// La frontera invisible (world_clamp, src/sim/world.h), con el paso de los puentes del canal del bosque: sobre su
+// tablero y en la placita del otro lado no frena; afuera, lleva al punto permitido mas cercano (el de la frontera o el
+// del paso). true si movio (x, z).
+bool terrain_clamp(const Terrain *t, float *x, float *z);
+// Por donde pasa por un puente largo quien va de from a to (la gente: src/game/nav_game.c): si va a cruzar su agua de
+// una orilla a la otra (a menos de 60 m de costado), o si to esta sobre el tablero y from no, antes un punto 3 m afuera
+// del pie de la rampa de su lado, por el eje, y desde ahi derecho arriba; si va por el tablero a una meta de afuera, al
+// pie de la rampa del lado de la meta. true y ese punto en *out; false: derecho a to.
+bool terrain_bridge_waypoint(const Terrain *t, Vector3 from, Vector3 to, Vector3 *out);
+// El primer puente largo sobre un rio o un trenzado (canal: el primero del canal del bosque): el medio de su cruce, su
+// direccion (de orilla a orilla) y su tablero (--ir puente-largo, --ir puente-canal). NULL si no hay.
+const PuenteLargo *terrain_find_long_bridge(const Terrain *t, bool canal);
 bool terrain_near_feature(const Terrain *t, float x, float z, float margin);
 // Las colisiones, sin fisica: los obstaculos del suelo a menos de range de (x, z), como formas en la planta para
 // barrer y deslizar (src/sim/sweep.h; docs/PLAN_MOTOR_PRESTADO.md, paso 4). Para un cuerpo con los pies a y:

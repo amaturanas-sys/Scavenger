@@ -94,7 +94,7 @@ static float ground_y(const Terrain *t, float x, float z) {
     return cave_floor(g_cave, x, z, &y, NULL) ? y : 1e6f;
 }
 
-static float body_y(const Terrain *t, float x, float z) { return g_cave ? ground_y(t, x, z) : terrain_body_y(t, x, z); }
+static float body_y(const Terrain *t, float x, float z, float y) { return g_cave ? ground_y(t, x, z) : terrain_body_y(t, x, z, y); }
 
 // Adentro, un paso de (x0, z0) a (x, z): ni contra la roca, ni subiendo por la bajada, ni a traves de lo que tapa el paso.
 static bool cave_free(float x0, float z0, float x, float z) {
@@ -117,9 +117,9 @@ static void cave_step(float x0, float z0, float *x, float *z) {
 }
 
 // Un paso de alguien que camina: afuera vadea (y rodea los lagos); adentro, la roca.
-static void walk_step(const Terrain *t, float x0, float z0, float *x, float *z) {
+static void walk_step(const Terrain *t, float x0, float z0, float y, float *x, float *z) {
     if (g_cave) cave_step(x0, z0, x, z);
-    else terrain_wade_step(t, x0, z0, x, z);
+    else terrain_wade_step(t, x0, z0, y, x, z);
 }
 
 static void dry_step(const Terrain *t, float x0, float z0, float *x, float *z) {
@@ -196,7 +196,7 @@ static Enemy *spawn_enemy(Combat *cb, EnemyKind kind, Vector3 pos, const Terrain
         const EnemyDef *def = enemy_def(kind);
         e->used = true;
         e->kind = e->look = kind;
-        e->pos = (Vector3){ pos.x, body_y(t, pos.x, pos.z), pos.z };
+        e->pos = (Vector3){ pos.x, body_y(t, pos.x, pos.z, -1e9f), pos.z };
         e->home = e->wander_to = e->pos;
         e->target = -1;
         if (def->beast) health_init_beast(&e->h, def->hp);
@@ -570,7 +570,7 @@ static void player_fall_step(Player *p, const Terrain *t, float dt) {
     float y = g_pfall.yaw, s = g_pfall.side;
     p->pos.x = g_pfall.from.x + sinf(y) * f.ahead + cosf(y) * s * f.side;
     p->pos.z = g_pfall.from.z + cosf(y) * f.ahead - sinf(y) * s * f.side;
-    p->pos.y = body_y(t, p->pos.x, p->pos.z);
+    p->pos.y = body_y(t, p->pos.x, p->pos.z, p->pos.y);
     if (f.rest) g_pfall.on = false;
 }
 
@@ -583,7 +583,7 @@ static void fall_step(Enemy *e, const Terrain *t, float dt) {
     float y = e->ride_yaw, s = e->fall_side;
     e->pos.x = e->fall_from.x + sinf(y) * f.ahead + cosf(y) * s * f.side;
     e->pos.z = e->fall_from.z + cosf(y) * f.ahead - sinf(y) * s * f.side;
-    e->pos.y = body_y(t, e->pos.x, e->pos.z);
+    e->pos.y = body_y(t, e->pos.x, e->pos.z, e->pos.y);
     if (f.rest) e->falling = false;
 }
 
@@ -591,7 +591,7 @@ static void fall_step(Enemy *e, const Terrain *t, float dt) {
 static void horse_step(Combat *cb, Enemy *e, const Terrain *t, float dt) {
     float run = e->horse_speed * expf(-(HORSE_REAR_SECONDS - e->horse_left) / 0.4f);
     e->horse_at.x += sinf(e->horse_yaw) * run * dt, e->horse_at.z += cosf(e->horse_yaw) * run * dt;
-    e->horse_at.y = body_y(t, e->horse_at.x, e->horse_at.z);
+    e->horse_at.y = body_y(t, e->horse_at.x, e->horse_at.z, e->horse_at.y);
     if ((e->horse_left -= dt) > 0.0f) return;
     e->horse_left = 0.0f;
     loose_horse(cb, e->horse_at, e->horse_yaw);
@@ -1156,7 +1156,7 @@ static bool target_pos(const Combat *cb, const GameActions *ga, const Terrain *t
     }
     const Animal *a = locked_animal(cb, ga);
     if (!a) return false;
-    *out = (Vector3){ a->x, terrain_height(t, a->x, a->z) + species_def(a->species)->size * 0.6f + a->alt, a->z };
+    *out = (Vector3){ a->x, fg_animal_ground(ga, t, (int)(a - ga->animals)) + species_def(a->species)->size * 0.6f + a->alt, a->z };
     return true;
 }
 
@@ -1192,7 +1192,7 @@ bool cb_pick_target(Combat *cb, const GameActions *ga, const Terrain *t, const P
     for (int i = 0; ga && i < ga->animal_count && i < GA_MAX_ANIMALS; i++) {
         const Animal *a = &ga->animals[i];
         if (!animal_targetable(a)) continue;
-        Vector3 pos = { a->x, terrain_height(t, a->x, a->z) + species_def(a->species)->size * 0.6f + a->alt, a->z };
+        Vector3 pos = { a->x, fg_animal_ground(ga, t, i) + species_def(a->species)->size * 0.6f + a->alt, a->z };
         Vector3 to = Vector3Subtract(pos, cam.position);
         if (Vector3DotProduct(to, Vector3Subtract(cam.target, cam.position)) <= 0.0f ||
             Vector3Length(to) > TARGET_RANGE + 12.0f ||
@@ -1880,7 +1880,7 @@ static void update_shots(Combat *cb, Player *p, GameActions *ga, Troop *troop, P
             continue;
         }
         // Suelo: se clava (o se hunde en el agua).
-        float ground = terrain_body_y(t, s->p.pos.x, s->p.pos.z);
+        float ground = terrain_body_y(t, s->p.pos.x, s->p.pos.z, s->p.pos.y); // (el tablero de un puente, si cae ahi)
         if (s->p.pos.y <= ground) {
             float l = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
             s->dir = l > 1e-4f ? (V3){ d.x / l, d.y / l, d.z / l } : (V3){ 0, -1, 0 };
@@ -1916,7 +1916,7 @@ static bool aim_at_target(Combat *cb, const GameActions *ga, const Terrain *t, P
     const Enemy *e = locked(cb);
     const Animal *a = locked_animal(cb, ga);
     if (e) to = (Vector3){ e->pos.x, e->pos.y + (e->mounted ? 2.0f : 1.2f), e->pos.z };
-    else if (a) to = (Vector3){ a->x, terrain_height(t, a->x, a->z) + species_def(a->species)->size * 0.6f + a->alt, a->z };
+    else if (a) to = (Vector3){ a->x, fg_animal_ground(ga, t, (int)(a - ga->animals)) + species_def(a->species)->size * 0.6f + a->alt, a->z };
     else return false;
     p->yaw = atan2f(to.x - p->pos.x, to.z - p->pos.z);
     float pitch;
@@ -2139,7 +2139,7 @@ static void chariot_step(Combat *cb, Enemy *e, int i, const EnemyDef *def, Playe
     float x0 = e->pos.x, z0 = e->pos.z;
     e->pos.x += fx * e->speed * dt, e->pos.z += fz * e->speed * dt;
     terrain_dry_step(t, x0, z0, &e->pos.x, &e->pos.z);
-    e->pos.y = terrain_body_y(t, e->pos.x, e->pos.z);
+    e->pos.y = terrain_body_y(t, e->pos.x, e->pos.z, e->pos.y);
     if (e->speed > 4.0f && e->cooldown <= 0.0f && e->state != EN_FLEE) chariot_trample(cb, e, p, ga, troop, log, len);
     enemy_ice_roll(cb, e, t, p, dt, log, len); // el carro pesa: sobre el hielo, se hunde facil
 }
@@ -2183,7 +2183,7 @@ static void update_formations(Combat *cb, const Terrain *t, float dt) {
             float step = fminf(pace * 0.8f * dt, d - stop);
             f->center.x += dx / d * step, f->center.z += dz / d * step;
         }
-        f->center.y = terrain_body_y(t, f->center.x, f->center.z);
+        f->center.y = terrain_body_y(t, f->center.x, f->center.z, f->center.y);
     }
 }
 
@@ -2268,7 +2268,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
                     snprintf(log, len, T("El %s se ahoga bajo el hielo."), lower_name(T(def->name), who, sizeof(who)));
             } else if ((e->timer -= dt) <= 0.0f) { // trepa al hielo por donde vino, helado, y se aleja
                 e->pos.x -= sinf(e->yaw) * 2.6f, e->pos.z -= cosf(e->yaw) * 2.6f;
-                e->pos.y = body_y(t, e->pos.x, e->pos.z);
+                e->pos.y = body_y(t, e->pos.x, e->pos.z, e->pos.y);
                 e->state = EN_FLEE, e->timer = 6.0f;
             }
             continue;
@@ -2277,7 +2277,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
         if (e->state == EN_HOSTAGE) { // rehen: delante del jugador, sujeto por el cuello
             e->pos.x = p->pos.x + sinf(p->yaw) * HOSTAGE_AHEAD;
             e->pos.z = p->pos.z + cosf(p->yaw) * HOSTAGE_AHEAD;
-            e->pos.y = body_y(t, e->pos.x, e->pos.z);
+            e->pos.y = body_y(t, e->pos.x, e->pos.z, p->pos.y);
             e->yaw = p->yaw;
             e->speed = p->moving ? 1.0f : 0.0f;
             continue;
@@ -2335,7 +2335,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
         float speed = 0.0f;
         Vector3 goal = e->pos;
         const RangedDef *rd = ranged_def(def->ranged);
-        bool swim = !g_cave && terrain_water_step(t, e->pos.x, e->pos.z) == WSTEP_SWIM; // nadando no tira (el cuerpo a cuerpo, si)
+        bool swim = !g_cave && terrain_water_step_at(t, e->pos.x, e->pos.z, e->pos.y) == WSTEP_SWIM; // nadando no tira (el cuerpo a cuerpo, si)
         // Escarmiento: las pieles de depredador espantan. Al ver de cerca a quien las lleva puede
         // echarse atras un rato, y herido huye antes (los fanaticos del culto casi no se inmutan).
         float dread = target >= 0 ? ag_dread(ga, troop, target) * (e->kind == ENEMY_FANATIC ? 0.3f : 1.0f) : 0.0f;
@@ -2488,7 +2488,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
             } else { // rodea lo que haya y esquiva a los demas, menos a su blanco (src/game/nav_game.h)
                 ng_step(e, &e->pos, goal, radius, speed, dt, target_who(ga, troop, p, target));
             }
-            walk_step(t, x0, z0, &e->pos.x, &e->pos.z); // vadea y cruza un rio a nado; rodea los lagos
+            walk_step(t, x0, z0, e->pos.y, &e->pos.x, &e->pos.z); // vadea y cruza un rio a nado; rodea los lagos
             if (e->state != EN_CHASE) e->yaw = atan2f(goal.x - e->pos.x, goal.z - e->pos.z);
             e->speed = speed;
             if (e->mounted) { // el caballo mira hacia donde va; el jinete, a su blanco
@@ -2501,7 +2501,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
         }
         if (e->mounted) e->ride_yaw = atan2f(sinf(e->ride_yaw), cosf(e->ride_yaw)); // en [-pi, pi]
         if (face_front && d < 1.0f) e->yaw = fm->yaw;
-        e->pos.y = body_y(t, e->pos.x, e->pos.z);
+        e->pos.y = body_y(t, e->pos.x, e->pos.z, e->pos.y);
         enemy_ice_roll(cb, e, t, p, dt, log, len);
     }
 }
@@ -2539,8 +2539,8 @@ static void member_fight(Combat *cb, GameActions *ga, Troop *troop, Props *props
             float speed = 5.0f * health_speed_scale(&m->health) * armor_speed_scale(&m->armor), x0 = n->pos.x, z0 = n->pos.z;
             Vector3 stop = { apos.x - (apos.x - n->pos.x) / d * 1.5f, n->pos.y, apos.z - (apos.z - n->pos.z) / d * 1.5f };
             ng_step(n, &n->pos, stop, MEMBER_RADIUS, speed, dt, NULL);
-            terrain_wade_step(t, x0, z0, &n->pos.x, &n->pos.z);
-            n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z);
+            terrain_wade_step(t, x0, z0, n->pos.y, &n->pos.x, &n->pos.z);
+            n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z, n->pos.y);
         } else if (cb->comp_cd[k] <= 0.0f) {
             const Champion *c = troop_champion(troop, m->id);
             float dmg = combat_damage(COMPANION_DAMAGE, c ? c->stats.strength : 1.0f, health_attack_scale(&m->health),
@@ -2563,8 +2563,8 @@ static void member_fight(Combat *cb, GameActions *ga, Troop *troop, Props *props
         float x0 = n->pos.x, z0 = n->pos.z;
         Vector3 stop = { best->pos.x - (best->pos.x - n->pos.x) / d * 1.4f, n->pos.y, best->pos.z - (best->pos.z - n->pos.z) / d * 1.4f };
         ng_step(n, &n->pos, stop, MEMBER_RADIUS, speed, dt, best);
-        terrain_wade_step(t, x0, z0, &n->pos.x, &n->pos.z);
-        n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z);
+        terrain_wade_step(t, x0, z0, n->pos.y, &n->pos.x, &n->pos.z);
+        n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z, n->pos.y);
     } else if (cb->comp_cd[k] <= 0.0f && n->stagger <= 0.0f && n->sunk <= 0.0f) {
         // Las mismas reglas que el jugador: combos, patadas, agarres y ganchos segun lo que haga el rival.
         const char *weapon = member_weapon(m);
@@ -2631,8 +2631,8 @@ static void npc_step(Npc *n, const Terrain *t, Vector3 to, float speed, float dt
     }
     float x0 = n->pos.x, z0 = n->pos.z;
     ng_step(n, &n->pos, to, MEMBER_RADIUS, speed, dt, NULL); // rodea lo que hay y esquiva (src/game/nav_game.h)
-    terrain_wade_step(t, x0, z0, &n->pos.x, &n->pos.z);
-    n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z);
+    terrain_wade_step(t, x0, z0, n->pos.y, &n->pos.x, &n->pos.z);
+    n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z, n->pos.y);
     float mx = n->pos.x - x0, mz = n->pos.z - z0;
     n->yaw = mx * mx + mz * mz > 1e-8f ? atan2f(mx, mz) : atan2f(to.x - n->pos.x, to.z - n->pos.z);
 }

@@ -95,6 +95,10 @@ typedef struct {
     float along[RIVER_PTS]; // metros recorridos hasta cada punto, desde la cabecera del rio
     int n;
     float width;            // trenzado: el ancho del lecho de grava
+    // El medio ancho del agua en cada punto: width mientras world_generate pone los lugares; despues (v0.18.10), los
+    // meandros y los tributarios, hasta RIVER_WIDEN veces width lejos de los lugares (docs/AGUA.md, «Los puentes»).
+    float wide[RIVER_PTS];
+    float wide_max;         // el mayor de wide (para descartar rapido)
     RiverKind kind;
     float minx, minz, maxx, maxz; // caja (para descartar rapido)
     RiverSource source;
@@ -349,6 +353,9 @@ float world_desert_clay(const World *w, float x, float z);
 float world_edge_radius(const World *w, float angle);
 float world_edge_distance(const World *w, float x, float z);
 // Distancia del eje del canal del bosque al borde, en un angulo (el canal serpentea).
+// El canal tiene 30 m de su eje hacia adentro y, desde la v0.18.10 (ya puestos los lugares), 60 hacia afuera: su orilla
+// de adentro, y lo que esta cerca, queda donde estaba; la de afuera y el muro de enfrente se alejan 30 m. Hacia los
+// fiordos, donde se vuelve mar, de a poco vuelve a los 30 (docs/AGUA.md, «Los puentes»).
 float world_canal_offset(const World *w, float angle);
 // Los muelles del canal del bosque (WORLD_CANAL_PIERS): la punta de tierra en la orilla interior, hacia
 // donde queda el agua (ux, uz) y el agua que lo baña (WATER_CANAL). Devuelve cuantos (hasta max).

@@ -3,6 +3,8 @@
 #include "raymath.h"
 #include "sim/decor.h"
 
+#define DECOR_PUENTE_VISTA 220.0f // m del medio de un puente largo (y la mitad de su largo) hasta donde se ve
+
 // Hasta donde se ve cada cosa (m): lo grande, en todo lo cargado; lo chico, de cerca.
 static float reach(DecorKind kind) {
     switch (decor_norm(kind)->cls) {
@@ -33,6 +35,24 @@ void decor_draw(const Terrain *t, Props *p, const Inventory *inv, Camera3D cam) 
                                       MatrixTranslate(d->x, d->y, d->z));
             if (decor_climbable((DecorKind)d->kind)) props_draw_item_biome(p, item, m, d->biome);
             else props_draw_item_matrix(p, item, m);
+        }
+    }
+    // Los puentes largos (src/sim/decor.h): pieza por pieza, cada una estirada a lo largo (la pila, en alto).
+    static const InvItem *modulos[PUENTE_MODULOS];
+    static const Inventory *cargados;
+    if (cargados != inv) {
+        for (int k = 0; k < PUENTE_MODULOS; k++) modulos[k] = inventory_find(inv, puente_forma((PuenteModulo)k)->id);
+        cargados = inv;
+    }
+    for (int i = 0; i < TERRAIN_PUENTES; i++) {
+        const PuenteLargo *pl = &t->puente[i];
+        float dx = pl->x - cam.position.x, dz = pl->z - cam.position.z, r = DECOR_PUENTE_VISTA + 0.5f * pl->luz;
+        if (!t->has_puente[i] || dx * dx + dz * dz > r * r) continue;
+        for (int k = 0; k < pl->piezas; k++) {
+            const PuentePieza *q = &pl->pieza[k];
+            if (!modulos[q->modulo]) continue;
+            Matrix sc = q->modulo == PUENTE_PILA ? MatrixScale(1.0f, q->stretch, 1.0f) : MatrixScale(q->stretch, 1.0f, 1.0f);
+            props_draw_item_matrix(p, modulos[q->modulo], MatrixMultiply(MatrixMultiply(sc, MatrixRotateY(q->yaw)), MatrixTranslate(q->x, q->y, q->z)));
         }
     }
 }

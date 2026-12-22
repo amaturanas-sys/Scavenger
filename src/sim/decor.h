@@ -8,14 +8,16 @@
 //    del bosque (decor_pick_foot).
 //  - Lo hecho por el hombre, solo donde tiene sentido (decor_layout): cercas, carros, bancos, barriles y tablas
 //    en las afueras de los pueblos; un corral junto a los campamentos de las tribus; restos alrededor de las
-//    ruinas. Y un puente sobre un arroyo angosto cerca de cada pueblo, y un muelle en la orilla de un lago o del
-//    mar (src/world/terrain.c los busca).
+//    ruinas. Y un puente sobre un arroyo angosto cerca de cada pueblo, un puente largo de modulos sobre un rio, un
+//    trenzado o el canal (decor_bridge_long), y un muelle en la orilla de un lago o del mar (src/world/terrain.c los
+//    busca).
 #ifndef ESTEPA_DECOR_H
 #define ESTEPA_DECOR_H
 
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "sweep.h"
 #include "world.h"
 
 typedef enum {
@@ -116,5 +118,71 @@ typedef enum { DECOR_HIT_NONE, DECOR_HIT_CIRCLE, DECOR_HIT_POSTS, DECOR_HIT_CAPS
 DecorHit decor_collider(DecorKind kind, float *radius, float *half);
 // Medio largo del tablero del puente (a escala 1, sin estirar): sus puntas, a 0,55 m de la base; el medio, a 0,95.
 #define DECOR_BRIDGE_HALF 2.35f
+
+// ---------------------------------------------------------------- los puentes largos
+// Los modulos de los puentes del usuario (estructura.puente.*, docs/AGUA.md, «Los puentes»): el completo (las rampas de
+// piedra y el arco de madera), y sus partes y los de cualquier largo: la rampa, el arco, el tramo recto y la pila. Crece
+// al final.
+typedef enum { PUENTE_COMPLETO, PUENTE_RAMPA, PUENTE_ARCO, PUENTE_TRAMO, PUENTE_PILA, PUENTE_MODULOS } PuenteModulo;
+#define PUENTE_MUESTRAS 17
+// La forma de un modulo, medida de su GLB (tools/modelos/puentes.py escribe src/sim/puentes.inc): el largo (su X, de
+// punta a punta), el alto, el medio ancho de lo que se camina y el alto del tablero sobre su base en PUENTE_MUESTRAS
+// puntos, de la punta de -X a la de +X (la rampa sube hacia +X; la pila: su tope, donde apoya el tramo).
+typedef struct {
+    const char *id;
+    float largo, alto, medio_ancho;
+    float tablero[PUENTE_MUESTRAS];
+} PuenteForma;
+const PuenteForma *puente_forma(PuenteModulo m);
+// El alto del tablero de un modulo sobre su base, a lx m de su centro por su X (estirado stretch); -1 fuera de su largo.
+float puente_modulo_tablero(PuenteModulo m, float stretch, float lx);
+
+// Un puente largo sobre un rio (no los arroyos), un trenzado o el canal del bosque, a menos de PUENTE_LEJOS m de (px, pz):
+// el cruce mas corto, de orilla firme a orilla firme, lejos de los pueblos, los demas lugares y los muelles del canal;
+// siempre el mismo. Las piezas (el completo no va: es de donde salen la rampa y el arco, y su arco no pasa de 4 m):
+//  - una rampa de piedra en cada orilla, donde el suelo ya esta seco, que sube hacia el agua hasta el tablero: parejo,
+//    de 2 a 8 m sobre el agua, a la altura de la orilla mas alta (la rampa de la otra se corre hacia afuera);
+//  - entre ellas, tramos rectos de pila en pila, estirados a lo largo para cubrir la luz, y el arco en el medio si caben
+//    tramos a los dos lados;
+//  - las pilas, en las juntas de los tramos y el arco, del fondo al tope (estiradas en alto, o una sobre otra).
+#define PUENTE_LEJOS 320.0f
+#define PUENTE_LARGO_MAX 200.0f // m entre las dos rampas, como mucho
+#define PUENTE_PIEZAS_MAX 128
+typedef struct {
+    PuenteModulo modulo;
+    float x, z, y, yaw; // la base y el giro (su X, a lo largo del puente; la rampa, hacia el agua)
+    float stretch;      // a lo largo (la pila: en alto)
+} PuentePieza;
+typedef struct {
+    float x, z, ux, uz; // el medio del cruce y su direccion, de una orilla a la otra
+    float tablero;      // el alto del tablero en el mundo (en las juntas: en el arco sube un poco)
+    float luz;          // m entre las dos rampas
+    WaterKind agua;     // lo que cruza
+    int piezas;
+    PuentePieza pieza[PUENTE_PIEZAS_MAX];
+} PuenteLargo;
+bool decor_bridge_long(const World *w, float px, float pz, PuenteLargo *out);
+// Los puentes del canal del bosque, que no tiene pueblos cerca: uno a mitad de camino entre cada par de sus muelles
+// (k, de 0 a PUENTES_CANAL - 1), el cruce mas corto a menos de 300 m de ahi. Del otro lado, la franja al pie del muro.
+#define PUENTES_CANAL (WORLD_CANAL_PIERS - 1)
+bool decor_bridge_canal(const World *w, int k, PuenteLargo *out);
+// El tablero de un puente largo en (x, z): su alto en el mundo (lo mas alto de las piezas que pisa: las rampas, los
+// tramos o el arco; la pila no se camina) y, en *modulo (si no es NULL), de cual; o -1e9 si (x, z) cae fuera de lo que
+// se camina.
+float puente_tablero(const PuenteLargo *p, float x, float z, PuenteModulo *modulo);
+// ¿(x, z) a menos de r de la planta de un puente largo (de la punta baja de una rampa a la de la otra, con su ancho)?
+bool puente_cerca(const PuenteLargo *p, float x, float z, float r);
+// Lo que frena de un puente largo a un cuerpo con los pies en y, a menos de range de (x, z) (src/sim/sweep.h): a la
+// altura de su tablero (PUENTE_BARANDA_ALTO m arriba o abajo), las barandas (o los muretes de las rampas) a los dos
+// costados de cada pieza, capsulas de radio PUENTE_BARANDA; debajo, las pilas. Las deja en out (a lo sumo max) y
+// devuelve cuantas.
+#define PUENTE_BARANDA 0.12f
+#define PUENTE_BARANDA_ALTO 0.7f
+int puente_obstaculos(const PuenteLargo *p, float x, float z, float y, float range, SweepShape *out, int max);
+// Por donde se pasa un puente del canal del bosque mas alla de la frontera invisible: su tablero, de punta baja a punta
+// baja, y una placita de PUENTE_PLAZA m al pie del otro lado (la franja al pie del muro). La distancia al cuadrado de
+// (x, z) a ese paso (0 adentro) y, en (cx, cz) si no son NULL, su punto mas cercano.
+#define PUENTE_PLAZA 10.0f
+float puente_paso(const PuenteLargo *p, float x, float z, float *cx, float *cz);
 
 #endif

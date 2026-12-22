@@ -909,9 +909,15 @@ static void update_bird_alt(Animal *a, float dt) {
 }
 
 void fauna_update(Animal *all, int n, const FaunaCtx *c, Rng *rng, float dt, FaunaEvents *ev) {
+    fauna_update_each(all, n, c, NULL, rng, dt, ev);
+}
+
+void fauna_update_each(Animal *all, int n, const FaunaCtx *c, void (*current)(void *ud, int i), Rng *rng, float dt,
+                       FaunaEvents *ev) {
     for (int i = 0; i < n; i++) {
         Animal *a = &all[i];
         if (!a->used) continue;
+        if (current) current(c ? c->water_ud : NULL, i);
         if (a->sex == SEX_UNSET) animal_roll_traits(a, (uint32_t)i * 2654435761u ^ (uint32_t)(a->x * 13.0f) ^ ((uint32_t)a->species << 20)); // partidas viejas
         a->clock += dt;
         a->cooldown = fmaxf(0.0f, a->cooldown - dt);
@@ -993,6 +999,7 @@ void fauna_update(Animal *all, int n, const FaunaCtx *c, Rng *rng, float dt, Fau
         else a->stamina = fminf(1.0f, a->stamina + dt / 20.0f);
         update_bird_alt(a, dt);
     }
+    if (current) current(c ? c->water_ud : NULL, -1);
 }
 
 void animal_update(Animal *a, float dt, float px, float pz, Rng *rng) {

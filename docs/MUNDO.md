@@ -19,7 +19,7 @@ El norte es −Z y el este +X.
 | **El nivel del mar** (v0.17.0) | Es el mismo en todo el mundo (0 m) y es el límite de lo de tierra. El mar llega a todo lo que queda debajo y se alcanza desde mar abierto (`World.ocean`); una cuenca bajo el nivel del mar sin entrada queda seca. Bajo el nivel del mar no nace nada de tierra (`world_submerged`): bajo el mar, el pasto marino y las algas del arrecife; en una cuenca seca, juncos. Más allá del arrecife, el mar hondo es opaco, como una niebla: no se ve el fondo. Ver [AGUA.md](AGUA.md). |
 | **El borde del desierto** | Un **gran cañón** y, detrás, un **muro de siete estratos** de 132 a 188 m (más alto en los macizos): cada estrato, un acantilado sobre un talud; la línea del muro sale y entra en promontorios y bahías, la cortan cárcavas en V y lleva contrafuertes y agujas en el filo (v0.14.2, como los acantilados de los mapas de WorldClaw). |
 | **El borde del altiplano** | Un **muro de hielo glaciar**: el frente, casi a pique, de 56 a 112 m, en columnas (tubos de órgano) coronadas de agujas y más alto en los macizos y las cumbres; detrás, el hielo sube hasta 120-200 m en el borde (v0.14.2, como la pared nevada de los mapas de WorldClaw). Al pie, bloques de hielo caídos. Su deshielo da los ríos más grandes, que bajan **trenzados** por anchos lechos de grava; sus lagos son turquesa. Lo flanquean dos **cordilleras**: hacia el desierto (al este) y hacia la costa (al sur). |
-| **El borde del bosque** | Un **canal sigmoideo** (serpentea) de 60 m de ancho, donde desembocan los **ríos tributarios** del bosque. Del otro lado (v0.11.4, [AGUA.md](AGUA.md) fase 5), un **muro de roca** de estratos levantados de unos 120 m, sin árboles: se ve desde la orilla despejada y no se alcanza. |
+| **El borde del bosque** | Un **canal sigmoideo** (serpentea) de 90 m de ancho (60 hasta la v0.18.10, y todavía hacia los fiordos), donde desembocan los **ríos tributarios** del bosque. Del otro lado (v0.11.4, [AGUA.md](AGUA.md) fase 5), un **muro de roca** de estratos levantados de unos 120 m, sin árboles: se ve desde la orilla despejada y no se alcanza. |
 | **La frontera invisible** | Sigue el borde fractal, antes del mar abierto, del muro, del hielo o del canal. Un aviso explica por qué no se pasa. En la costa, antes está la **línea del tiburón** (v0.11.4): mar adentro de ella, el tiburón muerde y el jugador despierta en la playa con secuelas. |
 | **El agua baja** | Ver [AGUA.md](AGUA.md). Los ríos nacen donde se junta el agua (el deshielo del glaciar y las lluvias), bajan por la cota más baja, se ramifican como raíces y terminan en el canal del bosque, en el mar o en el cañón del desierto. Cada lago llena una depresión hasta su punto de desborde, y de ahí sale su río. Donde el agua cae sin pendiente, una cascada. Hay un lago siempre cerca del campamento; en el desierto no nace ningún río y solo tiene oasis. |
 | **Cada región, su gente y sus fieras** | **Gente:** un reino vecino por región, con su capital amurallada y tres aldeas al estilo de la región. **Fieras:** guaridas de las especies de la región. La fauna que aparece es la del hábitat de la región. |
@@ -230,11 +230,16 @@ mirar si los vecinos están cargados.
     - el tablero, en arco, de 1,8 a 8 m sobre el agua en el medio;
     - el modelo se escala hasta 1,2 y se estira a lo largo hasta 2,2 para cubrir la luz;
     - árboles, rocas, formaciones y el resto del decorado lo esquivan (`near_bridge`);
+  - un puente largo sobre un río o un trenzado (`decor_bridge_long`, v0.18.10), uno por pueblo, y tres en el canal
+    del bosque: las rampas de piedra, los tramos sobre pilas y el arco en el medio, con los modelos del usuario
+    ([AGUA.md](AGUA.md), «Los puentes y el agua más ancha»). Lo natural también los esquiva (`near_bridge`), y un
+    puente de arroyo que quede encima de uno largo no va;
   - un muelle en la orilla baja de un lago o del mar a menos de 400 m de un pueblo o campamento: la tarima en tierra
     y dos tramos sobre el agua.
 
 El censo del mundo entero (`--censo-decorado`) dice cuántos hay de cada modelo y por qué se descarta cada candidato.
-Para mirarlo: `--ir puente`, `--ir muelle` y `--sin-decorado`, para comparar antes y después.
+Para mirarlo: `--ir puente`, `--ir puente-largo`, `--ir puente-canal`, `--ir muelle` y `--sin-decorado`, para comparar
+antes y después.
 
 ## Las colisiones
 
@@ -264,6 +269,10 @@ una grilla de 1 m, con A*) y se esquivan entre ellos. Cada cuadro mira los nueve
     ahí tampoco pasa, se queda.
 - **Lo que se camina** (`terrain_ground`): el puente, los muelles y la tarima son suelo para quien viene a su altura
   (hasta 60 cm por debajo). Sobre ellos no se nada, y por debajo se puede pasar a nado.
+  - Los puentes largos (v0.18.10), también: sus rampas, sus tramos y su arco (`puente_tablero`).
+  - Sus barandas frenan a quien va arriba, y sus pilas, a quien pasa abajo (`puente_obstaculos`).
+  - La gente y los animales también los pisan (`terrain_deck`): ver [AGUA.md](AGUA.md), «Los puentes y el agua más
+    ancha».
 - **Las rocas se trepan** (v0.15.1): cada roca (las del trozo y el decorado de `decor_climbable`, de la cresta a la
   roca baja) es una cúpula sobre su huella, un círculo o una cápsula a lo largo del modelo. Frena solo la parte de la
   cúpula que pasa del alcance del jugador: 50 cm en el suelo (un paso) y 1,9 m en el aire (toma el borde al saltar).

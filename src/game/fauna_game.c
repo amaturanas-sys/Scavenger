@@ -71,16 +71,64 @@ static bool fish_hidden(const Terrain *t, float x, float z) {
 // Profundidad del agua (para la fauna y los peces); helado, se camina por encima.
 static const char *water_at_hand(const GameActions *ga, const Player *p);
 
+// El piso de cada animal (sus pies): el suelo o, como la gente (terrain_body_y), el tablero de un puente o un muelle,
+// si viene a su altura: sube por la rampa y va por arriba; el que pasa por debajo de un puente alto, no. Se recuerda de
+// un cuadro al otro con donde estaba (si aparecio en otro lado, otro animal en su hueco o una partida cargada, de nuevo
+// desde el suelo). g_current: el que mueve la fauna ahora (fauna_update_each), o -1.
+typedef struct {
+    float x, z, y;
+} AnimalFloor;
+static AnimalFloor g_floor[GA_MAX_ANIMALS];
+static int g_current = -1;
+static const GameActions *g_floor_ga;
+
+static float floor_from(int i, float x, float z, float ground) {
+    const AnimalFloor *f = &g_floor[i];
+    float dx = x - f->x, dz = z - f->z;
+    return dx * dx + dz * dz < 9.0f ? f->y : ground;
+}
+
+// El piso del animal i en (x, z), sin recordarlo.
+static float floor_at(const Terrain *t, int i, float x, float z) {
+    float ground = terrain_height(t, x, z);
+    return i < 0 || i >= GA_MAX_ANIMALS ? ground : fmaxf(ground, terrain_deck(t, x, z, floor_from(i, x, z, ground)));
+}
+
+// La montura va a la altura de su jinete (los pies del jugador: en el suelo o en un tablero).
+static void floor_update(const GameActions *ga, const Terrain *t, const Player *p) {
+    for (int i = 0; i < ga->animal_count && i < GA_MAX_ANIMALS; i++) {
+        const Animal *a = &ga->animals[i];
+        if (!a->used) continue;
+        g_floor[i] = (AnimalFloor){ a->x, a->z, i == ga->mounted && p ? fmaxf(p->pos.y, terrain_height(t, a->x, a->z)) : floor_at(t, i, a->x, a->z) };
+    }
+}
+
+float fg_animal_ground(const GameActions *ga, const Terrain *t, int i) {
+    return i >= 0 && i < GA_MAX_ANIMALS ? floor_at(t, i, ga->animals[i].x, ga->animals[i].z) : 0.0f;
+}
+
+static void current_cb(void *ud, int i) {
+    (void)ud;
+    g_current = i;
+}
+
+// Sobre un tablero, para el animal que va arriba (g_current), seco.
+static bool on_deck(const Terrain *t, float x, float z) {
+    if (g_current < 0 || !g_floor_ga) return false;
+    const Animal *a = &g_floor_ga->animals[g_current];
+    return terrain_deck(t, x, z, floor_from(g_current, a->x, a->z, terrain_height(t, a->x, a->z))) > -1e8f;
+}
+
 static float water_depth_cb(void *ud, float x, float z) {
     const Terrain *t = ud;
-    if (hazard_ice_walkable(terrain_ice(t, x, z))) return 0.0f;
+    if (hazard_ice_walkable(terrain_ice(t, x, z)) || on_deck(t, x, z)) return 0.0f;
     return terrain_water(t, x, z) - terrain_height(t, x, z);
 }
 
-// El hielo donde pisa un animal (src/sim/animals.h: puede romperse bajo el), solo sobre el agua.
+// El hielo donde pisa un animal (src/sim/animals.h: puede romperse bajo el), solo sobre el agua (y no en un puente).
 static float ice_cb(void *ud, float x, float z) {
     const Terrain *t = ud;
-    return terrain_water(t, x, z) > terrain_height(t, x, z) + WADE_ANKLE ? terrain_ice(t, x, z) : 0.0f;
+    return terrain_water(t, x, z) > terrain_height(t, x, z) + WADE_ANKLE && !on_deck(t, x, z) ? terrain_ice(t, x, z) : 0.0f;
 }
 
 static int free_slot(GameActions *ga) {
@@ -239,7 +287,7 @@ void fg_test_hare(GameActions *ga, float px, float pz, float cam_yaw, const char
 }
 
 // ------------------------------------------------------------------ combate
-static float animal_ground(const Animal *a, const Terrain *t) { return terrain_height(t, a->x, a->z); }
+static float animal_ground(const GameActions *ga, const Animal *a, const Terrain *t) { return floor_at(t, (int)(a - ga->animals), a->x, a->z); }
 
 int fg_melee_target(const GameActions *ga, const Terrain *t, Vector3 pos, float yaw, float reach, float *dist) {
     Vector3 fwd = { sinf(yaw), 0, cosf(yaw) };
@@ -248,7 +296,7 @@ int fg_melee_target(const GameActions *ga, const Terrain *t, Vector3 pos, float 
     for (int i = 0; i < ga->animal_count; i++) {
         const Animal *a = &ga->animals[i];
         if (!alive(a) || a->ridden || (species_def(a->species)->flier && a->alt > 2.5f)) continue;
-        if (fabsf(animal_ground(a, t) - pos.y) > 3.0f) continue;
+        if (fabsf(animal_ground(ga, a, t) - pos.y) > 3.0f) continue;
         float d = adist(a, pos) - species_def(a->species)->size * 0.3f;
         Vector3 to = Vector3Normalize((Vector3){ a->x - pos.x, 0, a->z - pos.z });
         if (d < reach + 0.6f && d < best_d && (d < 0.8f || Vector3DotProduct(fwd, to) > 0.3f)) best_d = d, best = i;
@@ -267,7 +315,7 @@ int fg_raycast(const GameActions *ga, const Terrain *t, V3 a, V3 d, float *tt, i
         if (!alive(an) || an->ridden || adist(an, mid) > reach) continue;
         BodyPose b;
         animal_body(an, &b);
-        V3 pos = { an->x, animal_ground(an, t), an->z };
+        V3 pos = { an->x, animal_ground(ga, an, t), an->z };
         float tr;
         int hp = body_raycast(&b, body_to_local(a, pos, an->yaw), body_dir_to_local(d, an->yaw), 1.0f, &tr);
         if (hp >= 0 && tr < best_t) best_t = tr, best = i, *part = hp;
@@ -291,7 +339,7 @@ void fg_hurt(GameActions *ga, int idx, float dmg, WoundKind w, int part, int att
     bool was_strong = !a->weakened;
     int wi = animal_hurt(ga->animals, ga->animal_count, idx, &ga->rng, dmg, w, part, attacker >= 0, human_index_of(attacker));
     if (wi >= 0 && w != WOUND_BURN && ga->terrain) { // la sangre, de la herida hacia arriba (las quemaduras no sangran)
-        float ground = terrain_height(ga->terrain, a->x, a->z) + a->alt;
+        float ground = floor_at(ga->terrain, idx, a->x, a->z) + a->alt;
         fxg_blood((Vector3){ a->x, ground + d->size * 0.5f, a->z }, (Vector3){ 0.0f, 0.0f, 0.0f }, ground);
     }
     if (attacker != 0 || !log) return;
@@ -391,7 +439,7 @@ static void flies_on_corpses(GameActions *ga, const Terrain *t) {
         if (has) continue;
         Swarm *s = new_swarm(ga);
         if (!s) return;
-        swarm_init(s, SWARM_FLIES, a->x, terrain_height(t, a->x, a->z), a->z, &ga->rng);
+        swarm_init(s, SWARM_FLIES, a->x, floor_at(t, i, a->x, a->z), a->z, &ga->rng);
         s->cell_x = i; // el cadaver del que viven
     }
 }
@@ -757,7 +805,9 @@ void fg_update(GameActions *ga, Combat *cb, Player *p, Troop *troop, const Terra
     // El agua la decide la fauna (src/sim/animals.c): vadean hasta su talla, cruzan nadando un rio al huir, al
     // perseguir o siguiendo a la tribu, rodean los lagos y pueden romper el hielo.
     FaunaEvents ev = { .n = 0 };
-    fauna_update(ga->animals, ga->animal_count, &ctx, &ga->rng, dt, &ev);
+    g_floor_ga = ga;
+    fauna_update_each(ga->animals, ga->animal_count, &ctx, current_cb, &ga->rng, dt, &ev);
+    floor_update(ga, t, p); // donde quedo cada uno: en el suelo o sobre un tablero
 
     for (int e = 0; e < ev.n; e++) {
         const FaunaEvent *f = &ev.ev[e];
@@ -768,7 +818,7 @@ void fg_update(GameActions *ga, Combat *cb, Player *p, Troop *troop, const Terra
         case FEV_BITE_HUMAN: {
             if (f->other < 0 || f->other >= g_ref_count) break;
             const HumanRef *r = &g_refs[f->other];
-            Vector3 from = { a->x, terrain_height(t, a->x, a->z), a->z };
+            Vector3 from = { a->x, floor_at(t, f->animal, a->x, a->z), a->z };
             cb_beast_strike(cb, p, ga, troop, r->kind, r->id, from, f->damage, f->wound, f->venom,
                             T(species_def(a->species)->name), log, len);
             break;
@@ -987,9 +1037,10 @@ static const InvItem *animal_item(const GameActions *ga, Props *props, const Ani
     return it;
 }
 
-// Donde se dibuja un animal (sus pies): en el suelo o, en el agua, flotando o vadeando (top: su alto).
+// Donde se dibuja un animal (sus pies): en el suelo (o en un tablero) o, en el agua, flotando o vadeando (top: su alto).
 static Vector3 animal_pos(const Animal *a, const SpeciesDef *d, const Terrain *t, float top, float time, int i) {
-    Vector3 pos = { a->x, terrain_height(t, a->x, a->z), a->z };
+    Vector3 pos = { a->x, floor_at(t, i, a->x, a->z), a->z };
+    if (pos.y > terrain_height(t, a->x, a->z) + 0.05f) return pos; // sobre un tablero: en seco
     // En el agua, los anfibios flotan: solo asoma el lomo (el cocodrilo, los ojos). Los de tierra que nadan, el
     // lomo y la cabeza; el que cayo por el hielo, la cabeza, forcejeando.
     float depth = water_depth_cb((void *)t, a->x, a->z);
@@ -1178,7 +1229,7 @@ void fg_draw_overlay(const GameActions *ga, const Terrain *t, Camera3D cam, int 
         const Animal *a = &ga->animals[i];
         bool hungry = a->hunger >= 0.8f, thirsty = a->thirst >= 0.8f;
         if (!animal_domestic(a) || (!hungry && !thirsty) || a->ridden) continue;
-        Vector3 pos = { a->x, terrain_height(t, a->x, a->z) + a->alt + species_def(a->species)->size * 0.55f + 0.9f, a->z };
+        Vector3 pos = { a->x, floor_at(t, i, a->x, a->z) + a->alt + species_def(a->species)->size * 0.55f + 0.9f, a->z };
         Vector3 to = Vector3Subtract(pos, cam.position);
         if (Vector3DotProduct(to, Vector3Subtract(cam.target, cam.position)) <= 0.0f || Vector3Length(to) > 35.0f) continue;
         Vector2 s = GetWorldToScreenEx(pos, cam, w, h);
@@ -1189,7 +1240,7 @@ void fg_draw_overlay(const GameActions *ga, const Terrain *t, Camera3D cam, int 
     for (int i = 0; i < ga->animal_count; i++) {
         const Animal *a = &ga->animals[i];
         if (!alive(a) || a->h.hp >= a->h.hp_max * 0.98f) continue;
-        Vector3 pos = { a->x, terrain_height(t, a->x, a->z) + a->alt + species_def(a->species)->size * 0.55f + 0.3f, a->z };
+        Vector3 pos = { a->x, floor_at(t, i, a->x, a->z) + a->alt + species_def(a->species)->size * 0.55f + 0.3f, a->z };
         Vector3 to = Vector3Subtract(pos, cam.position);
         if (Vector3DotProduct(to, Vector3Subtract(cam.target, cam.position)) <= 0.0f || Vector3Length(to) > 30.0f) continue;
         Vector2 s = GetWorldToScreenEx(pos, cam, w, h);

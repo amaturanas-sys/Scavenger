@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "animals.h"
+#include "city.h"
 #include "hazards.h"
 #include "hydro.h"
 #include "lang.h"
@@ -171,10 +172,17 @@ float world_region_weight(const World *w, Region r, float x, float z) {
     return r >= 0 && r < REGION_COUNT ? k[r] : 0.0f;
 }
 
+#define CANAL_WIDEN 30.0f // m que se ensancha el canal hacia afuera desde la v0.18.10 (canal_outer)
 float world_canal_offset(const World *w, float th) { return CANAL_E + CANAL_SWING * sinf(th * 7.0f + w->warp_phase * 9.0f); }
+// Lo que el canal llega de su eje hacia afuera (fjord: el peso de los fiordos alli; donde el canal se vuelve mar, lo de
+// antes) y, del lado de d (la distancia al borde menos la del eje; afuera, d < 0), su medio ancho.
+static float canal_outer(const World *w, float fjord) {
+    return CANAL_HALF + (w->water_v16 ? 0.0f : CANAL_WIDEN * (1.0f - smooth(0.0f, 0.05f, fjord)));
+}
+static float canal_half_at(const World *w, float d, float fjord) { return d < 0.0f ? canal_outer(w, fjord) : CANAL_HALF; }
 
 // Donde empieza el muro del otro lado del canal del bosque: unos 20 m mas alla de su orilla de afuera.
-#define WALL_OUTER(w, th) (world_canal_offset((w), (th)) - CANAL_HALF - 20.0f)
+#define WALL_OUTER(w, th, fjord) (world_canal_offset((w), (th)) - canal_outer((w), (fjord)) - 20.0f)
 
 bool world_clamp(const World *w, float *x, float *z) {
     float th = atan2f(*z, *x), r = sqrtf(*x * *x + *z * *z);
@@ -206,14 +214,15 @@ float world_forest_wall(const World *w, float x, float z) {
     quadrant_weights(warped_angle(w, x, z), q);
     if (q[REGION_FOREST] <= 0.0f) return 0.0f;
     float th = atan2f(z, x);
-    return q[REGION_FOREST] * smooth(WALL_OUTER(w, th) + 4.0f, WALL_OUTER(w, th) - 12.0f, world_edge_distance(w, x, z));
+    return q[REGION_FOREST] * smooth(WALL_OUTER(w, th, q[REGION_FJORD]) + 4.0f, WALL_OUTER(w, th, q[REGION_FJORD]) - 12.0f, world_edge_distance(w, x, z));
 }
 
 bool world_canal_near(const World *w, float x, float z, float margin) {
     float q[REGION_COUNT];
     quadrant_weights(warped_angle(w, x, z), q);
     if (q[REGION_FOREST] < 0.5f) return false;
-    return fabsf(world_edge_distance(w, x, z) - world_canal_offset(w, atan2f(z, x))) < CANAL_HALF + margin;
+    float d = world_edge_distance(w, x, z) - world_canal_offset(w, atan2f(z, x));
+    return fabsf(d) < canal_half_at(w, d, q[REGION_FJORD]) + margin;
 }
 
 void world_region_point(const World *w, Region rg, float r, float *x, float *z) {
@@ -348,7 +357,7 @@ static float land(const World *w, float x, float z) {
             h = lerpf(h, h + fmaxf(talus, front + sheet + spire + cracks), q[REGION_HIGHLAND]);
         }
         if (q[REGION_FOREST] > 0.0f) { // del otro lado del canal, un muro de roca de estratos levantados (fase 5)
-            float t = smooth(WALL_OUTER(w, th), WALL_OUTER(w, th) - 75.0f, e);
+            float t = smooth(WALL_OUTER(w, th, q[REGION_FJORD]), WALL_OUTER(w, th, q[REGION_FJORD]) - 75.0f, e);
             if (t > 0.0f) {
                 // Ocho estratos, cada uno con su escalon; las capas suben y bajan a lo largo del muro (levantadas).
                 float layers = t * 8.0f, step = floorf(layers), frac = layers - step;
@@ -375,7 +384,9 @@ static float canal_level(const World *w, float th) {
 
 // Distancia de (x, z) al rio, nivel del agua en el punto mas cercano, y (si se piden) los
 // metros recorridos y el lado (la distancia con signo).
-static float river_dist(const River *r, float x, float z, float *level, float *along, float *side) {
+// wide: el medio ancho del agua alli (River.wide; con el agua de la v0.16, World.water_v16, el de antes: width), si no
+// es NULL.
+static float river_dist(const World *w, const River *r, float x, float z, float *level, float *along, float *side, float *wide) {
     float best = 1e9f;
     for (int i = 0; i + 1 < r->n; i++) {
         float ax = r->x[i], az = r->z[i], bx = r->x[i + 1], bz = r->z[i + 1];
@@ -387,6 +398,7 @@ static float river_dist(const River *r, float x, float z, float *level, float *a
             *level = lerpf(r->level[i], r->level[i + 1], t);
             if (along) *along = lerpf(r->along[i], r->along[i + 1], t);
             if (side) *side = (vx * pz - vz * px) >= 0.0f ? d : -d;
+            if (wide) *wide = w->water_v16 ? r->width : lerpf(r->wide[i], r->wide[i + 1], t);
         }
     }
     return best;
@@ -452,14 +464,14 @@ float world_height(const World *w, float x, float z) {
     float th = atan2f(z, x), e = world_edge_distance(w, x, z);
     // El canal del bosque: un cauce ancho que serpentea junto al borde.
     float ce = world_canal_offset(w, th);
-    if (e > ce - CANAL_HALF - 25.0f && e < ce + CANAL_HALF + 25.0f) {
+    if (e > ce - CANAL_HALF - CANAL_WIDEN - 25.0f && e < ce + CANAL_HALF + 25.0f) {
         float q[REGION_COUNT];
         quadrant_weights(warped_angle(w, x, z), q);
-        float cw = q[REGION_FOREST];
-        if (cw > 0.0f) {
+        float cw = q[REGION_FOREST], ch = canal_half_at(w, e - ce, q[REGION_FJORD]);
+        if (cw > 0.0f && e > ce - ch - 25.0f) {
             float d = fabsf(e - ce), lv = canal_level(w, th);
-            float bed = d < CANAL_HALF ? lv - 0.5f - CANAL_DEPTH * (1.0f - (d / CANAL_HALF) * (d / CANAL_HALF))
-                                       : lerpf(lv + 0.3f, fmaxf(h, lv + 0.3f), smooth(CANAL_HALF, CANAL_HALF + 25.0f, d));
+            float bed = d < ch ? lv - 0.5f - CANAL_DEPTH * (1.0f - (d / ch) * (d / ch))
+                               : lerpf(lv + 0.3f, fmaxf(h, lv + 0.3f), smooth(ch, ch + 25.0f, d));
             h = lerpf(h, fminf(h, bed), cw);
         }
     }
@@ -494,17 +506,17 @@ float world_height(const World *w, float x, float z) {
     float shore = h, carve = 1e9f;  // la orilla antes de los rios, y el agua mas baja de los que la tallan
     for (int i = 0; i < w->river_count; i++) { // rios: meandros, tributarios y trenzados
         const River *r = &w->rivers[i];
-        if (!river_box(r, x, z, r->width * 2.5f)) continue;
-        float lv = 0.0f, along = 0.0f, side = 0.0f, d = river_dist(r, x, z, &lv, &along, &side);
+        if (!river_box(r, x, z, r->wide_max * 2.5f)) continue;
+        float lv = 0.0f, along = 0.0f, side = 0.0f, rw = r->width, d = river_dist(w, r, x, z, &lv, &along, &side, &rw);
         if (r->kind == RIVER_BRAIDED) {
-            if (d < r->width) h = fminf(h, braid_channel(w, r, along, side) ? lv - 0.6f : lv + 0.12f); // grava y canales
-            else if (d < r->width * 1.6f) h = fminf(h, lerpf(lv + 0.12f, fmaxf(h, lv + 0.12f), smooth(r->width, r->width * 1.6f, d)));
-            if (d < r->width * 1.6f) carve = fminf(carve, lv);
+            if (d < rw) h = fminf(h, braid_channel(w, r, along, side) ? lv - 0.6f : lv + 0.12f); // grava y canales
+            else if (d < rw * 1.6f) h = fminf(h, lerpf(lv + 0.12f, fmaxf(h, lv + 0.12f), smooth(rw, rw * 1.6f, d)));
+            if (d < rw * 1.6f) carve = fminf(carve, lv);
         } else {
-            float deep = 2.2f * fminf(1.0f, r->width / 5.0f); // los arroyos, menos hondos
-            if (d < r->width) h = fminf(h, lv - 0.4f - deep * (1.0f - (d / r->width) * (d / r->width)));
-            else if (d < r->width * 2.4f) h = fminf(h, lerpf(lv + 0.2f, fmaxf(h, lv + 0.2f), smooth(r->width, r->width * 2.4f, d)));
-            if (d < r->width * 2.4f) carve = fminf(carve, lv);
+            float deep = 2.2f * fminf(1.0f, rw / 5.0f); // los arroyos, menos hondos
+            if (d < rw) h = fminf(h, lv - 0.4f - deep * (1.0f - (d / rw) * (d / rw)));
+            else if (d < rw * 2.4f) h = fminf(h, lerpf(lv + 0.2f, fmaxf(h, lv + 0.2f), smooth(rw, rw * 2.4f, d)));
+            if (d < rw * 2.4f) carve = fminf(carve, lv);
         }
     }
     // Un rio que pasa por la orilla de un lago con su agua mas baja que la del lago no corta la cresta: el agua del lago
@@ -561,7 +573,7 @@ void world_water_bodies(const World *w, float x, float z, WaterBodies *b) {
         // Hacia el desierto no: su cauce se va secando (lo de mas alla es el cañon).
         float ce = world_canal_offset(w, th);
         bool canal = q[REGION_FOREST] > 0.5f || (!w->water_v16 && q[REGION_FOREST] > 0.0f && q[REGION_FJORD] > 0.05f);
-        if (canal && fabsf(e - ce) < CANAL_HALF + 4.0f) canal_water(w, th, q, b);
+        if (canal && fabsf(e - ce) < canal_half_at(w, e - ce, q[REGION_FJORD]) + 4.0f) canal_water(w, th, q, b);
     }
     // Un lago o un rio no flota: donde el suelo cae muy por debajo de su nivel (un cañon que
     // pasa junto a la cuenca) no hay agua suya, y manda la de abajo. Sin esto, el agua quedaba
@@ -576,9 +588,9 @@ void world_water_bodies(const World *w, float x, float z, WaterBodies *b) {
     }
     for (int i = 0; i < w->river_count; i++) {
         const River *r = &w->rivers[i];
-        if (!river_box(r, x, z, r->width * 1.5f)) continue;
-        float lv = 0.0f, along = 0.0f, d = river_dist(r, x, z, &lv, &along, NULL);
-        float reach = r->kind == RIVER_BRAIDED ? r->width : r->width * 1.25f;
+        if (!river_box(r, x, z, r->wide_max * 1.5f)) continue;
+        float lv = 0.0f, along = 0.0f, rw = r->width, d = river_dist(w, r, x, z, &lv, &along, NULL, &rw);
+        float reach = r->kind == RIVER_BRAIDED ? rw : rw * 1.25f;
         if (d >= reach || lv <= b->river_level[WATER_RIVERS_HERE - 1]) continue;
         if (b->ground < -1e8f) b->ground = world_height(w, x, z);
         if (lv - b->ground >= WATER_MAX_DEPTH_RIVER) continue;
@@ -771,13 +783,13 @@ float world_river_bank(const World *w, float x, float z, float *width) {
     float best = 0.0f;
     for (int i = 0; i < w->river_count; i++) {
         const River *r = &w->rivers[i];
-        if (r->kind == RIVER_BRAIDED || !river_box(r, x, z, r->width * 3.0f)) continue;
-        float lv = 0.0f, d = river_dist(r, x, z, &lv, NULL, NULL);
+        if (r->kind == RIVER_BRAIDED || !river_box(r, x, z, r->wide_max * 3.0f)) continue;
+        float lv = 0.0f, rw = r->width, d = river_dist(w, r, x, z, &lv, NULL, NULL, &rw);
         // Barras de cantos: el cauce y una orilla de hasta 2,6 anchos, mas ancha en los rios grandes.
-        float b = 1.0f - smooth(r->width * 1.3f, r->width * 2.6f + 3.0f, d);
+        float b = 1.0f - smooth(rw * 1.3f, rw * 2.6f + 3.0f, d);
         if (b > best) {
             best = b;
-            if (width) *width = r->width;
+            if (width) *width = rw;
         }
     }
     return best;
@@ -805,7 +817,7 @@ bool world_footprint_dry(const World *w, float x, float z, float r, bool sea_ok)
     for (int i = 0; i < w->river_count; i++) { // los rios: su eje lejos de la huella
         const River *rv = &w->rivers[i];
         float lv;
-        if (river_box(rv, x, z, r + rv->width * 2.0f) && river_dist(rv, x, z, &lv, NULL, NULL) < r + rv->width * 1.5f) return false;
+        if (river_box(rv, x, z, r + rv->width * 2.0f) && river_dist(w, rv, x, z, &lv, NULL, NULL, NULL) < r + rv->width * 1.5f) return false;
     }
     // El canal y el mar (grandes): el centro y dos anillos de 12 puntos.
     for (int ring = 0; ring <= 2; ring++)
@@ -960,7 +972,8 @@ static HydroCell hydro_cell_cb(const void *ud, float x, float z, float *height, 
     float q[REGION_COUNT];
     quadrant_weights(warped_angle(w, x, z), q);
     if (e < SHORE_E + 1100.0f && q[REGION_FJORD] > 0.05f && h < SEA_LEVEL + 1.0f) return HCELL_SEA; // como world_water
-    if (q[REGION_FOREST] > 0.5f && fabsf(e - world_canal_offset(w, atan2f(z, x))) < CANAL_HALF) return HCELL_CANAL;
+    float cd = e - world_canal_offset(w, atan2f(z, x));
+    if (q[REGION_FOREST] > 0.5f && fabsf(cd) < canal_half_at(w, cd, q[REGION_FJORD])) return HCELL_CANAL;
     if (q[REGION_DESERT] > 0.5f && e < GORGE_E + 45.0f) return HCELL_SINK; // el cañon se traga el agua
     float k[REGION_COUNT];
     world_region_weights(w, x, z, k);
@@ -1086,6 +1099,8 @@ static int stream_store(World *w, const Stream *s, RiverSource src, RiverEnd end
         along = rv->along[rv->n - 1];
         float flow = s->flow[j];
         rv->width = kind_width(k, 0.5f * (s->flow[i] + flow));
+        for (int t = 0; t < rv->n; t++) rv->wide[t] = rv->width; // (lo ensancha widen_rivers, ya puestos los lugares)
+        rv->wide_max = rv->width;
         rv->flow = flow;
         rv->melt = flow > 0.0f ? clamp01(s->melt[j] / flow) : 0.0f;
         rv->source = src;
@@ -1669,6 +1684,53 @@ int world_canal_piers(const World *w, float *x, float *z, float *ux, float *uz, 
     return n;
 }
 
+// ------------------------------------------------------------------ los rios mas anchos (v0.18.10)
+// Ya puestos los lugares, los meandros y los tributarios se ensanchan RIVER_WIDEN veces (docs/AGUA.md, «Los puentes»):
+// cerca de un lugar (donde su orilla nueva, de 2,4 anchos, llegaria a su huella con sus campos), queda el ancho de
+// antes, y de ahi al nuevo se pasa de a poco, en RIVER_WIDEN_FADE m. Asi ningun lugar se moja ni cambia el suelo bajo
+// el. Cada cascada, del ancho de su rio alli.
+#define RIVER_WIDEN 1.5f
+#define RIVER_WIDEN_FADE 150.0f
+
+// Lo que falta de (x, z) a la huella del lugar mas cercano: los pueblos con sus campos, las tribus, las estructuras, las
+// guaridas, las bocas de las cuevas y el llano del campamento.
+static float place_gap(const World *w, float x, float z) {
+    float gap = sqrtf(x * x + z * z) - 60.0f;
+    for (int i = 0; i < w->settlement_count; i++)
+        gap = fminf(gap, hypotf(x - w->settlements[i].x, z - w->settlements[i].z) -
+                             (w->settlements[i].kind == SETTLE_CAPITAL ? CITY_FIELDS_R1 : VILLAGE_FIELDS_R1));
+    for (int i = 0; i < w->tribe_count; i++) gap = fminf(gap, hypotf(x - w->tribes[i].x, z - w->tribes[i].z) - WORLD_FOOT_TRIBE);
+    for (int i = 0; i < w->site_count; i++)
+        gap = fminf(gap, hypotf(x - w->sites[i].x, z - w->sites[i].z) - (w->sites[i].kind == SITE_ANCIENT_TOWN ? WORLD_FOOT_TOWN : WORLD_FOOT_SITE));
+    for (int i = 0; i < w->den_count; i++) gap = fminf(gap, hypotf(x - w->dens[i].x, z - w->dens[i].z) - WORLD_FOOT_DEN);
+    for (int i = 0; i < w->cave_count; i++) gap = fminf(gap, hypotf(x - w->caves[i].x, z - w->caves[i].z) - 16.0f);
+    return gap;
+}
+
+static void widen_rivers(World *w) {
+    for (int i = 0; i < w->river_count; i++) {
+        River *r = &w->rivers[i];
+        if (r->kind != RIVER_MEANDER && r->kind != RIVER_TRIBUTARY) continue;
+        float reach = 2.4f * RIVER_WIDEN * r->width + 10.0f;
+        for (int k = 0; k < r->n; k++) {
+            r->wide[k] = r->width * (1.0f + (RIVER_WIDEN - 1.0f) * smooth(reach, reach + RIVER_WIDEN_FADE, place_gap(w, r->x[k], r->z[k])));
+            r->wide_max = fmaxf(r->wide_max, r->wide[k]);
+        }
+    }
+    for (int i = 0; i < w->fall_count; i++) {
+        Waterfall *f = &w->falls[i];
+        if (f->river < 0 || f->river >= w->river_count) continue;
+        const River *r = &w->rivers[f->river];
+        int best = 0;
+        float bd = 1e18f;
+        for (int k = 0; k < r->n; k++) {
+            float dx = r->x[k] - f->x, dz = r->z[k] - f->z;
+            if (dx * dx + dz * dz < bd) bd = dx * dx + dz * dz, best = k;
+        }
+        f->width *= r->wide[best] / fmaxf(r->width, 1e-3f);
+    }
+}
+
 void world_generate(World *w, uint32_t seed) {
     memset(w, 0, sizeof(*w));
     w->seed = seed;
@@ -1832,8 +1894,9 @@ void world_generate(World *w, uint32_t seed) {
     place_more_ruins(w);
     w->shore_v14 = false; // y desde aca, la orilla con su cresta
     make_ocean(w);
-    w->water_v16 = false; // y el agua de la v0.17.0
+    w->water_v16 = false; // y el agua de la v0.17.0 (con el canal mas ancho de la v0.18.10)
     make_canal_piers(w);
+    widen_rivers(w); // y los rios de la v0.18.10
 }
 
 const char *site_name(SiteKind k) {

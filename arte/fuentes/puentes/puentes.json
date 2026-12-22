@@ -1,0 +1,30 @@
+{
+ "_origen": "Las subio el usuario en esta sesion (los puentes, despues de las naves): tres mallas de Hunyuan3D sin color y cuatro imagenes. Una cuarta malla (white_mesh_5.glb, sha256 159dda69ba0b6455623b95844406f85aaaa3e9caa40f2810f4f004240c12f935) no se usa: le faltan caras. De modelos/ y imagenes/ salen pintadas/ (hunyuan_pintar.py --puentes) y de ahi los cinco modulos (puentes.py cortar, fuera de git), con modelos.py traer a estructura.puente.*.",
+ "completo": {
+  "que": "el puente completo: dos rampas de piedra y el arco de madera; de el se cortan la rampa y el arco",
+  "malla": "hy3d-model_2.glb",
+  "imagen": "completo.jpg",
+  "sha256_malla": "99e3688d5e0b659a1b83ce6409e73f83be7608d9a18f5bac990cc4032d7eb15c",
+  "sha256_imagen": "4824f9b42c7142387b74c7cc7b51d3a8cece8d35240d9b07b7bde6aec407dcf7"
+ },
+ "arco": {
+  "que": "la imagen de un puente de madera en arco (la plataforma del medio): la referencia del arco",
+  "imagen": "arco.jpg",
+  "sha256_imagen": "32975619ed1570ac6a629ed5d9d21541fa7ac517fb88c93e88eb08a454d3ff2c"
+ },
+ "tramo": {
+  "que": "el tramo recto de madera, con sus barandas y sus vigas: el modulo que estira un puente; su imagen da el color de la madera",
+  "malla": "hy3d-model.glb",
+  "imagen": "tramo.jpg",
+  "sha256_malla": "b4dd44d9aec3649ec8aa94fe4071fae099118bcae925299bdfd77c85779f0f6a",
+  "sha256_imagen": "df703b32e49be70d40c9c4694bdd09fcec69ea0dbd1f92551f2fb914ba41fdea"
+ },
+ "pila": {
+  "que": "la pila de piedra con su viga de madera: va bajo cada junta; su imagen da el color de la piedra",
+  "malla": "hy3d-model_1.glb",
+  "imagen": "pila.jpg",
+  "sha256_malla": "114a68fb9af6363e01d82a25df14495f4c4dc762ebe5ff698f795b804177644c",
+  "sha256_imagen": "d0de582359e3cd39d4672102c0f69afce1de699aae4b037a27b5f0e226917c1e",
+  "imagen_original": "2048 x 2048, sha256 cb41c706fefdad7b76d642fc40135dcbd5d4e23c0d658d79fa9dcc49e7f1f7ad; aca, a 1448 px (JPEG 90)"
+ }
+}

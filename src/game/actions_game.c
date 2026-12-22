@@ -829,8 +829,8 @@ static bool npc_walk(Npc *n, const Terrain *t, Vector3 to, float dt) {
     }
     float x0 = n->pos.x, z0 = n->pos.z;
     ng_step(n, &n->pos, to, NPC_RADIUS, NPC_SPEED, dt, NULL); // rodea lo que hay y esquiva a los demas (src/game/nav_game.h)
-    terrain_wade_step(t, x0, z0, &n->pos.x, &n->pos.z); // vadea y cruza un rio a nado; rodea los lagos
-    n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z);
+    terrain_wade_step(t, x0, z0, n->pos.y, &n->pos.x, &n->pos.z); // vadea y cruza un rio a nado; rodea los lagos
+    n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z, n->pos.y);    // (o va por el puente)
     float mx = n->pos.x - x0, mz = n->pos.z - z0;
     if (mx * mx + mz * mz > 1e-8f) n->yaw = atan2f(mx, mz); // mira hacia donde va
     return false;

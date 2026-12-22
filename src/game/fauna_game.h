@@ -82,6 +82,8 @@ bool fg_cut_grass(GameActions *ga, Props *props, const Player *p, char *log, siz
 // F junto a un animal (o una colmena): dar de comer o de beber, despiezar, ordeñar, la miel;
 // shift junto al ganado: sacrificarlo. fg_interact_dist: a que distancia esta (1e9 si no hay).
 float fg_interact_dist(GameActions *ga, const Player *p);
+// El piso del animal i (sus pies, sin alt): el suelo o el tablero de un puente o un muelle por el que va.
+float fg_animal_ground(const GameActions *ga, const Terrain *t, int i);
 void fg_interact(GameActions *ga, const Player *p, bool shift, char *log, size_t len);
 
 #endif

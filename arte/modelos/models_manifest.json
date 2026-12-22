@@ -1170,6 +1170,141 @@
       },
       "updated_at": "2026-11-24T19:59:46+00:00"
     },
+    "estructura.puente.arco": {
+      "file": "assets/models/estructura/puente/arco.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.puente.arco.glb",
+        "sha256": "60e064cce7fbd8d0a6cdb82616a4eab898401c16a0b430079928c9f71bc1cbc8",
+        "tris": 1109
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 5.700000097070424,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01
+      },
+      "tris": 1100,
+      "updated_at": "2026-12-22T08:53:35+00:00"
+    },
+    "estructura.puente.completo": {
+      "file": "assets/models/estructura/puente/completo.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.puente.completo.glb",
+        "sha256": "3985d7568c3869a46232d4e2fbe58491eeaf0fff14b76f69b479bcd39317000c",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 5.6906742421706875,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01
+      },
+      "tris": 2498,
+      "updated_at": "2026-12-22T08:53:34+00:00"
+    },
+    "estructura.puente.pila": {
+      "file": "assets/models/estructura/puente/pila.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.puente.pila.glb",
+        "sha256": "6a03559cfb1cb707b4de57fd58b241ea2f9ab6ee39a4c50bda66feb96b8a925e",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 1.880526864182225,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01
+      },
+      "tris": 800,
+      "updated_at": "2026-12-22T08:53:36+00:00"
+    },
+    "estructura.puente.rampa": {
+      "file": "assets/models/estructura/puente/rampa.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.puente.rampa.glb",
+        "sha256": "2fdd46d686506bc45b4f5dfc49400b3a26fc4468dcd458a851ca1b8cd3114de7",
+        "tris": 2234
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 5.703090391804736,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01
+      },
+      "tris": 1000,
+      "updated_at": "2026-12-22T08:53:34+00:00"
+    },
+    "estructura.puente.tramo": {
+      "file": "assets/models/estructura/puente/tramo.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.puente.tramo.glb",
+        "sha256": "bc1f9747076d452d1b6a84335e64a39b69b4e797c954fd3434b3d7c5b1cfa114",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 3.5190490000755346,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01
+      },
+      "tris": 998,
+      "updated_at": "2026-12-22T08:53:36+00:00"
+    },
     "estructura.vivienda.yurta_comun": {
       "file": "assets/models/estructura/vivienda/yurta_comun.glb",
       "category": "estructura",

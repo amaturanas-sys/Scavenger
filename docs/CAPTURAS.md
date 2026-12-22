@@ -241,6 +241,22 @@ La nave de cada embarcadero, con sus remeros y el pescador ([AGUA.md](AGUA.md), 
 | ![De costado](capturas/naves_costado.png) | **De camino, de costado** (`--minuto 2.2 --ir bote-lado --vista media`): el jugador nada a su lado. |
 | ![Pescando](capturas/naves_pesca.png) | **Pescando** (`--minuto 8 --ir bote-lado --vista media`): los remos quietos en el agua y la caña del pescador en la popa. |
 
+### Los puentes y el agua más ancha
+
+Los puentes largos sobre los ríos, los trenzados y el canal del bosque, con los modelos del usuario
+([AGUA.md](AGUA.md), «Los puentes y el agua más ancha»), en verano (`--dia 11 --minuto 7`, mundo 1206):
+
+| | |
+|---|---|
+| ![De lado](capturas/puentes_lado.png) | **El puente entero, de lado** (`--ir puente-arco`): las rampas de piedra en las orillas, los tramos sobre las pilas (apiladas, con su viga) y el arco en el medio. |
+| ![La escolta](capturas/puentes_escolta.png) | **La escolta lo cruza** (`--ir puente-tablero --escolta seguir --caminar adelante`, 200 cuadros): sube por la rampa y va por el tablero, entre las barandas. |
+| ![El jinete](capturas/puentes_jinete.png) | **A caballo** (`--ir puente-tablero --montado trote --vista media`): la montura va sobre el tablero. |
+| ![El del canal](capturas/puentes_canal.png) | **El puente del canal** (`--ir puente-canal`), sobre el canal ya más ancho, con el muro de roca enfrente. |
+| ![Su cruce](capturas/puentes_canal_cruce.png) | **Se cruza hasta el pie del muro** (`--ir puente-canal-tablero --caminar adelante --vista media`, 1300 cuadros): la frontera invisible deja pasar por el tablero. |
+
+El meandro (`mundo_meandro.png`), el canal (`mundo_canal.png`) y el muro desde la orilla (`borde_muro_canal.png`) ya
+salen con el agua más ancha.
+
 ### Los bordes
 
 El muro tras el canal del bosque y el mar abierto ([AGUA.md](AGUA.md), fase 5):

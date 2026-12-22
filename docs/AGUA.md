@@ -374,3 +374,59 @@ Los modelos del PR #207 reemplazan al bote de cajas (que queda si falta el model
   descansan con la pala en el agua.
 - **De noche**, la nave queda amarrada y vacía, y el pescador espera de pie en el muelle.
 - **Para mirarlo:** `--ir bote` y `--ir bote-lado` ([GUIA_IA.md](GUIA_IA.md), sección 7).
+
+## Los puentes y el agua más ancha (v0.18.10)
+
+Los modelos del usuario (`arte/fuentes/puentes`; `puentes.json` dice de dónde sale cada uno) son el puente completo
+(dos rampas de piedra y un arco de madera), el tramo recto y la pila. Del completo se cortan la rampa y el arco
+(`tools/modelos/puentes.py cortar`), y con el tramo y la pila son los cinco módulos `estructura.puente.*`.
+`puentes.py` mide de cada GLB lo que se camina: el alto del tablero a lo largo y su medio ancho
+(`src/sim/puentes.inc`, generado).
+
+- **El completo no va al mundo:** su arco no pasa de 4 m, y los ríos que cruzan estos puentes tienen 12 m de agua o
+  más. Los arroyos siguen con el puente de OpenGameArt (`decor_bridge`).
+- **El color:** Hunyuan pintó las mallas más oscuras que sus imágenes, y lo que no veía, en manchas color oliva.
+  `puentes.py cortar` lleva la textura de cada módulo, en Lab, a la media y el desvío de la imagen de su material: la
+  piedra de la rampa, a la de la pila; la madera del arco, a la del tramo.
+- **Dónde** (`decor_bridge_long` y `decor_bridge_canal`, `src/sim/decor.c`):
+  - uno por pueblo sobre el río o el trenzado más cercano, a menos de 320 m: el cruce más corto, lejos de los
+    pueblos, los demás lugares y los muelles del canal. Si dos pueblos dan con el mismo, va uno solo;
+  - tres en el canal del bosque, que no tiene pueblos cerca: cada uno a mitad de camino entre dos de sus muelles.
+    Llevan a la franja al pie del muro: la frontera invisible deja pasar por el tablero y por una placita de 10 m del
+    otro lado (`puente_paso` y `terrain_clamp`);
+  - en las ocho semillas de prueba: 33 de 160 pueblos (de unos 40 con un río grande cerca) y 23 de los 24 tramos del
+    canal. Se busca todo una vez al cargar el mundo, en menos de 0,1 s.
+- **Cómo se arma** (`armar`):
+  - una rampa en cada orilla, donde el suelo ya está seco, que sube hacia el agua; la mitad baja puede quedar
+    enterrada en la cuesta, y desde su punta se sube del suelo;
+  - el tablero, parejo, a la altura de la orilla más alta, de 2,5 a 8 m sobre toda el agua de abajo (la crecida sube
+    los ríos 1,5 m); la rampa de la otra orilla se corre hacia afuera hasta donde apoya a esa altura;
+  - entre las rampas, tramos estirados de 0,7 a 1,5 veces su largo, y el arco en el medio si caben tramos a los dos
+    lados;
+  - bajo cada junta, una pila del fondo a los tramos; si estirada 1,6 veces no alcanza, van varias una sobre otra.
+- **Quién lo pisa:**
+  - el jugador, a pie y montado (`terrain_ground`);
+  - la gente (la tropa, la escolta, los enemigos y los jinetes): sus pies (`terrain_body_y`) y su paso
+    (`terrain_wade_step`, `terrain_deck_step`) saben a qué altura van, y sobre el tablero caminan en seco y no se bajan
+    por un costado;
+  - las barandas frenan a quien va arriba, y las pilas a quien pasa abajo (`puente_obstaculos`, en
+    `terrain_obstacles`);
+  - la gente que va a cruzar un río con puente largo, o que sigue a alguien que va por él, sube por la rampa
+    (`terrain_bridge_waypoint`, en `ng_step`);
+  - los animales suben por la rampa y van por el tablero: la fauna avisa cuál mueve (`fauna_update_each`), y el agua
+    de abajo no cuenta para el que va arriba. La montura va a la altura de su jinete. No buscan el puente: van derecho
+    a su meta, como siempre.
+- **Los ríos más anchos** (`widen_rivers`, al final de `world_generate`): ya puestos los lugares (que no se mueven),
+  los meandros y los tributarios pasan a ser 1,5 veces más anchos. Cerca de un lugar (con sus campos), donde la orilla
+  nueva llegaría a su huella, quedan como antes, y en 150 m pasan al ancho nuevo. Los arroyos y los trenzados (de 60 a
+  160 m de lecho) quedan igual. Cada punto de un río tiene su ancho (`River.wide`), y las cascadas, el de su río.
+- **El canal más ancho:** 30 m más hacia afuera, de 60 a 90 m de agua. Su orilla de adentro y sus muelles quedan donde
+  estaban, y la de afuera y el muro de enfrente se alejan 30 m. Hacia los fiordos, donde el canal se vuelve mar, vuelve
+  de a poco al ancho de antes: así el mar no deja pozos secos en la junta.
+- **Con el agua de la v0.16** (`World.water_v16`, mientras se ponen los lugares), todo queda como antes.
+- **Las pruebas:**
+  - en `tests/test_main.c`, `test_puentes_largos` (las formas, los cruces de tres mundos, el paso del canal, las
+    barandas y las pilas) y `test_rios_anchos`;
+  - en `tools/modelos/test_modelos.py`, `test_puentes` (`puentes.inc` al día y la igualación del color).
+- **Para mirarlo:** `--ir puente-largo`, `puente-tablero`, `puente-arco`, `puente-canal` y `puente-canal-tablero`
+  ([GUIA_IA.md](GUIA_IA.md), sección 7; [CAPTURAS.md](CAPTURAS.md), «Los puentes»).

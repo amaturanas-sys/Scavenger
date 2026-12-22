@@ -7,16 +7,22 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.18.9, las naves y sus remeros (PR #208); su release (con el APK y el ZIP de Windows) se publica
-  al fusionarlo. La v0.18.8 (los botes de Freebuff) no tuvo release propia: va en la v0.18.9.
-- **En `main`:** la v0.18.9 y este relevo.
-- **El turno:** Claude Code, con los puentes del usuario. Lo decidido con el usuario:
-  - **Los módulos:** el puente completo (rampas de piedra y arco de madera), la pila de piedra con su viga y el tramo
-    recto con baranda, ya pintados en `arte/fuentes/puentes`. El arco solo y las rampas se cortan del completo.
-  - **Dónde:** puentes largos sobre los ríos de 6-12 m, los trenzados y el canal del bosque. Los arroyos siguen con el
-    puente de siempre.
-  - **El agua:** los ríos y el canal, más anchos, en el mismo PR.
-  - **El tablero:** lo pisan el jugador, el jinete, la gente y los animales.
+- **La versión:** v0.18.9, las naves y sus remeros (PR #208), publicada el 22/12 con el APK y el ZIP de Windows. La
+  v0.18.8 (los botes de Freebuff) también tuvo su release, el 21/12.
+- **En `main`:** la v0.18.9.
+- **El turno:** Claude Code, con los puentes del usuario, hechos en `claude/scavenger-meal-prep-3f4kri` (su PR espera
+  el OK del usuario para fusionarse; la v0.18.10 y su release, si las pide):
+  - **Los módulos:** la rampa de piedra y el arco de madera, cortados del puente completo, y el tramo recto y la pila,
+    importados con el color de sus imágenes (`tools/modelos/puentes.py`). El completo no va al mundo: su arco no pasa
+    de 4 m y los ríos que se cruzan tienen 12 m de agua o más.
+  - **Dónde:** uno por pueblo sobre su río o trenzado más cercano, si queda a menos de 320 m (33 de 160 pueblos en
+    ocho mundos), y tres en el canal del bosque, que se cruzan hasta el pie del muro. Los arroyos siguen con el
+    puente de OpenGameArt.
+  - **El agua:** los meandros y los tributarios, 1,5 veces más anchos lejos de los lugares; el canal, 30 m más hacia
+    afuera. Los lugares no se mueven.
+  - **El tablero:** lo pisan el jugador, el jinete, la gente y los animales; las barandas frenan.
+  - **Pendiente, si el usuario quiere:** el completo en los arroyos (en lugar del de OpenGameArt) y que los animales
+    busquen el puente para cruzar (hoy van derecho a su meta).
 - **Lo que sigue** (de [ROADMAP.md](ROADMAP.md); elige el usuario):
   - la gente en todos los lugares, los props y los cardúmenes (lo que falta de las fases 3 y 4 de
     [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md)), y un galope de zancada más larga;
@@ -37,6 +43,14 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los puentes del usuario. Los cinco módulos
+  `estructura.puente.*` (la rampa y el arco cortados del completo, con el color igualado a sus imágenes:
+  `tools/modelos/puentes.py`, que también escribe `src/sim/puentes.inc`); los puentes largos sobre los ríos, los
+  trenzados y el canal (`decor_bridge_long`, `decor_bridge_canal`, en `src/sim/decor.c`), dibujados pieza por pieza y
+  caminados por todos (`terrain_deck`, las barandas en `terrain_obstacles`, `terrain_bridge_waypoint` para la gente,
+  `fauna_update_each` para los animales); los ríos y el canal más anchos sin mover los lugares (`widen_rivers`,
+  `River.wide`). Pruebas: `test_puentes_largos`, `test_rios_anchos` y `test_puentes`. Corregido: la v0.18.8 sí tuvo
+  su release (el relevo de la v0.18.9 decía que no). Pendiente: el OK para fusionar.
 - **2026-12-22 · Claude Code · PR #208 (`claude/scavenger-meal-prep-3f4kri`):** la v0.18.9, con la release que pidió
   el usuario (que incluye los botes de la v0.18.8).
 - **2026-12-22 · Claude Code · PR #208 (`claude/scavenger-meal-prep-3f4kri`):** las naves del PR #207 sobre los botes de la

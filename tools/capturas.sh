@@ -228,6 +228,13 @@ montage "$OUT"/agua_{corriente,olas,lago,rapidos,cascada,respaldo}.png -tile 2x3
 shot naves_remando 60 --dia 11 --minuto 1.2 --ir bote --vista media
 shot naves_costado 60 --dia 11 --minuto 2.2 --ir bote-lado --vista media
 shot naves_pesca 60 --dia 11 --minuto 8 --ir bote-lado --vista media
+# Los puentes largos y el agua mas ancha (v0.18.10, docs/AGUA.md): el puente entero de lado, la escolta cruzandolo, el
+# jinete, el del canal y su cruce hasta el pie del muro.
+shot puentes_lado 60 --dia 11 --minuto 7 --ir puente-arco --camara 0.05
+shot puentes_escolta 200 --dia 11 --minuto 7 --ir puente-tablero --escolta seguir --caminar adelante
+shot puentes_jinete 260 --dia 11 --minuto 7 --ir puente-tablero --montado trote --vista media
+shot puentes_canal 90 --dia 11 --minuto 7 --ir puente-canal --camara 0.1
+shot puentes_canal_cruce 1300 --dia 11 --minuto 7 --ir puente-canal-tablero --caminar adelante --vista media
 # Los bordes (docs/AGUA.md, fase 5): el muro de roca del otro lado del canal del bosque, la aleta del tiburon
 # alrededor de quien nada mar adentro y el despertar en la playa, herido y con secuelas.
 shot borde_muro_canal 90 --dia 11 --minuto 7 --ir muro-canal --camara 0.06
