@@ -163,6 +163,8 @@ typedef enum {
     SITE_HARBOR,       // embarcadero de la costa (en uso)
     SITE_ANCIENT_TOWN, // vestigios de un asentamiento antiguo (src/sim/ancient.h): la planta de cuartos, casi a ras
                        // del suelo; van al final del mundo, con su propio azar (lo de antes queda igual)
+    SITE_FORT,         // fuerte con su guarnicion (en uso): el recinto de murallas de piezas (src/sim/murallas.h);
+                       // van al final, con su propio azar
     SITE_KINDS
 } SiteKind;
 #define SITES_MAX 128 // las partidas guardan las vistas en dos mascaras de 64 (seen_sites y seen_sites_hi)

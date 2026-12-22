@@ -2431,6 +2431,8 @@ void terrain_init(Terrain *t, unsigned seed) {
         t->muralla_de[i] = -1;
         if (t->murallas < TERRAIN_MURALLAS && muralla_capital(t->world, i, &t->muralla[t->murallas])) t->muralla_de[i] = (int8_t)t->murallas++;
     }
+    for (int i = 0; i < t->world->site_count && t->murallas < TERRAIN_MURALLAS; i++) // los fuertes y las fortalezas derruidas
+        if (muralla_sitio(t->world, i, &t->muralla[t->murallas])) t->murallas++;
     // Aspecto inicial: verano seco, sin nieve, el glaciar atras y los cauces llenos.
     t->look = (TerrainLook){ .greenness = 0.4f, .snowline = t->plain + 40.0f, .temp = 20.0f, .temp_late = 20.0f, .melt = 1.0f };
     t->meshed = look_season(&t->look);

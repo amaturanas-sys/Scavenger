@@ -1057,7 +1057,7 @@ No comercian contigo: les saqueaste los campos.	They won't trade with you: you p
 Pasas la muralla de %s y bajas por la escala.	You cross the wall of %s and climb down the ladder.
 Prendes fuego a la puerta de %s con la antorcha: arde.	You set the gate of %s on fire with the torch: it burns.
 Relación con el %s: %d.	Standing with the %s: %d.
-Subes a la torre de la muralla de %s.	You climb a tower of the walls of %s.
+Subes a lo alto de la torre.	You climb to the top of the tower.
 Subes por la escala a la muralla de %s.	You climb the ladder onto the wall of %s.
 Te guardan rencor por los saqueos.	They bear you a grudge for the raids.
 Tesoro: %d de plata (los escribas cobran %d al día). Armería: %d juegos de armas.	Treasury: %d silver (the scribes collect %d a day). Armory: %d sets of arms.
@@ -2716,6 +2716,7 @@ sureste	southeast
 suroeste	southwest
 un caravasar	a caravanserai
 un embarcadero	a jetty
+un fuerte con su guarnición	a garrisoned fort
 un kurgán	a kurgan
 un ovoo	an ovoo
 un pozo	a well

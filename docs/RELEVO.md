@@ -37,8 +37,12 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
     torres del kit tienen ahora puerta (las de troncos, escalera de mano) y un piso arriba (`bk_tower_top`).
   - `CITY_GATE_HALF`, de 3 a 1,5 m (el hueco del portón). `test_murallas` y el `test_murallas` de la tubería, nuevas.
     `--ir muralla-<región>`, `adarve-<región>` y `torre-<región>`.
-- **Lo que falta de las murallas:** los fuertes nuevos con guarnición (un `SiteKind` al final, con su azar aparte),
-  las fortalezas derruidas con las piezas, rotas, las capturas para `docs/` y el PR.
+  - los fuertes con su guarnición (`SITE_FORT`, al final de los sitios con su azar: dos en la estepa y uno en cada
+    otra región) y las fortalezas derruidas, de piezas rotas (`muralla_sitio`); `test_murallas_fuertes`, nueva, y las
+    dos pruebas del orden de los sitios, al día (los fuertes van después de las ruinas). `--ir fuerte`.
+- **Lo que falta de las murallas:** el PR y la versión, cuando el usuario diga. Pendiente, si lo pide: que la
+  guarnición de los fuertes pelee en guerra (hoy hace guardia) y las mallas de la torre de madera, la torre redonda y
+  la escalera de piedra.
 - **Lo de la v0.18.11** (decidido con el usuario):
   - **Las naves:** mercantes de visita, cada 3 días en un puerto y cada 5 en un muelle (`navega_mercante`).
   - **Los reclutas:** marineros contratados con plata (`navega_marineros`, «Contratar marineros» en
@@ -68,7 +72,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
-- **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** las murallas de piezas en las cinco capitales (los catorce módulos del usuario, el adarve y las escaleras que se caminan, los guardias arriba y las torres con F). Faltan los fuertes nuevos, las fortalezas derruidas, las capturas y el PR.
+- **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** las murallas de piezas en las cinco capitales (los catorce módulos del usuario, el adarve y las escaleras que se caminan, los guardias arriba y las torres con F), los fuertes con su guarnición y las fortalezas derruidas, rotas; capturas en `docs/capturas/murallas_*`. Falta el PR.
 - **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.18.12, con el PR y la release que pidió el
   usuario. Pendiente: las murallas modulares (arriba, «Lo siguiente»).
 

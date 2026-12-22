@@ -1522,6 +1522,27 @@ static void place_more_ruins(World *w) {
         }
 }
 
+// Los fuertes con su guarnicion (src/sim/murallas.h: muralla_sitio), uno o dos por region: despues de todo lo demas y
+// con su propio azar, como las ruinas de antes (lo que ya estaba queda con sus lugares y sus indices). Mismas reglas
+// (place_ok), lejos de los pueblos; sin lugar, uno menos.
+static void place_garrison_forts(World *w) {
+    static const struct { Region rg; int n; } RULES[] = {
+        { REGION_STEPPE, 2 }, { REGION_FOREST, 1 }, { REGION_HIGHLAND, 1 }, { REGION_DESERT, 1 }, { REGION_FJORD, 1 },
+    };
+    Rng rng;
+    rng_seed(&rng, w->seed ^ 0x6A11F047u);
+    for (size_t r = 0; r < sizeof(RULES) / sizeof(RULES[0]); r++)
+        for (int k = 0, made = 0; k < RULES[r].n * 30 && made < RULES[r].n && w->site_count < SITES_MAX; k++) {
+            float x, z;
+            if (!find_spot(w, &rng, RULES[r].rg, 300.0f, &x, &z) || !far_from_settlements(w, x, z, 220.0f)) continue;
+            WorldSite *st = &w->sites[w->site_count];
+            st->x = x, st->z = z, st->region = RULES[r].rg, st->kind = SITE_FORT;
+            st->yaw = rng_float(&rng) * 2.0f * PI_F;
+            if (!place_ok(w, PLACE_SITE, w->site_count, x, z)) continue;
+            w->site_count++, made++;
+        }
+}
+
 // El mar que se alcanza desde mar abierto (v0.17.0, docs/MUNDO.md): en la grilla polar de la costa (World.ocean), una
 // celda es baja si alguna de sus esquinas queda bajo el nivel del mar; el mar entra desde el borde por las celdas bajas,
 // tambien de esquina a esquina. Una cuenca bajo el nivel del mar que el relieve aisla queda seca: el nivel del mar es
@@ -1897,13 +1918,14 @@ void world_generate(World *w, uint32_t seed) {
     w->water_v16 = false; // y el agua de la v0.17.0 (con el canal mas ancho de la v0.18.10)
     make_canal_piers(w);
     widen_rivers(w); // y los rios de la v0.18.10
+    place_garrison_forts(w); // y los fuertes, con el agua ya como queda
 }
 
 const char *site_name(SiteKind k) {
     static const char *N[SITE_KINDS] = { N_("un kurgán"), N_("una hilera de balbales"), N_("una piedra de ciervos"),
                                          N_("una fortaleza en ruinas"), N_("una ciudad enterrada en la arena"), N_("rocas grabadas"),
                                          N_("un caravasar"), N_("una torre de vigía"), N_("un ovoo"), N_("un pozo"), N_("un embarcadero"),
-                                         N_("los vestigios de un asentamiento antiguo") };
+                                         N_("los vestigios de un asentamiento antiguo"), N_("un fuerte con su guarnición") };
     return (unsigned)k < SITE_KINDS ? N[k] : "?";
 }
 

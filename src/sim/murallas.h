@@ -69,18 +69,26 @@ typedef struct {
     float escala;     // 1; la escalera de la empalizada, mas chica
     float arriba;     // las torres: el alto de lo que se pisa arriba (la terraza), sobre su base
     float medio;      // las torres: el medio lado de lo que se pisa arriba (y el de su planta, mas MURALLA_ALMENA)
+    float cae;        // las rotas: cuanto se inclina (rad, alrededor de su Z: hacia afuera o hacia adentro)
 } MurallaPieza;
 
 #define MURALLA_ALMENA 0.5f // m: entre la terraza de una torre y su borde de afuera (las almenas)
 
 typedef struct {
     float x, z, r; // el centro y hasta donde llega
+    int sitio;     // el sitio del mundo (un fuerte o una fortaleza derruida), o -1: la de una capital
     int piezas;
     MurallaPieza pieza[MURALLA_PIEZAS_MAX];
 } Muralla;
 
 // La muralla de la capital idx (SETTLE_CAPITAL) del mundo, de piezas. false si no es una capital.
 bool muralla_capital(const World *w, int idx, Muralla *out);
+// El recinto de un sitio del mundo: el de un fuerte (SITE_FORT), entero, de MURALLA_RECINTO entre sus torres, con su
+// porton adelante (su +X) y una escalera atras; el de una fortaleza derruida (SITE_RUINED_FORT), el mismo recinto
+// roto (las grandes) o una torre con un pedazo de muro (las chicas): piezas hundidas, inclinadas o caidas. false si
+// el sitio no es uno de esos.
+#define MURALLA_RECINTO 22.0f
+bool muralla_sitio(const World *w, int site, Muralla *out);
 
 // El alto de lo que se pisa en (x, z) para quien tiene los pies en y (lo que esta a mas de MURALLA_ESCALON arriba de
 // sus pies no se pisa: se llega por la escalera o, a la terraza de una torre, por su puerta). -1e9 si nada. piso (o

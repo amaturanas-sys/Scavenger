@@ -273,6 +273,23 @@ Los puentes largos sobre los ríos, los trenzados y el canal del bosque, y el de
 | ![El jinete](capturas/puentes_jinete.png) | **A caballo** (`--ir puente-tablero --montado trote --vista media`): la montura va sobre el tablero. |
 | ![El del canal](capturas/puentes_canal.png) | **El puente del canal** (`--ir puente-canal`), sobre el canal ya más ancho, con el muro de roca enfrente. |
 | ![Su cruce](capturas/puentes_canal_cruce.png) | **Se cruza hasta el pie del muro** (`--ir puente-canal-tablero --caminar adelante --vista media`, 1300 cuadros): la frontera invisible deja pasar por el tablero. |
+
+### Las murallas de piezas
+
+Las murallas de las capitales, los fuertes y las fortalezas derruidas, con las piezas del usuario ([MUNDO.md](MUNDO.md),
+«Las murallas»), en verano (`--dia 11 --minuto 7`, mundo 1206):
+
+| | |
+|---|---|
+| ![La estepa](capturas/murallas_estepa.png) | **La estepa** (`--ir muralla-estepa`): la empalizada sobre su talud, las torres de troncos (abiertas arriba, con su escalera de mano) y la puerta con su antemuro. |
+| ![El bosque](capturas/murallas_bosque.png) | **El bosque** (`--ir muralla-bosque`): el muro de piedra con las cabezas de las vigas y el portón de madera y piedra. |
+| ![El altiplano](capturas/murallas_altiplano.png) | **El altiplano** (`--ir muralla-altiplano`): el mismo muro, con las torres de piedra del kit. |
+| ![Los fiordos](capturas/murallas_fiordos.png) | **Los fiordos** (`--ir muralla-fiordos`): las torres de piedra oscura, con su piso de turba y su reborde de pasto. |
+| ![El desierto](capturas/murallas_desierto.png) | **El desierto** (`--ir muralla-desierto`): el muro de adobe (los costados del portón), el portón de adobe y la torre de adobe. |
+| ![El adarve](capturas/murallas_adarve.png) | **El adarve** (`--ir adarve-bosque`): arriba del muro, con un guardia más allá y la escalera al costado. |
+| ![La torre](capturas/murallas_torre.png) | **La puerta de una torre** (`--ir torre-desierto`): las hojas del portón de adobe, cerradas; «F: subir a la torre». |
+| ![El fuerte](capturas/murallas_fuerte.png) | **Un fuerte con su guarnición** (`--ir fuerte`): el recinto de la estepa, sus cuatro torres y sus guardias. |
+| ![La ruina](capturas/murallas_ruina.png) | **Una fortaleza derruida** (`--ir fortaleza`): los muros hundidos e inclinados; las torres de troncos se pudrieron. |
 | ![El de un arroyo](capturas/puentes_arroyo.png) | **El de un arroyo** (`--ir puente-arroyo --vista media`): el completo del usuario en lugar del de OpenGameArt, con sus rampas de piedra en las orillas y el arco sobre el cauce. |
 | ![Cruzando el arroyo](capturas/puentes_arroyo_cruce.png) | **Cruzándolo** (`--ir puente-arroyo-tablero --caminar adelante --vista media`, 75 cuadros): en el medio del arco, entre las barandas, con el arroyo debajo. |
 

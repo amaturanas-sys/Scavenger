@@ -6847,6 +6847,60 @@ static void test_murallas(void) {
     CHECK(capitales >= 9 && malas == 0);
 }
 
+// Los fuertes con su guarnicion y las fortalezas derruidas, de piezas (muralla_sitio): en tres mundos, de 4 a 6 fuertes,
+// todos al final de los sitios (los de antes quedan con sus indices); cada fuerte, con sus cuatro torres (con su
+// puerta y su terraza), su porton (el hueco libre), su escalera y sus muros; cada fortaleza derruida, solo piezas
+// rotas: ni adarve, ni escalera, ni torre que se suba.
+static void test_murallas_fuertes(void) {
+    static World fw;
+    static Muralla m;
+    const unsigned seeds[] = { 1206u, 77u, 555u };
+    int malas = 0, ruinas = 0;
+    for (int si = 0; si < 3; si++) {
+        world_generate(&fw, seeds[si]);
+        int fuertes = 0, primero = -1;
+        for (int i = 0; i < fw.site_count; i++) {
+            const WorldSite *st = &fw.sites[i];
+            if (st->kind == SITE_FORT && primero < 0) primero = i;
+            malas += primero >= 0 && st->kind != SITE_FORT; // los fuertes, al final
+            if (!muralla_sitio(&fw, i, &m)) {
+                malas += st->kind == SITE_FORT || st->kind == SITE_RUINED_FORT;
+                continue;
+            }
+            int torres = 0, puertas = 0, escaleras = 0, muros = 0, rotas = 0;
+            for (int k = 0; k < m.piezas; k++) {
+                const MurallaPieza *q = &m.pieza[k];
+                rotas += q->roto > 0;
+                if (q->modulo == MURALLA_KIT || q->modulo == MURO_TORRE_ADOBE) {
+                    torres++;
+                    float pt[3];
+                    bool bajo = false;
+                    muralla_torre_puerta(&m, k, pt);
+                    malas += (muralla_torre_cerca(&m, pt[0], pt[2], pt[1], 1.6f, &bajo) == k) != (st->kind == SITE_FORT);
+                } else if (q->modulo == MURO_ESCALERA) escaleras++;
+                else if (q->modulo == MURO_PUERTA_MADERA || q->modulo == MURO_PUERTA_ADOBE) {
+                    puertas++;
+                    SweepShape sh[64];
+                    int n = muralla_obstaculos(&m, q->x, q->z, q->y, 4.0f, sh, 64);
+                    float dep, nx, nz;
+                    for (int j = 0; j < n && st->kind == SITE_FORT; j++) malas += sweep_overlap(&sh[j], q->x, q->z, 0.35f, &dep, &nx, &nz);
+                } else muros++;
+                float at[3];
+                if (q->modulo <= MURO_PUERTA_ADOBE) malas += muralla_punto_adarve(&m, k, 0.0f, at) == (st->kind == SITE_RUINED_FORT); // el adarve, solo en el fuerte
+            }
+            if (st->kind == SITE_FORT) {
+                fuertes++;
+                malas += torres != 4 || puertas != 1 || escaleras != 1 || muros < 6 || rotas != 0;
+            } else {
+                ruinas++;
+                malas += rotas != m.piezas || escaleras != 0 || m.piezas == 0;
+            }
+        }
+        CHECK(fuertes >= 4 && fuertes <= 6 && fw.site_count <= SITES_MAX);
+    }
+    CHECK(ruinas >= 30 && malas == 0);
+}
+
 static void test_puentes_pilas(void) {
     const PuenteForma *baja = puente_forma(PUENTE_PILA), *alta = puente_forma(PUENTE_PILA_ALTA), *cim = puente_forma(PUENTE_CIMIENTO);
     const PuenteForma *tramo = puente_forma(PUENTE_TRAMO), *rampa = puente_forma(PUENTE_RAMPA);
@@ -8006,7 +8060,7 @@ static void test_ancient_towns_in_world(void) {
         for (int k = 0; k < w->site_count; k++) {
             const WorldSite *st = &w->sites[k];
             if (st->kind != SITE_ANCIENT_TOWN) {
-                order += seen_town && st->kind != SITE_RUINED_FORT && st->kind != SITE_BURIED_CITY;
+                order += seen_town && st->kind != SITE_RUINED_FORT && st->kind != SITE_BURIED_CITY && st->kind != SITE_FORT; // y los fuertes, al final
                 seen_more |= seen_town;
                 continue;
             }
@@ -8033,7 +8087,7 @@ static void test_ancient_towns_in_world(void) {
 
 // Las ruinas de mas (src/sim/world.c, place_more_forts y place_more_ruins): al final de la lista, despues de los
 // asentamientos antiguos (lo de antes queda con sus indices, que las partidas guardan como vistos), con las mismas
-// distancias que los demas sitios. Las fortalezas derruidas, en todas las regiones: unas veintiseis por mundo (eran
+// distancias que los demas sitios; despues de ellas, los fuertes con su guarnicion (place_garrison_forts). Las fortalezas derruidas, en todas las regiones: unas veintiseis por mundo (eran
 // cinco, y despues catorce); las ciudades enterradas, solo en el desierto: seis (eran dos).
 static void test_more_forts_in_world(void) {
     static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
@@ -8048,7 +8102,7 @@ static void test_more_forts_in_world(void) {
         }
         for (int k = last_town + 1; k < w->site_count; k++) { // las de mas
             const WorldSite *st = &w->sites[k];
-            CHECK(st->kind == SITE_RUINED_FORT || st->kind == SITE_BURIED_CITY);
+            CHECK(st->kind == SITE_RUINED_FORT || st->kind == SITE_BURIED_CITY || st->kind == SITE_FORT); // y despues, los fuertes
             for (int o = 0; o < w->site_count; o++) close += o != k && hypotf(w->sites[o].x - st->x, w->sites[o].z - st->z) < 160.0f;
             for (int o = 0; o < w->settlement_count; o++) close += hypotf(w->settlements[o].x - st->x, w->settlements[o].z - st->z) < 140.0f;
             for (int o = 0; o < w->tribe_count; o++) close += hypotf(w->tribes[o].x - st->x, w->tribes[o].z - st->z) < 120.0f;
@@ -9065,6 +9119,7 @@ int main(void) {
     RUN(test_puentes_arroyo);
     RUN(test_puentes_pilas);
     RUN(test_murallas);
+    RUN(test_murallas_fuertes);
     RUN(test_ancient);
     RUN(test_buildkit);
     RUN(test_ancient_towns_in_world);

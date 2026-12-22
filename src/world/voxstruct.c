@@ -721,8 +721,9 @@ int voxs_site_variant(Vector3 at) { return (int)(fabsf(at.x) * 0.37f + fabsf(at.
 
 void voxs_draw_site(SiteKind kind, Region region, Vector3 at, float yaw, Color tint) {
     if ((unsigned)kind >= SITE_KINDS || (unsigned)region >= REGION_COUNT) return;
-    if (kind == SITE_RUINED_FORT || kind == SITE_BURIED_CITY || kind == SITE_ANCIENT_TOWN) { // las ruinas, del kit: una de sus variantes, segun donde esten
-        BkType t = kind == SITE_RUINED_FORT ? BK_RUIN_FORT : kind == SITE_BURIED_CITY ? BK_RUIN_CITY : BK_RUIN_TOWN;
+    if (kind == SITE_RUINED_FORT || kind == SITE_FORT) return; // las murallas de piezas (src/sim/murallas.h): las dibuja city_game.c
+    if (kind == SITE_BURIED_CITY || kind == SITE_ANCIENT_TOWN) { // las ruinas, del kit: una de sus variantes, segun donde esten
+        BkType t = kind == SITE_BURIED_CITY ? BK_RUIN_CITY : BK_RUIN_TOWN;
         voxs_draw_kit(t, bk_available(t, region) ? region : REGION_DESERT, voxs_site_variant(at), at, yaw, 1.0f, tint);
         return;
     }

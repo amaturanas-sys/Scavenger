@@ -854,7 +854,7 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
         }
     }
     static const struct { const char *name; SiteKind kind; } SITE_PLACES[] = {
-        { "kurgan", SITE_KURGAN },       { "balbales", SITE_BALBALS },        { "piedra", SITE_DEER_STONE }, { "fortaleza", SITE_RUINED_FORT },
+        { "kurgan", SITE_KURGAN },       { "balbales", SITE_BALBALS },        { "piedra", SITE_DEER_STONE }, { "fortaleza", SITE_RUINED_FORT }, { "fuerte", SITE_FORT },
         { "ciudad", SITE_BURIED_CITY },  { "petroglifos", SITE_PETROGLYPHS }, { "caravasar", SITE_CARAVANSERAI },
         { "torre", SITE_WATCHTOWER },    { "ovoo", SITE_OVOO },               { "pozo", SITE_WELL },         { "embarcadero", SITE_HARBOR },
         { "asentamiento", SITE_ANCIENT_TOWN },

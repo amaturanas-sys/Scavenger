@@ -39,7 +39,7 @@ static MurallaPieza *poner(Muralla *m, const World *w, MurallaModulo mod, Region
     if (!p) return NULL;
     const MurallaForma *f = muralla_forma(mod);
     float x = px - ox * f->linea, z = pz - oz * f->linea;
-    *p = (MurallaPieza){ (uint8_t)mod, (uint8_t)r, 0, 0, x, suelo(w, x, z, -oz, ox, f->largo * largo), z, atan2f(-oz, ox), largo, 1.0f, 0.0f, 0.0f };
+    *p = (MurallaPieza){ (uint8_t)mod, (uint8_t)r, 0, 0, x, suelo(w, x, z, -oz, ox, f->largo * largo), z, atan2f(-oz, ox), largo, 1.0f, 0.0f, 0.0f, 0.0f };
     return p;
 }
 
@@ -84,7 +84,7 @@ static void torre(Muralla *m, const World *w, Region r, int variante, float x, f
         bk_tower_top(r, variante, &arriba, &medio);
     }
     *p = (MurallaPieza){ (uint8_t)(modelo ? MURO_TORRE_ADOBE : MURALLA_KIT), (uint8_t)r, (uint8_t)variante, 0, x,
-                         world_height(w, x, z), z, atan2f(-oz, ox), 1.0f, 1.0f, arriba, medio };
+                         world_height(w, x, z), z, atan2f(-oz, ox), 1.0f, 1.0f, arriba, medio, 0.0f };
 }
 
 // Cuanto ocupa la torre de una esquina sobre la cuerda (desde el vertice): su planta (del kit, corrida 0,5 m hacia
@@ -128,7 +128,7 @@ bool muralla_capital(const World *w, int idx, Muralla *out) {
     const Settlement *s = &w->settlements[idx];
     if (s->kind != SETTLE_CAPITAL) return false;
     memset(out, 0, sizeof(*out));
-    out->x = s->x, out->z = s->z, out->r = CITY_WALL_R + CITY_BARBICAN_OUT + 10.0f;
+    out->x = s->x, out->z = s->z, out->r = CITY_WALL_R + CITY_BARBICAN_OUT + 10.0f, out->sitio = -1;
     Region r = (Region)s->region;
     float step = 2.0f * PI_F / (float)CITY_WALL_SEGMENTS, vx[CITY_WALL_SEGMENTS], vz[CITY_WALL_SEGMENTS];
     for (int i = 0; i < CITY_WALL_SEGMENTS; i++) { // las torres de las esquinas (las del kit, 0,5 m hacia afuera)
@@ -155,6 +155,85 @@ bool muralla_capital(const World *w, int idx, Muralla *out) {
         tramo(out, w, r, cx + dx * half, cz + dz * half, bx, bz, ox, oz);
         antemuro(out, w, r, g, cx, cz, ox, oz);
     }
+    return true;
+}
+
+// Un numero de 0 a 1 de la pieza k de un sitio (siempre el mismo): cuanto se rompio.
+static float azar(uint32_t s, int k) {
+    uint32_t h = s * 0x9E3779B1u ^ (uint32_t)k * 0x85EBCA6Bu;
+    h ^= h >> 15, h *= 0x2C1B3C6Du, h ^= h >> 12, h *= 0x297A2D39u, h ^= h >> 15;
+    return (float)(h >> 8) / 16777216.0f;
+}
+
+// Rompe las piezas desde la desde (una fortaleza derruida): las torres de troncos se pudrieron y de las de piedra o
+// adobe queda el munon; de los muros, unos cayeron (se van) y los demas se hunden de un cuarto a dos tercios de su
+// alto, inclinados. Lo que queda no se camina arriba ni se sube (muralla_adarve, muralla_torre_cerca).
+static void romper(Muralla *m, int desde, uint32_t semilla) {
+    int n = desde, caido = -1;
+    for (int k = desde; k < m->piezas; k++) {
+        MurallaPieza p = m->pieza[k];
+        float a = azar(semilla, k), b = azar(semilla + 7u, k);
+        bool torre = es_torre(p.modulo), troncos = p.region == REGION_STEPPE || p.region == REGION_FOREST;
+        if (!torre && p.modulo != MURO_ESCALERA && a < 0.3f) caido = k;
+        if (p.modulo == MURO_ESCALERA || (torre && p.modulo == MURALLA_KIT && troncos) || (!torre && a < 0.3f)) continue;
+        float alto = torre ? p.arriba + 1.0f : muralla_forma((MurallaModulo)p.modulo)->alto;
+        p.roto = (uint8_t)(a < 0.6f ? 1 : a < 0.85f ? 2 : 3);
+        p.y -= alto * (torre ? 0.45f + 0.2f * b : 0.2f + 0.15f * (float)p.roto + 0.1f * b);
+        p.cae = torre ? 0.0f : (b - 0.5f) * 0.14f * (float)p.roto;
+        m->pieza[n++] = p;
+    }
+    if (n == desde && caido >= 0) { // que quede algo: el ultimo muro caido, hundido a la mitad
+        m->pieza[n] = m->pieza[caido], m->pieza[n].roto = 2;
+        m->pieza[n].y -= 0.5f * muralla_forma((MurallaModulo)m->pieza[n].modulo)->alto;
+        n++;
+    }
+    m->piezas = n;
+}
+
+bool muralla_sitio(const World *w, int site, Muralla *out) {
+    if (!w || site < 0 || site >= w->site_count) return false;
+    const WorldSite *st = &w->sites[site];
+    if (st->kind != SITE_FORT && st->kind != SITE_RUINED_FORT) return false;
+    memset(out, 0, sizeof(*out));
+    out->x = st->x, out->z = st->z, out->sitio = site, out->r = MURALLA_RECINTO + 14.0f;
+    Region r = st->region;
+    bool ruina = st->kind == SITE_RUINED_FORT, chica = ruina && (int)(fabsf(st->x) * 0.37f + fabsf(st->z) * 0.61f) % 4 < 2;
+    float ux = cosf(st->yaw), uz = -sinf(st->yaw), h = 0.5f * MURALLA_RECINTO; // su X (adelante) y su Z: (-uz, ux)
+    float cx[4], cz[4];
+    static const float SX[4] = { 1.0f, -1.0f, -1.0f, 1.0f }, SZ[4] = { 1.0f, 1.0f, -1.0f, -1.0f };
+    for (int k = 0; k < 4; k++) { // las torres de las esquinas, mirando afuera por su diagonal (su puerta, al medio)
+        float ox = (ux * SX[k] - uz * SZ[k]) * 0.70710678f, oz = (uz * SX[k] + ux * SZ[k]) * 0.70710678f;
+        cx[k] = st->x + ux * h * SX[k] - uz * h * SZ[k], cz[k] = st->z + uz * h * SX[k] + ux * h * SZ[k];
+        if (chica && k > 0) continue;
+        torre(out, w, r, k % 2, cx[k], cz[k], ox, oz, true);
+    }
+    float arriba, medio;
+    if (r == REGION_DESERT) medio = muralla_forma(MURO_TORRE_ADOBE)->x1 - MURALLA_ALMENA;
+    else bk_tower_top(r, 0, &arriba, &medio);
+    float ocupa = (medio + MURALLA_ALMENA) * 1.41421356f - METIDO;
+    for (int k = 0; k < 4; k++) { // los lados: el de adelante (+X), con el porton; el de atras, con la escalera
+        int j = (k + 3) % 4; // de la esquina j a la k, en sentido contrario al reloj visto desde arriba
+        float dx = cx[k] - cx[j], dz = cz[k] - cz[j], l = sqrtf(dx * dx + dz * dz), ox, oz;
+        dx /= l, dz /= l;
+        ox = dz, oz = -dx; // afuera: a la derecha de ir de j a k
+        if ((cx[k] - st->x) * ox + (cz[k] - st->z) * oz < 0.0f) ox = -ox, oz = -oz;
+        float ax = cx[j] + dx * ocupa, az = cz[j] + dz * ocupa, bx = cx[k] - dx * ocupa, bz = cz[k] - dz * ocupa;
+        if (chica) { // la chica: un pedazo de muro junto a su torre
+            if (k == 0) tramo(out, w, r, bx - dx * 8.0f, bz - dz * 8.0f, bx, bz, ox, oz);
+            continue;
+        }
+        if (k == 0) { // adelante: el porton en el medio
+            float mx = 0.5f * (cx[j] + cx[k]), mz = 0.5f * (cz[j] + cz[k]), half = 0.5f * muralla_forma(puerta_de(r))->largo - METIDO;
+            MurallaPieza *p = poner(out, w, puerta_de(r), r, mx, mz, ox, oz, 1.0f);
+            if (p) p->variante = 0;
+            tramo(out, w, r, ax, az, mx - dx * half, mz - dz * half, ox, oz);
+            tramo(out, w, r, mx + dx * half, mz + dz * half, bx, bz, ox, oz);
+        } else {
+            MurallaPieza *p = tramo(out, w, r, ax, az, bx, bz, ox, oz);
+            if (p && k == 2 && !ruina) escalera(out, p, ox, oz);
+        }
+    }
+    if (ruina) romper(out, 0, (uint32_t)site * 2654435761u ^ w->seed);
     return true;
 }
 
@@ -205,7 +284,7 @@ float muralla_adarve(const Muralla *m, float x, float z, float y, int *piso) {
     for (int k = 0; k < m->piezas; k++) {
         const MurallaPieza *p = &m->pieza[k];
         float dx = x - p->x, dz = z - p->z, lx, lz, deck = -1e9f;
-        if (dx * dx + dz * dz > 100.0f) continue; // ninguna pieza pasa de 10 m de su centro
+        if (dx * dx + dz * dz > 100.0f || p->roto) continue; // ninguna pieza pasa de 10 m de su centro; las rotas no se caminan
         local(p, x, z, &lx, &lz);
         if (con_adarve(p->modulo)) {
             const MurallaForma *f = muralla_forma((MurallaModulo)p->modulo);
@@ -242,7 +321,13 @@ int muralla_obstaculos(const Muralla *m, float x, float z, float y, float range,
         const MurallaPieza *p = &m->pieza[k];
         float dx = x - p->x, dz = z - p->z, near = range + 10.0f;
         if (dx * dx + dz * dz > near * near) continue;
-        if (con_adarve(p->modulo)) {
+        if (p->roto) { // lo que queda de una pieza rota: su planta, si asoma
+            const MurallaForma *f = muralla_forma(es_torre(p->modulo) ? MURO_TORRE_ADOBE : (MurallaModulo)p->modulo);
+            float alto = es_torre(p->modulo) ? p->arriba : f->alto, a = es_torre(p->modulo) ? planta(p) : 0.0f;
+            if (p->y + alto < y + 0.5f) continue;
+            if (es_torre(p->modulo)) caja(p, -a, a, -a, a, x, z, range, out, &n, max);
+            else caja(p, f->x0, f->x1, -0.5f * f->largo * p->largo, 0.5f * f->largo * p->largo, x, z, range, out, &n, max);
+        } else if (con_adarve(p->modulo)) {
             const MurallaForma *f = muralla_forma((MurallaModulo)p->modulo);
             float hz = 0.5f * f->largo * p->largo;
             if (y >= p->y + f->adarve - MURALLA_ESCALON) { // arriba: el parapeto de afuera
@@ -297,7 +382,7 @@ int muralla_torre_cerca(const Muralla *m, float x, float z, float y, float r, bo
     float bd = r * r;
     if (!m) return -1;
     for (int k = 0; k < m->piezas; k++) {
-        if (!es_torre(m->pieza[k].modulo)) continue;
+        if (!es_torre(m->pieza[k].modulo) || m->pieza[k].roto) continue;
         float pt[3], tp[3];
         muralla_torre_puerta(m, k, pt);
         muralla_torre_tope(m, k, tp);
@@ -309,7 +394,7 @@ int muralla_torre_cerca(const Muralla *m, float x, float z, float y, float r, bo
 }
 
 bool muralla_punto_adarve(const Muralla *m, int k, float t, float out[3]) {
-    if (!m || k < 0 || k >= m->piezas || !con_adarve(m->pieza[k].modulo)) return false;
+    if (!m || k < 0 || k >= m->piezas || !con_adarve(m->pieza[k].modulo) || m->pieza[k].roto) return false;
     const MurallaPieza *p = &m->pieza[k];
     const MurallaForma *f = muralla_forma((MurallaModulo)p->modulo);
     float hz = 0.5f * f->largo * p->largo - 0.6f;
