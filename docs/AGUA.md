@@ -373,7 +373,14 @@ Los modelos del PR #207 reemplazan al bote de cajas (que queda si falta el model
 - **El pescador va al timón**, con el remo quieto en el agua; en el destino, con la caña. Al pescar, los remeros
   descansan con la pala en el agua.
 - **De noche**, la nave queda amarrada y vacía, y el pescador espera de pie en el muelle.
-- **Para mirarlo:** `--ir bote` y `--ir bote-lado` ([GUIA_IA.md](GUIA_IA.md), sección 7).
+- **Con el hielo** (v0.18.10, `navega_varar`): cuando el agua del amarre se hiela hasta aguantar (`NAVEGA_HIELO`, el
+  `ICE_WALKABLE` de 0,5; en el juego, `terrain_ice`), la nave queda varada y abandonada a cualquier hora.
+  - **Varada:** en su amarre, encallada en el hielo (la quilla 12 cm más arriba y sin vaivén), torcida hasta 11°,
+    ladeada de 7° a 13° a un costado y con la proa de 2° a 5° arriba. Cada nave a su manera, de su semilla.
+  - **Abandonada:** sin los remeros ni el pescador, que tampoco espera en el muelle.
+  - **Con el deshielo** sale de nuevo. Pasa en el mar de la costa, en los lagos, en los ríos y en el canal, cada agua
+    a su tiempo: en el mundo 1206, el mar del primer puerto aguanta el día 26 y todavía no el 22.
+- **Para mirarlo:** `--ir bote` y `--ir bote-lado` ([GUIA_IA.md](GUIA_IA.md), sección 7); en invierno, con `--dia 26`.
 
 ## Los puentes y el agua más ancha (v0.18.10)
 
@@ -383,8 +390,8 @@ Los modelos del usuario (`arte/fuentes/puentes`; `puentes.json` dice de dónde s
 `puentes.py` mide de cada GLB lo que se camina: el alto del tablero a lo largo y su medio ancho
 (`src/sim/puentes.inc`, generado).
 
-- **El completo no va al mundo:** su arco no pasa de 4 m, y los ríos que cruzan estos puentes tienen 12 m de agua o
-  más. Los arroyos siguen con el puente de OpenGameArt (`decor_bridge`).
+- **El completo va en los arroyos** (abajo, «Los arroyos»): su arco no pasa de 4 m, y los ríos que cruzan los puentes
+  largos tienen 12 m de agua o más.
 - **El color:** Hunyuan pintó las mallas más oscuras que sus imágenes, y lo que no veía, en manchas color oliva.
   `puentes.py cortar` lleva la textura de cada módulo, en Lab, a la media y el desvío de la imagen de su material: la
   piedra de la rampa, a la de la pila; la madera del arco, a la del tramo.
@@ -424,9 +431,31 @@ Los modelos del usuario (`arte/fuentes/puentes`; `puentes.json` dice de dónde s
   estaban, y la de afuera y el muro de enfrente se alejan 30 m. Hacia los fiordos, donde el canal se vuelve mar, vuelve
   de a poco al ancho de antes: así el mar no deja pozos secos en la junta.
 - **Con el agua de la v0.16** (`World.water_v16`, mientras se ponen los lugares), todo queda como antes.
+- **Los arroyos** (`decor_bridge_creek`): el puente de cada pueblo sobre un arroyo, a menos de 220 m, que hasta la
+  v0.18.9 era el de OpenGameArt (`decor_bridge`, que el mundo ya no pone), es ahora del mismo diseño:
+  - **Con las orillas bajas, el completo,** de una pieza: el arco sobre el cauce y las dos rampas de piedra en las
+    orillas, que apoyan como las de los puentes largos.
+    - Los cauces de los arroyos tienen de 5 a 7 m de agua, y el hueco entre los estribos del completo, 4 m: la cara de
+      adentro de cada estribo puede pisar el borde del agua, hasta 0,8 m de hondo, y ahí el hueco bajo su base queda bajo
+      el agua.
+    - Se estira a lo largo, de 1 a 1,5 veces (`PUENTE_ARROYO_ESTIRA`), lo justo para que los estribos no queden en lo
+      hondo.
+    - Sus vigas quedan a 1 m o más sobre el agua, y el suelo de debajo del arco no llega a ellas.
+  - **En una quebrada** (el arroyo 3 a 6 m más abajo que las orillas), donde el completo no alcanza: las rampas arriba
+    de cada orilla y los tramos entre ellas, de hasta 16 m de luz, como un puente largo.
+  - **Cuál:** el completo menos estirado y más cerca del pueblo; si no hay, el de módulos más corto.
+  - **En las ocho semillas de prueba:** 40 de 160 pueblos (22 con el completo y 18 con módulos); el de OpenGameArt iba
+    en 38.
+  - **Se pisa y se cruza como los largos:** el jugador, el jinete, la gente y los animales; la gente que cruza el arroyo
+    a menos de 60 m del puente sube por él. El completo es de piedra en sus rampas y de tablas en el arco
+    (`terrain_ground_kind`).
+  - **Van en `Terrain.puente`,** desde `TERRAIN_PUENTES_ARROYO`, después de los largos y los del canal. Uno que quede a
+    menos de 8 m de otro puente no va.
 - **Las pruebas:**
   - en `tests/test_main.c`, `test_puentes_largos` (las formas, los cruces de tres mundos, el paso del canal, las
-    barandas y las pilas) y `test_rios_anchos`;
+    barandas y las pilas), `test_rios_anchos` y `test_puentes_arroyo` (los de los arroyos, en tantos pueblos como el
+    de OpenGameArt o más);
   - en `tools/modelos/test_modelos.py`, `test_puentes` (`puentes.inc` al día y la igualación del color).
-- **Para mirarlo:** `--ir puente-largo`, `puente-tablero`, `puente-arco`, `puente-canal` y `puente-canal-tablero`
-  ([GUIA_IA.md](GUIA_IA.md), sección 7; [CAPTURAS.md](CAPTURAS.md), «Los puentes»).
+- **Para mirarlo:** `--ir puente-largo`, `puente-tablero`, `puente-arco`, `puente-canal`, `puente-canal-tablero`,
+  `puente-arroyo` y `puente-arroyo-tablero` (`--ir puente` también va al de un arroyo) ([GUIA_IA.md](GUIA_IA.md),
+  sección 7; [CAPTURAS.md](CAPTURAS.md), «Los puentes»).

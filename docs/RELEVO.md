@@ -7,22 +7,24 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.18.9, las naves y sus remeros (PR #208), publicada el 22/12 con el APK y el ZIP de Windows. La
-  v0.18.8 (los botes de Freebuff) también tuvo su release, el 21/12.
-- **En `main`:** la v0.18.9.
-- **El turno:** Claude Code, con los puentes del usuario, hechos en `claude/scavenger-meal-prep-3f4kri` (su PR espera
-  el OK del usuario para fusionarse; la v0.18.10 y su release, si las pide):
+- **La versión:** v0.18.10, los puentes del usuario, los ríos más anchos y las naves en el hielo: su PR (desde
+  `claude/scavenger-meal-prep-3f4kri`) y su release, que pidió el usuario. Antes, la v0.18.9 (las naves y sus remeros,
+  PR #208), publicada el 22/12 con el APK y el ZIP de Windows; la v0.18.8 (los botes de Freebuff), el 21/12.
+- **En `main`:** la v0.18.9 hasta que se fusione el PR de la v0.18.10.
+- **Lo de la v0.18.10:**
   - **Los módulos:** la rampa de piedra y el arco de madera, cortados del puente completo, y el tramo recto y la pila,
-    importados con el color de sus imágenes (`tools/modelos/puentes.py`). El completo no va al mundo: su arco no pasa
-    de 4 m y los ríos que se cruzan tienen 12 m de agua o más.
-  - **Dónde:** uno por pueblo sobre su río o trenzado más cercano, si queda a menos de 320 m (33 de 160 pueblos en
-    ocho mundos), y tres en el canal del bosque, que se cruzan hasta el pie del muro. Los arroyos siguen con el
-    puente de OpenGameArt.
+    importados con el color de sus imágenes (`tools/modelos/puentes.py`).
+  - **Dónde:** uno largo por pueblo sobre su río o trenzado más cercano, si queda a menos de 320 m (33 de 160 pueblos
+    en ocho mundos), y tres en el canal del bosque, que se cruzan hasta el pie del muro. En los arroyos, en lugar del
+    de OpenGameArt (`decor_bridge`, que queda en `src/sim` con sus pruebas pero el mundo ya no pone): el completo o,
+    en una quebrada, rampas y tramos (`decor_bridge_creek`; 40 de 160 pueblos, el de OpenGameArt iba en 38).
   - **El agua:** los meandros y los tributarios, 1,5 veces más anchos lejos de los lugares; el canal, 30 m más hacia
     afuera. Los lugares no se mueven.
   - **El tablero:** lo pisan el jugador, el jinete, la gente y los animales; las barandas frenan.
-  - **Pendiente, si el usuario quiere:** el completo en los arroyos (en lugar del de OpenGameArt) y que los animales
-    busquen el puente para cruzar (hoy van derecho a su meta).
+  - **Las naves en el hielo:** con el amarre helado, varadas, ladeadas y sin nadie (`navega_varar`); con el deshielo
+    salen de nuevo.
+  - **Pendiente, si el usuario quiere:** que los animales busquen el puente para cruzar (hoy van derecho a su meta), y
+    ensanchar los trenzados (ya tienen de 60 a 160 m de lecho: sus puentes pasarían de 200 m).
 - **Lo que sigue** (de [ROADMAP.md](ROADMAP.md); elige el usuario):
   - la gente en todos los lugares, los props y los cardúmenes (lo que falta de las fases 3 y 4 de
     [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md)), y un galope de zancada más larga;
@@ -43,6 +45,12 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** lo que pidió el usuario después: el puente de
+  los arroyos, del mismo diseño en lugar del de OpenGameArt (`decor_bridge_creek`: el completo, de una pieza, o rampas
+  y tramos en una quebrada; en `Terrain.puente` desde `TERRAIN_PUENTES_ARROYO`, con `--ir puente-arroyo` y
+  `puente-arroyo-tablero`), y las naves varadas y abandonadas cuando el hielo ocupa su amarre (`navega_varar`, en
+  `botes_game.c` y en `--ir bote`). Pruebas: `test_puentes_arroyo` y `probar_varadas` (en `navega_tests`). Con la
+  v0.18.10, su PR y su release.
 - **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los puentes del usuario. Los cinco módulos
   `estructura.puente.*` (la rampa y el arco cortados del completo, con el color igualado a sus imágenes:
   `tools/modelos/puentes.py`, que también escribe `src/sim/puentes.inc`); los puentes largos sobre los ríos, los

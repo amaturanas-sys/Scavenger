@@ -202,14 +202,21 @@ static void dibujar_sentado(Props *props, const InvItem *quien, const InvItem *r
 
 // La nave del puesto con su gente: de dia, los remeros en sus bancos (remando de camino, quietos con la pala en el agua
 // mientras pesca) y el pescador al timon, en la popa (con la cana al pescar); de noche, la nave amarrada y el pescador
-// de pie en el muelle. Lejos (gente false), la nave sola. Sin el modelo de la nave, el bote de cajas.
+// de pie en el muelle. Lejos (gente false), la nave sola. Sin el modelo de la nave, el bote de cajas. Varada en el
+// hielo (navega_varar), la nave sola, ladeada y con la proa arriba.
 static void dibujar_nave(Props *props, BGEntrada *en, const NavegaEstado *e, const World *w, float time, bool gente) {
     const Inventory *inv = g_ga->inv;
     const NaveForma *f = navega_forma(e->nave);
     const InvItem *nave = f ? inventory_find(inv, f->id) : NULL;
     if (!nave || !props_has_model(props, nave)) {
         dibujar_bote(e, time);
-        if (gente) dibujar_pescador(e, time);
+        if (gente && !e->varada) dibujar_pescador(e, time);
+        return;
+    }
+    if (e->varada) { // su X (la proa) ladeada sobre si misma, levantada y despues girada como siempre
+        Matrix m = MatrixMultiply(MatrixMultiply(MatrixRotateX(e->escora), MatrixRotateZ(e->cabeceo)),
+                                  MatrixRotate((Vector3){ 0.0f, 1.0f, 0.0f }, e->bote_yaw - PI / 2.0f));
+        props_draw_item_matrix(props, nave, MatrixMultiply(m, MatrixTranslate(e->bote_x, e->bote_y, e->bote_z)));
         return;
     }
     props_draw_item(props, nave, (Vector3){ e->bote_x, e->bote_y, e->bote_z }, e->bote_yaw - PI / 2.0f, 1.0f);
@@ -250,7 +257,7 @@ static void dibujar_nave(Props *props, BGEntrada *en, const NavegaEstado *e, con
 
 // El puesto de la entrada (una sola vez: si no hay donde amarrar, no se vuelve a buscar) y su nave, si esta cerca. La nave
 // flota en el agua de la estacion (la crecida de los lagos y los rios, o el hielo: terrain_water); navega la pone en la del
-// cauce lleno, sin crecida.
+// cauce lleno, sin crecida. Con el amarre helado, varada (navega_varar).
 static void dibujar_puesto(Props *props, const Terrain *t, BGEntrada *e, const NavegaAmarre *a, uint32_t seed, float time) {
     const World *w = t->world;
     if (!e->probado) {
@@ -261,6 +268,7 @@ static void dibujar_puesto(Props *props, const Terrain *t, BGEntrada *e, const N
     NavegaEstado es;
     navega_estado(w, &e->puesto, g_world_time, time, &es);
     if (!es.valido) return;
+    navega_varar(&e->puesto, terrain_ice(t, e->puesto.bote_x, e->puesto.bote_z), &es);
     float ahora = terrain_water(t, es.bote_x, es.bote_z), lleno = world_water(w, es.bote_x, es.bote_z, 0.0f, NULL);
     if (ahora > -1e8f && lleno > -1e8f) {
         es.bote_y += ahora - lleno;

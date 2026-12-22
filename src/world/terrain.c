@@ -641,21 +641,9 @@ static bool near_site(const World *w, float x, float z) {
     return false;
 }
 
-// ¿(x, z) a menos de r del puente de un arroyo (su tablero y sus apoyos)?
-static bool near_creek_bridge(const Terrain *t, float x, float z, float r) {
-    for (int i = 0; i < t->world->settlement_count; i++) {
-        if (!t->has_bridge[i]) continue;
-        const DecorBridge *b = &t->bridge[i];
-        float ux = cosf(b->yaw), uz = -sinf(b->yaw), dx = x - b->x, dz = z - b->z;
-        float along = dx * ux + dz * uz, across = -dx * uz + dz * ux;
-        if (fabsf(along) < (DECOR_BRIDGE_HALF * b->stretch + 0.6f) * b->scale + r && fabsf(across) < 2.2f * b->scale + r) return true;
-    }
-    return false;
-}
-
-// ¿(x, z) a menos de r de un puente (el de un arroyo o uno largo, con sus rampas)? Ni arboles, ni rocas, ni decorado encima.
+// ¿(x, z) a menos de r de un puente (uno largo, el del canal o el de un arroyo, con sus rampas)? Ni arboles, ni rocas, ni
+// decorado encima.
 static bool near_bridge(const Terrain *t, float x, float z, float r) {
-    if (near_creek_bridge(t, x, z, r)) return true;
     for (int i = 0; i < TERRAIN_PUENTES; i++)
         if (t->has_puente[i] && puente_cerca(&t->puente[i], x, z, r)) return true;
     return false;
@@ -1122,10 +1110,14 @@ int terrain_ground_kind(const Terrain *t, float x, float z, float y) {
             if (top > h + 0.12f && fabsf(top - y) < 0.35f) return 2;
         }
     }
-    for (int i = 0; i < TERRAIN_PUENTES; i++) { // un puente largo: la rampa es de piedra; los tramos y el arco, de tablas
+    for (int i = 0; i < TERRAIN_PUENTES; i++) { // un puente: la rampa es de piedra; los tramos y el arco, de tablas
         PuenteModulo m = PUENTE_TRAMO;
-        float deck = t->has_puente[i] ? puente_tablero(&t->puente[i], x, z, &m) : -1e9f;
-        if (fabsf(deck - y) < 0.3f) return m == PUENTE_RAMPA ? 2 : 1;
+        const PuenteLargo *pl = &t->puente[i];
+        float deck = t->has_puente[i] ? puente_tablero(pl, x, z, &m) : -1e9f;
+        if (fabsf(deck - y) >= 0.3f) continue;
+        if (m == PUENTE_COMPLETO) // el completo de un arroyo (su unica pieza): de piedra fuera de sus estribos
+            return fabsf((x - pl->x) * pl->ux + (z - pl->z) * pl->uz) > PUENTE_ESTRIBO * pl->pieza[0].stretch ? 2 : 1;
+        return m == PUENTE_RAMPA ? 2 : 1;
     }
     return 0;
 }
@@ -1854,8 +1846,9 @@ bool terrain_find_water_decor(const Terrain *t, bool pier, float *x, float *z, f
         uint32_t seed = t->seed ^ ((uint32_t)i * 0x9E3779B1u);
         float ground, water;
         if (pier && find_pier(t, w->settlements[i].x, w->settlements[i].z, seed, x, z, dx, dz, &ground, &water)) return true;
-        if (!pier && t->has_bridge[i]) {
-            *x = t->bridge[i].x, *z = t->bridge[i].z, *dx = cosf(t->bridge[i].yaw), *dz = -sinf(t->bridge[i].yaw);
+        if (!pier && t->has_puente[TERRAIN_PUENTES_ARROYO + i]) {
+            const PuenteLargo *pl = &t->puente[TERRAIN_PUENTES_ARROYO + i];
+            *x = pl->x, *z = pl->z, *dx = pl->ux, *dz = pl->uz;
             return true;
         }
     }
@@ -1870,7 +1863,7 @@ bool terrain_clamp(const Terrain *t, float *x, float *z) {
     float cx = *x, cz = *z;
     if (!world_clamp(t->world, &cx, &cz)) return false;
     float best = (cx - *x) * (cx - *x) + (cz - *z) * (cz - *z);
-    for (int k = SETTLEMENTS_MAX; k < TERRAIN_PUENTES; k++) { // los puentes del canal: se cruzan
+    for (int k = TERRAIN_PUENTES_CANAL; k < TERRAIN_PUENTES_ARROYO; k++) { // los puentes del canal: se cruzan
         float px, pz;
         if (!t->has_puente[k]) continue;
         float d = puente_paso(&t->puente[k], *x, *z, &px, &pz);
@@ -1914,19 +1907,14 @@ bool terrain_bridge_waypoint(const Terrain *t, Vector3 from, Vector3 to, Vector3
 }
 
 const PuenteLargo *terrain_find_long_bridge(const Terrain *t, bool canal) {
-    for (int i = canal ? SETTLEMENTS_MAX : 0; i < (canal ? TERRAIN_PUENTES : SETTLEMENTS_MAX); i++)
+    for (int i = canal ? TERRAIN_PUENTES_CANAL : 0; i < (canal ? TERRAIN_PUENTES_ARROYO : TERRAIN_PUENTES_CANAL); i++)
         if (t->has_puente[i]) return &t->puente[i];
     return NULL;
 }
 
 static void seed_decor(const Terrain *t, Chunk *ch) {
-    // Los puentes de los pueblos, primero: lo natural los esquiva (near_bridge). Solo los tapa una formacion de voxeles.
-    for (int i = 0; i < t->world->settlement_count; i++) {
-        const DecorBridge *b = &t->bridge[i];
-        if (!t->has_bridge[i] || !in_chunk(ch, b->x, b->z) || decor_hits_chunk(ch, b->x, b->z, 1.0f)) continue;
-        add_decor_long(ch, DECOR_PUENTE, b->x, b->y, b->z, b->yaw, b->scale, b->stretch); // (dos pueblos pueden dar con el mismo)
-    }
-    // Lo natural, de lo mayor a lo menor (cada casilla cede ante las mayores).
+    // Lo natural, de lo mayor a lo menor (cada casilla cede ante las mayores). Esquiva los puentes (near_bridge), que no
+    // son del decorado: los arma Terrain.puente.
     seed_natural(t, ch, DECOR_CLASS_RIDGE);
     seed_natural(t, ch, DECOR_CLASS_BIG);
     seed_natural(t, ch, DECOR_CLASS_MEDIUM);
@@ -2413,20 +2401,21 @@ void terrain_init(Terrain *t, unsigned seed) {
     t->seed = seed;
     t->world = world_for_seed(seed);
     t->plain = terrain_plain_height(t);
-    for (int i = 0; i < t->world->settlement_count; i++)
-        t->has_bridge[i] = decor_bridge(t->world, t->world->settlements[i].x, t->world->settlements[i].z, &t->bridge[i]);
-    // Los puentes largos: el de cada pueblo (dos con el mismo cruce, uno solo) y los del canal. Un puente de arroyo que
-    // quede encima de uno largo (cerca de una junta de rios), no va.
+    // Los puentes: el largo de cada pueblo (dos con el mismo cruce, uno solo), los del canal y el de cada pueblo sobre un
+    // arroyo. Uno de arroyo que quede encima de otro (cerca de una junta de rios, o el mismo de otro pueblo), no va.
     for (int i = 0; i < t->world->settlement_count; i++) {
         t->has_puente[i] = decor_bridge_long(t->world, t->world->settlements[i].x, t->world->settlements[i].z, &t->puente[i]);
         for (int j = 0; j < i && t->has_puente[i]; j++)
             if (t->has_puente[j] && puente_cerca(&t->puente[j], t->puente[i].x, t->puente[i].z, 6.0f)) t->has_puente[i] = false;
     }
     for (int k = 0; k < PUENTES_CANAL; k++)
-        t->has_puente[SETTLEMENTS_MAX + k] = decor_bridge_canal(t->world, k, &t->puente[SETTLEMENTS_MAX + k]);
-    for (int i = 0; i < t->world->settlement_count; i++)
-        for (int j = 0; j < TERRAIN_PUENTES && t->has_bridge[i]; j++)
-            if (t->has_puente[j] && puente_cerca(&t->puente[j], t->bridge[i].x, t->bridge[i].z, 8.0f)) t->has_bridge[i] = false;
+        t->has_puente[TERRAIN_PUENTES_CANAL + k] = decor_bridge_canal(t->world, k, &t->puente[TERRAIN_PUENTES_CANAL + k]);
+    for (int i = 0; i < t->world->settlement_count; i++) {
+        int a = TERRAIN_PUENTES_ARROYO + i;
+        t->has_puente[a] = decor_bridge_creek(t->world, t->world->settlements[i].x, t->world->settlements[i].z, &t->puente[a]);
+        for (int j = 0; j < a && t->has_puente[a]; j++)
+            if (t->has_puente[j] && puente_cerca(&t->puente[j], t->puente[a].x, t->puente[a].z, 8.0f)) t->has_puente[a] = false;
+    }
     // Aspecto inicial: verano seco, sin nieve, el glaciar atras y los cauces llenos.
     t->look = (TerrainLook){ .greenness = 0.4f, .snowline = t->plain + 40.0f, .temp = 20.0f, .temp_late = 20.0f, .melt = 1.0f };
     t->meshed = look_season(&t->look);

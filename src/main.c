@@ -657,7 +657,9 @@ static void game_new(GameState *g, Terrain *terrain, Camp *camp, unsigned seed, 
 // donde este a la hora world_time (amarrada, de camino o pescando), de atras o de costado. puente-largo y puente-canal:
 // el primer puente largo sobre un rio (o el primero del canal), de costado desde la primera orilla; puente-tablero: arriba
 // del primero sobre un rio, al pie de su primera rampa, mirando a lo largo (puente-canal-tablero: el del canal, para
-// cruzarlo hasta el pie del muro); puente-arco: nadando a su costado, frente al medio (el arco).
+// cruzarlo hasta el pie del muro); puente-arco: nadando a su costado, frente al medio (el arco). puente-arroyo: el
+// primero sobre un arroyo (el completo, o rampas y tramos en una quebrada), desde su primera orilla;
+// puente-arroyo-tablero: al pie de su primera rampa, mirando a lo largo.
 static void go_to(const Terrain *t, Player *p, const char *what, float world_time) {
     const World *w = t->world;
     static const char *REG[REGION_COUNT] = { "estepa", "bosque", "altiplano", "fiordos", "desierto" };
@@ -674,6 +676,7 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
             NavegaEstado es;
             if (!navega_puesto(w, &am[i], w->seed ^ (uint32_t)(i + 1) * 0x9E3779B1u, &np)) continue; // la semilla de bg_draw
             navega_estado(w, &np, world_time, 0.0f, &es);
+            navega_varar(&np, terrain_ice(t, np.bote_x, np.bote_z), &es); // con el amarre helado, varada
             if (!es.valido) continue;
             // bote: en el agua, 8 m detras de la popa y un poco a estribor, mirando a la proa (la nave y sus remeros, de
             // atras); bote-lado: 7 m a un costado (estribor, o babor si ahi no hay agua), mirando al centro de la nave.
@@ -691,14 +694,18 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
     }
     float deck_y = -1e9f; // puente-tablero: arriba
     if (!strncmp(what, "puente-", 7) && strcmp(what, "puente-")) {
-        bool canal = !strncmp(what, "puente-canal", 12), tablero = strstr(what, "tablero") != NULL;
-        const PuenteLargo *pl = terrain_find_long_bridge(t, canal);
+        bool canal = !strncmp(what, "puente-canal", 12), tablero = strstr(what, "tablero") != NULL, arroyo = !strncmp(what, "puente-arroyo", 13);
+        const PuenteLargo *pl = arroyo ? NULL : terrain_find_long_bridge(t, canal);
+        for (int i = TERRAIN_PUENTES_ARROYO; i < TERRAIN_PUENTES && arroyo && !pl; i++) // el primero sobre un arroyo
+            if (t->has_puente[i]) pl = &t->puente[i];
         if (pl) {
-            float h = 0.5f * pl->luz, nx = -pl->uz, nz = pl->ux;
+            float h = 0.5f * pl->luz, nx = -pl->uz, nz = pl->ux, punta = h + puente_forma(PUENTE_RAMPA)->largo;
             if (tablero) { // al pie de la primera rampa, mirando a lo largo (subiendo)
-                float pie = h + puente_forma(PUENTE_RAMPA)->largo - 0.3f;
+                float pie = punta - 0.3f;
                 x = pl->x - pl->ux * pie, z = pl->z - pl->uz * pie, deck_y = puente_tablero(pl, x, z, NULL);
                 lx = pl->x, lz = pl->z;
+            } else if (arroyo) { // en la primera orilla, 2 m mas alla de la punta y 5 m al costado, mirando el medio
+                x = pl->x - pl->ux * (punta + 2.0f) + nx * 5.0f, z = pl->z - pl->uz * (punta + 2.0f) + nz * 5.0f, lx = pl->x, lz = pl->z;
             } else if (!strcmp(what, "puente-arco")) { // en el agua, 16 m al costado del medio: el puente entero, de lado
                 x = pl->x + nx * 16.0f, z = pl->z + nz * 16.0f, lx = pl->x, lz = pl->z;
             } else { // 12 m al costado de la punta alta de la primera rampa, mirando el medio del cruce

@@ -417,18 +417,22 @@ float puente_paso(const PuenteLargo *p, float x, float z, float *cx, float *cz) 
 }
 
 // Una rampa con su punta alta a d m del medio del agua (bx, bz) por (ux, uz), y su punta baja mas alla, con la base a
-// base m: ¿apoya bien? Ni queda en el aire mas de PUENTE_HUECO ni el suelo asoma por la mitad alta de su tablero (la
-// baja puede quedar enterrada en la cuesta), todo en seco; y se sube desde el suelo: en su punta baja y 1,5 m mas alla,
-// el suelo queda a lo sumo PUENTE_PASO m bajo el tablero de la punta, y no mas de 1 m sobre el.
-static bool rampa_apoya(const World *w, float bx, float bz, float ux, float uz, float d, float base) {
+// base m y estirada st a lo largo (las del completo de un arroyo; las de los puentes largos, 1): ¿apoya bien? Ni queda
+// en el aire mas de PUENTE_HUECO ni el suelo asoma por la mitad alta de su tablero (la baja puede quedar enterrada en
+// la cuesta); en seco o, si moja > 0 (el estribo del completo, que puede pisar el borde del arroyo), en agua de hasta
+// moja m, y ahi el hueco bajo la base no cuenta si queda bajo el agua. Y se sube desde el suelo: en su punta baja y
+// 1,5 m mas alla, el suelo queda a lo sumo PUENTE_PASO m bajo el tablero de la punta, y no mas de 1 m sobre el.
+static bool rampa_apoya(const World *w, float bx, float bz, float ux, float uz, float d, float base, float st, float moja) {
     const PuenteForma *f = &PUENTE_FORMAS[PUENTE_RAMPA];
-    for (float s = 0.0f; s < f->largo; s += 0.5f) { // s, desde la punta alta
-        float x = bx + ux * (d + s), z = bz + uz * (d + s), g = world_height(w, x, z);
-        float deck = base + puente_modulo_tablero(PUENTE_RAMPA, 1.0f, 0.5f * f->largo - s);
-        if (g < base - PUENTE_HUECO || (s < 0.5f * f->largo && g > deck) || world_water(w, x, z, 0.0f, NULL) > g) return false;
+    float largo = f->largo * st;
+    for (float s = 0.0f; s < largo; s += 0.5f) { // s, desde la punta alta
+        float x = bx + ux * (d + s), z = bz + uz * (d + s), g = world_height(w, x, z), agua = world_water(w, x, z, 0.0f, NULL);
+        float deck = base + puente_modulo_tablero(PUENTE_RAMPA, st, 0.5f * largo - s);
+        bool mojada = agua > g;
+        if ((mojada && agua - g > moja) || (g < base - PUENTE_HUECO && !(mojada && agua > base)) || (s < 0.5f * largo && g > deck)) return false;
     }
     float bajo = base + f->tablero[0];
-    for (float s = f->largo; s <= f->largo + 1.6f; s += 1.5f) {
+    for (float s = largo; s <= largo + 1.6f; s += 1.5f) {
         float g = world_height(w, bx + ux * (d + s), bz + uz * (d + s));
         if (g < bajo - PUENTE_PASO || g > bajo + 1.0f) return false;
     }
@@ -446,7 +450,7 @@ static float orilla(const World *w, float bx, float bz, float ux, float uz, floa
         if (world_height(w, bx + ux * d, bz + uz * d) < wl + PUENTE_SECO) continue;
         float t = *deck;
         if (t < -1e8f) t = world_height(w, bx + ux * (d + f->largo), bz + uz * (d + f->largo)) - f->tablero[0] + alto;
-        if (t < wl + PUENTE_ALTO || !rampa_apoya(w, bx, bz, ux, uz, d, t - alto)) continue;
+        if (t < wl + PUENTE_ALTO || !rampa_apoya(w, bx, bz, ux, uz, d, t - alto, 1.0f, 0.0f)) continue;
         *deck = t;
         return d;
     }
@@ -573,6 +577,87 @@ bool decor_bridge_canal(const World *w, int k, PuenteLargo *out) {
     for (int j = 0; j <= 40; j++) {
         canal_eje(w, mid + paso * (float)((j + 1) / 2) * (j % 2 ? 1.0f : -1.0f), &x, &z, &nx, &nz);
         probar_cruce(w, x, z, nx, nz, WATER_CANAL, &best, out);
+    }
+    return best < 1e8f;
+}
+
+// ---------------------------------------------------------------- los arroyos: el completo, o rampas y tramos
+#define ARROYO_LEJOS 220.0f // m del pueblo, como mucho (como el de OpenGameArt)
+#define ARROYO_MOJA 0.8f    // m de agua que puede pisar la cara de adentro de un estribo del completo
+#define ARROYO_VIGAS 0.6f   // m sobre la base: el suelo de debajo del arco no llega mas arriba (sus vigas: 1,5 m)
+#define ARROYO_LUZ 16.0f    // m entre las rampas, como mucho, del puente de modulos (en una quebrada)
+#define ARROYO_MODULOS 2.0f // lo que pesa ir con modulos en vez del completo (el completo, de 1 a PUENTE_ARROYO_ESTIRA)
+
+// Donde el suelo sube a h m sobre el agua (wl), desde (x, z) por (ux, uz), hasta 6 m; -1 si no llega.
+static float subida(const World *w, float x, float z, float ux, float uz, float wl, float h) {
+    for (float d = 0.0f; d <= 6.0f; d += 0.25f)
+        if (world_height(w, x + ux * d, z + uz * d) >= wl + h) return d;
+    return -1.0f;
+}
+
+// El completo sobre el arroyo en (x, z), de orilla a orilla por (ux, uz), con el agua a wl: en el medio del cauce,
+// estirado lo justo para que sus estribos pisen agua de menos de ARROYO_MOJA (y con 25 cm mas). La base, pareja para
+// los dos: la punta baja mas honda al ras del suelo y, si no apoya, un poco mas arriba o mas abajo (sus vigas, a 1 m o
+// mas sobre el agua). false si no cabe.
+static bool completo_cabe(const World *w, float x, float z, float ux, float uz, float wl, PuenteLargo *out) {
+    const PuenteForma *c = &PUENTE_FORMAS[PUENTE_COMPLETO], *rampa = &PUENTE_FORMAS[PUENTE_RAMPA];
+    float alta = 0.5f * c->largo - rampa->largo; // la punta alta de cada rampa, del medio (a escala 1)
+    float e1 = subida(w, x, z, ux, uz, wl, 0.0f), e2 = e1 < 0.0f ? -1.0f : subida(w, x, z, -ux, -uz, wl, 0.0f);
+    if (e2 < 0.0f) return false;
+    float cx = x + ux * 0.5f * (e1 - e2), cz = z + uz * 0.5f * (e1 - e2);
+    float h1 = subida(w, cx, cz, ux, uz, wl, -0.8f * ARROYO_MOJA), h2 = h1 < 0.0f ? -1.0f : subida(w, cx, cz, -ux, -uz, wl, -0.8f * ARROYO_MOJA);
+    if (h2 < 0.0f) return false;
+    float st = fmaxf(1.0f, (fmaxf(h1, h2) + 0.25f) / alta);
+    if (st > PUENTE_ARROYO_ESTIRA) return false;
+    float punta = 0.5f * c->largo * st, d = alta * st;
+    if (!bridge_spot_free(w, cx + ux * (punta + 1.0f), cz + uz * (punta + 1.0f)) || !bridge_spot_free(w, cx - ux * (punta + 1.0f), cz - uz * (punta + 1.0f))) return false;
+    float g1 = world_height(w, cx + ux * punta, cz + uz * punta), g2 = world_height(w, cx - ux * punta, cz - uz * punta);
+    float y0 = fminf(g1, g2) - rampa->tablero[0];
+    for (int j = 0; j <= 24; j++) {
+        float y = y0 + 0.1f * (float)((j + 1) / 2) * (j % 2 ? 1.0f : -1.0f);
+        if (y < wl - 0.5f || !rampa_apoya(w, cx, cz, ux, uz, d, y, st, ARROYO_MOJA) || !rampa_apoya(w, cx, cz, -ux, -uz, d, y, st, ARROYO_MOJA)) continue;
+        bool libre = true;
+        for (float t = -d + 0.25f; t <= d - 0.25f && libre; t += 0.25f) // bajo el arco, el cauce
+            libre = world_height(w, cx + ux * t, cz + uz * t) < y + ARROYO_VIGAS;
+        if (!libre) continue;
+        PuenteLargo p = { .x = cx, .z = cz, .ux = ux, .uz = uz, .tablero = y + rampa->tablero[PUENTE_MUESTRAS - 1],
+                          .luz = c->largo * st - 2.0f * rampa->largo, .agua = WATER_RIVER, .piezas = 0 };
+        poner(&p, PUENTE_COMPLETO, cx, cz, 0.0f, y, yaw_along(ux, uz), st);
+        *out = p;
+        return true;
+    }
+    return false;
+}
+
+bool decor_bridge_creek(const World *w, float px, float pz, PuenteLargo *out) {
+    float best = 1e9f;
+    for (int i = 0; i < w->river_count; i++) {
+        const River *rv = &w->rivers[i];
+        if (rv->kind == RIVER_BRAIDED || rv->width > 4.0f || rv->n < 3) continue;
+        if (rv->maxx < px - ARROYO_LEJOS || rv->minx > px + ARROYO_LEJOS || rv->maxz < pz - ARROYO_LEJOS || rv->minz > pz + ARROYO_LEJOS) continue;
+        for (int k = 1; k + 1 < rv->n; k++) {
+            float x = rv->x[k], z = rv->z[k], dx = x - px, dz = z - pz, lejos = sqrtf(dx * dx + dz * dz) / 500.0f;
+            if (dx * dx + dz * dz > ARROYO_LEJOS * ARROYO_LEJOS || 1.0f + lejos >= best || !bridge_spot_free(w, x, z)) continue;
+            WaterKind wk;
+            float wl = world_water(w, x, z, 0.0f, &wk);
+            if (wl < -1e8f || wk != WATER_RIVER || world_height(w, x, z) > wl) continue;
+            float fx = rv->x[k + 1] - rv->x[k - 1], fz = rv->z[k + 1] - rv->z[k - 1], l = sqrtf(fx * fx + fz * fz) + 1e-6f;
+            float ux = -fz / l, uz = fx / l; // de orilla a orilla
+            // Gana el completo menos estirado y mas cerca del pueblo (cada 50 m pesan como estirarlo un 10 %); si no
+            // cabe en ninguno (una quebrada), el puente de modulos mas corto: las rampas arriba y los tramos.
+            PuenteLargo p;
+            float nota;
+            if (completo_cabe(w, x, z, ux, uz, wl, &p)) {
+                nota = p.pieza[0].stretch + lejos;
+            } else {
+                float luz = ARROYO_LUZ;
+                if (ARROYO_MODULOS + lejos >= best) continue;
+                probar_cruce(w, x, z, ux, uz, WATER_RIVER, &luz, &p);
+                if (luz >= ARROYO_LUZ) continue;
+                nota = ARROYO_MODULOS + luz / ARROYO_LUZ + lejos;
+            }
+            if (nota < best) best = nota, *out = p;
+        }
     }
     return best < 1e8f;
 }

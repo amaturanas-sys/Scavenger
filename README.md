@@ -274,6 +274,28 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Los puentes del usuario, los ríos más anchos y las naves en el hielo (v0.18.10):
+- **Los puentes del usuario:** el puente completo (dos rampas de piedra y un arco de madera), el tramo recto y la pila,
+  pintados con el color de sus imágenes. De ellos salen todos los puentes del mundo:
+  - **sobre los ríos y los trenzados,** uno junto a cada pueblo que tenga uno a menos de 320 m: una rampa en cada
+    orilla, tramos sobre pilas (apiladas si una no alcanza) y el arco en el medio, de 2,5 a 8 m sobre el agua;
+  - **en el canal del bosque,** tres, que se cruzan hasta el pie del muro;
+  - **sobre los arroyos,** en lugar del de OpenGameArt: el completo, estirado lo justo para cubrir el cauce, o en una
+    quebrada las rampas arriba de cada orilla y un tramo entre ellas. En los ocho mundos de prueba, en 40 de 160
+    pueblos (el de OpenGameArt iba en 38).
+- **Se cruzan:** el jugador a pie y a caballo, la gente (la tropa, la escolta, los enemigos y los jinetes) y los
+  animales van por el tablero; las barandas no dejan caerse por el costado, y la gente que va al otro lado de un río
+  con puente sube por su rampa.
+- **Los ríos y el canal más anchos:** los meandros y los tributarios, 1,5 veces más anchos lejos de los lugares; el
+  canal del bosque, de 60 a 90 m. Los pueblos y los demás lugares quedan donde estaban.
+- **Las naves en el hielo:** cuando el hielo cubre la costa, el lago, el río o el canal de su amarre, la nave queda
+  varada y abandonada: encallada en el hielo, ladeada y sin remeros ni pescador. Con el deshielo vuelve a salir.
+- **Las pruebas:** `test_puentes_largos`, `test_rios_anchos` y `test_puentes_arroyo` en `sim_tests`,
+  `probar_varadas` en `navega_tests` y `test_puentes` en la tubería de modelos.
+
+Pruebas: `--ir puente-largo`, `puente-tablero`, `puente-arco`, `puente-canal`, `puente-canal-tablero`, `puente-arroyo`
+y `puente-arroyo-tablero`; las naves varadas, `--ir bote --dia 26`.
+
 Las naves y sus remeros (v0.18.9):
 - **Una nave por embarcadero, según el lugar:** la de escudos en los puertos de los pueblos, la larga en los muelles del
   mar y la de carga en los de los lagos y el canal: los modelos del usuario, pintados desde sus imágenes. Queda amarrada

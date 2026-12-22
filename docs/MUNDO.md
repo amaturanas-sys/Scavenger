@@ -222,24 +222,23 @@ mirar si los vecinos están cargados.
     barriles y tablas;
   - junto a los campamentos de las tribus: un corral, un carro y barriles;
   - alrededor de las ruinas: restos (tablas, una cerca caída, barriles, a veces un carro o un cofre);
-  - un puente sobre un arroyo (`decor_bridge`, v0.15.0):
-    - el cruce más corto a menos de 220 m de cada pueblo, fuera de sus campos y de los demás lugares;
-    - de orilla alta a orilla alta: las dos orillas suben a 1,2 m o más sobre el agua, y el puente se apoya en el
-      hombro de cada una, donde el suelo deja de subir;
-    - las dos puntas, en tierra, y de cada una se sale a una orilla pareja;
-    - el tablero, en arco, de 1,8 a 8 m sobre el agua en el medio;
-    - el modelo se escala hasta 1,2 y se estira a lo largo hasta 2,2 para cubrir la luz;
-    - árboles, rocas, formaciones y el resto del decorado lo esquivan (`near_bridge`);
+  - un puente sobre un arroyo, a menos de 220 m de cada pueblo, fuera de sus campos y de los demás lugares:
+    - desde la v0.18.10, el del usuario (`decor_bridge_creek`): el completo, de una pieza, con el arco sobre el cauce y
+      sus rampas de piedra en las orillas; en una quebrada, las rampas arriba de cada orilla y los tramos entre ellas
+      ([AGUA.md](AGUA.md), «Los puentes y el agua más ancha»);
+    - hasta la v0.18.9, el de OpenGameArt (`decor_bridge`, v0.15.0, que el mundo ya no pone): de orilla alta a orilla
+      alta, con el tablero en arco, escalado hasta 1,2 y estirado hasta 2,2 para cubrir la luz;
   - un puente largo sobre un río o un trenzado (`decor_bridge_long`, v0.18.10), uno por pueblo, y tres en el canal
     del bosque: las rampas de piedra, los tramos sobre pilas y el arco en el medio, con los modelos del usuario
-    ([AGUA.md](AGUA.md), «Los puentes y el agua más ancha»). Lo natural también los esquiva (`near_bridge`), y un
-    puente de arroyo que quede encima de uno largo no va;
+    ([AGUA.md](AGUA.md), «Los puentes y el agua más ancha»);
+  - árboles, rocas, formaciones y el resto del decorado esquivan los puentes (`near_bridge`), y un puente de arroyo que
+    quede encima de otro no va;
   - un muelle en la orilla baja de un lago o del mar a menos de 400 m de un pueblo o campamento: la tarima en tierra
     y dos tramos sobre el agua.
 
 El censo del mundo entero (`--censo-decorado`) dice cuántos hay de cada modelo y por qué se descarta cada candidato.
-Para mirarlo: `--ir puente`, `--ir puente-largo`, `--ir puente-canal`, `--ir muelle` y `--sin-decorado`, para comparar
-antes y después.
+Para mirarlo: `--ir puente` (o `--ir puente-arroyo`), `--ir puente-largo`, `--ir puente-canal`, `--ir muelle` y
+`--sin-decorado`, para comparar antes y después.
 
 ## Las colisiones
 
@@ -267,9 +266,10 @@ una grilla de 1 m, con A*) y se esquivan entre ellos. Cada cuadro mira los nueve
   - se miran a la altura de las rodillas y del pecho, el frente del cuerpo a un radio: derecho y a 50° de cada lado;
   - si el paso choca, la normal sale de lo que hay alrededor del punto tocado y sigue a lo largo de la pared; si por
     ahí tampoco pasa, se queda.
-- **Lo que se camina** (`terrain_ground`): el puente, los muelles y la tarima son suelo para quien viene a su altura
-  (hasta 60 cm por debajo). Sobre ellos no se nada, y por debajo se puede pasar a nado.
-  - Los puentes largos (v0.18.10), también: sus rampas, sus tramos y su arco (`puente_tablero`).
+- **Lo que se camina** (`terrain_ground`): los muelles y la tarima son suelo para quien viene a su altura (hasta
+  60 cm por debajo). Sobre ellos no se nada, y por debajo se puede pasar a nado.
+  - Los puentes (v0.18.10: los largos, los del canal y los de los arroyos), también: sus rampas, sus tramos y su arco
+    (`puente_tablero`).
   - Sus barandas frenan a quien va arriba, y sus pilas, a quien pasa abajo (`puente_obstaculos`).
   - La gente y los animales también los pisan (`terrain_deck`): ver [AGUA.md](AGUA.md), «Los puentes y el agua más
     ancha».

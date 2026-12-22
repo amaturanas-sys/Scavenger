@@ -17,7 +17,11 @@
 #define CHUNK_CELLS 24     // celdas por lado (2 m/celda: facetado low-poly)
 #define CHUNK_RADIUS 2     // chunks cargados alrededor: (2r+1)^2 = 25
 #define CHUNK_SLOTS ((2 * CHUNK_RADIUS + 1) * (2 * CHUNK_RADIUS + 1))
-#define TERRAIN_PUENTES (SETTLEMENTS_MAX + PUENTES_CANAL) // los puentes largos: uno por pueblo y los del canal
+// Los puentes (Terrain.puente): el largo de cada pueblo sobre un rio, los del canal y el de cada pueblo sobre un
+// arroyo.
+#define TERRAIN_PUENTES_CANAL SETTLEMENTS_MAX
+#define TERRAIN_PUENTES_ARROYO (SETTLEMENTS_MAX + PUENTES_CANAL)
+#define TERRAIN_PUENTES (TERRAIN_PUENTES_ARROYO + SETTLEMENTS_MAX)
 
 // La crecida maxima de lagos y rios sobre su nivel base (deshielo + lluvias), para la orilla.
 #define TERRAIN_LAKE_FLOOD 3.0f
@@ -109,11 +113,10 @@ typedef struct {
     WaterSeason meshed; // la estacion de las mallas del agua (cambia de a saltos: la consulta, en cada cuadro)
     float plain;        // altura del llano del campamento
     const World *world; // la forma del mundo (de la semilla)
-    // El puente de cada pueblo sobre un arroyo cercano (src/sim/decor.h, decor_bridge), si tiene: se buscan una vez.
-    DecorBridge bridge[SETTLEMENTS_MAX];
-    bool has_bridge[SETTLEMENTS_MAX];
-    // Los puentes largos (decor_bridge_long y decor_bridge_canal): el de cada pueblo sobre un rio o un trenzado cercano,
-    // si tiene, y despues los del canal del bosque. Tambien se buscan una vez; dos pueblos con el mismo cruce, uno solo.
+    // Los puentes (src/sim/decor.h), que se buscan una vez: el de cada pueblo sobre un rio o un trenzado cercano, si
+    // tiene (decor_bridge_long); desde TERRAIN_PUENTES_CANAL, los del canal del bosque (decor_bridge_canal); y desde
+    // TERRAIN_PUENTES_ARROYO, el de cada pueblo sobre un arroyo (decor_bridge_creek: el completo, o rampas y tramos en
+    // una quebrada). Dos pueblos con el mismo cruce, uno solo.
     PuenteLargo puente[TERRAIN_PUENTES];
     bool has_puente[TERRAIN_PUENTES];
 } Terrain;
@@ -182,10 +185,10 @@ bool terrain_find_water_decor(const Terrain *t, bool pier, float *x, float *z, f
 // tablero y en la placita del otro lado no frena; afuera, lleva al punto permitido mas cercano (el de la frontera o el
 // del paso). true si movio (x, z).
 bool terrain_clamp(const Terrain *t, float *x, float *z);
-// Por donde pasa por un puente largo quien va de from a to (la gente: src/game/nav_game.c): si va a cruzar su agua de
-// una orilla a la otra (a menos de 60 m de costado), o si to esta sobre el tablero y from no, antes un punto 3 m afuera
-// del pie de la rampa de su lado, por el eje, y desde ahi derecho arriba; si va por el tablero a una meta de afuera, al
-// pie de la rampa del lado de la meta. true y ese punto en *out; false: derecho a to.
+// Por donde pasa por un puente (largo, del canal o de un arroyo) quien va de from a to (la gente: src/game/nav_game.c):
+// si va a cruzar su agua de una orilla a la otra (a menos de 60 m de costado), o si to esta sobre el tablero y from
+// no, antes un punto 3 m afuera del pie de la rampa de su lado, por el eje, y desde ahi derecho arriba; si va por el
+// tablero a una meta de afuera, al pie de la rampa del lado de la meta. true y ese punto en *out; false: derecho a to.
 bool terrain_bridge_waypoint(const Terrain *t, Vector3 from, Vector3 to, Vector3 *out);
 // El primer puente largo sobre un rio o un trenzado (canal: el primero del canal del bosque): el medio de su cruce, su
 // direccion (de orilla a orilla) y su tablero (--ir puente-largo, --ir puente-canal). NULL si no hay.

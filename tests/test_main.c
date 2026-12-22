@@ -6597,6 +6597,94 @@ static void test_rios_anchos(void) {
     }
 }
 
+// Los puentes de los arroyos (v0.18.10, docs/AGUA.md «Los puentes»), en lugar del de OpenGameArt: el completo o, en una
+// quebrada, las rampas y los tramos. En tres mundos: siempre los mismos, en tantos pueblos como el de antes o mas, y lejos
+// de los pueblos y sus campos.
+//  - El completo: una sola pieza, estirada de 1 a PUENTE_ARROYO_ESTIRA; el tablero sin cortes de punta a punta, arriba en
+//    el medio; el agua bajo el arco, con sus vigas encima; los estribos, sin pisar lo hondo; las puntas, al ras del suelo
+//    seco (o enterradas en la cuesta hasta 1 m). Sus barandas: por el medio se pasa, por encima de ellas no.
+//  - El de modulos: una rampa en cada punta y tramos de hasta 16 m de luz, 2,5 m o mas sobre el agua.
+static void test_puentes_arroyo(void) {
+    static World aw;
+    const unsigned seeds[] = { 1206u, 42u, 7u };
+    const PuenteForma *completo = puente_forma(PUENTE_COMPLETO), *rampa = puente_forma(PUENTE_RAMPA);
+    int puentes = 0, completos = 0, modulos = 0, antes = 0;
+    PuenteLargo uno = { 0 };
+    for (int si = 0; si < 3; si++) {
+        world_generate(&aw, seeds[si]);
+        int aca = 0;
+        for (int i = 0; i < aw.settlement_count; i++) {
+            float sx = aw.settlements[i].x, sz = aw.settlements[i].z;
+            DecorBridge viejo;
+            antes += decor_bridge(&aw, sx, sz, &viejo);
+            PuenteLargo p, p2;
+            if (!decor_bridge_creek(&aw, sx, sz, &p)) continue;
+            CHECK(decor_bridge_creek(&aw, sx, sz, &p2) && memcmp(&p, &p2, sizeof p) == 0);
+            puentes++, aca++;
+            CHECK(p.agua == WATER_RIVER && fabsf(p.ux * p.ux + p.uz * p.uz - 1.0f) < 1e-3f);
+            float punta = 0.5f * p.luz + rampa->largo;
+            if (p.piezas == 1) {
+                const PuentePieza *q = &p.pieza[0];
+                completos++, uno = p;
+                CHECK(q->modulo == PUENTE_COMPLETO && q->stretch >= 1.0f && q->stretch <= PUENTE_ARROYO_ESTIRA + 1e-4f);
+                CHECK(fabsf(punta - 0.5f * completo->largo * q->stretch) < 1e-3f && fabsf(q->x - p.x) + fabsf(q->z - p.z) < 1e-3f);
+                float antes_deck = -1e9f;
+                for (float s = -punta + 0.1f; s <= punta - 0.1f; s += 0.25f) {
+                    float deck = puente_tablero(&p, p.x + p.ux * s, p.z + p.uz * s, NULL);
+                    CHECK(deck > -1e8f && (antes_deck < -1e8f || fabsf(deck - antes_deck) < 0.35f));
+                    antes_deck = deck;
+                }
+                float medio = puente_tablero(&p, p.x, p.z, NULL), wl = world_water(&aw, p.x, p.z, 0.0f, NULL);
+                CHECK(fabsf(medio - (q->y + puente_modulo_tablero(PUENTE_COMPLETO, q->stretch, 0.0f))) < 1e-3f && medio > q->y + 1.8f);
+                CHECK(wl > world_height(&aw, p.x, p.z) && q->y + 1.3f >= wl); // el agua bajo el arco; sus vigas, encima
+                for (int e = -1; e <= 1; e += 2) {
+                    for (float s = PUENTE_ESTRIBO * q->stretch; s < punta; s += 0.25f) { // el estribo, sin pisar lo hondo
+                        float x = p.x + p.ux * s * (float)e, z = p.z + p.uz * s * (float)e;
+                        CHECK(world_water(&aw, x, z, 0.0f, NULL) <= world_height(&aw, x, z) + 1.0f);
+                    }
+                    float x = p.x + p.ux * punta * (float)e, z = p.z + p.uz * punta * (float)e, g = world_height(&aw, x, z);
+                    float deck = puente_tablero(&p, p.x + p.ux * (punta - 0.1f) * (float)e, p.z + p.uz * (punta - 0.1f) * (float)e, NULL);
+                    CHECK(deck - g <= 0.45f && g - deck <= 1.05f && world_water(&aw, x, z, 0.0f, NULL) < g);
+                }
+            } else {
+                modulos++;
+                int rampas = 0;
+                for (int k = 0; k < p.piezas; k++) rampas += p.pieza[k].modulo == PUENTE_RAMPA;
+                CHECK(p.piezas >= 3 && rampas == 2 && p.pieza[0].modulo == PUENTE_RAMPA && p.luz < 16.0f + 1e-3f);
+                float wl_max = -1e9f;
+                for (float s = -punta + 0.05f; s <= punta - 0.05f; s += 0.25f) {
+                    float x = p.x + p.ux * s, z = p.z + p.uz * s, g = world_height(&aw, x, z), wl = world_water(&aw, x, z, 0.0f, NULL);
+                    CHECK(puente_tablero(&p, x, z, NULL) > -1e8f);
+                    if (wl > g) wl_max = fmaxf(wl_max, wl);
+                }
+                CHECK(wl_max > -1e8f && p.tablero >= wl_max + 2.5f - 0.01f);
+                for (int e = -1; e <= 1; e += 2) {
+                    float x = p.x + p.ux * punta * (float)e, z = p.z + p.uz * punta * (float)e, g = world_height(&aw, x, z);
+                    float deck = puente_tablero(&p, p.x + p.ux * (punta - 0.1f) * (float)e, p.z + p.uz * (punta - 0.1f) * (float)e, NULL);
+                    CHECK(deck - g <= 0.45f && world_water(&aw, x, z, 0.0f, NULL) < g);
+                }
+            }
+            for (int j = 0; j < aw.settlement_count; j++) {
+                float dx = aw.settlements[j].x - p.x, dz = aw.settlements[j].z - p.z, a = fminf(fmaxf(dx * p.ux + dz * p.uz, -punta), punta);
+                float qx = dx - p.ux * a, qz = dz - p.uz * a;
+                CHECK(sqrtf(qx * qx + qz * qz) > (aw.settlements[j].kind == SETTLE_CAPITAL ? CITY_FIELDS_R1 : VILLAGE_FIELDS_R1));
+            }
+        }
+        CHECK(aca >= 4);
+    }
+    CHECK(completos >= 5 && modulos >= 3 && puentes >= antes);
+    // Las barandas del completo: en el medio del tablero no frenan; donde estan, si.
+    SweepShape sh[16];
+    float depth, nx, nz, deck = puente_tablero(&uno, uno.x, uno.z, NULL), lado = completo->medio_ancho + PUENTE_BARANDA;
+    int n = puente_obstaculos(&uno, uno.x, uno.z, deck, 2.0f, sh, 16), libre = 1, frena = 0;
+    CHECK(completos > 0 && n >= 2);
+    for (int k = 0; k < n; k++) {
+        libre = libre && !sweep_overlap(&sh[k], uno.x, uno.z, 0.35f, &depth, &nx, &nz);
+        frena = frena || sweep_overlap(&sh[k], uno.x - uno.uz * lado, uno.z + uno.ux * lado, 0.35f, &depth, &nx, &nz);
+    }
+    CHECK(libre && frena);
+}
+
 static void test_flora(void) {
     // La densidad: mas pasto en la estepa que en el bosque; la stipa, en lo seco; el desierto, casi
     // nada lejos del agua y algo en los oasis; los juncos, solo en la orilla; los helechos, en el bosque.
@@ -8732,6 +8820,7 @@ int main(void) {
     RUN(test_decor);
     RUN(test_puentes_largos);
     RUN(test_rios_anchos);
+    RUN(test_puentes_arroyo);
     RUN(test_ancient);
     RUN(test_buildkit);
     RUN(test_ancient_towns_in_world);

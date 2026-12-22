@@ -241,9 +241,17 @@ La nave de cada embarcadero, con sus remeros y el pescador ([AGUA.md](AGUA.md), 
 | ![De costado](capturas/naves_costado.png) | **De camino, de costado** (`--minuto 2.2 --ir bote-lado --vista media`): el jugador nada a su lado. |
 | ![Pescando](capturas/naves_pesca.png) | **Pescando** (`--minuto 8 --ir bote-lado --vista media`): los remos quietos en el agua y la caña del pescador en la popa. |
 
+En invierno (`--dia 26 --minuto 7`), con el mar helado, la nave queda varada en su amarre y abandonada
+([AGUA.md](AGUA.md), «Las naves», v0.18.10):
+
+| | |
+|---|---|
+| ![Varada, de atrás](capturas/naves_varada.png) | **Varada en el hielo** (`--ir bote --vista media`): en su amarre a mediodía, ladeada a un costado y sin remeros. |
+| ![Varada, de costado](capturas/naves_varada_lado.png) | **De costado** (`--ir bote-lado --vista media`): el jugador camina sobre el mar helado junto al casco vacío. |
+
 ### Los puentes y el agua más ancha
 
-Los puentes largos sobre los ríos, los trenzados y el canal del bosque, con los modelos del usuario
+Los puentes largos sobre los ríos, los trenzados y el canal del bosque, y el de los arroyos, con los modelos del usuario
 ([AGUA.md](AGUA.md), «Los puentes y el agua más ancha»), en verano (`--dia 11 --minuto 7`, mundo 1206):
 
 | | |
@@ -253,6 +261,8 @@ Los puentes largos sobre los ríos, los trenzados y el canal del bosque, con los
 | ![El jinete](capturas/puentes_jinete.png) | **A caballo** (`--ir puente-tablero --montado trote --vista media`): la montura va sobre el tablero. |
 | ![El del canal](capturas/puentes_canal.png) | **El puente del canal** (`--ir puente-canal`), sobre el canal ya más ancho, con el muro de roca enfrente. |
 | ![Su cruce](capturas/puentes_canal_cruce.png) | **Se cruza hasta el pie del muro** (`--ir puente-canal-tablero --caminar adelante --vista media`, 1300 cuadros): la frontera invisible deja pasar por el tablero. |
+| ![El de un arroyo](capturas/puentes_arroyo.png) | **El de un arroyo** (`--ir puente-arroyo --vista media`): el completo del usuario en lugar del de OpenGameArt, con sus rampas de piedra en las orillas y el arco sobre el cauce. |
+| ![Cruzando el arroyo](capturas/puentes_arroyo_cruce.png) | **Cruzándolo** (`--ir puente-arroyo-tablero --caminar adelante --vista media`, 75 cuadros): en el medio del arco, entre las barandas, con el arroyo debajo. |
 
 El meandro (`mundo_meandro.png`), el canal (`mundo_canal.png`) y el muro desde la orilla (`borde_muro_canal.png`) ya
 salen con el agua más ancha.

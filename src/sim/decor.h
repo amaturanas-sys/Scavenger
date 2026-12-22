@@ -8,9 +8,9 @@
 //    del bosque (decor_pick_foot).
 //  - Lo hecho por el hombre, solo donde tiene sentido (decor_layout): cercas, carros, bancos, barriles y tablas
 //    en las afueras de los pueblos; un corral junto a los campamentos de las tribus; restos alrededor de las
-//    ruinas. Y un puente sobre un arroyo angosto cerca de cada pueblo, un puente largo de modulos sobre un rio, un
-//    trenzado o el canal (decor_bridge_long), y un muelle en la orilla de un lago o del mar (src/world/terrain.c los
-//    busca).
+//    ruinas. Y un puente sobre un arroyo angosto cerca de cada pueblo (el completo del usuario: decor_bridge_creek), un
+//    puente largo de modulos sobre un rio, un trenzado o el canal (decor_bridge_long), y un muelle en la orilla de un
+//    lago o del mar (src/world/terrain.c los busca).
 #ifndef ESTEPA_DECOR_H
 #define ESTEPA_DECOR_H
 
@@ -90,7 +90,8 @@ void decor_ring(DecorPlace place, float r_place, float *ring0, float *ring1);
 // Lo que va alrededor de un lugar, siempre lo mismo para la misma semilla. Devuelve cuantas cosas (<= max).
 int decor_layout(DecorPlace place, uint32_t seed, float r_place, DecorSpot *out, int max);
 
-// Un puente sobre un arroyo (no los trenzados, de hasta 4 m de agua) a menos de 220 m de (px, pz), de orilla alta a
+// El puente de OpenGameArt sobre un arroyo, hasta la v0.18.9 (desde la v0.18.10, el completo: decor_bridge_creek). Un
+// puente sobre un arroyo (no los trenzados, de hasta 4 m de agua) a menos de 220 m de (px, pz), de orilla alta a
 // orilla alta: las dos orillas suben a DECOR_BRIDGE_CLEAR m o mas sobre el agua, y el tablero, en arco, apoya sus
 // puntas 40 cm adentro de cada una (la mas baja, justo en el suelo; la otra, hasta 35 cm hundida), sin tocar el suelo
 // en el medio, y de cada punta se sale a una orilla pareja. El modelo se escala (scale, 1 a 1,2) y se estira a lo
@@ -166,6 +167,20 @@ bool decor_bridge_long(const World *w, float px, float pz, PuenteLargo *out);
 // (k, de 0 a PUENTES_CANAL - 1), el cruce mas corto a menos de 300 m de ahi. Del otro lado, la franja al pie del muro.
 #define PUENTES_CANAL (WORLD_CANAL_PIERS - 1)
 bool decor_bridge_canal(const World *w, int k, PuenteLargo *out);
+// El puente de un arroyo desde la v0.18.10 (hasta ahi, el de OpenGameArt: decor_bridge, que el mundo ya no pone), a
+// menos de 220 m de (px, pz), con el diseño de los puentes largos:
+//  - donde las orillas son bajas, el completo, una sola pieza: el arco sobre el cauce y sus dos rampas de piedra en las
+//    orillas, que apoyan como las de los puentes largos (la cara de adentro de cada estribo puede pisar el borde del
+//    agua). Se estira a lo largo (de 1 a PUENTE_ARROYO_ESTIRA) lo justo para que los estribos (sus caras de adentro, a
+//    PUENTE_ESTRIBO m del medio a escala 1) no queden en lo hondo. Su luz es su largo menos el de dos rampas: asi media
+//    luz y una rampa llegan a su punta, como en los largos;
+//  - en una quebrada, donde el completo no alcanza, las rampas arriba de cada orilla y los tramos entre ellas, como un
+//    puente largo de hasta 16 m de luz.
+// Fuera de los pueblos, sus campos y los demas lugares; el completo menos estirado y mas cerca del pueblo (y si no hay,
+// el de modulos mas corto), siempre el mismo.
+#define PUENTE_ARROYO_ESTIRA 1.5f
+#define PUENTE_ESTRIBO 2.0f
+bool decor_bridge_creek(const World *w, float px, float pz, PuenteLargo *out);
 // El tablero de un puente largo en (x, z): su alto en el mundo (lo mas alto de las piezas que pisa: las rampas, los
 // tramos o el arco; la pila no se camina) y, en *modulo (si no es NULL), de cual; o -1e9 si (x, z) cae fuera de lo que
 // se camina.
