@@ -48,6 +48,7 @@
 #define GA_LOOT 8  // bolsas de botin en el suelo
 #define GA_NEWS 4  // informes que recuerda cada campamento
 #define GA_ICE_HOLES 6 // agujeros para pescar en el hielo
+#define NAVE_CONTRATOS 8 // visitas de naves mercantes que recuerda la partida (lo contratado de cada una)
 #define GA_CAVES 56    // las cuevas del mundo (CAVES_MAX de src/sim/world.h; src/game/cave_game.c lo comprueba)
 #define ICE_PICK_ID "utileria.herramienta.picahielo"
 #define ICE_HOLE_RADIUS 0.9f // m: el agujero para pescar (quien lo pisa cae al agua)
@@ -211,6 +212,10 @@ typedef struct {
     int caravan_raid;                  // la caravana que se asalta + 1 (0: ninguna)
     Vector3 caravan_raid_at;           // donde se detuvo
     unsigned tribe_looted;             // campamentos rivales ya saqueados (un bit por tribu)
+    // Los marineros contratados de las naves mercantes (src/game/trade_game.c): de las ultimas visitas (MercanteEstado.visita,
+    // nunca 0), cada una en el lugar visita % NAVE_CONTRATOS, con un bit por marinero.
+    uint32_t nave_visita[NAVE_CONTRATOS];
+    uint8_t nave_contratados[NAVE_CONTRATOS];
     // La migracion (src/game/camp_game.c): las yurtas del campamento inicial (src/world/camp.h), que
     // no son objetos del mundo; las cuenta main cada cuadro, para cargarlas al levantarlo.
     int start_yurts;

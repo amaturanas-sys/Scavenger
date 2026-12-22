@@ -195,6 +195,12 @@ static const char *const KIND_GOODS[MARKET_KINDS][KIND_GOODS_MAX] = {
                          "utileria.consumible.vino", "accesorio.anillo.plata", "accesorio.arreo.silla_montar", NULL },
     [MARKET_CARAVAN] = { "utileria.material.seda", "utileria.consumible.vino", "utileria.consumible.especias", "utileria.gema.turquesa", "utileria.material.acero_wootz",
                          "utileria.gema.lapislazuli", "utileria.material.oro", NULL },
+    // El puerto y el muelle: lo del mar. La nave mercante suma lo de tierras lejanas; la de un muelle, menos.
+    [MARKET_PUERTO] = { "utileria.gema.ambar", "utileria.gema.perla", "utileria.gema.coral", "utileria.material.pieles", NULL },
+    [MARKET_NAVE] = { "utileria.material.seda", "utileria.consumible.especias", "utileria.consumible.vino", "utileria.material.oro", "utileria.gema.turquesa",
+                      "utileria.gema.ambar", "utileria.gema.perla", "utileria.gema.coral", "utileria.material.pieles", NULL },
+    [MARKET_NAVE_CHICA] = { "utileria.material.seda", "utileria.consumible.especias", "utileria.consumible.vino", "utileria.gema.ambar", "utileria.gema.perla",
+                            "utileria.gema.coral", "utileria.material.pieles", NULL },
 };
 
 static const char *const REGION_GOODS[REGION_COUNT][5] = {

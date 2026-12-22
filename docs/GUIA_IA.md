@@ -375,6 +375,7 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | El agua | `--ir lago`, `desborde`, `cascada`, `meandro`, `trenzado`, `arroyo`, `rapidos` |
 | El decorado de OpenGameArt | `--ir muelle` (el primero, de pueblo en pueblo; `--ir puente`, el puente de un arroyo, que desde la v0.18.10 es el del usuario); `--sin-decorado`, para comparar antes y después; `--censo-decorado`: cuántos hay de cada modelo en el mundo entero y por qué se descarta cada candidato (`docs/MUNDO.md`) |
 | Las naves y sus remeros | `--ir bote` (la nave del primer puerto, de atrás) o `--ir bote-lado` (de costado, desde el agua), donde esté a esa hora: con `--minuto 0.8`, sale a remo; con `--minuto 1.6`, va de camino; con `--minuto 6`, pesca (los remos quietos y la caña); con `--minuto 20`, amarrada y sin gente; con `--dia 26`, varada en el mar helado, ladeada y sin nadie. Con `--vista media`. La nave de un muelle, con `--ir muelle` (`docs/AGUA.md`, «Las naves») |
+| Las naves mercantes | `--ir mercante` (la del primer puerto, desde el agua de su ruta: con `--dia 8 --minuto 0.75`, llega; con `--minuto 7`, amarrada); el comercio en el puerto, con `--comerciar puerto` (con la nave, el día 8; sin ella, el 9), `--comerciar marineros` (la lista para contratar), `--comerciar contratar` (contrata al primero) y `--comerciar muelle` (el primer muelle: con la nave, el día 12). Con `--vista media` (`docs/AGUA.md`, «Las naves mercantes») |
 | Los puentes largos | `--ir puente-largo` (el primero sobre un río, de costado desde la primera orilla), `--ir puente-arco` (nadando a su costado, el puente entero), `--ir puente-tablero` (al pie de su primera rampa, mirando a lo largo: con `--caminar adelante`, se cruza; con `--escolta seguir`, la escolta detrás; con `--montado trote`, a caballo), `--ir puente-canal` y `--ir puente-canal-tablero` (el primero del canal del bosque: con `--caminar adelante`, hasta el pie del muro), `--ir puente-arroyo` (el primero sobre un arroyo, el completo o el de módulos, desde su primera orilla) y `--ir puente-arroyo-tablero` (al pie de su primera rampa: con `--caminar adelante`, se cruza). Con `--vista media` (`docs/AGUA.md`, «Los puentes y el agua más ancha») |
 | Las colisiones | `--pos x z --rumbo g --caminar adelante --frames N`: la captura dice dónde terminó el jugador (`Jugador: (x, y, z)`, y si nada o vadea); con el binario de antes, el mismo camino lo atraviesa (`docs/MUNDO.md`, «Las colisiones») |
 | El kit de edificios | `--edificios casa` (o `palacio`, `muralla`, `puerta`, `fortaleza`, `refugio`… ; `:región` para una sola fila; `--dron 24` para verlas de cerca) |
@@ -668,6 +669,9 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     del BlendingJob de ozz-animation (`pose_layer`), con las que se golpea a caballo (v0.18.7). Después, los botes y la
     gente que navega (v0.18.8), las naves con sus remeros (v0.18.9) y los puentes del usuario con las naves en el hielo
     (v0.18.10).
+  - **Los puertos y las naves mercantes** (hechos, sin publicar todavía; saldrán en la v0.18.11): cada pocos días llega
+    una nave mercante a cada puerto y a cada muelle; el puerto vende lo del mar, la nave suma lo de tierras lejanas y
+    trae marineros que se contratan con plata ([AGUA.md](AGUA.md), «Las naves mercantes»).
 
 ## 10. Cómo informar al usuario
 

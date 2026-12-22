@@ -155,6 +155,118 @@ static void probar_varadas(void) {
     printf("varadas: %d naves en el hielo, %d ladeadas a estribor y %d a babor\n", varadas, estribor, babor);
 }
 
+// La mercante de un puesto, con su casco entero en el agua (las cuatro puntas y el medio, con fondo bajo el calado).
+static bool mercante_en_el_agua(const World *w, const NavegaMercante *m, WaterKind agua) {
+    const NaveForma *f = navega_forma(m->nave);
+    float fx = sinf(m->yaw), fz = cosf(m->yaw);
+    const float P[5][2] = { { 0.0f, 0.0f }, { 0.45f, 0.0f }, { -0.45f, 0.0f }, { 0.0f, 0.45f }, { 0.0f, -0.45f } };
+    for (int i = 0; i < 5; i++) {
+        float x = m->x + fx * P[i][0] * f->largo - fz * P[i][1] * f->manga, z = m->z + fz * P[i][0] * f->largo + fx * P[i][1] * f->manga;
+        WaterKind wk;
+        float wl = world_water(w, x, z, 0.0f, &wk);
+        if (wk != agua || wl - world_height(w, x, z) < NAVEGA_PROF_MIN + f->calado - 1e-3f) return false;
+    }
+    return true;
+}
+
+// Las naves mercantes (v0.18.11), en los puertos y en los muelles del canal de tres mundos:
+//  - amarrada junto a la nave del lugar, sin encimarse con ella ni con el muelle, con el casco entero en el agua; llega
+//    por la misma agua, desde lejos;
+//  - el calendario: cada 3 dias en un puerto y cada 5 en un muelle; llega remando al alba, queda amarrada esa noche y se
+//    va remando a la mañana siguiente; la misma visita de punta a punta, y otra la vez siguiente;
+//  - sus marineros: de 1 a 3 en un puerto y de 0 a 1 en un muelle, con nombres distintos y su precio; siempre los mismos.
+static void probar_mercantes(void) {
+    static World w;
+    static const unsigned semillas[3] = { 1206u, 42u, 7u };
+    int puestos = 0, mercantes = 0, muelles = 0, visitas = 0, contados[2][4] = { { 0 } };
+    for (int si = 0; si < 3; si++) {
+        world_generate(&w, semillas[si]);
+        NavegaAmarre a[NAVEGA_PUESTOS_MAX];
+        int na = navega_amarres_sitio(&w, a, NAVEGA_PUESTOS_MAX);
+        float cx[WORLD_CANAL_PIERS], cz[WORLD_CANAL_PIERS], cux[WORLD_CANAL_PIERS], cuz[WORLD_CANAL_PIERS];
+        int nc = world_canal_piers(&w, cx, cz, cux, cuz, WORLD_CANAL_PIERS);
+        for (int i = 0; i < nc && na < NAVEGA_PUESTOS_MAX; i++) a[na++] = (NavegaAmarre){ cx[i], cz[i], cux[i], cuz[i], WATER_CANAL, -1 };
+        for (int i = 0; i < na; i++) {
+            NavegaPuesto p;
+            if (!navega_puesto(&w, &a[i], w.seed ^ (uint32_t)(i + 1) * 0x9E3779B1u, &p)) continue;
+            puestos++;
+            NavegaMercante m, m2;
+            if (!navega_mercante(&w, &p, &m)) continue;
+            CHECK(navega_mercante(&w, &p, &m2) && memcmp(&m, &m2, sizeof m) == 0);
+            CHECK(m.clave != 0u && m.clave == navega_clave(&a[i]) && m.muelle == (a[i].site < 0));
+            CHECK(m.nave == (m.muelle ? NAVE_CARGA : NAVE_LARGA));
+            mercantes++, muelles += m.muelle;
+            const NaveForma *f = navega_forma(m.nave), *g = navega_forma(p.nave);
+            CHECK(mercante_en_el_agua(&w, &m, a[i].agua));
+            // Sin encimarse con la nave del lugar: a su costado o en fila, con lugar entre las dos.
+            float fx = sinf(p.bote_yaw), fz = cosf(p.bote_yaw), dx = m.x - p.bote_x, dz = m.z - p.bote_z;
+            float al = fabsf(dx * fx + dz * fz), st = fabsf(-dx * fz + dz * fx);
+            CHECK(st >= 0.5f * (f->manga + g->manga) + 1.0f || al >= 0.5f * (f->largo + g->largo) + 1.0f);
+            if (m.muelle) { // ni sobre el tablero del muelle: el medio y las puntas, fuera de su franja
+                float ul = sqrtf(a[i].ux * a[i].ux + a[i].uz * a[i].uz), ux = a[i].ux / ul, uz = a[i].uz / ul, mf = sinf(m.yaw), mz = cosf(m.yaw);
+                for (int e = -1; e <= 1; e++) {
+                    float px = m.x + mf * 0.45f * (float)e * f->largo - a[i].x, pz = m.z + mz * 0.45f * (float)e * f->largo - a[i].z;
+                    float along = px * ux + pz * uz, side = fabsf(-px * uz + pz * ux);
+                    CHECK(!(along > 0.0f && along < NAVEGA_MUELLE_PUNTA && side < NAVEGA_MUELLE_LADO));
+                }
+            }
+            // De donde llega: lejos, por la misma agua y con fondo.
+            float lx = m.lejos_x - m.x, lz = m.lejos_z - m.z, ll = sqrtf(lx * lx + lz * lz);
+            CHECK(ll >= 25.0f - 1e-3f && ll <= MERCANTE_LEJOS + 1e-3f);
+            bool por_agua = true;
+            for (float d = 0.0f; d <= ll && por_agua; d += 2.0f) {
+                WaterKind wk;
+                float x = m.x + lx * d / ll, z = m.z + lz * d / ll, wl = world_water(&w, x, z, 0.0f, &wk);
+                por_agua = wk == a[i].agua && wl - world_height(&w, x, z) >= NAVEGA_PROF_MIN + f->calado - 0.05f;
+            }
+            CHECK(por_agua);
+            // El calendario, en 30 dias.
+            int cada = m.muelle ? MERCANTE_CADA_MUELLE : MERCANTE_CADA_PUERTO, ultimo = -100;
+            uint32_t visita_antes = 0u;
+            for (int dia = 1; dia <= 30; dia++) {
+                float t0 = (float)(dia - 1) * GAME_SECONDS_PER_DAY, luz = clock_daylight_seconds(dia);
+                MercanteEstado alba, medio, noche, manana, sale, tarde;
+                navega_mercante_estado(&m, t0 + luz * 0.05f, 0.0f, &alba);
+                navega_mercante_estado(&m, t0 + luz * 0.5f, 0.0f, &medio);
+                navega_mercante_estado(&m, t0 + luz + 60.0f, 0.0f, &noche);
+                if (!medio.visible) {
+                    CHECK(!medio.amarrada && !noche.visible);
+                    continue;
+                }
+                visitas++;
+                if (ultimo > 0) CHECK(dia - ultimo == cada);
+                ultimo = dia;
+                CHECK(alba.visible && alba.remando && !alba.amarrada && alba.visita == medio.visita);
+                CHECK(medio.amarrada && !medio.remando && fabsf(medio.x - m.x) < 1e-3f && fabsf(medio.z - m.z) < 1e-3f && medio.yaw == m.yaw);
+                CHECK(fabsf(medio.y - (m.y - f->calado)) <= 0.031f);
+                CHECK(noche.amarrada && noche.visita == medio.visita && medio.visita != 0u && medio.visita != visita_antes);
+                visita_antes = medio.visita;
+                float t1 = (float)dia * GAME_SECONDS_PER_DAY, luz1 = clock_daylight_seconds(dia + 1);
+                navega_mercante_estado(&m, t1 + luz1 * 0.03f, 0.0f, &manana);
+                navega_mercante_estado(&m, t1 + luz1 * (MERCANTE_SE_VA + 0.5f * MERCANTE_LLEGA), 0.0f, &sale);
+                navega_mercante_estado(&m, t1 + luz1 * 0.5f, 0.0f, &tarde);
+                CHECK(manana.amarrada && manana.visita == medio.visita);
+                CHECK(sale.visible && sale.remando && sale.visita == medio.visita && !tarde.visible);
+                // Sus marineros.
+                Marinero mar[MARINEROS_MAX], mar2[MARINEROS_MAX];
+                int nm = navega_marineros(&m, medio.visita, mar, MARINEROS_MAX);
+                CHECK(navega_marineros(&m, medio.visita, mar2, MARINEROS_MAX) == nm && memcmp(mar, mar2, sizeof(Marinero) * (size_t)nm) == 0);
+                CHECK(m.muelle ? nm >= 0 && nm <= 1 : nm >= 1 && nm <= 3);
+                contados[m.muelle][nm]++;
+                for (int k = 0; k < nm; k++) {
+                    CHECK(mar[k].nombre && mar[k].nombre[0] && (m.muelle ? mar[k].precio >= 30 && mar[k].precio <= 50 : mar[k].precio >= 40 && mar[k].precio <= 70));
+                    CHECK((mar[k].rasgos & (mar[k].rasgos - 1u)) == 0u); // a lo sumo un rasgo
+                    for (int j = 0; j < k; j++) CHECK(strcmp(mar[k].nombre, mar[j].nombre) != 0);
+                }
+            }
+        }
+    }
+    CHECK(mercantes > 0 && muelles > 0 && mercantes * 4 >= puestos * 3 && visitas > 0);
+    CHECK(contados[0][1] + contados[0][2] + contados[0][3] > 0 && contados[0][3] > 0 && contados[1][0] > 0 && contados[1][1] > 0);
+    printf("mercantes: %d de %d puestos (%d en muelles), %d visitas; marineros en los puertos 1/2/3: %d/%d/%d, en los muelles 0/1: %d/%d\n",
+           mercantes, puestos, muelles, visitas, contados[0][1], contados[0][2], contados[0][3], contados[1][0], contados[1][1]);
+}
+
 int main(void) {
     static World w;
     const unsigned seeds[] = { 1206u, 42u, 7u };
@@ -301,6 +413,7 @@ int main(void) {
     }
     probar_naves();
     probar_varadas();
+    probar_mercantes();
     printf("%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }

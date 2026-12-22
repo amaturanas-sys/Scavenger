@@ -654,7 +654,10 @@ static void game_new(GameState *g, Terrain *terrain, Camp *camp, unsigned seed, 
 // grande y su punto de desborde); capital, aldea, guarida. De la v0.17.0: arrecife (en la playa, mirando el arrecife y el
 // mar hondo), linde-bosque y linde-desierto (la mitad de la transicion de la estepa, mirando afuera) y bosque-seco (adentro
 // de lo seco de la frontera del bosque con el desierto, mirando a lo largo). bote y bote-lado: la nave del primer puerto,
-// donde este a la hora world_time (amarrada, de camino o pescando), de atras o de costado. puente-largo y puente-canal:
+// donde este a la hora world_time (amarrada, de camino o pescando), de atras o de costado. mercante: la nave mercante del
+// primer embarcadero, desde el agua de su ruta, donde este a esa hora (llegando, amarrada o yendose; sin visita, su
+// amarre vacio).
+// puente-largo y puente-canal:
 // el primer puente largo sobre un rio (o el primero del canal), de costado desde la primera orilla; puente-tablero: arriba
 // del primero sobre un rio, al pie de su primera rampa, mirando a lo largo (puente-canal-tablero: el del canal, para
 // cruzarlo hasta el pie del muro); puente-arco: nadando a su costado, frente al medio (el arco). puente-arroyo: el
@@ -690,6 +693,22 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
                 x = es.bote_x - fz * lado, z = es.bote_z + fx * lado, lx = es.bote_x, lz = es.bote_z;
             }
             ok = true;
+        }
+    }
+    if (!strcmp(what, "mercante")) { // la nave mercante del primer embarcadero de la costa (donde este a esa hora), de costado
+        NavegaAmarre am[NAVEGA_PUESTOS_MAX];
+        int n = navega_amarres_sitio(w, am, NAVEGA_PUESTOS_MAX);
+        for (int i = 0; i < n && !ok; i++) {
+            NavegaPuesto np;
+            NavegaMercante nm;
+            MercanteEstado me;
+            if (!navega_puesto(w, &am[i], w->seed ^ (uint32_t)(i + 1) * 0x9E3779B1u, &np) || !navega_mercante(w, &np, &nm)) continue;
+            navega_mercante_estado(&nm, world_time, 0.0f, &me);
+            float mx = me.visible ? me.x : nm.x, mz = me.visible ? me.z : nm.z;
+            // En el agua, 16 m mar adentro por la ruta por donde llega (agua abierta: navega_mercante la busco asi), mirando
+            // su medio: llegando, la nave que viene; amarrada, con el embarcadero detras.
+            float rx = nm.lejos_x - mx, rz = nm.lejos_z - mz, rl = sqrtf(rx * rx + rz * rz) + 1e-6f;
+            x = mx + rx / rl * 16.0f, z = mz + rz / rl * 16.0f, lx = mx, lz = mz, ok = true;
         }
     }
     float deck_y = -1e9f; // puente-tablero: arriba
@@ -948,7 +967,7 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
     if (!ok) return;
     // En seco: si cayo en el agua, el punto seco mas cercano (en espiral). Sobre el arrecife y junto a la nave, no:
     // ahi se nada.
-    bool swim = !strcmp(what, "arrecife") || !strcmp(what, "bote") || !strcmp(what, "bote-lado") || !strcmp(what, "puente-arco");
+    bool swim = !strcmp(what, "arrecife") || !strcmp(what, "bote") || !strcmp(what, "bote-lado") || !strcmp(what, "puente-arco") || !strcmp(what, "mercante");
     for (float r = 0.0f; !swim && r < 400.0f && terrain_water(t, x, z) > terrain_height(t, x, z) - 0.2f; r += 6.0f) {
         bool found = false;
         for (int k = 0; k < 12 && !found; k++) {

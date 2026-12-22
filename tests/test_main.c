@@ -5238,6 +5238,34 @@ static void test_trade_values_and_regional_prices(void) {
     free(text);
 }
 
+// ¿Esta id entre los n primeros de la lista?
+static bool en_lista(const char *const *lista, int n, const char *id) {
+    for (int i = 0; i < n; i++)
+        if (!strcmp(lista[i], id)) return true;
+    return false;
+}
+
+// Los mercados del agua (v0.18.11, docs/AGUA.md «Las naves mercantes»): el puerto o el muelle venden lo del mar (el
+// ambar, las perlas, el coral y las pieles); con la nave mercante amarrada, tambien lo de tierras lejanas (la seda, las
+// especias, el vino y el oro en un puerto; en un muelle, menos: sin el oro).
+static void test_mercados_del_agua(void) {
+    static const char *const MAR[4] = { "utileria.gema.ambar", "utileria.gema.perla", "utileria.gema.coral", "utileria.material.pieles" };
+    static const char *const LEJOS[4] = { "utileria.material.seda", "utileria.consumible.especias", "utileria.consumible.vino", "utileria.material.oro" };
+    for (int r = 0; r < REGION_COUNT; r++) {
+        const char *puerto[16], *nave[16], *chica[16];
+        int np = market_goods(MARKET_PUERTO, (Region)r, puerto, 16), nn = market_goods(MARKET_NAVE, (Region)r, nave, 16);
+        int nc = market_goods(MARKET_NAVE_CHICA, (Region)r, chica, 16);
+        for (int k = 0; k < 4; k++) {
+            CHECK(en_lista(puerto, np, MAR[k]) && en_lista(nave, nn, MAR[k]) && en_lista(chica, nc, MAR[k]));
+            CHECK(en_lista(nave, nn, LEJOS[k]) && en_lista(chica, nc, LEJOS[k]) == (k < 3));
+        }
+        CHECK(nn > nc && nc > np);
+    }
+    const char *puerto[16];
+    int np = market_goods(MARKET_PUERTO, REGION_STEPPE, puerto, 16);
+    for (int k = 0; k < 4; k++) CHECK(!en_lista(puerto, np, LEJOS[k])); // sin nave, nada de lejos (en la estepa no se da)
+}
+
 static void test_trade_markets_and_caravans(void) {
     const char *g[16];
     int n = market_goods(MARKET_TRIBE, REGION_STEPPE, g, 16);
@@ -8800,6 +8828,7 @@ int main(void) {
     RUN(test_place_wall_two_points);
     RUN(test_trade_values_and_regional_prices);
     RUN(test_trade_markets_and_caravans);
+    RUN(test_mercados_del_agua);
     RUN(test_crafts_chains_add_value);
     RUN(test_daily_work_by_trade);
     RUN(test_riding_mount_follow);
