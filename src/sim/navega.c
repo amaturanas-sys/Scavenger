@@ -29,40 +29,95 @@ static bool water_path(const World *w, float x0, float z0, float x1, float z1, W
     return true;
 }
 
-// El amarre del bote: en el mar, mar adentro frente al embarcadero; en un muelle, al costado de
-// su punta (o directo mas alla si el costado no tiene fondo).
-static bool mooring(const World *w, const NavegaAmarre *a, float ux, float uz, float *bx, float *bz) {
+#include "naves.inc"
+
+const NaveForma *navega_forma(NaveTipo t) { return (unsigned)t < NAVE_COUNT ? &NAVE_FORMAS[t] : NULL; }
+
+NaveTipo navega_nave(const NavegaAmarre *a) {
+    if (a->site >= 0) return NAVE_ESCUDOS;
+    return a->agua == WATER_SEA ? NAVE_LARGA : NAVE_CARGA;
+}
+
+// El casco entero en el agua, con su centro en (x, z) y la proa hacia (fx, fz): la proa, la popa, el medio, los dos
+// costados y las cuatro esquinas de la mitad del medio, con NAVEGA_PROF_MIN de fondo bajo el calado y en la misma agua.
+static bool casco_cabe(const World *w, float x, float z, float fx, float fz, const NaveForma *f, WaterKind aq) {
+    static const float P[9][2] = { { 0.0f, 0.0f },   { 0.45f, 0.0f },  { -0.45f, 0.0f }, { 0.0f, 0.45f },   { 0.0f, -0.45f },
+                                   { 0.25f, 0.4f }, { 0.25f, -0.4f }, { -0.25f, 0.4f }, { -0.25f, -0.4f } };
+    for (int i = 0; i < 9; i++) {
+        float a = P[i][0] * f->largo, b = P[i][1] * f->manga; // a lo largo y a estribor (-fz, fx)
+        WaterKind wk;
+        float d = depth_at(w, x + fx * a - fz * b, z + fz * a + fx * b, &wk);
+        if (wk != aq || d < NAVEGA_PROF_MIN + f->calado) return false;
+    }
+    return true;
+}
+
+// El amarre de la nave: su centro (bx, bz) y hacia donde mira la proa (fx, fz). En un puerto, mar adentro frente al
+// embarcadero y mirando al mar; en un muelle, al costado (paralela, con la proa hacia el agua), atravesada frente a la
+// punta (en el canal, a lo largo del agua) o en linea mas alla. Primero donde cabe el casco entero (casco_cabe); si en
+// ningun lado, como antes: el medio con fondo (entera, false).
+static bool mooring(const World *w, const NavegaAmarre *a, float ux, float uz, const NaveForma *f, float *bx, float *bz,
+                    float *fx, float *fz, bool *entera) {
     float px = -uz, pz = ux;
     bool found = false;
+    *fx = ux, *fz = uz, *entera = true;
     if (a->site >= 0) {
-        for (int k = 0; k < 48 && !found; k++) {
-            float s = 8.0f + 4.0f * (float)k;
-            for (int j = 0; j <= 12 && !found; j++)
-                for (int side = (j == 0 ? 1 : -1); side <= 1 && !found; side += 2) {
-                    float ang = (float)j * 0.16f * (float)side, ca = cosf(ang), sa = sinf(ang);
-                    float dx = ux * ca - uz * sa, dz = ux * sa + uz * ca;
-                    float x = a->x + dx * s, z = a->z + dz * s;
-                    WaterKind wk;
-                    float d = depth_at(w, x, z, &wk);
-                    if (wk == a->agua && d >= 0.4f) *bx = x, *bz = z, found = true;
-                }
-        }
-    } else {
-        static const float ALONG[4] = { 6.2f, 7.2f, 5.2f, 8.4f };
-        static const float SIDE[4] = { 2.1f, -2.1f, 1.7f, -1.7f };
-        for (int i = 0; i < 4 && !found; i++)
-            for (int j = 0; j < 4 && !found; j++) {
-                float x = a->x + ux * ALONG[i] + px * SIDE[j], z = a->z + uz * ALONG[i] + pz * SIDE[j];
-                WaterKind wk;
-                float d = depth_at(w, x, z, &wk);
-                if (wk == a->agua && d >= NAVEGA_PROF_MIN + 0.05f) *bx = x, *bz = z, found = true;
+        for (int pasada = 0; pasada < 2 && !found; pasada++)
+            for (int k = 0; k < 48 && !found; k++) {
+                float s = 8.0f + 4.0f * (float)k;
+                for (int j = 0; j <= 12 && !found; j++)
+                    for (int side = (j == 0 ? 1 : -1); side <= 1 && !found; side += 2) {
+                        float ang = (float)j * 0.16f * (float)side, ca = cosf(ang), sa = sinf(ang);
+                        float dx = ux * ca - uz * sa, dz = ux * sa + uz * ca;
+                        float x = a->x + dx * s, z = a->z + dz * s;
+                        WaterKind wk;
+                        float d = depth_at(w, x, z, &wk);
+                        bool cabe = pasada == 0 ? casco_cabe(w, x, z, ux, uz, f, a->agua) : wk == a->agua && d >= 0.4f;
+                        if (cabe) *bx = x, *bz = z, *entera = pasada == 0, found = true;
+                    }
             }
-        for (int i = 0; i < 5 && !found; i++) { // directo mas alla de la punta del muelle
-            float s = 7.5f + 1.5f * (float)i, x = a->x + ux * s, z = a->z + uz * s;
+        return found;
+    }
+    // Al costado del muelle, paralela: la popa a 1,5-4,5 m de la orilla y la borda a 15 cm del tablero.
+    static const float POPA[4] = { 2.5f, 3.5f, 1.5f, 4.5f };
+    float lado = NAVEGA_MUELLE_LADO + 0.5f * f->manga + 0.15f;
+    for (int i = 0; i < 4 && !found; i++)
+        for (int j = 0; j < 2 && !found; j++) {
+            float s = POPA[i] + 0.5f * f->largo, k = j ? -lado : lado;
+            float x = a->x + ux * s + px * k, z = a->z + uz * s + pz * k;
+            if (casco_cabe(w, x, z, ux, uz, f, a->agua)) *bx = x, *bz = z, found = true;
+        }
+    // Atravesada frente a la punta, con la proa a un lado o al otro.
+    for (int i = 0; i < 3 && !found; i++)
+        for (int j = 0; j < 2 && !found; j++) {
+            float s = NAVEGA_MUELLE_PUNTA + 0.5f * f->manga + 0.2f, d = i == 0 ? 0.0f : i == 1 ? 1.5f : -1.5f;
+            float gx = j ? -px : px, gz = j ? -pz : pz;
+            float x = a->x + ux * s + px * d, z = a->z + uz * s + pz * d;
+            if (casco_cabe(w, x, z, gx, gz, f, a->agua)) *bx = x, *bz = z, *fx = gx, *fz = gz, found = true;
+        }
+    // En linea, mas alla de la punta.
+    for (int i = 0; i < 4 && !found; i++) {
+        float s = NAVEGA_MUELLE_PUNTA + 0.3f + 0.5f * f->largo + 1.5f * (float)i;
+        float x = a->x + ux * s, z = a->z + uz * s;
+        if (casco_cabe(w, x, z, ux, uz, f, a->agua)) *bx = x, *bz = z, found = true;
+    }
+    if (found) return true;
+    // Si no cabe entera en ningun lado: el medio con fondo, junto a la punta (o directo mas alla).
+    *entera = false;
+    static const float ALONG[4] = { 6.2f, 7.2f, 5.2f, 8.4f };
+    static const float SIDE[4] = { 2.1f, -2.1f, 1.7f, -1.7f };
+    for (int i = 0; i < 4 && !found; i++)
+        for (int j = 0; j < 4 && !found; j++) {
+            float x = a->x + ux * ALONG[i] + px * SIDE[j], z = a->z + uz * ALONG[i] + pz * SIDE[j];
             WaterKind wk;
             float d = depth_at(w, x, z, &wk);
             if (wk == a->agua && d >= NAVEGA_PROF_MIN + 0.05f) *bx = x, *bz = z, found = true;
         }
+    for (int i = 0; i < 5 && !found; i++) { // directo mas alla de la punta del muelle
+        float s = 7.5f + 1.5f * (float)i, x = a->x + ux * s, z = a->z + uz * s;
+        WaterKind wk;
+        float d = depth_at(w, x, z, &wk);
+        if (wk == a->agua && d >= NAVEGA_PROF_MIN + 0.05f) *bx = x, *bz = z, found = true;
     }
     return found;
 }
@@ -149,13 +204,14 @@ bool navega_puesto(const World *w, const NavegaAmarre *a, uint32_t seed, NavegaP
     float ul = sqrtf(a->ux * a->ux + a->uz * a->uz);
     if (ul < 1e-4f) return false;
     float ux = a->ux / ul, uz = a->uz / ul;
-    float bx, bz;
-    if (!mooring(w, a, ux, uz, &bx, &bz)) return false;
+    out->nave = navega_nave(a);
+    float bx = a->x, bz = a->z, fx = ux, fz = uz;
+    if (!mooring(w, a, ux, uz, navega_forma(out->nave), &bx, &bz, &fx, &fz, &out->entera)) return false;
     WaterKind wk;
     (void)depth_at(w, bx, bz, &wk);
     float wl = world_water(w, bx, bz, 0.0f, NULL);
     out->bote_x = bx, out->bote_z = bz, out->bote_y = wl;
-    out->bote_yaw = atan2f(ux, uz);
+    out->bote_yaw = atan2f(fx, fz);
     float dx = 0.0f, dz = 0.0f;
     bool reef = false;
     if (fishing_spot(w, a, bx, bz, ux, uz, &dx, &dz, &reef)) {
@@ -202,12 +258,15 @@ void navega_estado(const World *w, const NavegaPuesto *p, float world_time, floa
     }
     float wl = world_water(w, bx, bz, 0.0f, NULL);
     float by = wl > -1e8f ? wl : p->bote_y;
-    float bob = 0.05f * sinf(time * 1.7f + (float)(p->seed & 255u) * 0.05f);
-    out->bote_x = bx, out->bote_z = bz, out->bote_y = by + (en_bote ? 0.08f : 0.02f) + bob;
+    // El vaiven, de 3 cm: el fondo de adentro queda siempre sobre el agua (el calado de tools/modelos/naves.py deja 8).
+    float bob = 0.03f * sinf(time * 1.7f + (float)(p->seed & 255u) * 0.05f);
+    const NaveForma *f = navega_forma(p->nave);
+    out->nave = p->nave;
+    out->bote_x = bx, out->bote_z = bz, out->bote_y = by - (f ? f->calado : 0.0f) + bob; // la quilla, bajo el agua
     out->bote_yaw = pescando ? byaw + 0.15f * sinf(time * 0.4f + (float)(p->seed & 63u)) : byaw;
     out->en_bote = en_bote, out->remando = remando, out->pescando = pescando;
     if (en_bote) { // el pescador, en el bote
-        out->hombre_x = bx, out->hombre_z = bz, out->hombre_y = out->bote_y - 0.30f;
+        out->hombre_x = bx, out->hombre_z = bz, out->hombre_y = by - 0.22f + bob;
         out->hombre_yaw = byaw;
     } else { // espera en el muelle
         out->hombre_x = p->muelle_x, out->hombre_z = p->muelle_z, out->hombre_y = p->muelle_y;

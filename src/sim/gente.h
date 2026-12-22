@@ -1,5 +1,6 @@
-// La gente del mundo con las 67 mallas de IMPORTED/CHARACTERS (docs/PLAN_BIBLIOTECAS_Y_MONTURA.md, fase 3): que cuerpo
-// lleva cada persona segun lo que hace y donde vive, de que colores, y los guerreros legendarios.
+// La gente del mundo con las 67 mallas de IMPORTED/CHARACTERS (docs/PLAN_BIBLIOTECAS_Y_MONTURA.md, fase 3) y la del
+// remero de las naves (#68, del PR #207): que cuerpo lleva cada persona segun lo que hace y donde vive, de que colores,
+// y los guerreros legendarios.
 //
 // El reparto lo decidio el usuario el 29/11:
 // - #18 a #21, solo los bandidos y los asesinos, fuera del desierto. La exclusion va en un sentido: los bandidos tambien
@@ -9,6 +10,7 @@
 //   negro o rojo;
 // - #41 a #44, la gente de los glaciares del altiplano;
 // - #60 a #63 (piel de lobo) y #64 a #67 (piel de oso), los guerreros legendarios: no salen en el reparto comun;
+// - #68, el remero (GENTE_REMERO): tampoco sale en el reparto; lo sientan las naves en sus bancadas (botes_game.c);
 // - las demas, generales, en todo el mundo. Las de mujer, en los papeles de mujer;
 // - los niños, las generales (o las de su region) a menor escala, sin las de bandidos ni las de guerreros.
 // Donde hay mallas de la region (el desierto y los glaciares), la gente lleva esas. Las propias de un papel (las de los
@@ -22,7 +24,8 @@
 
 #include "world.h"
 
-#define GENTE_MALLAS 67
+#define GENTE_MALLAS 68
+#define GENTE_REMERO 68            // la malla del remero de las naves
 #define GENTE_PROPIAS 0.5f         // cuantas veces lleva un papel sus mallas propias, si tambien puede llevar otras
 #define GENTE_NINO_ESCALA 0.7f     // los niños: 1,2 m sobre 1,7 m (personaje.npc.nino)
 #define GENTE_ORIGINAL 0.25f       // cuantos llevan los colores de su imagen, sin cambiarlos
@@ -54,6 +57,7 @@ typedef struct {
     GenteLeyenda leyenda;
     bool mujer;
     bool guerrero; // con casco o coraza, o legendaria: los niños no la llevan
+    bool remero;   // la del remero de las naves (GENTE_REMERO): fuera del reparto
 } GenteMalla;
 
 // Las marcas de la malla #numero (de 1 a GENTE_MALLAS); fuera de eso, todo en cero.

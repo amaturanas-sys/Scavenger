@@ -1070,5 +1070,17 @@
    "hoja": 2,
    "celda": 12
   }
+ },
+ "68": {
+  "malla": "white_mesh (3).glb",
+  "imagen": "Gemini_Generated_Image_f689bf79b912ac9a.jpeg",
+  "origen": "del PR #207 (rama Boats-assets), el remero de las naves",
+  "recorte": [
+   602,
+   42,
+   2086,
+   1492
+  ],
+  "escala_imagen": 0.5
  }
 }

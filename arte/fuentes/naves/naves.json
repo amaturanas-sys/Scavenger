@@ -1,0 +1,31 @@
+{
+ "_origen": "Las subio el usuario en el PR #207 (rama Boats-assets): las mallas de Hunyuan3D, sin color (5000 triangulos), y las imagenes de las que salieron. El remero de ese PR (white_mesh (3).glb y Gemini_Generated_Image_f689bf79b912ac9a.jpeg) es la persona 68, en arte/fuentes/personajes.",
+ "larga": {
+  "que": "la nave larga, vacia, con trece bancadas: la de los muelles del mar",
+  "malla": "white_mesh.glb",
+  "imagen": "Gemini_Generated_Image_86776388eaac9be5.jpeg",
+  "sha256_malla": "46368f8f57fb926011e0946b57840ff1600aaa248f84a654de42cc5418d06909",
+  "sha256_imagen": "e8a237e3456f90c8edae36059ee08581403f553269ca6c2d40ea4af5eea56a70"
+ },
+ "carga": {
+  "que": "la nave de carga, con fardos y toneles en medio: la de los muelles de los lagos y el canal",
+  "malla": "white_mesh (2).glb",
+  "imagen": "Gemini_Generated_Image_d2aa5641f842ea50.jpeg",
+  "sha256_malla": "fc07f34c6d88931f5c588840136ac6fd572e388f67f99a9aa7588bfafac00943",
+  "sha256_imagen": "81b64297bece9d2aa5f97f898bc1519e3d361ff15143e72168befc6116550df6"
+ },
+ "escudos": {
+  "que": "la nave con los escudos en la borda: la de los puertos de los pueblos",
+  "malla": "white_mesh (4).glb",
+  "imagen": "Gemini_Generated_Image_afc12d8862690185.jpeg",
+  "sha256_malla": "324710c541dd1012c30ea0876f721bef8e1db7da36bd1800719df0ae3f500199",
+  "sha256_imagen": "94598df40d59a76d1947cc96bab9bd503dfd8c77efc2eb06fd3fa79bbf3dd8c1"
+ },
+ "remo": {
+  "que": "el remo de pala, de pie, con la empunadura en T arriba",
+  "malla": "white_mesh (1).glb",
+  "imagen": "Gemini_Generated_Image_4035a4df2a7340b0.jpeg",
+  "sha256_malla": "420c0dd07552bf5659a7dbaa7e25fea8f9249e51c24f8e31a50d2366d8453c8a",
+  "sha256_imagen": "f14d7215738ab2654eaa630b820be153b19149edb3ffe45a38dbe9bb394ea686"
+ }
+}

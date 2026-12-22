@@ -35,9 +35,10 @@ GenteMalla gente_malla(int n) {
         m.regiones = BIT(REGION_HIGHLAND);
     } else if (n >= 60 && n <= 63) {
         m.leyenda = LEYENDA_LOBO;
-    } else if (n >= 64) {
+    } else if (n >= 64 && n <= 67) {
         m.leyenda = LEYENDA_OSO;
     }
+    m.remero = n == GENTE_REMERO;
     // Las mujeres: las de la ficha (#37 a #39) y las que mostraron sus imagenes (trenzas o pelo largo: #02, #03 y #15 a
     // #17; docs/PLAN_BIBLIOTECAS_Y_MONTURA.md, «La ficha»).
     m.mujer = n == 2 || n == 3 || (n >= 15 && n <= 17) || (n >= 37 && n <= 39);
@@ -50,7 +51,7 @@ GenteMalla gente_malla(int n) {
 enum { DE_PAPEL, DE_REGION, GENERALES, MONTONES };
 
 static int monton(const GenteMalla *m, GenteRol rol, Region region, bool nino) {
-    if (m->leyenda != LEYENDA_NO) return -1;
+    if (m->leyenda != LEYENDA_NO || m->remero) return -1; // los legendarios y el remero, fuera del reparto
     if (m->solo && !(m->solo & BIT(rol))) return -1;
     if (m->regiones && !(m->regiones & BIT(region))) return -1;
     if (nino && (m->guerrero || m->solo)) return -1; // los niños, ni las de guerreros ni las de un papel (las de bandidos)
