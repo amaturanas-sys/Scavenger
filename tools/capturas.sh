@@ -223,6 +223,11 @@ shot agua_cascada 60 --dia 11 --minuto 7 --ir cascada-pie --camara 0.12
 shot agua_respaldo 60 --dia 11 --minuto 7 --ir mar --dron 6 --camara 0.45 --sin-shader
 montage "$OUT"/agua_{corriente,olas,lago,rapidos,cascada,respaldo}.png -tile 2x3 -geometry +0+0 -depth 8 "$ROOT/docs/mundo/como_se_ve_el_agua.png" \
     2>/dev/null && echo "  docs/mundo/como_se_ve_el_agua.png"
+# Las naves (docs/AGUA.md, «Las naves»): la de escudos de un puerto, saliendo a remo (de atras); de costado, de camino
+# (el jugador nada a su lado); y pescando, con los remos quietos en el agua y la cana del pescador en la popa.
+shot naves_remando 60 --dia 11 --minuto 1.2 --ir bote --vista media
+shot naves_costado 60 --dia 11 --minuto 2.2 --ir bote-lado --vista media
+shot naves_pesca 60 --dia 11 --minuto 8 --ir bote-lado --vista media
 # Los bordes (docs/AGUA.md, fase 5): el muro de roca del otro lado del canal del bosque, la aleta del tiburon
 # alrededor de quien nada mar adentro y el despertar en la playa, herido y con secuelas.
 shot borde_muro_canal 90 --dia 11 --minuto 7 --ir muro-canal --camara 0.06
