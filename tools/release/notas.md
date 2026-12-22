@@ -1,6 +1,12 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: los puertos y las naves mercantes
+## Novedades: la pila alta y los cimientos
+
+- **La pila alta:** la pila de piedra más alta del usuario, con su viga de madera, en los puentes de los ríos, los trenzados y el canal.
+- **Las pilas no se apilan:** en cada junta de un puente va una sola pila, sin estirar: la de antes si llega al suelo; si no, la alta, y si tampoco llega al fondo, debajo de ella los cimientos de piedra, uno sobre otro. Ya no se ven pilas una encima de otra con la viga a media altura.
+- **Los mismos puentes:** los puentes quedan en el mismo lugar; solo cambian sus pilas.
+
+## De la v0.18.11: los puertos y las naves mercantes
 
 - **Las naves mercantes:** cada 3 días llega una a cada puerto de la costa, y cada 5 a cada muelle del mar, de los lagos y del canal, con una nave más chica. Entra remando al alba, queda amarrada esa noche junto a la nave del lugar, con el mercader al timón, y se va a la mañana siguiente. Con el amarre helado, no viene.
 - **El comercio en el puerto:** Enter junto al embarcadero o al muelle. El puerto vende siempre ámbar, perlas, coral y pieles; con la nave amarrada, también seda, especias, vino y oro (en un muelle, sin el oro).

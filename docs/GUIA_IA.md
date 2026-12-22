@@ -504,7 +504,7 @@ traba.
 *(Lo actualiza quien publica cada versión, Claude Code o Freebuff: la versión, lo último y lo que sigue. El día a
 día entre una versión y otra, lo que quedó a medias y de quién es el turno, en [RELEVO.md](RELEVO.md).)*
 
-- **Versión:** 0.18.11: los puertos y las naves mercantes (en «Hecho», con las de la 0.18.5 a la 0.18.10). La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
+- **Versión:** 0.18.12: la pila alta y los cimientos (en «Hecho», con las de la 0.18.5 a la 0.18.11). La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
   de cada tipo, los cofres de vóxeles, las rocas y los derrumbes, las fuentes, el lago, los huesos, las antorchas de
   la pared, las celdas, la puerta del calabozo, las escaleras del imperio con su arco, la boca vista desde adentro y
   las cifras de la escena en el diagnóstico. De la 0.15.1 a la 0.18.3, en «Hecho». La 0.15.0: el decorado, las cuencas, los puentes y las colisiones: los 41 modelos de OpenGameArt
@@ -631,7 +631,10 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
   - los puertos y las naves mercantes (v0.18.11): cada pocos días llega una nave mercante a cada puerto y a cada muelle;
     el puerto vende lo del mar, la nave suma lo de tierras lejanas y trae marineros que se contratan con plata y se unen
     a la tribu (`navega_mercante`, `navega_marineros`, `src/game/trade_game.c`; [AGUA.md](AGUA.md), «Las naves
-    mercantes»).
+    mercantes»);
+  - la pila alta y los cimientos (v0.18.12): la pila alta del usuario y el cimiento cortado de su fuste; en cada junta
+    de un puente, una sola pila, sin estirar, y debajo de la alta los cimientos hasta el fondo (`soporte`;
+    [AGUA.md](AGUA.md), «Las pilas, sin apilar»).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -671,7 +674,7 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     (`src/sim/ik.c` y `pose_post` en `src/world/props.c`). Con eso sale la v0.18.6. Después, las capas por hueso
     del BlendingJob de ozz-animation (`pose_layer`), con las que se golpea a caballo (v0.18.7). Después, los botes y la
     gente que navega (v0.18.8), las naves con sus remeros (v0.18.9), los puentes del usuario con las naves en el hielo
-    (v0.18.10) y los puertos con las naves mercantes (v0.18.11).
+    (v0.18.10), los puertos con las naves mercantes (v0.18.11) y la pila alta con sus cimientos (v0.18.12).
 
 ## 10. Cómo informar al usuario
 

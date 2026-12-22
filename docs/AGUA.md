@@ -455,7 +455,7 @@ lo largo y su medio ancho, y el tope de los soportes (`src/sim/puentes.inc`, gen
     lados;
   - bajo cada junta, una sola pila, del fondo a los tramos (abajo, «Las pilas, sin apilar»). Hasta la pila alta, se
     estiraba hasta 1,6 veces y, si no alcanzaba, iban varias una sobre otra.
-- **Las pilas, sin apilar** (`soporte`, en `src/sim/decor.c`; lo pidió el usuario con la pila alta). En cada junta va
+- **Las pilas, sin apilar** (v0.18.12, `soporte`, en `src/sim/decor.c`; lo pidió el usuario con la pila alta). En cada junta va
   una sola pila, sin estirar, con su tope en la base de los tramos. Se elige según el suelo más bajo de su planta:
   - la pila (2,92 m) si llega a ese suelo; lo que sobra queda enterrado;
   - si no, la pila alta (3,68 m), y si tampoco llega, debajo de ella los cimientos, uno sobre otro, hasta pasar del

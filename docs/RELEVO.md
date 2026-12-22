@@ -7,18 +7,28 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.18.11, los puertos y las naves mercantes (PR #210, publicada el 22/12 con el APK y el ZIP de
-  Windows). En `main`, esa.
-- **En la rama `claude/scavenger-meal-prep-3f4kri`, sin PR todavía:** la pila alta del usuario y las pilas sin apilar
-  (lo pidió así: «Supports must not be stacked»):
+- **La versión:** v0.18.12, la pila alta y los cimientos: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su
+  release, que pidió el usuario. Antes, la v0.18.11 (los puertos y las naves mercantes, PR #210), publicada el 22/12
+  con el APK y el ZIP de Windows.
+- **Lo de la v0.18.12** (lo pidió el usuario: «Supports must not be stacked»):
   - la pila alta (`estructura.puente.pila_alta`, pintada con Hunyuan desde su imagen) y el cimiento
     (`estructura.puente.cimiento`), una banda de su fuste enderezada a la planta del zócalo (`tools/modelos/puentes.py
     cortar`);
   - en cada junta, una sola pila sin estirar: la baja si llega al suelo; si no, la alta, y debajo los cimientos hasta
     el fondo (`soporte`, en `src/sim/decor.c`); `PUENTE_PIEZAS_MAX`, de 128 a 320;
   - `test_puentes_largos` exige ahora que no haya pilas apiladas (antes, que las hubiera), con las mismas
-    comprobaciones; `test_puentes_pilas` y `test_puentes_cimiento`, nuevas. `--ir puente-pila`;
-  - **pendiente:** el OK del usuario para el PR, la versión y la release.
+    comprobaciones; `test_puentes_pilas` y `test_puentes_cimiento`, nuevas. `--ir puente-pila`.
+- **Lo siguiente, ya pedido (otro PR, después de la v0.18.12): las murallas modulares del usuario.** Subió 7 mallas de
+  Hunyuan3D (sin color) y 9 imágenes, sin ponerlas en el repo todavía. Seis son distintas: la empalizada sobre su
+  terraplén con el adarve, el muro de piedra con el adarve, la escalera de madera, la torre de adobe, el portón de adobe
+  y el portón de madera y piedra (`hy3d-model_7` y `hy3d-model_8` son el mismo archivo). Faltan las mallas de la torre
+  de madera, la torre redonda de piedra y la escalera de piedra y adobe. Lo que decidió el usuario:
+  - **Dónde:** las murallas de las capitales (sin tocar lo que ya anda: puertas, antemuro, escalas, trepa, asedio y
+    guarnición), fuertes nuevos con guarnición en cada región y las fortalezas derruidas, armadas con las piezas.
+  - **Lo que falta:** seguir con las seis; donde falte una pieza, la de voxeles de hoy, y la escalera de madera en todas
+    las regiones.
+  - **El adarve:** se camina subiendo por las escaleras, el jugador y parte de la guarnición, de guardia arriba.
+  - **Las torres:** se entra por su puerta con F, como a una cueva, y se sube a lo alto.
 - **Lo de la v0.18.11** (decidido con el usuario):
   - **Las naves:** mercantes de visita, cada 3 días en un puerto y cada 5 en un muelle (`navega_mercante`).
   - **Los reclutas:** marineros contratados con plata (`navega_marineros`, «Contratar marineros» en
@@ -47,6 +57,9 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 ## Registro
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
+
+- **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.18.12, con el PR y la release que pidió el
+  usuario. Pendiente: las murallas modulares (arriba, «Lo siguiente»).
 
 - **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la pila alta del usuario y las pilas sin apilar.
   La malla y su imagen en `arte/fuentes/puentes` (pintada con `hunyuan_pintar.py --puentes --solo pila_alta`); de
