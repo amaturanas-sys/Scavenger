@@ -7,11 +7,11 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.18.10, los puentes del usuario, los ríos más anchos y las naves en el hielo (PR #209), publicada el
-  22/12 con el APK y el ZIP de Windows.
-- **En `main`:** la v0.18.10.
-- **El turno:** Claude Code, con los puertos y las naves mercantes, hechos en `claude/scavenger-meal-prep-3f4kri`. Su PR
-  espera el OK del usuario; la v0.18.11 y su release, si las pide. Lo decidido con el usuario:
+- **La versión:** v0.18.11, los puertos y las naves mercantes: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su
+  release, que pidió el usuario. Antes, la v0.18.10 (los puentes del usuario, los ríos más anchos y las naves en el
+  hielo, PR #209), publicada el 22/12 con el APK y el ZIP de Windows.
+- **En `main`:** la v0.18.10 hasta que se fusione el PR de la v0.18.11.
+- **Lo de la v0.18.11** (decidido con el usuario):
   - **Las naves:** mercantes de visita, cada 3 días en un puerto y cada 5 en un muelle (`navega_mercante`).
   - **Los reclutas:** marineros contratados con plata (`navega_marineros`, «Contratar marineros» en
     `src/game/trade_game.c`), guardados por visita (`GameActions.nave_visita` y `nave_contratados`).
@@ -40,6 +40,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.18.11, con el PR y la release que pidió el
+  usuario.
 - **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los puertos y las naves mercantes. En `navega.c`,
   la mercante de cada amarre (dónde amarra, de dónde llega, su calendario) y sus marineros; en `trade.c`, los mercados
   del agua; en `botes_game.c`, su dibujo (llega remando, amarra con el mercader al timón y se va) y `bg_puerto_cerca`; en

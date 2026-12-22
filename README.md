@@ -274,6 +274,21 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Los puertos y las naves mercantes (v0.18.11):
+- **Las naves mercantes:** cada 3 días llega una a cada puerto de la costa, y cada 5 a cada muelle del mar, de los lagos
+  y del canal (la de carga, más chica). Entra remando al alba, queda amarrada esa noche junto a la nave del lugar, con el
+  mercader al timón, y se va a la mañana siguiente. Con el amarre helado, no viene.
+- **El comercio en el puerto:** Enter junto al embarcadero o al muelle. El puerto vende siempre ámbar, perlas, coral y
+  pieles; con la nave amarrada, también seda, especias, vino y oro (en un muelle, sin el oro).
+- **Contratar marineros:** cada nave trae marineros que buscan con quién seguir, de 1 a 3 en un puerto (de 40 a 70 de
+  plata) y de 0 a 1 en un muelle (de 30 a 50), a veces con un rasgo. El contratado se une a la tribu y va contigo; la
+  partida recuerda lo contratado de cada visita.
+- **Las pruebas:** `probar_mercantes` en `navega_tests` (las mercantes, su calendario y sus marineros) y
+  `test_mercados_del_agua` en `sim_tests`.
+
+Pruebas: `--ir mercante --dia 8` (con `--minuto 0.75`, llega; con `--minuto 7`, amarrada) y `--comerciar puerto`,
+`marineros`, `contratar` o `muelle`.
+
 Los puentes del usuario, los ríos más anchos y las naves en el hielo (v0.18.10):
 - **Los puentes del usuario:** el puente completo (dos rampas de piedra y un arco de madera), el tramo recto y la pila,
   pintados con el color de sus imágenes. De ellos salen todos los puentes del mundo:

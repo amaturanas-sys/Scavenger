@@ -54,6 +54,9 @@ Decisión: el port de Android replica la experiencia de PC y se juega con **tecl
   (`decor_bridge_long`, `decor_bridge_canal` y `decor_bridge_creek`, en lugar del de OpenGameArt), caminados por
   todos; los ríos y el canal más anchos sin mover los lugares (`widen_rivers`, `River.wide`); y las naves varadas y
   abandonadas en el hielo (`navega_varar`).
+- [x] Los puertos y las naves mercantes (v0.18.11): cada pocos días una nave mercante llega a cada puerto y a cada muelle
+  (`navega_mercante`); el puerto vende lo del mar y la nave suma lo de tierras lejanas (`MARKET_PUERTO`, `MARKET_NAVE`);
+  sus marineros se contratan con plata y se unen a la tribu (`navega_marineros`, `src/game/trade_game.c`).
 - [ ] Armas a distancia: arco, ballesta, mosquete, cañón.
 
 ## Fase 3 — Personaje
