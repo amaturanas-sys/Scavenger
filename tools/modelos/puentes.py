@@ -2,24 +2,31 @@
 """Los modulos de los puentes (estructura.puente.*) para los rios, los trenzados y el canal. Del puente completo del
 usuario (arte/fuentes/puentes: su malla de Hunyuan3D, pintada desde su imagen con hunyuan_pintar.py --puentes) salen la
 rampa de piedra y el arco de madera, cortados donde cambia el ancho: las rampas, con sus muretes, son mas anchas que el
-arco. Con la pila y el tramo recto (sus propias mallas) son los cinco modulos con los que el juego arma un puente de
-cualquier largo (src/sim/decor.c).
+arco. Con la pila, la pila alta y el tramo recto (sus propias mallas) y el cimiento (cortado del fuste de la pila alta)
+son los siete modulos con los que el juego arma un puente de cualquier largo (src/sim/decor.c). Las pilas no se apilan:
+donde la alta no llega al fondo, van debajo los cimientos, uno sobre otro.
 
-  python3 tools/modelos/puentes.py cortar       # los cinco, listos para traer: arte/modelos/fuentes/puentes/*.glb
+  python3 tools/modelos/puentes.py cortar       # los siete, listos para traer: arte/modelos/fuentes/puentes/*.glb
   python3 tools/modelos/puentes.py medidas      # las medidas de cada modulo en el juego (assets/inventario.tsv)
   python3 tools/modelos/puentes.py              # mide los modulos importados y escribe src/sim/puentes.inc
   python3 tools/modelos/puentes.py --verificar  # falla si src/sim/puentes.inc no es el que sale de los GLB
 
 cortar tambien iguala el color: Hunyuan pinto las mallas mas oscuras que las imagenes del usuario (y lo que no veia,
 en manchas color oliva), asi que la textura de cada modulo se lleva, en Lab, a la media y el desvio de su referencia
-(Reinhard): la piedra de la rampa, a la de la pila; la madera del arco, a la del tramo; el completo, cada parte a la suya.
-Se mide solo lo que usa la malla (los texeles bajo sus triangulos en la UV) y, de la imagen, lo que no es su fondo.
+(Reinhard): la piedra de la rampa, a la de la pila; la madera del arco, a la del tramo; el completo, cada parte a la suya;
+la pila alta y su cimiento, a la de su propia imagen. Se mide solo lo que usa la malla (los texeles bajo sus triangulos
+en la UV) y, de la imagen, lo que no es su fondo.
+
+El cimiento es una banda del fuste de la pila alta, justo arriba de su zocalo, de CIMIENTO de alto: enderezada (el fuste
+se angosta hacia arriba, y uno sobre otro tienen que calzar) y llevada a la planta del zocalo, para que la pila alta
+apoye pareja encima; con tapas arriba y abajo.
 
 Las escalas (m por unidad de cada malla): el completo y sus cortes, ESCALA_COMPLETO, con la baranda del arco a unos 0,9 m
-de su tablero; el tramo y la pila, el ancho de la rampa (la pila, de costado: su largo cruza el puente). Despues de
-cortar, cada modulo entra con modelos.py traer (el frente a +X: de una orilla a la otra), y este script mide de los GLB
-del juego el tablero de cada uno (lo que se camina: el alto sobre su base a lo largo y su medio ancho) y el tope de la
-pila, para src/sim/puentes.inc (generado: no se edita a mano).
+de su tablero; el tramo, la pila y la pila alta, el ancho de la rampa (las pilas, de costado: su largo cruza el puente);
+el cimiento, la de la pila alta. Despues de cortar, cada modulo entra con modelos.py traer (el frente a +X: de una orilla
+a la otra; la pila alta y el cimiento, con la --escala de la pila, para que las tres pilas tengan la misma planta), y
+este script mide de los GLB del juego el tablero de cada uno (lo que se camina: el alto sobre su base a lo largo y su
+medio ancho) y el tope de los soportes, para src/sim/puentes.inc (generado: no se edita a mano).
 Necesita numpy, pillow y trimesh (tools/modelos/requirements.txt).
 """
 import argparse
@@ -42,13 +49,17 @@ PASO = 0.01            # unidades entre las muestras del ancho, a lo largo
 VENTANA = 0.05         # unidades de cada muestra del ancho
 # En el orden de PuenteModulo (src/sim/decor.h): crece al final.
 MODULOS = ("estructura.puente.completo", "estructura.puente.rampa", "estructura.puente.arco", "estructura.puente.tramo",
-           "estructura.puente.pila")
+           "estructura.puente.pila", "estructura.puente.pila_alta", "estructura.puente.cimiento")
+SOPORTES = (".pila", ".pila_alta", ".cimiento")  # no se caminan: de ellos, su tope
 MUESTRAS = 17          # el alto del tablero, en tantos puntos a lo largo de cada modulo (PUENTE_MUESTRAS, decor.h)
 FRANJA = 0.2           # el tablero: lo mas alto en la franja del medio, de esta parte del ancho
 BARANDA = 0.3          # m sobre el tablero: desde ahi, la baranda o el murete (el borde de lo que se camina)
 FONDO = 235            # de la imagen de referencia, el fondo: lo que tiene sus tres canales sobre esto
-# El color de cada material: la imagen de referencia que lo muestra entero.
-COLOR = {"piedra": "pila.jpg", "madera": "tramo.jpg"}
+# El color de cada material: la imagen de referencia que lo muestra entero. La pila alta (y su cimiento), la suya.
+COLOR = {"piedra": "pila.jpg", "madera": "tramo.jpg", "pila_alta": "pila_alta.jpg"}
+CIMIENTO = 0.70        # unidades de la pila alta: el alto del cimiento (con su escala, como el fondo de la pila)
+ZOCALO = 0.93          # el zocalo de la pila alta: hasta donde el ancho no baja de esta parte del de su base
+SOBRE_ZOCALO = 0.02    # unidades: el cimiento empieza un poco arriba del zocalo (sin su borde)
 
 
 def cargar(ruta):
@@ -81,9 +92,10 @@ def cortes(v):
     return float(xs[mejor[0]] + VENTANA / 2), float(xs[mejor[1] - 1] + VENTANA / 2)
 
 
-def recortar(v, uv, caras, x0, x1):
-    """Lo de la malla entre los planos x = x0 y x = x1: cada triangulo, recortado contra los dos (Sutherland-Hodgman),
-    con la posicion y la UV interpoladas en los bordes; lo que queda de cada uno, en abanico. Devuelve (v, uv, caras)."""
+def recortar(v, uv, caras, x0, x1, eje=0):
+    """Lo de la malla entre los planos x = x0 y x = x1 (o los de otro eje: 1, y; 2, z): cada triangulo, recortado contra
+    los dos (Sutherland-Hodgman), con la posicion y la UV interpoladas en los bordes; lo que queda de cada uno, en
+    abanico. Devuelve (v, uv, caras)."""
     out_v, out_uv, out_f = [], [], []
     for tri in caras:
         poli = [(v[i], uv[i]) for i in tri]
@@ -91,7 +103,7 @@ def recortar(v, uv, caras, x0, x1):
             nuevo = []
             for k in range(len(poli)):
                 (pa, ua), (pb, ub) = poli[k], poli[(k + 1) % len(poli)]
-                da, db = signo * (pa[0] - plano), signo * (pb[0] - plano)
+                da, db = signo * (pa[eje] - plano), signo * (pb[eje] - plano)
                 if da >= 0:
                     nuevo.append((pa, ua))
                 if (da >= 0) != (db >= 0):
@@ -165,6 +177,100 @@ def igualar(me, partes):
     return Image.fromarray(a.round().astype(np.uint8))
 
 
+def seccion(me, y):
+    """El corte de la malla me con el plano horizontal y: los bordes de lo que corta, (x0, x1, z0, z1); o None."""
+    import trimesh
+    p = trimesh.intersections.mesh_plane(me, [0.0, 1.0, 0.0], [0.0, y, 0.0]).reshape(-1, 3)
+    return (p[:, 0].min(), p[:, 0].max(), p[:, 2].min(), p[:, 2].max()) if len(p) else None
+
+
+def zocalo(me):
+    """El zocalo de la pila alta (me: su malla, +Y arriba): su tope, donde el ancho de su corte (cada PASO, desde la
+    base) baja de ZOCALO del de la base (lo mas ancho de su primera VENTANA); y su planta, (x0, x1, z0, z1): lo que
+    abarcan sus cortes."""
+    lo, hi = me.bounds[0][1], me.bounds[1][1]
+    cortes = []
+    y = lo + 0.002
+    while y < hi:
+        c = seccion(me, y)
+        if c is not None:
+            cortes.append((y, c))
+        y += PASO
+    ancho = max(c[1] - c[0] for y, c in cortes if y < lo + VENTANA)
+    for k, (y, c) in enumerate(cortes):
+        if c[1] - c[0] < ZOCALO * ancho:
+            break
+    else:
+        raise SystemExit("pila_alta: no se ve el zocalo (lo ancho de la base)")
+    if k == 0 or y - lo > 0.25 * (hi - lo):
+        raise SystemExit("pila_alta: no se ve el zocalo (lo ancho de la base)")
+    planta = np.array([c for _, c in cortes[:k]])
+    return float(y), (planta[:, 0].min(), planta[:, 1].max(), planta[:, 2].min(), planta[:, 3].max())
+
+
+def cimiento(v, uv, f, img):
+    """El cimiento, de la pila alta (v, uv, f: su malla, +Y arriba; img: su textura): la banda del fuste de CIMIENTO de
+    alto, desde SOBRE_ZOCALO arriba del zocalo, recortada (recortar) y enderezada: en cada alto, sus bordes (rectas
+    ajustadas a los de los cortes del fuste) se llevan a los de la planta del zocalo, para que uno calce sobre otro y la
+    pila alta apoye pareja encima. Con tapas arriba y abajo (la envolvente de su borde, en abanico), del color de la
+    piedra. Devuelve (v, uv, caras), con la base en y = 0."""
+    import trimesh
+    from scipy.spatial import ConvexHull
+    me = trimesh.Trimesh(v, f, process=False)
+    tope, (x0, x1, z0, z1) = zocalo(me)
+    y0 = tope + SOBRE_ZOCALO
+    y1 = y0 + CIMIENTO
+    if y1 > v[:, 1].max() - 0.2:
+        raise SystemExit("pila_alta: el fuste no alcanza para el cimiento")
+    # Los bordes del fuste en la banda: rectas en y, ajustadas a los de sus cortes (cada PASO) y corridas hacia afuera
+    # hasta su envolvente: lo que mas sobresale de la piedra queda justo en la planta del zocalo.
+    ys, bordes = [], []
+    for y in np.arange(y0, y1 + 1e-9, PASO):
+        c = seccion(me, y)
+        if c is not None:
+            ys.append(y)
+            bordes.append(c)
+    if len(ys) < 4:
+        raise SystemExit("pila_alta: el fuste no se corta")
+    rectas = []
+    for k in range(4):  # x0, x1, z0, z1: afuera es menos en los 0 y mas en los 1
+        b = np.array([c[k] for c in bordes])
+        r = np.polyfit(ys, b, 1)
+        resto = b - np.polyval(r, ys)
+        r[1] += resto.min() if k % 2 == 0 else resto.max()
+        rectas.append(r)
+    bv, buv, bf = recortar(v, uv, f, y0, y1, eje=1)
+    xa, xb, za, zb = (np.polyval(r, bv[:, 1]) for r in rectas)
+    out = bv.copy()
+    out[:, 0] = 0.5 * (x0 + x1) + (bv[:, 0] - 0.5 * (xa + xb)) * (x1 - x0) / (xb - xa)
+    out[:, 2] = 0.5 * (z0 + z1) + (bv[:, 2] - 0.5 * (za + zb)) * (z1 - z0) / (zb - za)
+    out[:, 1] -= y0
+    # El color de las tapas: el texel de la banda mas cerca de su color del medio (la piedra).
+    a = np.asarray(img.convert("RGB"), float)
+    h, w = a.shape[:2]
+    px = a[np.clip(((1.0 - buv[:, 1]) * (h - 1)).round().astype(int), 0, h - 1),
+           np.clip((buv[:, 0] * (w - 1)).round().astype(int), 0, w - 1)]
+    piedra = buv[np.argmin(np.linalg.norm(px - np.median(px, axis=0), axis=1))]
+    vs, uvs, fs = [out], [buv], [bf]
+    n = len(out)
+    for plano, sube in ((0.0, False), (CIMIENTO, True)):  # la tapa de abajo mira a -Y; la de arriba, a +Y
+        borde = out[np.abs(out[:, 1] - plano) < 1e-6]
+        if len(borde) < 3:
+            raise SystemExit("pila_alta: el corte del cimiento no deja borde")
+        env = borde[ConvexHull(borde[:, [0, 2]]).vertices]
+        centro = env.mean(axis=0)
+        k = len(env)
+        tapa = np.vstack([env, centro])
+        caras = np.array([(n + i, n + (i + 1) % k, n + k) for i in range(k)])
+        if (np.cross(tapa[1] - tapa[0], tapa[k] - tapa[0])[1] > 0) != sube:
+            caras = caras[:, ::-1]
+        vs.append(tapa)
+        uvs.append(np.tile(piedra, (k + 1, 1)))
+        fs.append(caras)
+        n += k + 1
+    return np.vstack(vs), np.vstack(uvs), np.vstack(fs)
+
+
 def guardar(nombre, v, f, uv, img):
     import trimesh
     mat = trimesh.visual.material.PBRMaterial(baseColorTexture=img, metallicFactor=0.0, roughnessFactor=1.0)
@@ -173,9 +279,10 @@ def guardar(nombre, v, f, uv, img):
 
 
 def cortar():
-    """Los cinco modulos, listos para traer, a LISTOS: la rampa (la de -X: sube hacia +X) y el arco, lo de la malla del
+    """Los siete modulos, listos para traer, a LISTOS: la rampa (la de -X: sube hacia +X) y el arco, lo de la malla del
     completo antes del primer corte y entre los dos (cortes), con los triangulos recortados en los planos; el completo, el
-    tramo y la pila enteros. Cada uno, con el color de su material (igualar)."""
+    tramo, la pila y la pila alta enteros; y el cimiento, de la pila alta (cimiento). Cada uno, con el color de su
+    material (igualar)."""
     import trimesh
     me = cargar(os.path.join(PINTADAS, "completo.glb"))
     v, uv, f = np.asarray(me.vertices, float), np.asarray(me.visual.uv, float), np.asarray(me.faces)
@@ -193,25 +300,33 @@ def cortar():
         print(f"{nombre}: {len(pf)} triangulos, x de {pv[:, 0].min():+.3f} a {pv[:, 0].max():+.3f}, "
               f"caja {caja[0]:.3f} x {caja[1]:.3f} x {caja[2]:.3f} (unidades)")
     print(f"cortes en x {x1:+.3f} y {x2:+.3f} (de {v[:, 0].min():+.3f} a {v[:, 0].max():+.3f})")
-    for nombre, material in (("tramo", "madera"), ("pila", "piedra")):
+    for nombre, material in (("tramo", "madera"), ("pila", "piedra"), ("pila_alta", "pila_alta")):
         me = cargar(os.path.join(PINTADAS, nombre + ".glb"))
         print(f"{nombre}:")
-        guardar(nombre, np.asarray(me.vertices, float), np.asarray(me.faces), np.asarray(me.visual.uv, float),
-                igualar(me, [(material, np.asarray(me.faces))]))
+        v, f, uv = np.asarray(me.vertices, float), np.asarray(me.faces), np.asarray(me.visual.uv, float)
+        img = igualar(me, [(material, f)])
+        guardar(nombre, v, f, uv, img)
+        if nombre == "pila_alta":
+            cv, cuv, cf = cimiento(v, uv, f, img)
+            guardar("cimiento", cv, cf, cuv, img)
+            caja = np.ptp(cv, axis=0)
+            print(f"cimiento: {len(cf)} triangulos, caja {caja[0]:.3f} x {caja[1]:.3f} x {caja[2]:.3f} (unidades)")
     return 0
 
 
 def medidas():
     """Las medidas de cada modulo en el juego (ancho x alto x largo, como assets/inventario.tsv), de sus fuentes."""
     caja = {}
-    for nombre in ("completo", "rampa", "arco", "tramo", "pila"):
+    for nombre in ("completo", "rampa", "arco", "tramo", "pila", "pila_alta", "cimiento"):
         caja[nombre] = np.ptp(np.asarray(cargar(os.path.join(LISTOS, nombre + ".glb")).vertices), axis=0)  # x, y, z
     ancho = caja["rampa"][2] * ESCALA_COMPLETO
     escala = {"completo": ESCALA_COMPLETO, "rampa": ESCALA_COMPLETO, "arco": ESCALA_COMPLETO,
-              "tramo": ancho / caja["tramo"][2], "pila": ancho / caja["pila"][0]}
+              "tramo": ancho / caja["tramo"][2], "pila": ancho / caja["pila"][0],
+              "pila_alta": ancho / caja["pila_alta"][0]}
+    escala["cimiento"] = escala["pila_alta"]  # la planta del zocalo de la pila alta
     for nombre, c in caja.items():
         x, y, z = c * escala[nombre]
-        if nombre == "pila":  # entra de costado (--girar 90): su largo cruza el puente
+        if nombre in ("pila", "pila_alta", "cimiento"):  # entran de costado (--girar 90): su largo cruza el puente
             x, z = z, x
         print(f"{nombre}: {z:.2f}x{y:.2f}x{x:.2f} (ancho x alto x largo, m; {escala[nombre]:.3f} m por unidad)")
     return 0
@@ -254,7 +369,7 @@ def texto(datos):
 
 
 def medir(decir=False):
-    """De cada modulo importado (en el orden de MODULOS), lo de perfil; la pila, con su tope en vez del tablero."""
+    """De cada modulo importado (en el orden de MODULOS), lo de perfil; los soportes, con su tope en vez del tablero."""
     sys.path.insert(0, os.path.join(HERE, "..", "assets"))
     import inventario
     items, errores = inventario.load()
@@ -264,7 +379,7 @@ def medir(decir=False):
     datos = []
     for mid in MODULOS:
         largo, alto, borde, tope = perfil(os.path.join(ROOT, inventario.path_of(por_id[mid])))
-        if mid.endswith(".pila"):  # lo que se camina no es la pila: su tope, donde apoya el tramo
+        if mid.endswith(SOPORTES):  # lo que se camina no es un soporte: su tope, donde apoya lo de arriba
             alto, borde = [tope] * MUESTRAS, 0.0
         if decir:
             print(f"{mid}: {largo:.2f} m de largo, {tope:.2f} de alto, el tablero de {alto[0]:.2f} a {max(alto):.2f} m "

@@ -327,7 +327,6 @@ bool decor_bridge(const World *w, float px, float pz, DecorBridge *out) {
 #define PUENTE_AMARRE 70.0f   // m de los muelles del canal, por lo menos: sus botes no pasan por las pilas
 #define PUENTE_PASO 0.4f      // m que se sube del suelo a la punta baja de una rampa, como mucho
 #define PUENTE_ALTO_MAX 8.0f  // m del tablero sobre el agua, como mucho
-#define PUENTE_PILA_ESTIRA 1.6f // lo que se estira en alto una pila; mas alta, van varias una sobre otra
 
 const PuenteForma *puente_forma(PuenteModulo m) { return (unsigned)m < PUENTE_MODULOS ? &PUENTE_FORMAS[m] : NULL; }
 
@@ -352,7 +351,7 @@ float puente_tablero(const PuenteLargo *p, float x, float z, PuenteModulo *modul
     if (fabsf(along) > 0.5f * p->luz + rampa->largo + 0.1f || across > rampa->medio_ancho) return best;
     for (int i = 0; i < p->piezas; i++) {
         const PuentePieza *q = &p->pieza[i];
-        if (q->modulo == PUENTE_PILA || across > PUENTE_FORMAS[q->modulo].medio_ancho) continue;
+        if (puente_soporte(q->modulo) || across > PUENTE_FORMAS[q->modulo].medio_ancho) continue;
         float s = (q->x - p->x) * p->ux + (q->z - p->z) * p->uz, lx = along - s;
         if (q->modulo == PUENTE_RAMPA && s > 0.0f) lx = -lx;
         float h = puente_modulo_tablero(q->modulo, q->stretch, lx);
@@ -378,9 +377,11 @@ int puente_obstaculos(const PuenteLargo *p, float x, float z, float y, float ran
     for (int i = 0; i < p->piezas && n < max; i++) {
         const PuentePieza *q = &p->pieza[i];
         const PuenteForma *f = &PUENTE_FORMAS[q->modulo];
-        float s = (q->x - p->x) * p->ux + (q->z - p->z) * p->uz, half = 0.5f * f->largo * q->stretch;
+        bool soporte = puente_soporte(q->modulo);
+        float s = (q->x - p->x) * p->ux + (q->z - p->z) * p->uz, half = 0.5f * f->largo * (soporte ? 1.0f : q->stretch);
         if (fabsf(along - s) > half + range) continue;
-        if (q->modulo == PUENTE_PILA) { // debajo: la pila, de costado a costado (lo que no pasa de las rodillas, se pisa)
+        if (q->modulo == PUENTE_CIMIENTO) continue; // con la planta del zocalo de la pila alta de arriba: la frena ella
+        if (soporte) { // debajo: la pila, de costado a costado (lo que no pasa de las rodillas, se pisa)
             if (y + 0.45f >= q->y + q->stretch * f->alto) continue;
             float r = half, a = rampa->medio_ancho - r;
             out[n++] = (SweepShape){ SWEEP_CAPSULE, q->x, q->z, -p->uz, p->ux, a, 0.0f, r };
@@ -463,11 +464,28 @@ static bool poner(PuenteLargo *p, PuenteModulo m, float bx, float bz, float s, f
     return true;
 }
 
+// El soporte de una junta, a s m de la punta alta de la primera rampa (bx, bz), del tope (la base de los tramos) al suelo
+// mas bajo de su planta (g): una sola pila, sin estirar, nunca una sobre otra. La baja si llega al suelo (enterrada lo que
+// sobre); si no, la alta y, si tampoco llega, debajo de ella los cimientos (la planta de su zocalo), uno sobre otro hasta
+// pasar del suelo: el ultimo, enterrado lo que sobre. false si no caben.
+static bool soporte(PuenteLargo *p, float bx, float bz, float s, float g, float tope, float yaw) {
+    const PuenteForma *baja = &PUENTE_FORMAS[PUENTE_PILA], *alta = &PUENTE_FORMAS[PUENTE_PILA_ALTA];
+    const PuenteForma *cimiento = &PUENTE_FORMAS[PUENTE_CIMIENTO];
+    if (tope - baja->alto <= g) return poner(p, PUENTE_PILA, bx, bz, s, tope - baja->alto, yaw, 1.0f);
+    float y = tope - alta->alto;
+    if (!poner(p, PUENTE_PILA_ALTA, bx, bz, s, y, yaw, 1.0f)) return false;
+    while (y > g && cimiento->alto > 0.0f) {
+        y -= cimiento->alto;
+        if (!poner(p, PUENTE_CIMIENTO, bx, bz, s, y, yaw, 1.0f)) return false;
+    }
+    return true;
+}
+
 // Las piezas de un cruce (p: el medio, la direccion, la luz y el tablero), desde la punta alta de la primera rampa (bx,
 // bz): una rampa en cada orilla, que sube hacia el agua, y entre ellas los tramos de pila en pila, estirados a lo largo
-// para cubrir la luz, con el arco en el medio si caben tramos a los dos lados. Las pilas, en las juntas de adentro, del
-// suelo mas bajo de su planta a la base de los tramos: estiradas en alto y, si no alcanza, una sobre otra. false si no
-// caben todas o si el suelo llega a las vigas de un tramo o del arco.
+// para cubrir la luz, con el arco en el medio si caben tramos a los dos lados. En las juntas de adentro, sus soportes, del
+// suelo mas bajo de su planta a la base de los tramos (soporte). false si no caben todas las piezas o si el suelo llega a
+// las vigas de un tramo o del arco.
 static bool armar(const World *w, PuenteLargo *p, float bx, float bz) {
     const PuenteForma *rampa = &PUENTE_FORMAS[PUENTE_RAMPA], *tramo = &PUENTE_FORMAS[PUENTE_TRAMO];
     const PuenteForma *arco = &PUENTE_FORMAS[PUENTE_ARCO], *pila = &PUENTE_FORMAS[PUENTE_PILA];
@@ -499,10 +517,7 @@ static bool armar(const World *w, PuenteLargo *p, float bx, float bz) {
             float a = 0.45f * pila->largo * (float)e, c = 0.85f * rampa->medio_ancho * (float)e;
             g = fminf(g, fminf(world_height(w, x + p->ux * a, z + p->uz * a), world_height(w, x - p->uz * c, z + p->ux * c)));
         }
-        float alto = y_tramo - g;
-        int pisos = (int)ceilf(alto / (pila->alto * PUENTE_PILA_ESTIRA));
-        for (int k = 0; k < pisos; k++)
-            if (!poner(p, PUENTE_PILA, bx, bz, juntas[j], g + alto * (float)k / (float)pisos, yaw, alto / ((float)pisos * pila->alto))) return false;
+        if (!soporte(p, bx, bz, juntas[j], g, y_tramo, yaw)) return false;
     }
     return true;
 }

@@ -12,4 +12,8 @@ static const PuenteForma PUENTE_FORMAS[PUENTE_MODULOS] = {
       { 0.54f, 0.52f, 0.53f, 0.52f, 0.52f, 0.53f, 0.53f, 0.52f, 0.53f, 0.53f, 0.53f, 0.52f, 0.52f, 0.52f, 0.53f, 0.53f, 0.55f } },
     { "estructura.puente.pila", 1.41f, 2.92f, 0.00f,
       { 2.92f, 2.92f, 2.92f, 2.92f, 2.92f, 2.92f, 2.92f, 2.92f, 2.92f, 2.92f, 2.92f, 2.92f, 2.92f, 2.92f, 2.92f, 2.92f, 2.92f } },
+    { "estructura.puente.pila_alta", 1.34f, 3.68f, 0.00f,
+      { 3.68f, 3.68f, 3.68f, 3.68f, 3.68f, 3.68f, 3.68f, 3.68f, 3.68f, 3.68f, 3.68f, 3.68f, 3.68f, 3.68f, 3.68f, 3.68f, 3.68f } },
+    { "estructura.puente.cimiento", 1.30f, 1.32f, 0.00f,
+      { 1.32f, 1.32f, 1.32f, 1.32f, 1.32f, 1.32f, 1.32f, 1.32f, 1.32f, 1.32f, 1.32f, 1.32f, 1.32f, 1.32f, 1.32f, 1.32f, 1.32f } },
 };

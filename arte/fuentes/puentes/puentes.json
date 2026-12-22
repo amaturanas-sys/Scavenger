@@ -1,5 +1,5 @@
 {
- "_origen": "Las subio el usuario en esta sesion (los puentes, despues de las naves): tres mallas de Hunyuan3D sin color y cuatro imagenes. Una cuarta malla (white_mesh_5.glb, sha256 159dda69ba0b6455623b95844406f85aaaa3e9caa40f2810f4f004240c12f935) no se usa: le faltan caras. De modelos/ y imagenes/ salen pintadas/ (hunyuan_pintar.py --puentes) y de ahi los cinco modulos (puentes.py cortar, fuera de git), con modelos.py traer a estructura.puente.*.",
+ "_origen": "Las subio el usuario en esta sesion (los puentes, despues de las naves): tres mallas de Hunyuan3D sin color y cuatro imagenes. Una cuarta malla (white_mesh_5.glb, sha256 159dda69ba0b6455623b95844406f85aaaa3e9caa40f2810f4f004240c12f935) no se usa: le faltan caras. Despues, el usuario subio la pila alta (pila_alta: otra malla y su imagen). De modelos/ y imagenes/ salen pintadas/ (hunyuan_pintar.py --puentes) y de ahi los siete modulos (puentes.py cortar, fuera de git), con modelos.py traer a estructura.puente.*.",
  "completo": {
   "que": "el puente completo: dos rampas de piedra y el arco de madera; de el se cortan la rampa y el arco",
   "malla": "hy3d-model_2.glb",
@@ -26,5 +26,13 @@
   "sha256_malla": "114a68fb9af6363e01d82a25df14495f4c4dc762ebe5ff698f795b804177644c",
   "sha256_imagen": "d0de582359e3cd39d4672102c0f69afce1de699aae4b037a27b5f0e226917c1e",
   "imagen_original": "2048 x 2048, sha256 cb41c706fefdad7b76d642fc40135dcbd5d4e23c0d658d79fa9dcc49e7f1f7ad; aca, a 1448 px (JPEG 90)"
+ },
+ "pila_alta": {
+  "que": "la pila alta de piedra con su viga de madera, para los puentes altos; de su fuste sale el cimiento, la seccion de piedra que va debajo cuando no llega al fondo (las pilas no se apilan)",
+  "malla": "hy3d-model_3.glb",
+  "imagen": "pila_alta.jpg",
+  "sha256_malla": "2a6ff9a431b00ae887f1b6cc255215ce4f9c5868d6dd1e28b678ff1c5f7c77a2",
+  "sha256_imagen": "c104407b7cba24d724732137daadb41583f8a77256adbde925db412d36c5d5af",
+  "imagen_original": "1728 x 2304, sha256 33d67f7cefaca2123d07b567b6a3fa4aedc303c0dfeeb85d4847bfb111b56c69; aca, a 1448 px (JPEG 90)"
  }
 }

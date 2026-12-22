@@ -7,10 +7,18 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.18.11, los puertos y las naves mercantes: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su
-  release, que pidió el usuario. Antes, la v0.18.10 (los puentes del usuario, los ríos más anchos y las naves en el
-  hielo, PR #209), publicada el 22/12 con el APK y el ZIP de Windows.
-- **En `main`:** la v0.18.10 hasta que se fusione el PR de la v0.18.11.
+- **La versión:** v0.18.11, los puertos y las naves mercantes (PR #210, publicada el 22/12 con el APK y el ZIP de
+  Windows). En `main`, esa.
+- **En la rama `claude/scavenger-meal-prep-3f4kri`, sin PR todavía:** la pila alta del usuario y las pilas sin apilar
+  (lo pidió así: «Supports must not be stacked»):
+  - la pila alta (`estructura.puente.pila_alta`, pintada con Hunyuan desde su imagen) y el cimiento
+    (`estructura.puente.cimiento`), una banda de su fuste enderezada a la planta del zócalo (`tools/modelos/puentes.py
+    cortar`);
+  - en cada junta, una sola pila sin estirar: la baja si llega al suelo; si no, la alta, y debajo los cimientos hasta
+    el fondo (`soporte`, en `src/sim/decor.c`); `PUENTE_PIEZAS_MAX`, de 128 a 320;
+  - `test_puentes_largos` exige ahora que no haya pilas apiladas (antes, que las hubiera), con las mismas
+    comprobaciones; `test_puentes_pilas` y `test_puentes_cimiento`, nuevas. `--ir puente-pila`;
+  - **pendiente:** el OK del usuario para el PR, la versión y la release.
 - **Lo de la v0.18.11** (decidido con el usuario):
   - **Las naves:** mercantes de visita, cada 3 días en un puerto y cada 5 en un muelle (`navega_mercante`).
   - **Los reclutas:** marineros contratados con plata (`navega_marineros`, «Contratar marineros» en
@@ -39,6 +47,12 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 ## Registro
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
+
+- **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la pila alta del usuario y las pilas sin apilar.
+  La malla y su imagen en `arte/fuentes/puentes` (pintada con `hunyuan_pintar.py --puentes --solo pila_alta`); de
+  ella, con `puentes.py cortar`, la pila alta y el cimiento, importados con la `--escala` de la pila. En
+  `src/sim/decor.c`, `soporte`: una sola pila por junta, y los cimientos debajo de la alta hasta el fondo. En 40
+  mundos, los mismos 464 cruces que antes. Pendiente: el OK para el PR y la release.
 
 - **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.18.11, con el PR y la release que pidió el
   usuario.

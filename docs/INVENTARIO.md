@@ -3,7 +3,7 @@
 > Generado por `tools/assets/inventario.py doc` a partir de [`assets/inventario.tsv`](../assets/inventario.tsv).
 > No editar a mano: edita el TSV y regenera.
 
-**815 objetos** · 443 con modelo · 372 pendientes.
+**817 objetos** · 445 con modelo · 372 pendientes.
 
 Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego lo carga solo y, mientras falte, dibuja un marcador con sus medidas. Convenciones de importación: [assets/models/README.md](../assets/models/README.md).
 
@@ -12,7 +12,7 @@ Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego
 | Categoría | Total | Pendiente | Kiln | Importado | Refinado |
 |---|---|---|---|---|---|
 | [Mapa: terreno, vegetación, agua e hitos](#mapa) | 171 | 31 | 0 | 140 | 0 |
-| [Estructuras](#estructura) | 101 | 37 | 1 | 63 | 0 |
+| [Estructuras](#estructura) | 103 | 37 | 1 | 65 | 0 |
 | [Vehículos](#vehiculo) | 14 | 9 | 0 | 5 | 0 |
 | [Animales](#animal) | 56 | 18 | 0 | 38 | 0 |
 | [Armas](#arma) | 44 | 36 | 0 | 8 | 0 |
@@ -296,7 +296,9 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `estructura.puente.rampa` | Rampa de piedra | 3.66x2.58x3.73 | 1000 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` `material:piedra` | La rampa del puente completo (tools/modelos/puentes.py cortar): sube de la orilla al tablero, en los puentes de los ríos, los trenzados y el canal. |
 | `estructura.puente.arco` | Arco de madera | 3.16x2.26x3.99 | 1100 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` `material:madera` | El arco del puente completo (tools/modelos/puentes.py cortar): un tramo en arco entre dos pilas, en medio de los puentes largos. |
 | `estructura.puente.tramo` | Tramo de puente | 3.66x1.32x6.90 | 1000 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` `material:madera` | El tramo recto del usuario (arte/fuentes/puentes, pintado con Hunyuan desde su imagen): el tablero con baranda, de pila a pila. |
-| `estructura.puente.pila` | Pila de puente | 3.66x2.92x1.39 | 800 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` `material:piedra` | La pila de piedra con su viga del usuario (arte/fuentes/puentes, pintada con Hunyuan desde su imagen): sostiene los tramos en el agua; el juego la estira hasta el fondo. |
+| `estructura.puente.pila` | Pila de puente | 3.66x2.92x1.39 | 800 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` `material:piedra` | La pila de piedra con su viga del usuario (arte/fuentes/puentes, pintada con Hunyuan desde su imagen): sostiene los tramos donde llega al suelo, sin estirar (enterrada lo que sobre); donde no, va la pila alta. |
+| `estructura.puente.pila_alta` | Pila alta de puente | 3.67x3.68x1.34 | 1000 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` `material:piedra` | La pila alta de piedra con su viga del usuario (arte/fuentes/puentes, pintada con Hunyuan desde su imagen): va bajo las juntas de los puentes donde la pila no llega al suelo, sin estirar; si tampoco llega al fondo, sobre los cimientos. |
+| `estructura.puente.cimiento` | Cimiento de pila | 3.66x1.32x1.30 | 400 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` `material:piedra` | Una banda del fuste de la pila alta (tools/modelos/puentes.py cortar), enderezada a la planta de su zócalo: va debajo de la pila alta, uno sobre otro hasta el fondo del río, en lugar de apilar pilas. |
 | `estructura.cerca.fence_pin_01a` | Env Fence Pin 01A | 0.25x1.57x0.29 | 50 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` | OpenGameArt FREE Remastered Meadows |
 | `estructura.cerca.fence_pin_01b` | Env Fence Pin 01B | 0.26x2.18x0.22 | 48 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` | OpenGameArt FREE Remastered Meadows |
 | `estructura.cerca.fence_pin_01c` | Env Fence Pin 01C | 0.13x1.90x0.32 | 102 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` | OpenGameArt FREE Remastered Meadows |

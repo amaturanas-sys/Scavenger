@@ -427,16 +427,17 @@ lógica; `src/game/botes_game.c`, el dibujo; `src/game/trade_game.c`, el comerci
 ## Los puentes y el agua más ancha (v0.18.10)
 
 Los modelos del usuario (`arte/fuentes/puentes`; `puentes.json` dice de dónde sale cada uno) son el puente completo
-(dos rampas de piedra y un arco de madera), el tramo recto y la pila. Del completo se cortan la rampa y el arco
-(`tools/modelos/puentes.py cortar`), y con el tramo y la pila son los cinco módulos `estructura.puente.*`.
-`puentes.py` mide de cada GLB lo que se camina: el alto del tablero a lo largo y su medio ancho
-(`src/sim/puentes.inc`, generado).
+(dos rampas de piedra y un arco de madera), el tramo recto, la pila y la pila alta, que subió después. Del completo se
+cortan la rampa y el arco, y de la pila alta, el cimiento (`tools/modelos/puentes.py cortar`): con el tramo y las dos
+pilas son los siete módulos `estructura.puente.*`. `puentes.py` mide de cada GLB lo que se camina, el alto del tablero a
+lo largo y su medio ancho, y el tope de los soportes (`src/sim/puentes.inc`, generado).
 
 - **El completo va en los arroyos** (abajo, «Los arroyos»): su arco no pasa de 4 m, y los ríos que cruzan los puentes
   largos tienen 12 m de agua o más.
 - **El color:** Hunyuan pintó las mallas más oscuras que sus imágenes, y lo que no veía, en manchas color oliva.
   `puentes.py cortar` lleva la textura de cada módulo, en Lab, a la media y el desvío de la imagen de su material: la
-  piedra de la rampa, a la de la pila; la madera del arco, a la del tramo.
+  piedra de la rampa, a la de la pila; la madera del arco, a la del tramo; la pila alta y su cimiento, a la de su propia
+  imagen (las dos pilas quedan con la misma luz: L 46).
 - **Dónde** (`decor_bridge_long` y `decor_bridge_canal`, `src/sim/decor.c`):
   - uno por pueblo sobre el río o el trenzado más cercano, a menos de 320 m: el cruce más corto, lejos de los
     pueblos, los demás lugares y los muelles del canal. Si dos pueblos dan con el mismo, va uno solo;
@@ -452,13 +453,29 @@ Los modelos del usuario (`arte/fuentes/puentes`; `puentes.json` dice de dónde s
     los ríos 1,5 m); la rampa de la otra orilla se corre hacia afuera hasta donde apoya a esa altura;
   - entre las rampas, tramos estirados de 0,7 a 1,5 veces su largo, y el arco en el medio si caben tramos a los dos
     lados;
-  - bajo cada junta, una pila del fondo a los tramos; si estirada 1,6 veces no alcanza, van varias una sobre otra.
+  - bajo cada junta, una sola pila, del fondo a los tramos (abajo, «Las pilas, sin apilar»). Hasta la pila alta, se
+    estiraba hasta 1,6 veces y, si no alcanzaba, iban varias una sobre otra.
+- **Las pilas, sin apilar** (`soporte`, en `src/sim/decor.c`; lo pidió el usuario con la pila alta). En cada junta va
+  una sola pila, sin estirar, con su tope en la base de los tramos. Se elige según el suelo más bajo de su planta:
+  - la pila (2,92 m) si llega a ese suelo; lo que sobra queda enterrado;
+  - si no, la pila alta (3,68 m), y si tampoco llega, debajo de ella los cimientos, uno sobre otro, hasta pasar del
+    suelo; el último queda enterrado menos que su alto.
+  - **El cimiento** (1,32 m) es una banda del fuste de la pila alta, justo arriba de su zócalo (`puentes.py cortar`).
+    El fuste se angosta hacia arriba; en cada alto, sus bordes (la envolvente de sus cortes) se llevan a los de la
+    planta del zócalo. Así uno calza sobre otro y la pila alta apoya pareja encima: 3,66 × 1,30 m, la planta de las
+    dos pilas. Lleva tapas arriba y abajo.
+  - **Lo que frena:** el cimiento no se camina ni frena solo. Tiene la planta de la pila alta, y la pila alta frena a
+    quien pasa abajo a cualquier alto bajo su tope.
+  - **En los tres mundos de prueba** (los de `test_puentes_pilas`): 66 pilas bajas, 181 altas y 359 cimientos, en 25
+    de sus 39 puentes. Antes eran 367 pilas, muchas apiladas.
+  - **En 40 mundos:** los mismos 464 cruces que con las pilas apiladas, con hasta 125 piezas por puente
+    (`PUENTE_PIEZAS_MAX`, 320).
 - **Quién lo pisa:**
   - el jugador, a pie y montado (`terrain_ground`);
   - la gente (la tropa, la escolta, los enemigos y los jinetes): sus pies (`terrain_body_y`) y su paso
     (`terrain_wade_step`, `terrain_deck_step`) saben a qué altura van, y sobre el tablero caminan en seco y no se bajan
     por un costado;
-  - las barandas frenan a quien va arriba, y las pilas a quien pasa abajo (`puente_obstaculos`, en
+  - las barandas frenan a quien va arriba, y las pilas (con sus cimientos) a quien pasa abajo (`puente_obstaculos`, en
     `terrain_obstacles`);
   - la gente que va a cruzar un río con puente largo, o que sigue a alguien que va por él, sube por la rampa
     (`terrain_bridge_waypoint`, en `ng_step`);
@@ -495,9 +512,12 @@ Los modelos del usuario (`arte/fuentes/puentes`; `puentes.json` dice de dónde s
     menos de 8 m de otro puente no va.
 - **Las pruebas:**
   - en `tests/test_main.c`, `test_puentes_largos` (las formas, los cruces de tres mundos, el paso del canal, las
-    barandas y las pilas), `test_rios_anchos` y `test_puentes_arroyo` (los de los arroyos, en tantos pueblos como el
-    de OpenGameArt o más);
-  - en `tools/modelos/test_modelos.py`, `test_puentes` (`puentes.inc` al día y la igualación del color).
-- **Para mirarlo:** `--ir puente-largo`, `puente-tablero`, `puente-arco`, `puente-canal`, `puente-canal-tablero`,
-  `puente-arroyo` y `puente-arroyo-tablero` (`--ir puente` también va al de un arroyo) ([GUIA_IA.md](GUIA_IA.md),
-  sección 7; [CAPTURAS.md](CAPTURAS.md), «Los puentes»).
+    barandas y las pilas, nunca una sobre otra), `test_rios_anchos`, `test_puentes_arroyo` (los de los arroyos, en
+    tantos pueblos como el de OpenGameArt o más) y `test_puentes_pilas` (una sola pila por junta, la alta solo donde la
+    baja no llega, los cimientos pegados hasta pasar del suelo, el lugar de sobra para las piezas y lo que frena);
+  - en `tools/modelos/test_modelos.py`, `test_puentes` (`puentes.inc` al día y la igualación del color) y
+    `test_puentes_cimiento` (el corte del cimiento, derecho y con la planta del zócalo).
+- **Para mirarlo:** `--ir puente-largo`, `puente-tablero`, `puente-arco`, `puente-pila`, `puente-canal`,
+  `puente-canal-tablero`, `puente-arroyo` y `puente-arroyo-tablero` (`--ir puente` también va al de un arroyo), y
+  `--ver estructura.puente.pila_alta` o `estructura.puente.cimiento` ([GUIA_IA.md](GUIA_IA.md), sección 7;
+  [CAPTURAS.md](CAPTURAS.md), «Los puentes»).

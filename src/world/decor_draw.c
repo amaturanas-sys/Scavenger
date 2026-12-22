@@ -37,7 +37,7 @@ void decor_draw(const Terrain *t, Props *p, const Inventory *inv, Camera3D cam) 
             else props_draw_item_matrix(p, item, m);
         }
     }
-    // Los puentes largos (src/sim/decor.h): pieza por pieza, cada una estirada a lo largo (la pila, en alto).
+    // Los puentes largos (src/sim/decor.h): pieza por pieza, cada una estirada a lo largo (los soportes, en alto).
     static const InvItem *modulos[PUENTE_MODULOS];
     static const Inventory *cargados;
     if (cargados != inv) {
@@ -51,7 +51,7 @@ void decor_draw(const Terrain *t, Props *p, const Inventory *inv, Camera3D cam) 
         for (int k = 0; k < pl->piezas; k++) {
             const PuentePieza *q = &pl->pieza[k];
             if (!modulos[q->modulo]) continue;
-            Matrix sc = q->modulo == PUENTE_PILA ? MatrixScale(1.0f, q->stretch, 1.0f) : MatrixScale(q->stretch, 1.0f, 1.0f);
+            Matrix sc = puente_soporte(q->modulo) ? MatrixScale(1.0f, q->stretch, 1.0f) : MatrixScale(q->stretch, 1.0f, 1.0f);
             props_draw_item_matrix(p, modulos[q->modulo], MatrixMultiply(MatrixMultiply(sc, MatrixRotateY(q->yaw)), MatrixTranslate(q->x, q->y, q->z)));
         }
     }
