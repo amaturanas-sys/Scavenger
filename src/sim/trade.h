@@ -4,7 +4,8 @@
 //  - El precio cambia con la region: lo que alli abunda vale menos (PRICE_CHEAP) y lo que
 //    escasea, mas (PRICE_DEAR). Quien vende cobra TRADE_SELL_CUT del precio y quien compra paga
 //    TRADE_BUY_MARKUP: lo que se queda el mercader.
-//  - Cada mercado vende lo suyo (una tribu, una aldea, una capital, una caravana) y lo de su region.
+//  - Cada mercado vende lo suyo (una tribu, una aldea, una capital, una caravana, un puerto o un muelle, y la nave
+//    mercante amarrada en el: src/sim/navega.h) y lo de su region.
 //  - Las caravanas van y vuelven, al paso, entre un caravasar y la capital mas cercana.
 #ifndef ESTEPA_TRADE_H
 #define ESTEPA_TRADE_H
@@ -30,7 +31,11 @@ float price_factor(const char *id, Region r);
 int trade_sell_price(const char *id, Region r);
 int trade_buy_price(const char *id, Region r);
 
-typedef enum { MARKET_TRIBE, MARKET_VILLAGE, MARKET_CAPITAL, MARKET_CARAVAN, MARKET_KINDS } MarketKind;
+// Crece al final. Los del agua (v0.18.11): el puerto o el muelle solo (lo del mar), con la nave mercante amarrada en un
+// puerto (lo del mar y lo de tierras lejanas) y la mas chica de un muelle (menos de lo de lejos).
+typedef enum {
+    MARKET_TRIBE, MARKET_VILLAGE, MARKET_CAPITAL, MARKET_CARAVAN, MARKET_PUERTO, MARKET_NAVE, MARKET_NAVE_CHICA, MARKET_KINDS
+} MarketKind;
 // Lo que vende un mercado: lo suyo y lo de su region, sin repetir. Devuelve cuantos (hasta max).
 int market_goods(MarketKind k, Region r, const char **out, int max);
 

@@ -7,24 +7,19 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.18.10, los puentes del usuario, los ríos más anchos y las naves en el hielo: su PR (desde
-  `claude/scavenger-meal-prep-3f4kri`) y su release, que pidió el usuario. Antes, la v0.18.9 (las naves y sus remeros,
-  PR #208), publicada el 22/12 con el APK y el ZIP de Windows; la v0.18.8 (los botes de Freebuff), el 21/12.
-- **En `main`:** la v0.18.9 hasta que se fusione el PR de la v0.18.10.
-- **Lo de la v0.18.10:**
-  - **Los módulos:** la rampa de piedra y el arco de madera, cortados del puente completo, y el tramo recto y la pila,
-    importados con el color de sus imágenes (`tools/modelos/puentes.py`).
-  - **Dónde:** uno largo por pueblo sobre su río o trenzado más cercano, si queda a menos de 320 m (33 de 160 pueblos
-    en ocho mundos), y tres en el canal del bosque, que se cruzan hasta el pie del muro. En los arroyos, en lugar del
-    de OpenGameArt (`decor_bridge`, que queda en `src/sim` con sus pruebas pero el mundo ya no pone): el completo o,
-    en una quebrada, rampas y tramos (`decor_bridge_creek`; 40 de 160 pueblos, el de OpenGameArt iba en 38).
-  - **El agua:** los meandros y los tributarios, 1,5 veces más anchos lejos de los lugares; el canal, 30 m más hacia
-    afuera. Los lugares no se mueven.
-  - **El tablero:** lo pisan el jugador, el jinete, la gente y los animales; las barandas frenan.
-  - **Las naves en el hielo:** con el amarre helado, varadas, ladeadas y sin nadie (`navega_varar`); con el deshielo
-    salen de nuevo.
-  - **Pendiente, si el usuario quiere:** que los animales busquen el puente para cruzar (hoy van derecho a su meta), y
-    ensanchar los trenzados (ya tienen de 60 a 160 m de lecho: sus puentes pasarían de 200 m).
+- **La versión:** v0.18.11, los puertos y las naves mercantes: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su
+  release, que pidió el usuario. Antes, la v0.18.10 (los puentes del usuario, los ríos más anchos y las naves en el
+  hielo, PR #209), publicada el 22/12 con el APK y el ZIP de Windows.
+- **En `main`:** la v0.18.10 hasta que se fusione el PR de la v0.18.11.
+- **Lo de la v0.18.11** (decidido con el usuario):
+  - **Las naves:** mercantes de visita, cada 3 días en un puerto y cada 5 en un muelle (`navega_mercante`).
+  - **Los reclutas:** marineros contratados con plata (`navega_marineros`, «Contratar marineros» en
+    `src/game/trade_game.c`), guardados por visita (`GameActions.nave_visita` y `nave_contratados`).
+  - **Los puertos:** los embarcaderos de la costa y también los muelles del mar, los lagos y el canal (con naves más
+    chicas y menos que ofrecer).
+  - **El mercado:** lo del mar siempre (`MARKET_PUERTO`); con la nave amarrada, lo de tierras lejanas (`MARKET_NAVE` y
+    `MARKET_NAVE_CHICA`).
+  - **Pendiente, si el usuario quiere:** que los animales busquen el puente para cruzar, y ensanchar los trenzados.
 - **Lo que sigue** (de [ROADMAP.md](ROADMAP.md); elige el usuario):
   - la gente en todos los lugares, los props y los cardúmenes (lo que falta de las fases 3 y 4 de
     [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md)), y un galope de zancada más larga;
@@ -45,6 +40,14 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.18.11, con el PR y la release que pidió el
+  usuario.
+- **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los puertos y las naves mercantes. En `navega.c`,
+  la mercante de cada amarre (dónde amarra, de dónde llega, su calendario) y sus marineros; en `trade.c`, los mercados
+  del agua; en `botes_game.c`, su dibujo (llega remando, amarra con el mercader al timón y se va) y `bg_puerto_cerca`; en
+  `trade_game.c`, el comercio en el puerto y el muelle y «Contratar marineros». Pruebas: `probar_mercantes`
+  (`navega_tests`) y `test_mercados_del_agua`. `--ir mercante` y `--comerciar puerto|marineros|contratar|muelle`.
+  Pendiente: el OK para el PR.
 - **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** lo que pidió el usuario después: el puente de
   los arroyos, del mismo diseño en lugar del de OpenGameArt (`decor_bridge_creek`: el completo, de una pieza, o rampas
   y tramos en una quebrada; en `Terrain.puente` desde `TERRAIN_PUENTES_ARROYO`, con `--ir puente-arroyo` y

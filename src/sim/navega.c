@@ -5,6 +5,7 @@
 
 #include "clock.h"
 #include "flora.h"
+#include "troop.h"
 
 #define PI_N 3.14159265f
 
@@ -287,4 +288,127 @@ void navega_varar(const NavegaPuesto *p, float hielo, NavegaEstado *e) {
     e->escora = lado * (0.12f + 0.1f * r);         // de 7 a 13 grados
     e->cabeceo = 0.04f + 0.04f * (1.0f - r);       // la proa, de 2 a 5 grados arriba
     e->hombre_x = e->bote_x, e->hombre_z = e->bote_z, e->hombre_y = e->bote_y, e->hombre_yaw = e->bote_yaw;
+}
+
+// ---------------------------------------------------------------- las naves mercantes
+static uint32_t mezcla(uint32_t h) {
+    h ^= h >> 16, h *= 0x7FEB352Du;
+    h ^= h >> 15, h *= 0x846CA68Bu;
+    return h ^ (h >> 16);
+}
+
+uint32_t navega_clave(const NavegaAmarre *a) {
+    uint32_t x = (uint32_t)(int32_t)lroundf(a->x * 10.0f), z = (uint32_t)(int32_t)lroundf(a->z * 10.0f);
+    uint32_t h = mezcla(x * 0x9E3779B1u ^ mezcla(z * 0x85EBCA77u) ^ (a->site >= 0 ? 0x5A5A5A5Au : 0u));
+    return h ? h : 1u;
+}
+
+// ¿Algo del casco (centro (x, z), proa (fx, fz)) cae sobre el tablero del muelle de a (de su punta de tierra a la del agua)?
+static bool pisa_muelle(const NavegaAmarre *a, float x, float z, float fx, float fz, const NaveForma *f) {
+    if (a->site >= 0) return false;
+    float ul = sqrtf(a->ux * a->ux + a->uz * a->uz) + 1e-6f, ux = a->ux / ul, uz = a->uz / ul;
+    for (int i = -2; i <= 2; i++)
+        for (int j = -1; j <= 1; j++) {
+            float px = x + fx * 0.24f * (float)i * f->largo - fz * 0.5f * (float)j * f->manga;
+            float pz = z + fz * 0.24f * (float)i * f->largo + fx * 0.5f * (float)j * f->manga;
+            float dx = px - a->x, dz = pz - a->z, along = dx * ux + dz * uz, side = fabsf(-dx * uz + dz * ux);
+            if (along > -0.5f && along < NAVEGA_MUELLE_PUNTA + 0.4f && side < NAVEGA_MUELLE_LADO + 0.2f) return true;
+        }
+    return false;
+}
+
+bool navega_mercante(const World *w, const NavegaPuesto *p, NavegaMercante *out) {
+    memset(out, 0, sizeof(*out));
+    if (!p->valido) return false;
+    const NavegaAmarre *a = &p->amarre;
+    out->muelle = a->site < 0;
+    out->nave = out->muelle ? NAVE_CARGA : NAVE_LARGA;
+    out->clave = navega_clave(a);
+    out->semilla = mezcla(out->clave ^ mezcla(w->seed + 0x632BE5ABu));
+    const NaveForma *f = navega_forma(out->nave), *g = navega_forma(p->nave);
+    float fx = sinf(p->bote_yaw), fz = cosf(p->bote_yaw), sx = -fz, sz = fx; // la proa de la nave del lugar y su estribor
+    float lado = 0.5f * (f->manga + g->manga) + 1.2f, fila = 0.5f * (f->largo + g->largo) + 1.5f;
+    // Al costado (a estribor o a babor, una o dos manos), en fila delante o, si no, delante y al costado.
+    const float C[8][2] = { { 0.0f, 1.0f }, { 0.0f, -1.0f }, { 0.0f, 2.0f }, { 0.0f, -2.0f },
+                            { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 1.0f, -1.0f }, { 2.0f, 0.0f } };
+    bool found = false;
+    for (int i = 0; i < 8 && !found; i++) {
+        float al = C[i][0] * fila, st = C[i][1] * lado;
+        float x = p->bote_x + fx * al + sx * st, z = p->bote_z + fz * al + sz * st;
+        if (!casco_cabe(w, x, z, fx, fz, f, a->agua) || pisa_muelle(a, x, z, fx, fz, f)) continue;
+        out->x = x, out->z = z, out->yaw = p->bote_yaw, found = true;
+    }
+    if (!found) return false;
+    out->y = world_water(w, out->x, out->z, 0.0f, NULL);
+    // De donde llega: lo mas lejos por la misma agua, con fondo para su casco, en un abanico hacia su proa.
+    for (float d = MERCANTE_LEJOS; d >= 25.0f && !out->valido; d -= 5.0f)
+        for (int j = 0; j <= 8 && !out->valido; j++)
+            for (int lado_ = (j == 0 ? 1 : -1); lado_ <= 1 && !out->valido; lado_ += 2) {
+                float ang = (float)j * 0.17f * (float)lado_, ca = cosf(ang), sa = sinf(ang);
+                float rx = fx * ca - fz * sa, rz = fx * sa + fz * ca, x = out->x + rx * d, z = out->z + rz * d;
+                WaterKind wk;
+                if (depth_at(w, x, z, &wk) < 0.8f || wk != a->agua) continue;
+                if (!water_path(w, out->x, out->z, x, z, a->agua, NAVEGA_PROF_MIN + f->calado)) continue;
+                out->lejos_x = x, out->lejos_z = z, out->valido = true;
+            }
+    return out->valido;
+}
+
+// De ang0 hacia ang1 por el camino corto, en la fraccion t.
+static float girar(float ang0, float ang1, float t) {
+    float d = fmodf(ang1 - ang0 + 3.0f * PI_N, 2.0f * PI_N) - PI_N;
+    return ang0 + d * t;
+}
+
+void navega_mercante_estado(const NavegaMercante *m, float world_time, float time, MercanteEstado *out) {
+    memset(out, 0, sizeof(*out));
+    if (!m->valido) return;
+    int cada = m->muelle ? MERCANTE_CADA_MUELLE : MERCANTE_CADA_PUERTO, dia = clock_day(world_time);
+    int fase = (int)(m->semilla % (uint32_t)cada);
+    float light = clock_daylight_seconds(dia), x = light > 1.0f ? clock_seconds_into_day(world_time) / light : 2.0f;
+    int llego = 0;
+    float t = 1.0f; // por la recta: 0 lejos, 1 amarrada
+    if ((dia + fase) % cada == 0) { // hoy llega
+        llego = dia;
+        if (x < MERCANTE_LLEGA) t = x / MERCANTE_LLEGA;
+    } else if (dia > 1 && (dia - 1 + fase) % cada == 0) { // llego ayer: hoy se va
+        if (x >= MERCANTE_SE_VA + MERCANTE_LLEGA) return;
+        llego = dia - 1;
+        if (x >= MERCANTE_SE_VA) t = 1.0f - (x - MERCANTE_SE_VA) / MERCANTE_LLEGA;
+    } else {
+        return;
+    }
+    const NaveForma *f = navega_forma(m->nave);
+    float dx = m->x - m->lejos_x, dz = m->z - m->lejos_z, ida = atan2f(dx, dz);
+    bool viene = llego == dia;
+    out->visible = true;
+    out->amarrada = t >= 1.0f;
+    out->remando = !out->amarrada;
+    out->x = m->lejos_x + dx * t, out->z = m->lejos_z + dz * t;
+    // La proa hacia donde va (llegando, al amarre; yendose, afuera) y, cerca del amarre, girando hasta quedar como amarra.
+    float rumbo = viene ? ida : ida + PI_N, giro = t < 0.8f ? 0.0f : (t - 0.8f) / 0.2f;
+    out->yaw = out->amarrada ? m->yaw : girar(rumbo, m->yaw, giro * giro * (3.0f - 2.0f * giro));
+    out->y = m->y - (f ? f->calado : 0.0f) + 0.03f * sinf(time * 1.7f + (float)(m->semilla & 255u) * 0.05f);
+    out->visita = mezcla(m->clave ^ (uint32_t)llego * 0x9E3779B1u) | 1u;
+}
+
+// Los nombres de los marineros: de las costas y los rios de donde vienen las naves.
+static const char *const MARINEROS[] = { "Agathon", "Leandros", "Nikias",  "Theron", "Varaz",   "Mithra", "Nanai", "Torvald",
+                                          "Sigrun",  "Halvard",  "Ingvar", "Ragna",  "Kalev",   "Aino",   "Ilmari", "Urho" };
+#define MARINEROS_NOMBRES ((int)(sizeof(MARINEROS) / sizeof(MARINEROS[0])))
+
+int navega_marineros(const NavegaMercante *m, uint32_t visita, Marinero *out, int max) {
+    if (!m->valido || max <= 0) return 0;
+    static const unsigned RASGOS[5] = { TRAIT_MERCIFUL, TRAIT_BLOODTHIRSTY, TRAIT_AMBITIOUS, TRAIT_DEVOUT, TRAIT_LOYALIST };
+    uint32_t h = mezcla(visita ^ 0x6D2B79F5u);
+    int n = m->muelle ? (int)(h % 2u) : 1 + (int)(h % 3u), base = (int)((h >> 8) % (uint32_t)MARINEROS_NOMBRES);
+    if (n > max) n = max;
+    if (n > MARINEROS_MAX) n = MARINEROS_MAX;
+    for (int i = 0; i < n; i++) {
+        uint32_t k = mezcla(h + (uint32_t)(i + 1) * 0x9E3779B1u);
+        out[i].nombre = MARINEROS[(base + 5 * i) % MARINEROS_NOMBRES]; // 5 y 16, coprimos: distintos
+        out[i].rasgos = (k & 1u) ? RASGOS[(k >> 4) % 5u] : 0u;
+        out[i].precio = m->muelle ? 30 + (int)((k >> 12) % 21u) : 40 + (int)((k >> 12) % 31u);
+    }
+    return n;
 }

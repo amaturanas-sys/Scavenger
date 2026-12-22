@@ -12,6 +12,8 @@
 //  - La jornada: de dia sale en el bote, pesca y vuelve; al anochecer queda en el muelle con el
 //    bote amarrado. Todo sale de la semilla, la hora del dia (clock.h) y el reloj de la animacion.
 //  - El hielo (v0.18.10): con el agua del amarre helada, la nave queda varada y abandonada (navega_varar).
+//  - Las naves mercantes (v0.18.11): cada pocos dias llega una a cada puerto y a cada muelle, con bienes de tierras
+//    lejanas y marineros que se contratan con plata (navega_mercante).
 // Logica pura, sin raylib; se prueba en tests/test_main.c.
 #ifndef ESTEPA_NAVEGA_H
 #define ESTEPA_NAVEGA_H
@@ -113,5 +115,60 @@ void navega_estado(const World *w, const NavegaPuesto *p, float world_time, floa
 // pescador, que tampoco espera en el muelle. Con menos hielo (o e sin nave), e queda como estaba: la jornada de
 // siempre.
 void navega_varar(const NavegaPuesto *p, float hielo, NavegaEstado *e);
+
+// ---------------------------------------------------------------- las naves mercantes
+// Los puertos (SITE_HARBOR) y los muelles del mar, los lagos y el canal reciben cada tanto una nave mercante: llega por el
+// agua desde el alba, amarra junto a la nave del lugar hasta la mañana siguiente y se va. Mientras esta amarrada se
+// comercia con ella (MARKET_NAVE; en un muelle, MARKET_NAVE_CHICA: src/sim/trade.h) y se contratan sus marineros. Con el
+// amarre helado no viene (lo decide quien la dibuja: navega_varar). Todo sale de la semilla, del lugar y del dia.
+#define MERCANTE_CADA_PUERTO 3 // dias de una visita a la otra, en un puerto
+#define MERCANTE_CADA_MUELLE 5 // en un muelle
+#define MERCANTE_LLEGA 0.12f   // fraccion de la luz del dia que tarda en llegar (desde el alba) y en irse
+#define MERCANTE_SE_VA 0.06f   // a esta fraccion de la luz del dia siguiente deja el amarre
+#define MERCANTE_LEJOS 90.0f   // m del amarre, como mucho, de donde llega (y adonde se va) por el agua
+#define MARINEROS_MAX 3
+
+typedef struct {
+    bool valido;
+    bool muelle;            // la de un muelle (si no, la de un puerto)
+    NaveTipo nave;          // la larga en un puerto; la de carga, mas chica, en un muelle
+    float x, z, yaw;        // amarrada: su centro y la proa (como NavegaPuesto.bote_*)
+    float y;                // el agua del amarre (la del cauce lleno)
+    float lejos_x, lejos_z; // de donde llega y adonde se va, por el agua
+    uint32_t clave;         // la del amarre (navega_clave)
+    uint32_t semilla;       // la de sus visitas: el mundo y el amarre
+} NavegaMercante;
+
+// La clave de un amarre: sale de donde esta (al decimetro) y de si es un puerto; la misma cada vez que se vuelve a sembrar
+// su muelle. Nunca 0.
+uint32_t navega_clave(const NavegaAmarre *a);
+// La mercante del puesto p, del mundo w: amarrada junto a la nave del lugar (al costado o en fila, con el casco entero en
+// el agua, sin pisar el muelle ni a la otra nave), y de donde llega (lo mas lejos por la misma agua, hasta MERCANTE_LEJOS
+// m, hacia donde mira su proa). false si no hay lugar.
+bool navega_mercante(const World *w, const NavegaPuesto *p, NavegaMercante *out);
+
+typedef struct {
+    bool visible;    // en el agua: llegando, amarrada o yendose
+    bool amarrada;   // amarrada: se comercia y se contrata
+    bool remando;    // llegando o yendose
+    float x, z, yaw; // su centro y la proa
+    float y;         // la quilla (como NavegaEstado.bote_y)
+    uint32_t visita; // la de esta visita (el amarre y el dia en que llego; nunca 0): lo contratado se anota con ella
+} MercanteEstado;
+// Donde esta la mercante m a la hora world_time: los dias de visita (cada MERCANTE_CADA_PUERTO o _MUELLE dias, desde un
+// dia que sale de su semilla) llega desde el alba, en MERCANTE_LLEGA de la luz del dia, por la recta desde (lejos_x,
+// lejos_z), girando al final hasta quedar como amarra; esa noche queda amarrada, y a la mañana siguiente, desde
+// MERCANTE_SE_VA, se va por donde vino. time: el vaiven.
+void navega_mercante_estado(const NavegaMercante *m, float world_time, float time, MercanteEstado *out);
+
+// Los marineros de una visita: de 1 a 3 en un puerto y de 0 a 1 en un muelle, cada uno con su nombre (distinto de los
+// otros de la nave), a veces un rasgo (TRAIT_*, src/sim/troop.h) y lo que pide en plata para unirse a la tropa: de 40 a
+// 70 en un puerto, de 30 a 50 en un muelle. Siempre los mismos para la misma visita. Devuelve cuantos (hasta max).
+typedef struct {
+    const char *nombre;
+    unsigned rasgos;
+    int precio;
+} Marinero;
+int navega_marineros(const NavegaMercante *m, uint32_t visita, Marinero *out, int max);
 
 #endif

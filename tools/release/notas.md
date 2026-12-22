@@ -1,6 +1,12 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: los puentes del usuario, los ríos más anchos y las naves en el hielo
+## Novedades: los puertos y las naves mercantes
+
+- **Las naves mercantes:** cada 3 días llega una a cada puerto de la costa, y cada 5 a cada muelle del mar, de los lagos y del canal, con una nave más chica. Entra remando al alba, queda amarrada esa noche junto a la nave del lugar, con el mercader al timón, y se va a la mañana siguiente. Con el amarre helado, no viene.
+- **El comercio en el puerto:** Enter junto al embarcadero o al muelle. El puerto vende siempre ámbar, perlas, coral y pieles; con la nave amarrada, también seda, especias, vino y oro (en un muelle, sin el oro).
+- **Contratar marineros:** cada nave trae marineros que buscan con quién seguir, de 1 a 3 en un puerto y de 0 a 1 en un muelle, cada uno por su plata y a veces con un rasgo. El contratado se une a la tribu y va contigo, y la partida recuerda lo contratado de cada visita.
+
+## De la v0.18.10: los puentes del usuario, los ríos más anchos y las naves en el hielo
 
 - **Los puentes del usuario:** el puente completo, de rampas de piedra y arco de madera, y sus partes (la rampa, el arco, el tramo recto y la pila), con el color de sus imágenes. Sobre los ríos y los trenzados, junto a los pueblos, van rampas, tramos sobre pilas y el arco en el medio; en el canal del bosque, tres puentes que se cruzan hasta el pie del muro; y sobre los arroyos, en lugar del de antes, el puente completo (o, en una quebrada, las rampas y un tramo).
 - **Se cruzan:** el jugador a pie y a caballo, la gente y los animales van por el tablero, entre las barandas, y la gente que va al otro lado de un río con puente sube por él.

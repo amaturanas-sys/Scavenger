@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "game/botes_game.h"
 #include "game/city_game.h"
 #include "game/input.h"
 #include "game/inventory_game.h"
@@ -22,6 +23,7 @@
 #define TALK_CAPITAL 30.0f  // al de una capital (dentro de la muralla)
 #define TALK_TRIBE 18.0f    // al fuego de una tribu
 #define TALK_GATE 9.0f      // a una puerta cerrada de una capital en guerra (se habla con la guardia)
+#define TALK_PUERTO 10.0f   // al embarcadero de un puerto o al muelle (de la punta de tierra a la del agua)
 #define LOOT_CAMP 20.0f     // m del fuego de un campamento rival para saquearlo
 #define LOOT_CLEAR 40.0f    // sin enemigos en pie a esta distancia
 #define LOOT_REARM 600.0f   // alejarse rearma el campamento rival
@@ -35,7 +37,7 @@
 #define SELL_PAGE (DLG_OPTIONS - 3) // con «Más» y «Volver»
 #define WARES_MAX 64
 
-typedef enum { TD_ROOT = 300, TD_SELL, TD_BUY, TD_CITY } TradeTalk;
+typedef enum { TD_ROOT = 300, TD_SELL, TD_BUY, TD_CITY, TD_MARINEROS } TradeTalk;
 
 // Donde va cada caravana este cuadro (lo pone td_update).
 typedef struct {
@@ -48,6 +50,12 @@ typedef struct {
     int kind, idx; // MarketKind (-1: un campamento rival que saquear; -2: los campos de una ciudad) y su indice
     Region region;
 } Market;
+
+// ¿Un mercado del agua (un puerto o un muelle, solo o con la nave mercante amarrada)? Su indice es el de bg_puerto_info.
+static bool del_agua(int kind) { return kind == MARKET_PUERTO || kind == MARKET_NAVE || kind == MARKET_NAVE_CHICA; }
+static int g_modo_inicial;   // la prueba (--comerciar marineros): el modo con el que se abre el proximo dialogo
+static int g_espera_puerto;  // la prueba del puerto: cuadros que espera a que bg_draw lo tenga para abrir su dialogo
+static bool g_contratar_prueba; // la prueba (--comerciar contratar): al abrirse, contrata al primer marinero libre
 
 typedef struct {
     char id[INV_ID_LEN];
@@ -122,6 +130,12 @@ static int market_near(const GameActions *ga, const Terrain *t, const Player *p,
         *m = (Market){ MARKET_CARAVAN, 100 + i, s->region };
         return 1;
     }
+    BgPuerto bp; // un puerto o un muelle (antes que la aldea de al lado): con la nave mercante amarrada, tambien ella
+    if (bg_puerto_cerca(px, pz, TALK_PUERTO, &bp)) {
+        MarketKind k = !bp.estado.amarrada ? MARKET_PUERTO : bp.muelle ? MARKET_NAVE_CHICA : MARKET_NAVE;
+        *m = (Market){ k, bp.idx, world_region(w, bp.x, bp.z) };
+        return 1;
+    }
     for (int i = 0; i < w->settlement_count; i++) {
         const Settlement *s = &w->settlements[i];
         bool capital = s->kind == SETTLE_CAPITAL;
@@ -184,6 +198,14 @@ static void update_hint(const GameActions *ga, const Terrain *t, const Player *p
     if (what >= 2 && loot_at_hand(ga, p)) what = 0; // F toma primero el botin a tus pies
     if (what == 3) snprintf(g_hint, sizeof(g_hint), T("F: saquear los campos de %s"), w->settlements[m.idx].name);
     else if (what == 2) snprintf(g_hint, sizeof(g_hint), T("F: saquear el campamento de los %s"), w->tribes[m.idx].name);
+    else if (what == 1 && del_agua(m.kind)) {
+        BgPuerto bp;
+        bool muelle = bg_puerto_info(m.idx, &bp) && bp.muelle;
+        snprintf(g_hint, sizeof(g_hint), "%s",
+                 m.kind != MARKET_PUERTO ? T("Enter: comerciar con la nave mercante")
+                 : muelle                ? T("Enter: comerciar en el muelle")
+                                         : T("Enter: comerciar en el embarcadero"));
+    }
     else if (what == 1 && m.kind == MARKET_TRIBE) snprintf(g_hint, sizeof(g_hint), T("Enter: comerciar con los %s"), w->tribes[m.idx].name);
     else if (what == 1 && m.kind != MARKET_CARAVAN && ct_at_war(ga, t, ga->troop_ref, m.idx))
         snprintf(g_hint, sizeof(g_hint), T("Enter: hablar con la guardia de %s"), w->settlements[m.idx].name);
@@ -366,6 +388,17 @@ static void market_speaker(const GameActions *ga, const World *w, char *out, siz
         *icon = ICON_PERSONA;
         snprintf(out, n, "%s", i < w->settlement_count ? w->settlements[i].name : "?");
         break;
+    case MARKET_PUERTO: {
+        BgPuerto bp;
+        *icon = ICON_AGUA;
+        snprintf(out, n, "%s", bg_puerto_info(i, &bp) && bp.muelle ? T("El muelle") : T("El embarcadero"));
+        break;
+    }
+    case MARKET_NAVE:
+    case MARKET_NAVE_CHICA:
+        *icon = ICON_AGUA;
+        snprintf(out, n, "%s", T("La nave mercante"));
+        break;
     default:
         *icon = ICON_CAMELLO;
         snprintf(out, n, "%s", i >= 100 ? T("El caravasar") : T("Una caravana"));
@@ -375,6 +408,77 @@ static void market_speaker(const GameActions *ga, const World *w, char *out, siz
 
 // ¿Es la capital del kanato de la estepa? Alli se paga el tributo.
 static bool overlord_capital(const GameActions *ga) { return ga->market_kind == MARKET_CAPITAL && ga->market_region == REGION_STEPPE; }
+
+// ------------------------------------------------------------------ los marineros de las naves mercantes
+// Lo ya contratado de una visita (MercanteEstado.visita, nunca 0): un bit por marinero, en el lugar visita % NAVE_CONTRATOS
+// de la partida (GameActions.nave_visita y nave_contratados). Una visita vieja que ocupa el lugar, se pisa.
+static unsigned contratados(const GameActions *ga, uint32_t visita) {
+    int k = (int)(visita % NAVE_CONTRATOS);
+    return visita && ga->nave_visita[k] == visita ? ga->nave_contratados[k] : 0u;
+}
+
+static void marcar_contratado(GameActions *ga, uint32_t visita, int i) {
+    int k = (int)(visita % NAVE_CONTRATOS);
+    if (ga->nave_visita[k] != visita) ga->nave_visita[k] = visita, ga->nave_contratados[k] = 0;
+    ga->nave_contratados[k] |= (uint8_t)(1u << i);
+}
+
+// Los marineros de la nave mercante amarrada con la que se comercia (0 si no la hay) y, en *libres, los que aun no se
+// contrataron (un bit por marinero).
+static int marineros(const GameActions *ga, Marinero *out, uint32_t *visita, unsigned *libres) {
+    BgPuerto bp;
+    *libres = 0u, *visita = 0u;
+    if ((ga->market_kind != MARKET_NAVE && ga->market_kind != MARKET_NAVE_CHICA) || !bg_puerto_info(ga->market_idx, &bp) || !bp.estado.amarrada)
+        return 0;
+    int n = navega_marineros(&bp.mercante, bp.estado.visita, out, MARINEROS_MAX);
+    unsigned hechos = contratados(ga, bp.estado.visita);
+    for (int i = 0; i < n; i++)
+        if (!((hechos >> i) & 1u)) *libres |= 1u << i;
+    *visita = bp.estado.visita;
+    return n;
+}
+
+static int cuantos(unsigned bits) {
+    int n = 0;
+    for (; bits; bits &= bits - 1u) n++;
+    return n;
+}
+
+static const char *rasgo_nombre(unsigned r) {
+    if (r & TRAIT_MERCIFUL) return T("compasivo");
+    if (r & TRAIT_BLOODTHIRSTY) return T("sanguinario");
+    if (r & TRAIT_AMBITIOUS) return T("ambicioso");
+    if (r & TRAIT_DEVOUT) return T("devoto");
+    if (r & TRAIT_LOYALIST) return T("leal");
+    return NULL;
+}
+
+// Contratar al marinero i de la nave amarrada: paga lo que pide y se une a la tribu, con el jugador (como un prisionero
+// rescatado: src/game/cave_game.c). Lo contratado queda en la partida: la misma visita no lo vuelve a ofrecer.
+static void contratar(GameActions *ga, const Props *props, const Player *p, Troop *troop, int i, char *log, size_t len) {
+    Marinero mar[MARINEROS_MAX];
+    uint32_t visita;
+    unsigned libres;
+    int nm = marineros(ga, mar, &visita, &libres);
+    if (!troop || i < 0 || i >= nm || !((libres >> i) & 1u)) return;
+    int have = ig_carried_count(ga, props, p, SILVER_ID);
+    if (have < mar[i].precio) {
+        snprintf(log, len, T("No te alcanza: %s pide %d de plata y llevas %d."), mar[i].nombre, mar[i].precio, have);
+        return;
+    }
+    Member *m = troop_find(troop, troop_recruit(troop, mar[i].nombre, mar[i].rasgos));
+    if (!m) {
+        snprintf(log, len, T("La tribu está llena: %s se queda en la nave."), mar[i].nombre);
+        return;
+    }
+    m->camp = -1; // va con el jugador
+    m->pack = PACK_SMALL;
+    bag_init_pack(&m->bag, PACK_SMALL);
+    ig_take_carried(ga, props, p, SILVER_ID, mar[i].precio);
+    marcar_contratado(ga, visita, i);
+    snprintf(log, len, T("%s, marinero, se une a la tribu por %d de plata."), mar[i].nombre, mar[i].precio);
+    if (!(libres & ~(1u << i))) set_mode(ga, TD_ROOT); // no queda ninguno
+}
 
 static void build_dialog(GameActions *ga, const Props *props, const Player *p, const Terrain *t, const Troop *troop, int day) {
     const World *w = t->world;
@@ -395,6 +499,17 @@ static void build_dialog(GameActions *ga, const Props *props, const Player *p, c
         const char *what = ga->market_kind == MARKET_CARAVAN && ga->market_idx < 100
                                ? T("Seda, especias y vino de tierras lejanas; la escolta no les quita el ojo a los camellos.")
                                : "";
+        Marinero mar[MARINEROS_MAX];
+        uint32_t visita;
+        unsigned libres;
+        marineros(ga, mar, &visita, &libres);
+        int nlibres = cuantos(libres);
+        if (ga->market_kind == MARKET_PUERTO) what = T("Ámbar, perlas, coral y pieles: lo que da el mar y lo que dejan las naves.");
+        else if (ga->market_kind == MARKET_NAVE || ga->market_kind == MARKET_NAVE_CHICA)
+            what = nlibres == 0 ? T("Una nave mercante amarrada: seda, especias y vino de tierras lejanas.")
+                 : nlibres == 1 ? T("Una nave mercante amarrada: seda, especias y vino de tierras lejanas. Un marinero busca con quién seguir.")
+                                : TextFormat(T("Una nave mercante amarrada: seda, especias y vino de tierras lejanas. %d marineros buscan con quién seguir."),
+                                             nlibres);
         bool war = city && ct_at_war(ga, t, troop, ga->market_idx);
         if (war && dist_xz(p->pos.x, p->pos.z, w->settlements[ga->market_idx].x, w->settlements[ga->market_idx].z) > TALK_CAPITAL)
             what = T("Te hablan desde lo alto de la puerta: están en guerra contigo.");
@@ -411,6 +526,8 @@ static void build_dialog(GameActions *ga, const Props *props, const Player *p, c
         dlg_option(d, ICON_MONEDAS, T("Vender"), T("Lo que llevas encima, en las alforjas, la carreta o las mochilas de la escolta: te pagan en plata."),
                    nw > 0 && trades, 1);
         dlg_option(d, ICON_ALFORJAS, T("Comprar"), T("Lo suyo, a pagar en plata."), trades, 2);
+        if (ga->market_kind == MARKET_NAVE || ga->market_kind == MARKET_NAVE_CHICA)
+            dlg_option(d, ICON_PERSONA, T("Contratar marineros"), T("Se unen a la tribu por la plata que piden."), nlibres > 0, 8);
         if (ga->market_kind == MARKET_CARAVAN && ga->market_idx < 100)
             dlg_option(d, ICON_SABLE, T("Asaltar la caravana"), T("Su escolta pelea; vencida, la carga es tuya. El reino se enterará."), true, 3);
         if (city) dlg_option(d, ICON_ESTRUCTURA, T("La ciudad"), T("Su gente, el granero, el tesoro y la guarnición."), true, 4);
@@ -430,6 +547,23 @@ static void build_dialog(GameActions *ga, const Props *props, const Player *p, c
                        !paid && silver >= due, 5);
         }
         dlg_option(d, ICON_TITULO, T("Adiós"), "", true, 0);
+        break;
+    }
+    case TD_MARINEROS: {
+        Marinero mar[MARINEROS_MAX];
+        uint32_t visita;
+        unsigned libres;
+        int nm = marineros(ga, mar, &visita, &libres);
+        dlg_begin(d, speaker, icon, TextFormat(T("Llevas %d de plata. Cada uno pide lo suyo para unirse a la tribu."), silver));
+        for (int i = 0; i < nm; i++) {
+            if (!((libres >> i) & 1u)) continue;
+            const char *rasgo = rasgo_nombre(mar[i].rasgos);
+            DlgOption *o = dlg_option(d, ICON_PERSONA, mar[i].nombre,
+                                      rasgo ? TextFormat(T("%d de plata · %s"), mar[i].precio, rasgo) : TextFormat(T("%d de plata"), mar[i].precio),
+                                      silver >= mar[i].precio, 100 + i);
+            if (o) snprintf(o->badge, sizeof(o->badge), "%.7s", TextFormat("%d", mar[i].precio)); // el precio, a la vista
+        }
+        dlg_option(d, ICON_TITULO, T("Volver"), "", true, 0);
         break;
     }
     case TD_CITY: {
@@ -551,6 +685,11 @@ static void choose(GameActions *ga, Combat *cb, Troop *troop, const Props *props
         else if (v == 5) pay_tribute(ga, props, p, troop, day, log, len);
         else if (v == 6) ct_demand_surrender(ga, cb, t, troop, ga->market_idx, day, log, len), dlg_close(&ga->dlg);
         else if (v == 7) pay_peace(ga, props, p, troop, t->world, log, len);
+        else if (v == 8) set_mode(ga, TD_MARINEROS);
+        break;
+    case TD_MARINEROS:
+        if (v == 0) set_mode(ga, TD_ROOT);
+        else if (v >= 100) contratar(ga, props, p, troop, v - 100, log, len);
         break;
     case TD_CITY: set_mode(ga, TD_ROOT); break;
     case TD_SELL: {
@@ -590,7 +729,8 @@ static void open_market(GameActions *ga, Combat *cb, Troop *troop, const Terrain
     ga->market_kind = m.kind;
     ga->market_idx = m.idx;
     ga->market_region = (int)m.region;
-    set_mode(ga, TD_ROOT);
+    set_mode(ga, g_modo_inicial ? g_modo_inicial : TD_ROOT);
+    g_modo_inicial = 0;
     ga->dlg.open = true;
 }
 
@@ -621,6 +761,21 @@ void td_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, co
     if (g_talk_req) {
         g_talk_req = false;
         if (!ga->dlg.open) open_market(ga, cb, troop, t, p, clock_day(now), log, len);
+    }
+    if (g_espera_puerto > 0 && !ga->dlg.open) { // la prueba del puerto (td_test)
+        Market m;
+        g_espera_puerto--;
+        if (market_near(ga, t, p, &m) == 1) {
+            g_espera_puerto = 0;
+            open_market(ga, cb, troop, t, p, clock_day(now), log, len);
+            Marinero mar[MARINEROS_MAX];
+            uint32_t visita;
+            unsigned libres;
+            int nm = marineros(ga, mar, &visita, &libres);
+            for (int i = 0; i < nm && g_contratar_prueba; i++)
+                if ((libres >> i) & 1u) contratar(ga, props, p, troop, i, log, len), g_contratar_prueba = false;
+            g_contratar_prueba = false;
+        }
     }
     update_hint(ga, t, p);
     if (!ga->dlg.open || ga->talk_mode < TD_ROOT || ga->talk_mode >= TD_ROOT + 100) return;
@@ -736,6 +891,31 @@ void td_test(GameActions *ga, Combat *cb, Troop *troop, const Props *props, cons
             p->pos = (Vector3){ lots[i].x, terrain_height(t, lots[i].x, lots[i].z), lots[i].z };
             p->yaw = atan2f(w->settlements[si].x - lots[i].x, w->settlements[si].z - lots[i].z);
             raid_fields(ga, cb, troop, t, si, p, day, log, len);
+            break;
+        }
+        return;
+    }
+    if (!strcmp(what, "muelle")) { // el primer muelle del decorado: en su punta de tierra, mirando al agua
+        float mx, mz, dx, dz;
+        if (terrain_find_water_decor(t, true, &mx, &mz, &dx, &dz)) {
+            p->pos = (Vector3){ mx, terrain_height(t, mx, mz), mz };
+            p->yaw = atan2f(dx, dz);
+            ig_store(ga, props, p, SILVER_ID, 200, 1.0f);
+            g_espera_puerto = 30, g_modo_inicial = TD_ROOT;
+        }
+        return;
+    }
+    if (!strcmp(what, "puerto") || !strcmp(what, "marineros") || !strcmp(what, "contratar")) { // el primer embarcadero, desde tierra
+        for (int i = 0; i < w->site_count; i++) {
+            const WorldSite *s = &w->sites[i];
+            if (s->kind != SITE_HARBOR) continue;
+            float ux = sinf(s->yaw), uz = cosf(s->yaw), x = s->x - ux * 3.0f, z = s->z - uz * 3.0f;
+            p->pos = (Vector3){ x, terrain_height(t, x, z), z };
+            p->yaw = s->yaw;
+            ig_store(ga, props, p, SILVER_ID, 200, 1.0f);
+            g_espera_puerto = 30; // el dialogo, cuando bg_draw ya tiene el puerto (unos cuadros despues)
+            g_modo_inicial = strcmp(what, "puerto") ? TD_MARINEROS : TD_ROOT;
+            g_contratar_prueba = !strcmp(what, "contratar");
             break;
         }
         return;

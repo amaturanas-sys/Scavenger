@@ -249,6 +249,17 @@ En invierno (`--dia 26 --minuto 7`), con el mar helado, la nave queda varada en 
 | ![Varada, de atrás](capturas/naves_varada.png) | **Varada en el hielo** (`--ir bote --vista media`): en su amarre a mediodía, ladeada a un costado y sin remeros. |
 | ![Varada, de costado](capturas/naves_varada_lado.png) | **De costado** (`--ir bote-lado --vista media`): el jugador camina sobre el mar helado junto al casco vacío. |
 
+Las naves mercantes ([AGUA.md](AGUA.md), «Las naves mercantes», v0.18.11), en el mundo 1206: la del primer puerto llega
+el día 8 con tres marineros, y la del primer muelle, el día 12:
+
+| | |
+|---|---|
+| ![Llega](capturas/mercante_llega.png) | **Llega al alba** (`--dia 8 --minuto 0.75 --ir mercante --vista media`): entra remando desde mar abierto. |
+| ![Amarrada](capturas/mercante_amarrada.png) | **Amarrada** (`--dia 8 --minuto 7 --ir mercante --vista media`): los remeros en descanso y el mercader al timón, con el embarcadero detrás. |
+| ![El comercio](capturas/mercante_dialogo.png) | **El comercio en el puerto** (`--dia 8 --minuto 7 --comerciar puerto --vista media`): con la nave amarrada, lo de tierras lejanas y los marineros que buscan con quién seguir. |
+| ![Contratar](capturas/mercante_marineros.png) | **Contratar un marinero** (`--dia 8 --minuto 7 --comerciar contratar --vista media`): el primero se une a la tribu por su plata, y quedan los otros dos. |
+| ![El muelle](capturas/mercante_muelle.png) | **En un muelle** (`--dia 12 --minuto 7 --comerciar muelle --vista media`): la nave de carga, más chica, sin oro y sin marineros esa vez. |
+
 ### Los puentes y el agua más ancha
 
 Los puentes largos sobre los ríos, los trenzados y el canal del bosque, y el de los arroyos, con los modelos del usuario

@@ -382,6 +382,48 @@ Los modelos del PR #207 reemplazan al bote de cajas (que queda si falta el model
     a su tiempo: en el mundo 1206, el mar del primer puerto aguanta el día 26 y todavía no el 22.
 - **Para mirarlo:** `--ir bote` y `--ir bote-lado` ([GUIA_IA.md](GUIA_IA.md), sección 7); en invierno, con `--dia 26`.
 
+### Las naves mercantes (v0.18.11)
+
+Los puertos y las naves que llegan a ellos son lugares de intercambio y de reclutas nuevos (`src/sim/navega.c`, la
+lógica; `src/game/botes_game.c`, el dibujo; `src/game/trade_game.c`, el comercio):
+- **Dónde:** cada puerto (`SITE_HARBOR`) y cada muelle del mar, de los lagos y del canal, con su nave de siempre. Los
+  marineros contratados de cada visita quedan anotados con la clave de su amarre (`navega_clave`), que sale de dónde
+  está y es la misma aunque el muelle se vuelva a sembrar.
+- **La nave** (`navega_mercante`):
+  - en un puerto, la nave larga; en un muelle, la de carga, más chica;
+  - amarra junto a la nave del lugar, al costado o en fila, con el casco entero en el agua, sin pisar el muelle ni a la
+    otra nave;
+  - llega por la misma agua desde lo más lejos que encuentra, hasta 90 m, en un abanico hacia su proa.
+- **Cuándo** (`navega_mercante_estado`): cada 3 días en un puerto y cada 5 en un muelle, desde un día que sale de la
+  semilla del mundo y del amarre.
+  - **Llega:** desde el alba, remando, en el 12 % de la luz del día; al final gira hasta quedar como amarra.
+  - **Amarrada:** esa noche, con los remeros en descanso y el mercader (de la gente de las caravanas) al timón.
+  - **Se va:** a la mañana siguiente, desde el 6 % de la luz, por donde vino.
+  - **Con el amarre helado** no viene (`terrain_ice`, como las naves varadas).
+- **El comercio:** con Enter a 10 m del embarcadero o del muelle (`bg_puerto_cerca`).
+  - El puerto solo (`MARKET_PUERTO`) vende lo del mar (ámbar, perlas, coral y pieles) y lo de su región.
+  - Con la nave amarrada, también lo de tierras lejanas: seda, especias, vino y oro (`MARKET_NAVE`); en un muelle, sin
+    el oro (`MARKET_NAVE_CHICA`).
+- **Los marineros** (`navega_marineros`), en la opción «Contratar marineros» del diálogo con la nave:
+  - de 1 a 3 en un puerto, por 40 a 70 de plata cada uno, y de 0 a 1 en un muelle, por 30 a 50;
+  - cada uno con su nombre, de las costas y los ríos de donde vienen las naves, y a veces un rasgo;
+  - contratado, se une a la tribu y va con el jugador, como un prisionero rescatado;
+  - lo contratado de las últimas 8 visitas se guarda en la partida (`GameActions.nave_visita` y `nave_contratados`): la
+    misma visita no lo vuelve a ofrecer.
+- **En el mundo 1206**, la mercante del primer puerto llega los días 2, 5, 8, 11… (el 8, con 3 marineros), y la del
+  primer muelle, los días 2, 7, 12…
+- **Las pruebas:**
+  - `probar_mercantes` (`tests/test_navega.c`): las 17 amarras de tres mundos (los puertos y los muelles del canal)
+    tienen su mercante, sin encimarse con la nave del lugar ni con el muelle y con la ruta por agua; el calendario de 30
+    días; los marineros de cada visita;
+  - `test_mercados_del_agua` (`tests/test_main.c`): lo que vende cada mercado del agua.
+- **Para mirarlo:**
+  - `--ir mercante`: la del primer puerto, desde el agua de su ruta. Con `--dia 8 --minuto 0.75`, llega; con
+    `--minuto 7`, amarrada.
+  - `--comerciar puerto`, `marineros`, `contratar` (contrata al primero) y `muelle`: el diálogo del primer puerto o
+    del primer muelle, con 200 de plata.
+  - ([GUIA_IA.md](GUIA_IA.md), sección 7; [CAPTURAS.md](CAPTURAS.md), «Las naves y sus remeros».)
+
 ## Los puentes y el agua más ancha (v0.18.10)
 
 Los modelos del usuario (`arte/fuentes/puentes`; `puentes.json` dice de dónde sale cada uno) son el puente completo

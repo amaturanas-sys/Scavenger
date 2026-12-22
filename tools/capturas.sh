@@ -231,6 +231,12 @@ shot naves_pesca 60 --dia 11 --minuto 8 --ir bote-lado --vista media
 # En invierno (v0.18.10), con el mar helado: la nave varada en su amarre, ladeada y sin nadie.
 shot naves_varada 90 --dia 26 --minuto 7 --ir bote --vista media
 shot naves_varada_lado 90 --dia 26 --minuto 7 --ir bote-lado --vista media
+# Las naves mercantes (v0.18.11): la del primer puerto llega el dia 8 y amarra; el comercio y los marineros; la del muelle.
+shot mercante_llega 60 --dia 8 --minuto 0.75 --ir mercante --vista media
+shot mercante_amarrada 90 --dia 8 --minuto 7 --ir mercante --vista media
+shot mercante_dialogo 40 --dia 8 --minuto 7 --comerciar puerto --vista media
+shot mercante_marineros 40 --dia 8 --minuto 7 --comerciar contratar --vista media
+shot mercante_muelle 40 --dia 12 --minuto 7 --comerciar muelle --vista media
 # Los puentes largos y el agua mas ancha (v0.18.10, docs/AGUA.md): el puente entero de lado, la escolta cruzandolo, el
 # jinete, el del canal y su cruce hasta el pie del muro.
 shot puentes_lado 60 --dia 11 --minuto 7 --ir puente-arco --camara 0.05

@@ -43,6 +43,9 @@ typedef struct {
     bool usado;
     bool probado;                     // navega_puesto ya se probo: si no hubo amarre, no se busca en cada cuadro
     AnimTrack gente[BG_GENTE_MAX]; // el clip y la piel guardada (props.h) de cada remero y del pescador
+    NavegaMercante mercante;          // la nave mercante (navega_mercante), una sola vez
+    MercanteEstado estado;            // como estaba en el ultimo cuadro dibujado
+    AnimTrack mgente[BG_GENTE_MAX];   // sus remeros y el mercader
 } BGEntrada;
 
 static BGEntrada g_ent[BG_MAX_PUESTOS];
@@ -203,8 +206,10 @@ static void dibujar_sentado(Props *props, const InvItem *quien, const InvItem *r
 // La nave del puesto con su gente: de dia, los remeros en sus bancos (remando de camino, quietos con la pala en el agua
 // mientras pesca) y el pescador al timon, en la popa (con la cana al pescar); de noche, la nave amarrada y el pescador
 // de pie en el muelle. Lejos (gente false), la nave sola. Sin el modelo de la nave, el bote de cajas. Varada en el
-// hielo (navega_varar), la nave sola, ladeada y con la proa arriba.
-static void dibujar_nave(Props *props, BGEntrada *en, const NavegaEstado *e, const World *w, float time, bool gente) {
+// hielo (navega_varar), la nave sola, ladeada y con la proa arriba. tracks: los de su gente (BG_GENTE_MAX); seed, la de
+// sus colores; timonel: el papel de quien va al timon (el pescador, de la gente de la ciudad; en la mercante, el mercader).
+static void dibujar_nave(Props *props, AnimTrack *tracks, uint32_t seed, GenteRol timonel, const NavegaEstado *e, const World *w,
+                         float time, bool gente) {
     const Inventory *inv = g_ga->inv;
     const NaveForma *f = navega_forma(e->nave);
     const InvItem *nave = f ? inventory_find(inv, f->id) : NULL;
@@ -221,12 +226,11 @@ static void dibujar_nave(Props *props, BGEntrada *en, const NavegaEstado *e, con
     }
     props_draw_item(props, nave, (Vector3){ e->bote_x, e->bote_y, e->bote_z }, e->bote_yaw - PI / 2.0f, 1.0f);
     if (!gente) return;
-    const NavegaPuesto *p = &en->puesto;
     Region region = world_region(w, e->bote_x, e->bote_z);
     unsigned capas[GENTE_CAPAS];
     bool tinte = false;
-    AnimTrack *tr_pescador = &en->gente[BG_GENTE_MAX - 1];
-    const InvItem *pescador = ga_person(props, inv, p->seed, GENTE_CIUDADANO, region, false, capas, &tinte);
+    AnimTrack *tr_pescador = &tracks[BG_GENTE_MAX - 1];
+    const InvItem *pescador = ga_person(props, inv, seed, timonel, region, false, capas, &tinte);
     if (!e->en_bote) { // de noche, en el muelle: de pie, mirando al agua
         if (!pescador) {
             dibujar_pescador(e, time);
@@ -240,13 +244,13 @@ static void dibujar_nave(Props *props, BGEntrada *en, const NavegaEstado *e, con
     }
     const InvItem *remero = ga_person_numero(props, inv, GENTE_REMERO), *remo = inventory_find(inv, "utileria.herramienta.remo");
     // Los remeros, todos al mismo tiempo (cada nave con su fase); pescando, quietos.
-    float fase = (float)(p->seed & 1023u) * 0.01f;
+    float fase = (float)(seed & 1023u) * 0.01f;
     if (remero) {
         for (int i = 0; i < f->asientos && i < NAVE_ASIENTOS_MAX; i++) {
             unsigned c[GENTE_CAPAS];
-            bool pinta = gente_colores(p->seed + (uint32_t)(i + 1) * 7919u, GENTE_CIUDADANO, region, c);
+            bool pinta = gente_colores(seed + (uint32_t)(i + 1) * 7919u, GENTE_CIUDADANO, region, c);
             dibujar_sentado(props, remero, remo, e, f->asiento[i], f->asiento[i][2] > 0.0f, e->remando ? time + fase : BG_REMO_QUIETO,
-                            &en->gente[i], pinta ? c : NULL, false);
+                            &tracks[i], pinta ? c : NULL, false);
         }
     }
     // El pescador al timon, en la popa: de camino, la pala quieta en el agua a estribor (el timon); en el destino, la cana.
@@ -275,7 +279,57 @@ static void dibujar_puesto(Props *props, const Terrain *t, BGEntrada *e, const N
         if (es.en_bote) es.hombre_y += ahora - lleno;
     }
     float dx = es.bote_x - g_px, dz = es.bote_z - g_pz;
-    dibujar_nave(props, e, &es, w, time, dx * dx + dz * dz < BG_GENTE * BG_GENTE);
+    dibujar_nave(props, e->gente, e->puesto.seed, GENTE_CIUDADANO, &es, w, time, dx * dx + dz * dz < BG_GENTE * BG_GENTE);
+    // La mercante: si viene hoy y el amarre no esta helado, como la nave del lugar, con el mercader al timon.
+    if (!e->mercante.valido && !e->mercante.clave) {
+        if (!navega_mercante(w, &e->puesto, &e->mercante)) e->mercante.clave = 1u; // sin lugar: no se vuelve a buscar
+    }
+    navega_mercante_estado(&e->mercante, g_world_time, time, &e->estado);
+    if (e->estado.visible && terrain_ice(t, e->mercante.x, e->mercante.z) >= NAVEGA_HIELO) e->estado = (MercanteEstado){ 0 };
+    if (!e->estado.visible) return;
+    MercanteEstado *ms = &e->estado;
+    NavegaEstado me = { .valido = true, .bote_x = ms->x, .bote_z = ms->z, .bote_y = ms->y, .bote_yaw = ms->yaw, .en_bote = true,
+                        .remando = ms->remando, .nave = e->mercante.nave };
+    ahora = terrain_water(t, ms->x, ms->z), lleno = world_water(w, ms->x, ms->z, 0.0f, NULL);
+    if (ahora > -1e8f && lleno > -1e8f) me.bote_y += ahora - lleno;
+    dx = ms->x - g_px, dz = ms->z - g_pz;
+    dibujar_nave(props, e->mgente, e->mercante.semilla, GENTE_COMERCIANTE, &me, w, time, dx * dx + dz * dz < BG_GENTE * BG_GENTE);
+}
+
+// ¿A cuanto de (x, z) esta donde se comercia en la entrada e? Un puerto: su embarcadero; un muelle: de su punta de tierra
+// a la del agua.
+static float puerto_dist(const BGEntrada *e, float x, float z) {
+    const NavegaAmarre *a = &e->puesto.amarre;
+    float ul = sqrtf(a->ux * a->ux + a->uz * a->uz) + 1e-6f, ux = a->ux / ul, uz = a->uz / ul;
+    float dx = x - a->x, dz = z - a->z, along = a->site >= 0 ? 0.0f : fminf(fmaxf(dx * ux + dz * uz, 0.0f), NAVEGA_MUELLE_PUNTA);
+    float qx = dx - ux * along, qz = dz - uz * along;
+    return sqrtf(qx * qx + qz * qz);
+}
+
+static void puerto_de(int i, BgPuerto *out) {
+    const BGEntrada *e = &g_ent[i];
+    *out = (BgPuerto){ .idx = i, .muelle = e->puesto.amarre.site < 0, .x = e->puesto.amarre.x, .z = e->puesto.amarre.z,
+                       .mercante = e->mercante, .estado = e->estado };
+}
+
+bool bg_puerto_cerca(float x, float z, float r, BgPuerto *out) {
+    int best = -1;
+    float bd = r;
+    for (int i = 0; i < BG_MAX_PUESTOS; i++) {
+        const BGEntrada *e = &g_ent[i];
+        if (!g_listo || !e->usado || !e->probado || !e->puesto.valido) continue;
+        float d = puerto_dist(e, x, z);
+        if (d < bd) bd = d, best = i;
+    }
+    if (best < 0) return false;
+    puerto_de(best, out);
+    return true;
+}
+
+bool bg_puerto_info(int idx, BgPuerto *out) {
+    if (!g_listo || idx < 0 || idx >= BG_MAX_PUESTOS || !g_ent[idx].usado || !g_ent[idx].puesto.valido) return false;
+    puerto_de(idx, out);
+    return true;
 }
 
 void bg_draw(Props *props, const Terrain *t, float time) {
