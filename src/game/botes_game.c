@@ -4,13 +4,24 @@
 #include <string.h>
 
 #include "game/world_game.h"
+#include "raymath.h"
 #include "sim/body.h"
+#include "sim/gente.h"
 #include "sim/navega.h"
 #include "world/body_draw.h"
 #include "world/shapes.h"
 
 #define BG_MAX_PUESTOS 96
-#define BG_DIST 140.0f // m: solo se dibuja lo que esta cerca del jugador
+#define BG_DIST 140.0f      // m: solo se dibuja lo que esta cerca del jugador
+#define BG_GENTE 70.0f      // m: los remeros y el pescador, solo a esta distancia; mas lejos, la nave sola
+#define BG_ASIENTO 0.45f    // m del banco a la base del remero sentado (REMO_ASIENTO, tools/modelos/humanoide.py)
+#define BG_REMO_QUIETO 0.56f // s del clip de remar: la traccion, con la pala en el agua (el timon, el descanso)
+#define BG_REMO_LARGO 1.9f   // m del remo (utileria.herramienta.remo, en el inventario)
+#define BG_REMO_AGUA 0.55f   // m del banco al agua con los que ese largo hunde la pala unos 0,4 m (REMO_FASES, humanoide.py)
+#define BG_REMO_ABRE_MIN 0.21f // tan 12 grados: lo menos que el remo se abre de la vertical hacia el agua
+#define BG_REMO_ABRE_MAX 0.53f // tan 28 grados: lo mas (mas abierto, parece un remo de galera)
+#define BG_CANA 0.0f        // s del clip: el ataque, con los brazos adelante (la cana del pescador)
+#define BG_GENTE_MAX (NAVE_ASIENTOS_MAX + 1) // los remeros y el pescador (el ultimo)
 
 // Lo que se guarda de cada cuadro (bg_frame): la hora del mundo, el jugador y su mundo.
 static const GameActions *g_ga;
@@ -30,6 +41,8 @@ typedef struct {
     float x, z;
     NavegaPuesto puesto;
     bool usado;
+    bool probado;                     // navega_puesto ya se probo: si no hubo amarre, no se busca en cada cuadro
+    AnimTrack gente[BG_GENTE_MAX]; // el clip y la piel guardada (props.h) de cada remero y del pescador
 } BGEntrada;
 
 static BGEntrada g_ent[BG_MAX_PUESTOS];
@@ -56,8 +69,10 @@ static BGEntrada *entrada_para(unsigned seed, const NavegaAmarre *a) {
     return libre;
 }
 
+// Sin el modelo de la nave: el bote de cajas, con su base en la linea del agua (bote_y es la quilla de la nave).
 static void dibujar_bote(const NavegaEstado *e, float time) {
-    Vector3 c = { e->bote_x, e->bote_y, e->bote_z };
+    const NaveForma *f = navega_forma(e->nave);
+    Vector3 c = { e->bote_x, e->bote_y + (f ? f->calado : 0.0f) + 0.05f, e->bote_z };
     float yaw = e->bote_yaw;
     const Color madera = { 122, 84, 48, 255 }, madera_clara = { 158, 116, 70, 255 }, borde = { 86, 58, 34, 255 };
     const Color quilla = { 70, 48, 30, 255 };
@@ -119,26 +134,155 @@ static void dibujar_pescador(const NavegaEstado *e, float time) {
     }
 }
 
-void bg_draw(const Terrain *t, float time) {
-    if (!g_hay_cuadro || !t || !t->world || !g_ga) return;
-    const World *w = t->world;
-    float px = g_px, pz = g_pz, world_time = g_world_time;
+// Del marco de la nave (x hacia la proa, y arriba y z hacia estribor, desde el centro de su base) al mundo.
+static Vector3 en_nave(const NavegaEstado *e, float x, float y, float z) {
+    float fx = sinf(e->bote_yaw), fz = cosf(e->bote_yaw); // la proa; estribor, (-fz, fx)
+    return (Vector3){ e->bote_x + fx * x - fz * z, e->bote_y + y, e->bote_z + fz * x + fx * z };
+}
 
-    // Los embarcaderos de la costa: un sitio SITE_HARBOR, un bote.
+// La base de un objeto en la mano: su +Y a lo largo de y, su +X lo mas cerca de x y su origen en at (como held_frame,
+// src/game/actions_game.c).
+static Matrix marco(Vector3 at, Vector3 x, Vector3 y) {
+    y = Vector3Normalize(y);
+    x = Vector3Subtract(x, Vector3Scale(y, Vector3DotProduct(x, y)));
+    if (Vector3Length(x) < 1e-3f) x = Vector3Perpendicular(y);
+    x = Vector3Normalize(x);
+    Vector3 z = Vector3CrossProduct(x, y);
+    return (Matrix){ x.x, y.x, z.x, at.x, x.y, y.y, z.y, at.y, x.z, y.z, z.z, at.z, 0, 0, 0, 1 };
+}
+
+// Uno de la nave sentado en su banco (b: x, el alto del banco y z), con remar_der (estribor) o remar_izq en t_clip s del
+// clip, y entre las manos el remo (la empuñadura en la de arriba y la cara de la pala hacia la proa, contra el agua) o, si
+// pesca, la cana. Desde un banco mas alto sobre el agua que BG_REMO_AGUA, el remo se estira a lo largo del asta lo que
+// falta para que la pala se hunda igual (la nave de escudos). El track va a mano: sin fundido, todos los de la nave al
+// mismo tiempo.
+static void dibujar_sentado(Props *props, const InvItem *quien, const InvItem *remo, const NavegaEstado *e, const float b[3],
+                            bool estribor, float t_clip, AnimTrack *tr, const unsigned *capas, bool cana) {
+    const char *clip = estribor ? "remar_der" : "remar_izq";
+    Vector3 pos = en_nave(e, b[0], b[1] - BG_ASIENTO, b[2]);
+    float yaw = e->bote_yaw - PI / 2.0f; // los modelos miran a +X
+    tr->clip = clip, tr->start = 0.0f, tr->rate = 1.0f, tr->from = NULL, tr->left = 0.0f;
+    props_set_colors(capas);
+    props_draw_item_track(props, quien, pos, yaw, clip, t_clip, 0.0f, tr);
+    props_set_colors(NULL);
+    Vector3 l, r;
+    if (!props_bone_point(props, quien, pos, yaw, tr, t_clip, "hand_l", &l) ||
+        !props_bone_point(props, quien, pos, yaw, tr, t_clip, "hand_r", &r))
+        return;
+    Vector3 arriba = estribor ? l : r, abajo = estribor ? r : l, proa = { sinf(e->bote_yaw), 0.0f, cosf(e->bote_yaw) };
+    Vector3 afuera = estribor ? (Vector3){ -proa.z, 0.0f, proa.x } : (Vector3){ proa.z, 0.0f, -proa.x }; // hacia el agua
+    if (cana) { // la cana, de las dos manos hacia afuera y arriba, y el hilo hasta el agua
+        Vector3 mano = Vector3Lerp(l, r, 0.5f);
+        Vector3 dir = Vector3Normalize(Vector3Add(Vector3Add(Vector3Scale(afuera, 0.8f), Vector3Scale(proa, 0.35f)), (Vector3){ 0, 0.55f, 0 }));
+        Vector3 punta = Vector3Add(mano, Vector3Scale(dir, 2.6f));
+        Vector3 agua = { punta.x + afuera.x * 0.4f, e->bote_y + navega_forma(e->nave)->calado, punta.z + afuera.z * 0.4f };
+        shape_solid(mano, punta, 0.025f, 0.012f, 5, (Color){ 112, 86, 50, 255 }, SHAPE_VOXEL, 0, 0.0f, 0);
+        shape_solid(punta, agua, 0.010f, 0.010f, 4, (Color){ 225, 225, 215, 255 }, SHAPE_VOXEL, 0, 0.0f, 0);
+        return;
+    }
+    // El remo pasa por la mano de abajo, con la direccion de las dos manos, pero abierto hacia el agua entre BG_REMO_ABRE_MIN
+    // y BG_REMO_ABRE_MAX (y a lo sumo 45 grados hacia la proa o la popa): cada cuerpo y cada persona tiene otros brazos que
+    // el maniqui del clip, y unos centimetros de mas en una mano lo cerrarian bajo el casco o lo tenderian como un remo de
+    // galera. La empuñadura, 6 cm sobre la otra mano.
+    Vector3 d = Vector3Normalize(Vector3Subtract(abajo, arriba));
+    float baja = fmaxf(-d.y, 0.2f);
+    float tl = Clamp(Vector3DotProduct(d, afuera) / baja, BG_REMO_ABRE_MIN, BG_REMO_ABRE_MAX);
+    float tf = Clamp(Vector3DotProduct(d, proa) / baja, -1.0f, 1.0f);
+    Vector3 asta = Vector3Normalize(Vector3Add(Vector3Add(Vector3Scale(afuera, tl), Vector3Scale(proa, tf)), (Vector3){ 0.0f, -1.0f, 0.0f }));
+    Vector3 tope = Vector3Subtract(abajo, Vector3Scale(asta, Vector3Distance(arriba, abajo) + 0.06f));
+    const NaveForma *f = navega_forma(e->nave);
+    float largo = BG_REMO_LARGO + fmaxf(0.0f, b[1] - (f ? f->calado : 0.0f) - BG_REMO_AGUA);
+    Matrix m = marco(tope, proa, asta);
+    float s = largo / BG_REMO_LARGO; // la columna de +Y (el asta: m4, m5 y m6), estirada
+    m.m4 *= s, m.m5 *= s, m.m6 *= s;
+    if (remo && props_draw_item_matrix(props, remo, m)) return;
+    shape_solid(tope, Vector3Add(tope, Vector3Scale(asta, largo)), 0.03f, 0.03f, 6, (Color){ 140, 104, 64, 255 }, SHAPE_VOXEL, 0, 0.0f,
+                0);
+}
+
+// La nave del puesto con su gente: de dia, los remeros en sus bancos (remando de camino, quietos con la pala en el agua
+// mientras pesca) y el pescador al timon, en la popa (con la cana al pescar); de noche, la nave amarrada y el pescador
+// de pie en el muelle. Lejos (gente false), la nave sola. Sin el modelo de la nave, el bote de cajas.
+static void dibujar_nave(Props *props, BGEntrada *en, const NavegaEstado *e, const World *w, float time, bool gente) {
+    const Inventory *inv = g_ga->inv;
+    const NaveForma *f = navega_forma(e->nave);
+    const InvItem *nave = f ? inventory_find(inv, f->id) : NULL;
+    if (!nave || !props_has_model(props, nave)) {
+        dibujar_bote(e, time);
+        if (gente) dibujar_pescador(e, time);
+        return;
+    }
+    props_draw_item(props, nave, (Vector3){ e->bote_x, e->bote_y, e->bote_z }, e->bote_yaw - PI / 2.0f, 1.0f);
+    if (!gente) return;
+    const NavegaPuesto *p = &en->puesto;
+    Region region = world_region(w, e->bote_x, e->bote_z);
+    unsigned capas[GENTE_CAPAS];
+    bool tinte = false;
+    AnimTrack *tr_pescador = &en->gente[BG_GENTE_MAX - 1];
+    const InvItem *pescador = ga_person(props, inv, p->seed, GENTE_CIUDADANO, region, false, capas, &tinte);
+    if (!e->en_bote) { // de noche, en el muelle: de pie, mirando al agua
+        if (!pescador) {
+            dibujar_pescador(e, time);
+            return;
+        }
+        props_set_colors(tinte ? capas : NULL);
+        props_draw_item_track(props, pescador, (Vector3){ e->hombre_x, e->hombre_y, e->hombre_z }, e->hombre_yaw - PI / 2.0f,
+                              "idle", time, 0.0f, tr_pescador);
+        props_set_colors(NULL);
+        return;
+    }
+    const InvItem *remero = ga_person_numero(props, inv, GENTE_REMERO), *remo = inventory_find(inv, "utileria.herramienta.remo");
+    // Los remeros, todos al mismo tiempo (cada nave con su fase); pescando, quietos.
+    float fase = (float)(p->seed & 1023u) * 0.01f;
+    if (remero) {
+        for (int i = 0; i < f->asientos && i < NAVE_ASIENTOS_MAX; i++) {
+            unsigned c[GENTE_CAPAS];
+            bool pinta = gente_colores(p->seed + (uint32_t)(i + 1) * 7919u, GENTE_CIUDADANO, region, c);
+            dibujar_sentado(props, remero, remo, e, f->asiento[i], f->asiento[i][2] > 0.0f, e->remando ? time + fase : BG_REMO_QUIETO,
+                            &en->gente[i], pinta ? c : NULL, false);
+        }
+    }
+    // El pescador al timon, en la popa: de camino, la pala quieta en el agua a estribor (el timon); en el destino, la cana.
+    if (pescador) dibujar_sentado(props, pescador, remo, e, f->timon, true, e->pescando ? BG_CANA : BG_REMO_QUIETO, tr_pescador,
+                                  tinte ? capas : NULL, e->pescando);
+    else dibujar_pescador(e, time);
+}
+
+// El puesto de la entrada (una sola vez: si no hay donde amarrar, no se vuelve a buscar) y su nave, si esta cerca. La nave
+// flota en el agua de la estacion (la crecida de los lagos y los rios, o el hielo: terrain_water); navega la pone en la del
+// cauce lleno, sin crecida.
+static void dibujar_puesto(Props *props, const Terrain *t, BGEntrada *e, const NavegaAmarre *a, uint32_t seed, float time) {
+    const World *w = t->world;
+    if (!e->probado) {
+        e->probado = true;
+        navega_puesto(w, a, seed, &e->puesto);
+    }
+    if (!e->puesto.valido) return;
+    NavegaEstado es;
+    navega_estado(w, &e->puesto, g_world_time, time, &es);
+    if (!es.valido) return;
+    float ahora = terrain_water(t, es.bote_x, es.bote_z), lleno = world_water(w, es.bote_x, es.bote_z, 0.0f, NULL);
+    if (ahora > -1e8f && lleno > -1e8f) {
+        es.bote_y += ahora - lleno;
+        if (es.en_bote) es.hombre_y += ahora - lleno;
+    }
+    float dx = es.bote_x - g_px, dz = es.bote_z - g_pz;
+    dibujar_nave(props, e, &es, w, time, dx * dx + dz * dz < BG_GENTE * BG_GENTE);
+}
+
+void bg_draw(Props *props, const Terrain *t, float time) {
+    if (!g_hay_cuadro || !props || !t || !t->world || !g_ga) return;
+    const World *w = t->world;
+    float px = g_px, pz = g_pz;
+
+    // Los embarcaderos de la costa: un sitio SITE_HARBOR, una nave.
     NavegaAmarre sitios[NAVEGA_PUESTOS_MAX];
     int ns = navega_amarres_sitio(w, sitios, NAVEGA_PUESTOS_MAX);
     for (int i = 0; i < ns; i++) {
         const NavegaAmarre *a = &sitios[i];
         if (fabsf(a->x - px) > BG_DIST || fabsf(a->z - pz) > BG_DIST) continue;
         BGEntrada *e = entrada_para(w->seed, a);
-        if (!e) continue;
-        if (!e->puesto.valido && !navega_puesto(w, a, w->seed ^ (uint32_t)(i + 1) * 0x9E3779B1u, &e->puesto)) continue;
-        if (!e->puesto.valido) continue;
-        NavegaEstado es;
-        navega_estado(w, &e->puesto, world_time, time, &es);
-        if (!es.valido) continue;
-        dibujar_bote(&es, time);
-        dibujar_pescador(&es, time);
+        if (e) dibujar_puesto(props, t, e, a, w->seed ^ (uint32_t)(i + 1) * 0x9E3779B1u, time);
     }
 
     // Los muelles del decorado (lagos, mar y canal): la punta es DECOR_MUELLE_FIN; el eje X del
@@ -158,14 +302,7 @@ void bg_draw(const Terrain *t, float time) {
             // muelle, y desde ahi se colocan el tablero, el bote y el pescador.
             NavegaAmarre a = { d->x - dx * 5.35f, d->z - dz * 5.35f, dx, dz, wk, -1 };
             BGEntrada *e = entrada_para(w->seed, &a);
-            if (!e) continue;
-            if (!e->puesto.valido && !navega_puesto(w, &a, w->seed ^ (uint32_t)(s * 31 + i + 1) * 0x85EBCA77u, &e->puesto)) continue;
-            if (!e->puesto.valido) continue;
-            NavegaEstado es;
-            navega_estado(w, &e->puesto, world_time, time, &es);
-            if (!es.valido) continue;
-            dibujar_bote(&es, time);
-            dibujar_pescador(&es, time);
+            if (e) dibujar_puesto(props, t, e, &a, w->seed ^ (uint32_t)(s * 31 + i + 1) * 0x85EBCA77u, time);
         }
     }
 }

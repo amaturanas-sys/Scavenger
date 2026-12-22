@@ -349,3 +349,28 @@ su nivel, también crecido; la máscara sale igual de la semilla; a lo largo de 
 la franja del arrecife. `test_world_dry` sigue mirando que nada quede en el agua con las reglas nuevas.
 
 **Hecho** (v0.18.8): los botes y la gente que navega en el mar, los lagos y el canal ([ROADMAP.md](ROADMAP.md), [README.md](../README.md)).
+
+### Las naves
+
+Los modelos del PR #207 reemplazan al bote de cajas (que queda si falta el modelo):
+- **Una nave por embarcadero, según el lugar** (`navega_nave`, `src/sim/navega.c`):
+  - la de escudos, en los puertos de los pueblos (`SITE_HARBOR`);
+  - la larga, en los muelles del mar;
+  - la de carga, en los de los lagos y el canal.
+- **Su forma** sale del GLB (`tools/modelos/naves.py` escribe `src/sim/naves.inc`): el largo, la manga, el calado, los
+  bancos de los remeros (de a pares, lo más cerca de la borda que se pueda) y el del timonel.
+- **Amarrada con el casco entero en el agua** (`casco_cabe`):
+  - en un muelle, al costado, atravesada frente a su punta o más allá;
+  - en un puerto, con la proa hacia afuera;
+  - si no cabe entera, como antes: el medio en el agua.
+- **En el juego flota en el agua de la estación** (`src/game/botes_game.c`), con la crecida o el hielo
+  (`terrain_water`); `navega` la pone en la del cauce lleno.
+- **Los remeros** (la persona 68) van sentados en dos filas y reman con `remar_der` y `remar_izq`
+  (`tools/modelos/humanoide.py`, `sintetizar_remar`).
+  - El remo de pala (`utileria.herramienta.remo`) se apoya en la mano de abajo, con la dirección de las dos manos.
+  - Queda abierto hacia el agua entre 12° y 28°: cada cuerpo tiene otros brazos que el maniquí del clip.
+  - Desde un banco alto (la nave de escudos), se estira a lo largo del asta hasta que la pala se hunde.
+- **El pescador va al timón**, con el remo quieto en el agua; en el destino, con la caña. Al pescar, los remeros
+  descansan con la pala en el agua.
+- **De noche**, la nave queda amarrada y vacía, y el pescador espera de pie en el muelle.
+- **Para mirarlo:** `--ir bote` y `--ir bote-lado` ([GUIA_IA.md](GUIA_IA.md), sección 7).

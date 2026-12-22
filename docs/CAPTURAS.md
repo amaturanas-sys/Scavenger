@@ -231,6 +231,16 @@ El shader del agua ([AGUA.md](AGUA.md), fase 4), en verano (`--dia 11`):
 | ![Cascada](capturas/agua_cascada.png) | **Una cascada de cerca** (`--ir cascada-pie`): la cortina que baja, la espuma y la bruma al pie. |
 | ![Respaldo](capturas/agua_respaldo.png) | **El agua sin su shader** (`--sin-shader`): lo que queda si el teléfono no lo compila (las ondas y la malla de espuma de antes). |
 
+### Las naves
+
+La nave de cada embarcadero, con sus remeros y el pescador ([AGUA.md](AGUA.md), «Las naves»), en verano (`--dia 11`):
+
+| | |
+|---|---|
+| ![Saliendo a remo](capturas/naves_remando.png) | **La nave de escudos sale del puerto** (`--minuto 1.2 --ir bote --vista media`): los remeros en dos filas, con los remos junto al casco. |
+| ![De costado](capturas/naves_costado.png) | **De camino, de costado** (`--minuto 2.2 --ir bote-lado --vista media`): el jugador nada a su lado. |
+| ![Pescando](capturas/naves_pesca.png) | **Pescando** (`--minuto 8 --ir bote-lado --vista media`): los remos quietos en el agua y la caña del pescador en la popa. |
+
 ### Los bordes
 
 El muro tras el canal del bosque y el mar abierto ([AGUA.md](AGUA.md), fase 5):

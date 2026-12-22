@@ -312,6 +312,9 @@ void ga_draw_wielded(Props *props, const InvItem *body, Vector3 pos, float yaw, 
 // su malla); lo de las manos, si (ga_draw_wielded).
 const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
                          unsigned capas[GENTE_CAPAS], bool *tinte);
+// La persona #numero (personaje.gente.pNN), si tiene modelo; si no, NULL. Para las que no salen en el reparto: el remero
+// de las naves (GENTE_REMERO, src/game/botes_game.c).
+const InvItem *ga_person_numero(Props *props, const Inventory *inv, int numero);
 // La armadura del jugador (la de Combat), para dibujarla sobre el modelo del protagonista.
 void ga_set_player_armor(const Armor *armor);
 // --patron (prueba, con --ver <cuerpo>): el equipo del patron (arte/fuentes/patron) sobre ese cuerpo, a cada lado del

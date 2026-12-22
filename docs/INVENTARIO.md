@@ -3,7 +3,7 @@
 > Generado por `tools/assets/inventario.py doc` a partir de [`assets/inventario.tsv`](../assets/inventario.tsv).
 > No editar a mano: edita el TSV y regenera.
 
-**805 objetos** · 433 con modelo · 372 pendientes.
+**810 objetos** · 438 con modelo · 372 pendientes.
 
 Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego lo carga solo y, mientras falte, dibuja un marcador con sus medidas. Convenciones de importación: [assets/models/README.md](../assets/models/README.md).
 
@@ -13,7 +13,7 @@ Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego
 |---|---|---|---|---|---|
 | [Mapa: terreno, vegetación, agua e hitos](#mapa) | 171 | 31 | 0 | 140 | 0 |
 | [Estructuras](#estructura) | 96 | 37 | 1 | 58 | 0 |
-| [Vehículos](#vehiculo) | 11 | 9 | 0 | 2 | 0 |
+| [Vehículos](#vehiculo) | 14 | 9 | 0 | 5 | 0 |
 | [Animales](#animal) | 56 | 18 | 0 | 38 | 0 |
 | [Armas](#arma) | 44 | 36 | 0 | 8 | 0 |
 | [Proyectiles](#proyectil) | 6 | 6 | 0 | 0 | 0 |
@@ -23,8 +23,8 @@ Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego
 | [Vestimenta (personalización)](#vestimenta) | 29 | 29 | 0 | 0 | 0 |
 | [Accesorios: amuletos, tatuajes, arreos y mensajes](#accesorio) | 33 | 32 | 0 | 1 | 0 |
 | [Maquinaria de asedio](#asedio) | 5 | 5 | 0 | 0 | 0 |
-| [Utilería y consumibles](#utileria) | 176 | 80 | 0 | 96 | 0 |
-| [Personajes y NPCs](#personaje) | 114 | 43 | 0 | 71 | 0 |
+| [Utilería y consumibles](#utileria) | 177 | 80 | 0 | 97 | 0 |
+| [Personajes y NPCs](#personaje) | 115 | 43 | 0 | 72 | 0 |
 
 ## Etiquetas
 
@@ -340,6 +340,9 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `vehiculo.agua.velero` | Velero | 3x8x9 | 600 | pendiente | `bioma:fiordo` `uso:conducible` `material:madera` |  |
 | `vehiculo.agua.barco_carga` | Barco de carga | 6x14x20 | 1500 | pendiente | `bioma:fiordo` `uso:conducible` `faccion:neutral` |  |
 | `vehiculo.agua.barco_guerra` | Barco de guerra con cañones | 8x18x28 | 2500 | pendiente | `bioma:fiordo` `uso:conducible` `faccion:imperio` |  |
+| `vehiculo.agua.nave_larga` | Nave larga | 1.91x1.82x9.5 | 5000 | importado | `bioma:fiordo` `uso:decorado` `material:madera` | La de los muelles del mar, con trece bancadas. Del PR #207 del usuario (white_mesh.glb, arte/fuentes/naves), pintada desde su imagen con Hunyuan3D-2 Paint y bajada con tools/modelos/modelos.py traer sin diezmar: con menos triangulos se deshacen las bancadas. Sus asientos (diez remeros, en dos filas), el del timonel y su calado salen de tools/modelos/naves.py (src/sim/naves.inc). |
+| `vehiculo.agua.nave_carga` | Nave de carga | 2.21x2.34x8 | 5000 | importado | `bioma:cualquiera` `uso:decorado` `material:madera` | La de los muelles de los lagos y el canal, con fardos, toneles y un cofre en medio. Del PR #207 del usuario (white_mesh (2).glb, arte/fuentes/naves), pintada desde su imagen con Hunyuan3D-2 Paint y bajada con tools/modelos/modelos.py traer sin diezmar. La carga deja tres asientos de remero; con el del timonel y su calado, de tools/modelos/naves.py (src/sim/naves.inc). |
+| `vehiculo.agua.nave_escudos` | Nave de escudos | 2.57x2.47x9.5 | 5000 | importado | `bioma:fiordo` `bioma:ciudad` `uso:decorado` `material:madera` | La de los puertos de los pueblos, con los escudos de madera, un cofre y un tonel adentro. Del PR #207 del usuario (white_mesh (4).glb, arte/fuentes/naves), pintada desde su imagen con Hunyuan3D-2 Paint y bajada con tools/modelos/modelos.py traer sin diezmar. Ocho asientos de remero (donde los escudos dejan pasar la pala), el del timonel y su calado, de tools/modelos/naves.py (src/sim/naves.inc). |
 | `vehiculo.tierra.carreta_bueyes` | Yunta de bueyes con carreta | 1.63x1.63x4.16 | 600 | importado | `faccion:nomada` `uso:conducible` `material:madera` `formato:voxel` | Mueve el campamento. Los bueyes: animal.ganado.buey. Voxeles armados a mano (tools/voxeles/estructuras.py carro_varas), celdas de 4.1 cm: el carro de la yunta (la caja con sus herrajes, dos ruedas de rayos de 1.3 m, la lanza con el tornapunta y el poste del yugo con el yugo), de la hoja del carro de varas generada por el usuario con Canva; los bueyes no van en el modelo. A la escala de la gente (1.70 m): las ruedas de 1.3 m, el piso de la caja a 1 m y sus tablas a la altura del pecho (antes, ruedas de 2 m y el piso a 1.5 m). |
 | `vehiculo.tierra.kibitka` | Carro con yurta montada (kibitka) | 4x4x6 | 800 | pendiente | `faccion:nomada` `uso:conducible` |  |
 | `vehiculo.tierra.carreta_mercancias` | Carreta de mercancías | 1.7x1.4x3.25 | 400 | importado | `faccion:neutral` `uso:conducible` `material:madera` `formato:voxel` | Voxeles armados a mano (tools/voxeles/estructuras.py carreta), celdas de 5 cm: la caja de tablas con sus postes, las cuatro ruedas de disco de 1 m, los ejes y la vara que los une, con tres tonos de madera de la hoja de tres vistas generada por el usuario con Canva. A la escala de la gente (1.70 m): el piso a 0.8 m y la baranda a 1.4 m (de la hoja salia de 2.43 x 4.64 m, con ruedas de 1.43 m). |
@@ -679,6 +682,7 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `utileria.consumible.especias` | Especias | 0.15x0.1x0.15 | 20 | pendiente | `uso:recolectable` `uso:consumible` | De las caravanas del desierto: valen su peso en plata. |
 | `utileria.herramienta.pala` | Pala | 0.25x1.2x0.05 | 60 | pendiente | `uso:equipable` `manos:dos` `material:hierro` | Para cavar trincheras. |
 | `utileria.herramienta.picahielo` | Picahielo | 0.12x1.5x0.06 | 60 | pendiente | `uso:equipable` `manos:dos` `material:hierro` | Un asta con una punta de hierro en cincel: abre un agujero en el hielo para pescar (L → Acciones). |
+| `utileria.herramienta.remo` | Remo de pala | 0.23x1.9x0.08 | 150 | importado | `uso:equipable` `manos:dos` `material:madera` | El de los remeros de las naves. Del PR #207 del usuario (white_mesh (1).glb, arte/fuentes/naves), pintado desde su imagen con Hunyuan3D-2 Paint y bajado con tools/modelos/modelos.py traer: la empuñadura en T en el origen, la pala hacia +Y y de canto hacia +X. El juego lo pone entre las dos manos del remero. |
 | `utileria.herramienta.gancho_trepa` | Trepa (gancho con cuerda) | 0.3x0.4x0.3 | 80 | pendiente | `uso:equipable` `manos:una` `material:hierro` | Se lanza para escalar muros en los asedios. |
 | `utileria.herramienta.escala_asedio` | Escala de asedio | 0.5x2.9x0.15 | 120 | pendiente | `uso:herramienta` `material:madera` | En dos tramos que se atan al pie de la muralla (12 kg). F junto a la muralla de una ciudad en guerra: se apoya y se sube por ella, de ida y de vuelta. |
 | `utileria.herramienta.forja_movil` | Forja móvil (fuelle y hogar) | 0.6x0.5x0.6 | 120 | pendiente | `uso:herramienta` `material:hierro` | Fuelle de cuero y hogar de carbón (10 kg): en la mochila, las alforjas, la carreta o el acopio, repara y hace puntas, cuchillos y sables en cualquier sitio. |
@@ -949,4 +953,5 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `personaje.gente.p65` | Persona #65 | 0.78x1.72x0.64 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #65 de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen y su pintada (lo de frente, de ella; lo demas, de su malla pintada desde la misma imagen por Hunyuan3D-2 Paint, con los tonos de la imagen), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_comun. Sin equipo encima: la ropa es la de su malla. |
 | `personaje.gente.p66` | Persona #66 | 0.79x1.69x0.54 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #66 de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen y su pintada (lo de frente, de ella; lo demas, de su malla pintada desde la misma imagen por Hunyuan3D-2 Paint, con los tonos de la imagen), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_comun. Sin equipo encima: la ropa es la de su malla. |
 | `personaje.gente.p67` | Persona #67 | 0.95x1.79x0.65 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #67 de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen y su pintada (lo de frente, de ella; lo demas, de su malla pintada desde la misma imagen por Hunyuan3D-2 Paint, con los tonos de la imagen), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_comun. Sin equipo encima: la ropa es la de su malla. |
+| `personaje.gente.p68` | Persona #68 | 0.71x1.69x0.36 | 5000 | importado | `rig:humanoide` `clips:clase` `talla:comun` | La persona #68 del PR #207 (rama Boats-assets), el remero de las naves, con tools/modelos/personajes.py: la malla de Hunyuan3D tal cual (5000 triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la textura pintada por partes desde su imagen y su pintada (lo de frente, de ella; lo demas, de su malla pintada desde la misma imagen por Hunyuan3D-2 Paint, con los tonos de la imagen), con sus capas de color. Sin clips: el juego le pone los de personaje.base.cuerpo_comun. Sin equipo encima: la ropa es la de su malla. |
 

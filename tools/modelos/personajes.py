@@ -42,6 +42,12 @@ deja pintadas/pNN.glb, de donde sale lo que no se ve de frente (si no esta, sale
 arma cada persona con el esqueleto del maniqui a su medida, sus pesos y su textura pintada por partes:
 assets/models/personaje/gente/pNN.glb, su fila en el inventario y sus capas de color en src/sim/gente_capas.inc (el
 metodo, en docs/PLAN_BIBLIOTECAS_Y_MONTURA.md, «Lo hecho en la fase 3»).
+
+Una persona que no es de la ficha (el remero de las naves, #68, del PR #207) entra con su malla y su imagen:
+
+  python3 tools/modelos/personajes.py agregar 68 <malla.glb> <imagen> --origen "<de donde viene>"
+
+y sigue igual: se pinta (hunyuan_pintar.py 68) y se arma (armar 68). GENTE_MALLAS (src/sim/gente.h) crece con ella.
 """
 import argparse
 import contextlib
@@ -314,6 +320,29 @@ def traer(base, eleccion=None, destino=FUENTES, log=print):
         log("#%s: %s y %s" % (clave, personas[clave]["malla"], rel))
     json.dump(personas, open(os.path.join(destino, "personas.json"), "w"), indent=1)
     return personas
+
+
+def agregar(num, ruta_malla, ruta_imagen, origen, destino=FUENTES, log=print):
+    """Una persona que no es de la ficha (el remero, #68, del PR #207): su malla de Hunyuan3D y la imagen de la que salio
+    (de frente, en pose T, sobre un croma), a destino con el numero num, como traer: la malla tal cual y la persona
+    recortada, a media resolucion, con su mascara. personas.json la anota con su origen (las demas quedan)."""
+    clave = "%02d" % num
+    for sub in ("modelos", "imagenes"):
+        os.makedirs(os.path.join(destino, sub), exist_ok=True)
+    shutil.copyfile(ruta_malla, os.path.join(destino, "modelos", "p%s.glb" % clave))
+    im = Image.open(ruta_imagen).convert("RGB")
+    im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+    colores, m, caja = recorte_persona(im)
+    Image.fromarray(colores).save(os.path.join(destino, "imagenes", "p%s.jpg" % clave), quality=95, subsampling=0)
+    Image.fromarray((m * 255).astype(np.uint8)).convert("1").save(os.path.join(destino, "imagenes", "p%s_mascara.png" % clave),
+                                                                  optimize=True)
+    ruta_json = os.path.join(destino, "personas.json")
+    personas = json.load(open(ruta_json)) if os.path.exists(ruta_json) else {}
+    personas[clave] = {"malla": os.path.basename(ruta_malla), "imagen": os.path.basename(ruta_imagen), "origen": origen,
+                       "recorte": [2 * c for c in caja], "escala_imagen": 0.5}
+    json.dump(personas, open(ruta_json, "w"), indent=1)
+    log("#%s: %s y %s (%s)" % (clave, personas[clave]["malla"], personas[clave]["imagen"], origen))
+    return personas[clave]
 
 
 # ------------------------------------------------------------------ las espaldas
@@ -1781,7 +1810,7 @@ def posar(d, v, juntas, pesos, clase_rig, clip, t):
 
 
 GENTE = os.path.join(ROOT, "assets", "models", "personaje", "gente")
-NOTA_GENTE = ("La persona #{n:02d} de IMPORTED/CHARACTERS (docs/plan_personajes), con tools/modelos/personajes.py: la malla "
+NOTA_GENTE = ("La persona #{n:02d} {origen}, con tools/modelos/personajes.py: la malla "
               "de Hunyuan3D tal cual ({tris} triangulos), el esqueleto del maniqui a su medida, sus pesos por partes y la "
               "textura pintada por partes desde su imagen y {de_atras}, con sus capas de color. Sin clips: el juego le pone "
               "los de personaje.base.{clase}. Sin equipo encima: la ropa es la de su malla.")
@@ -1791,6 +1820,16 @@ DE_ATRAS = {True: "su pintada (lo de frente, de ella; lo demas, de su malla pint
                    "con lo que se ve de cada region)"}
 BASES = os.path.join(ROOT, "src", "sim", "gente_capas.inc")
 SIN_CAPA = 0xFFFFFFFF
+
+
+def fichas():
+    """Lo que personas.json dice de cada persona ("01" a "68"): las de la ficha y las agregadas (agregar)."""
+    return json.load(open(os.path.join(FUENTES, "personas.json")))
+
+
+def origen_de(n):
+    """De donde viene la persona n, para su nota del inventario: la ficha o, si se agrego, lo que diga su origen."""
+    return fichas().get("%02d" % n, {}).get("origen", "de IMPORTED/CHARACTERS (docs/plan_personajes)")
 
 
 def escribir_bases(bases):
@@ -1808,7 +1847,7 @@ def escribir_bases(bases):
     lineas = ["// Generado por tools/modelos/personajes.py armar: no editar a mano. El color medio de cada capa (CAPA_*) de",
               "// la textura de cada persona, 0xRRGGBB, o GENTE_SIN_CAPA si no la lleva: el juego la tiñe sobre el.",
               "static const unsigned GENTE_BASE[GENTE_MALLAS][GENTE_CAPAS] = {"]
-    lineas += [tabla.get(n, "    /* %02d */ %s" % (n, vacia)) for n in range(1, len(numeracion()) + 1)]
+    lineas += [tabla.get(n, "    /* %02d */ %s" % (n, vacia)) for n in range(1, len(fichas()) + 1)]
     lineas.append("};")
     escribir_entero(BASES, "\n".join(lineas) + "\n")
 
@@ -1880,7 +1919,8 @@ def armar(nums, log=print):
         pintada = os.path.exists(os.path.join(PINTADAS, "p%02d.glb" % n))
         fila = "\t".join(["personaje.gente.p%02d" % n, "Persona #%02d" % n, "rig:humanoide,clips:clase,talla:comun",
                           "%gx%gx%g" % (round(caja[2], 2), round(caja[1], 2), round(caja[0], 2)), str(len(f)), "importado",
-                          NOTA_GENTE.format(n=n, tris=len(f), clase=d["clase"], de_atras=DE_ATRAS[pintada])])
+                          NOTA_GENTE.format(n=n, origen=origen_de(n), tris=len(f), clase=d["clase"],
+                                            de_atras=DE_ATRAS[pintada])])
         registrar(inventario.TSV, fila, n, base)
     if fallas:
         raise SystemExit("fallaron: " + " ".join("#%02d" % n for n in fallas))
@@ -1899,11 +1939,19 @@ def main():
     e = sub.add_parser("espaldas", help="las espaldas de las dos hojas del usuario, recortadas para cada persona")
     e.add_argument("base", help="la carpeta CHARACTERS (con IMAGES: el orden de las celdas)")
     e.add_argument("hojas", nargs=2, help="la hoja que empieza en 27_11/CL0278 y la que empieza en 27_11/CLE600")
+    g = sub.add_parser("agregar", help="una persona que no es de la ficha (malla e imagen), a arte/fuentes/personajes")
+    g.add_argument("numero", type=int, help="su numero (el 68: el remero)")
+    g.add_argument("malla", help="la malla de Hunyuan3D (.glb, sin color)")
+    g.add_argument("imagen", help="la imagen de la que salio (de frente, en pose T, sobre un croma)")
+    g.add_argument("--origen", required=True, help="de donde viene, para personas.json")
     r = sub.add_parser("armar", help="las personas, a assets/models/personaje/gente con su fila en el inventario")
-    r.add_argument("numeros", nargs="+", type=int, help="los numeros de la ficha (1 a 67)")
+    r.add_argument("numeros", nargs="+", type=int, help="los numeros de la ficha (1 a 67) y el 68, el remero")
     a = ap.parse_args()
     if a.orden == "armar":
         armar(a.numeros)
+        return 0
+    if a.orden == "agregar":
+        agregar(a.numero, a.malla, a.imagen, a.origen)
         return 0
     if a.orden == "candidatas":
         candidatas(a.base, a.salida)

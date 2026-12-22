@@ -46,6 +46,9 @@ Decisión: el port de Android replica la experiencia de PC y se juega con **tecl
   embarcadero de la costa (`SITE_HARBOR`), de los lagos, del mar y del canal (cuatro muelles fijos en la orilla interior,
   `world_canal_piers`), y pescadores que salen al arrecife o a lo hondo del agua de día y vuelven al muelle al anochecer
   (`src/sim/navega.c`, `src/game/botes_game.c`, `tests/test_navega.c`).
+- [x] Las naves y sus remeros (v0.18.9): las tres naves del usuario, una por embarcadero según el lugar (`navega_nave`),
+  con el casco entero en el agua; los remeros en dos filas (`tools/modelos/naves.py`, `src/sim/naves.inc`) con el clip
+  `remar_der`/`remar_izq` y el remo de pala, y el pescador al timón (`src/game/botes_game.c`).
 - [ ] Armas a distancia: arco, ballesta, mosquete, cañón.
 
 ## Fase 3 — Personaje

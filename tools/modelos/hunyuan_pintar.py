@@ -15,8 +15,9 @@ Una vez, el entorno (PyTorch de PyPI; los pesos, de Hugging Face, unos 7 GB en s
 
 Y despues:
 
-  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py [numeros]           # las personas (todas: 1 a 67)
+  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py [numeros]           # las personas (todas: 1 a 68)
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --animales [--repintar | --solo hiena vaca]  # a animales/pintadas
+  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --naves [--repintar | --solo larga remo]   # a naves/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --malla M.glb --imagen I.png [--mascara K.png] --salida S.glb
 
 Los animales que salieron de una imagen de costado (los de la ficha de animales.py y los de MEJORES de rigs.py, sin
@@ -301,6 +302,32 @@ def trabajos_animales(repintar=False, solo=(), carpeta=None):
     return out
 
 
+NAVES = os.path.join(ROOT, "arte", "fuentes", "naves")
+
+
+def personas():
+    """Los numeros de las personas con malla (arte/fuentes/personajes/modelos/pNN.glb): las 67 de la ficha y el remero."""
+    return sorted(int(a[1:3]) for a in os.listdir(os.path.join(FUENTES, "modelos")) if a[0] == "p" and a.endswith(".glb"))
+
+
+def trabajos_naves(repintar=False, solo=(), carpeta=None):
+    """Las naves y el remo de arte/fuentes/naves (naves.json): cada malla de modelos/ desde su imagen de imagenes/ (el
+    mismo nombre, sobre fondo blanco), a pintadas/. Las que ya estan, no, salvo repintar; con solo (nombres), solo esas.
+    Las mascaras, en carpeta (build/pintar)."""
+    out = []
+    for archivo in sorted(os.listdir(os.path.join(NAVES, "modelos"))):
+        nombre = os.path.splitext(archivo)[0]
+        salida = os.path.join(NAVES, "pintadas", archivo)
+        if (solo and nombre not in solo) or (os.path.exists(salida) and not (repintar or solo)):
+            continue
+        img = os.path.join(NAVES, "imagenes", nombre + ".jpg")
+        base = os.path.join(carpeta or os.path.join(ROOT, "build", "pintar"), "nave_" + nombre)
+        mascara_fondo(img, base + "_mascara.png")
+        out.append((os.path.join(NAVES, "modelos", archivo), sin_verde(img, base + "_sin_verde.png"), base + "_mascara.png",
+                    salida))
+    return out
+
+
 def pintar(trabajos, log=print):
     """Cada (malla, imagen, mascara, salida), pintada. Una que falla no para las demas."""
     preparar()
@@ -328,11 +355,14 @@ def pintar(trabajos, log=print):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("numeros", nargs="*", type=int, help="las personas (1 a 67; ninguna: todas)")
+    ap.add_argument("numeros", nargs="*", type=int, help="las personas (1 a 68; ninguna: todas)")
     ap.add_argument("--animales", action="store_true",
                     help="los animales que salieron de una imagen (animales.py y rigs.py) y aun no tienen pintada")
-    ap.add_argument("--repintar", action="store_true", help="con --animales, tambien los que ya tienen pintada")
-    ap.add_argument("--solo", nargs="+", default=[], help="con --animales, solo estas mallas (sin .glb), aunque ya esten")
+    ap.add_argument("--naves", action="store_true",
+                    help="las naves y el remo de arte/fuentes/naves que aun no tienen pintada (desde su imagen)")
+    ap.add_argument("--repintar", action="store_true", help="con --animales o --naves, tambien los que ya tienen pintada")
+    ap.add_argument("--solo", nargs="+", default=[],
+                    help="con --animales o --naves, solo estas mallas (sin .glb), aunque ya esten")
     ap.add_argument("--malla")
     ap.add_argument("--imagen")
     ap.add_argument("--mascara")
@@ -344,9 +374,12 @@ def main():
     if a.animales:
         pintar(trabajos_animales(a.repintar, a.solo))
         return 0
+    if a.naves:
+        pintar(trabajos_naves(a.repintar, a.solo))
+        return 0
     pintar([(os.path.join(FUENTES, "modelos", "p%02d.glb" % n), os.path.join(FUENTES, "imagenes", "p%02d.jpg" % n),
              os.path.join(FUENTES, "imagenes", "p%02d_mascara.png" % n), os.path.join(PINTADAS, "p%02d.glb" % n))
-            for n in (a.numeros or range(1, 68))])
+            for n in (a.numeros or personas())])
     return 0
 
 

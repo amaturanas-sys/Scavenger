@@ -32,8 +32,8 @@ Lo que hace, para cada id del inventario (personaje.base.cuerpo_comun, personaje
 4. La pose de reposo es la T con los brazos abajo: las medidas del inventario.
 5. El frente a +X (el del juego, tambien para los animados) y el alto del inventario.
 6. Los clips, con los nombres del juego (assets/animaciones.tsv); los que la biblioteca no tiene, con el mas
-   parecido (CLIPS) o armados con poses (sintetizar: la patada, la caida, el jinete a horcajadas, la guardia con el
-   escudo, la estocada y la lanza en alto). Sin el desplazamiento de la raiz: el juego mueve al personaje.
+   parecido (CLIPS) o armados con poses (sintetizar: la patada, la caida, el jinete a horcajadas, el remero sentado, la
+   guardia con el escudo, la estocada y la lanza en alto). Sin el desplazamiento de la raiz: el juego mueve al personaje.
 """
 import json
 import os
@@ -72,7 +72,7 @@ CLIPS = {
     "sujetar_rehen": "Idle_FoldArms", "rehen": "Kneeling_Tired", "rematar": "Sword_Attack", "derribado": "Kneeling_Tired",
     "cambiar_mano": "Sword_Regular_A_Rec", "disparar_arco": "Bow_Release", "disparar_ballesta": "Bow_Release",
     "recargar_ballesta": "Bow_Pull_Back", "recibir_golpe": "Hit_Chest", "morir": "Death_A", "abatido": "Kneeling_Tired",
-    "cojear": "Zombie_Walk", "hablar": "Idle_FoldArms",
+    "cojear": "Zombie_Walk", "hablar": "Idle_FoldArms", "remar_der": "_remar_der", "remar_izq": "_remar_izq",
 }
 # Los huesos que mueven la malla (los dedos, las puntas y la raiz, no) y la parte del cuerpo de cada uno.
 PARTS = {
@@ -350,6 +350,101 @@ def torcer_hacia(esq, T, R, hueso, hijo, q_reposo, en_reposo, destino):
     girar_a(esq, T, R, hueso, qmul(qeje(eje, float(np.arctan2(np.cross(a, b) @ eje, a @ b))), Q[i]))
 
 
+def brazo_a(esq, T, R, lado, destino, polo):
+    """El brazo de un lado con la muñeca en destino (dos huesos: el brazo y el antebrazo, con sus largos) y el codo hacia
+    polo, como pierna_a; la mano sigue al antebrazo. Si no llega, el brazo estirado hacia alli."""
+    P, _ = esq.mundo(T, R)
+    hombro, codo, muneca = (P[esq.idx[h + lado]] for h in ("upperarm_", "lowerarm_", "hand_"))
+    a, b = np.linalg.norm(codo - hombro), np.linalg.norm(muneca - codo)
+    u = (destino - hombro) / np.linalg.norm(destino - hombro)
+    d = float(np.clip(np.linalg.norm(destino - hombro), abs(a - b) + 1e-4, a + b - 1e-4))
+    x = (a * a - b * b + d * d) / (2.0 * d)
+    n = np.asarray(polo, float) - (np.asarray(polo, float) @ u) * u
+    n /= np.linalg.norm(n)
+    apuntar(esq, T, R, "upperarm_" + lado, "lowerarm_" + lado, hombro + u * x + n * np.sqrt(max(a * a - x * x, 0.0)))
+    apuntar(esq, T, R, "lowerarm_" + lado, "hand_" + lado, hombro + u * d)
+
+
+# El remero de las naves (src/game/botes_game.c): sentado en la bancada, con la pala de un lado. Las medidas, en m del
+# cuerpo comun (1,70 m) desde su pelvis, que queda REMO_PELVIS sobre los pies y sobre la raiz (ni adelante ni atras):
+# la del banco (REMO_ASIENTO: el juego pone la base del remero esos m por debajo del banco) mas el grosor de las nalgas.
+REMO_ASIENTO = 0.45
+REMO_PELVIS = REMO_ASIENTO + 0.10
+REMO_TOBILLO = (0.13, -0.41, 0.50)  # cada tobillo (x hacia su lado), delante de la pelvis y abajo
+REMO_CICLO = 1.6                    # s por palada
+REMO_CUADROS = 16                   # poses por palada (el juego interpola entre ellas)
+# La palada a estribor (_remar_der; _remar_izq es su espejo), por fases: la fraccion del ciclo, el giro del tronco (+: el
+# hombro derecho adelante), lo que se inclina adelante y hacia el agua (rad), la mano de abajo (la derecha, en el asta,
+# sobre la borda) y la de arriba (la izquierda, en la empuñadura, casi encima de la otra: el remo, casi de pie). x hacia
+# la izquierda, z adelante.
+REMO_FASES = (
+    (0.00, 0.20, 0.40, 0.26, (-0.44, 0.22, 0.45), (-0.28, 0.72, 0.42)),    # el ataque: la pala entra adelante
+    (0.30, 0.10, 0.22, 0.26, (-0.45, 0.20, 0.12), (-0.29, 0.70, 0.16)),    # la traccion: la pala, junto a la cadera
+    (0.50, -0.15, 0.08, 0.22, (-0.44, 0.22, -0.18), (-0.28, 0.72, -0.10)), # el fin, detras de la cadera
+    (0.64, -0.12, 0.12, 0.18, (-0.42, 0.34, -0.14), (-0.24, 0.80, 0.26)),  # la salida: la pala sube, detras
+    (0.84, 0.00, 0.30, 0.20, (-0.40, 0.36, 0.12), (-0.22, 0.82, 0.42)),    # el recobro: la pala, atras y fuera del agua
+)
+
+
+def remar_fases(t):
+    """Las fases de REMO_FASES en la fraccion t del ciclo: (giro, inclinacion adelante, inclinacion al agua, mano de
+    abajo, mano de arriba). Entre dos fases, en linea; despues, alisadas en circulo (los cambios de direccion de las manos
+    no quiebran el movimiento)."""
+    claves = [(f, np.array([g, i, r, *ab, *ar], float)) for f, g, i, r, ab, ar in REMO_FASES]
+    claves.append((1.0, claves[0][1]))
+    finas = 128
+    v = []
+    for k in range(finas):
+        s = k / finas
+        j = max(i for i, (f, _) in enumerate(claves) if f <= s)
+        (f0, a), (f1, b) = claves[j], claves[min(j + 1, len(claves) - 1)]
+        v.append(a + (b - a) * ((s - f0) / (f1 - f0) if f1 > f0 else 0.0))
+    v = np.array(v)
+    for _ in range(6):  # alisado circular (1, 2, 1)
+        v = 0.25 * np.roll(v, 1, axis=0) + 0.5 * v + 0.25 * np.roll(v, -1, axis=0)
+    x = v[int(round(t * finas)) % finas]
+    return x[0], x[1], x[2], x[3:6], x[6:9]
+
+
+def sintetizar_remar(esq):
+    """_remar_der y _remar_izq (REMO_FASES): desde Idle_A, la pelvis sentada a REMO_PELVIS m sobre los pies, los tobillos
+    adelante en el fondo (REMO_TOBILLO, las rodillas arriba) y, en cada pose, el tronco girado e inclinado (adelante y
+    hacia el agua) y las dos manos en el asta (brazo_a). El juego apoya el remo en la mano de abajo, con la direccion de
+    las dos (src/game/botes_game.c)."""
+    T0, R0 = esq.pose_inicial("Idle_A")
+    P, Q = esq.mundo(T0, R0)
+    pel = esq.idx["pelvis"]
+    raiz = esq.parent[pel]
+    m = P[esq.idx["head_leaf"]][1] / 1.70  # unidades del esqueleto por m del cuerpo comun
+    X, Y, Z = np.eye(3)
+    for nombre, sg in (("der", 1.0), ("izq", -1.0)):
+        abajo_lado, arriba_lado = ("r", "l") if sg > 0 else ("l", "r")
+        espejo = np.array([sg, 1.0, 1.0])
+        poses = []
+        for k in range(REMO_CUADROS):
+            giro, inclinar, al_agua, abajo, arriba = remar_fases(k / REMO_CUADROS)
+            T, R = T0.copy(), R0.copy()
+            P, Q = esq.mundo(T, R)
+            sentado = np.array([0.0, REMO_PELVIS * m, 0.0])
+            T[pel] = T[pel] + qrot(qconj(Q[raiz]), sentado - P[pel])
+            P, _ = esq.mundo(T, R)  # Idle_A trae el hombro derecho atras (un tercio de radian): primero, de frente
+            hombros = P[esq.idx["upperarm_l"]] - P[esq.idx["upperarm_r"]]
+            girar(esq, T, R, "spine_01", Y, float(np.arctan2(hombros[2], hombros[0])))
+            girar(esq, T, R, "spine_01", Y, sg * giro)
+            girar(esq, T, R, "spine_01", X, inclinar)
+            girar(esq, T, R, "spine_01", Z, sg * al_agua)  # +Z: hacia -x, la derecha
+            P, _ = esq.mundo(T, R)
+            base = P[pel]
+            for lado, s in (("l", 1.0), ("r", -1.0)):
+                tobillo = base + m * np.array([s * REMO_TOBILLO[0], REMO_TOBILLO[1], REMO_TOBILLO[2]])
+                pierna_a(esq, T, R, lado, tobillo, (s * 0.15, 0.6, 1.0))
+            brazo_a(esq, T, R, abajo_lado, base + m * abajo * espejo, (-sg, -0.6, -0.3))  # el codo afuera y abajo
+            brazo_a(esq, T, R, arriba_lado, base + m * arriba * espejo, (sg, -0.8, 0.0))
+            poses.append((T, R))
+        tiempos = [k * REMO_CICLO / REMO_CUADROS for k in range(REMO_CUADROS)] + [REMO_CICLO]
+        esq.clips["_remar_" + nombre] = clip_de_poses(esq, poses + poses[:1], tiempos)
+
+
 def pies_quietos(esq, T, R, tobillos):
     """Las dos piernas con los tobillos donde estaban (tobillos: {lado: punto}), las rodillas adelante: la pelvis se
     mueve (una estocada, la guardia) sin que los pies resbalen."""
@@ -364,7 +459,8 @@ def sintetizar(esq):
     - _caer: el primer cuadro de Jump_Land (en el aire), quieto;
     - _montar: a horcajadas, desde Idle_A: cada tobillo, donde lo pone el estribo de la referencia del jinete del
       usuario respecto de la pelvis (jinete.estribos_del_jinete: bajo el asiento y a su costado), con la rodilla
-      adelante y afuera, alrededor del lomo, y el pie plano; las manos adelante, sobre la cruz (las riendas)."""
+      adelante y afuera, alrededor del lomo, y el pie plano; las manos adelante, sobre la cruz (las riendas);
+    - _remar_der y _remar_izq: sentado en la bancada de una nave, remando con la pala de un lado (sintetizar_remar)."""
     def pierna(T, R, lado, muslo, pantorrilla):
         P, _ = esq.mundo(T, R)
         cadera = P[esq.idx["thigh_" + lado]]
@@ -395,6 +491,7 @@ def sintetizar(esq):
         codo = P[esq.idx["lowerarm_" + lado]]
         apuntar(esq, Tm, Rm, "lowerarm_" + lado, "hand_" + lado, codo + np.array([-sg * 0.3, -1.0, 1.0]))
     esq.clips["_montar"] = clip_de_poses(esq, [(Tm, Rm), (Tm, Rm)], [0.0, 0.5])
+    sintetizar_remar(esq)
     sintetizar_armas(esq)
 
 

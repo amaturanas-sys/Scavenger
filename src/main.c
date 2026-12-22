@@ -53,6 +53,7 @@
 #include "game/forge_game.h"
 #include "game/city_game.h"
 #include "game/apparel_game.h"
+#include "game/botes_game.h"
 #include "game/water_game.h"
 #include "game/world_game.h"
 #include "game/title_menu.h"
@@ -70,6 +71,7 @@
 #include "sim/inventory.h"
 #include "sim/loadout.h"
 #include "sim/memory_map.h"
+#include "sim/navega.h"
 #include "sim/troop.h"
 #include "ui/minimap.h"
 #include "ui/icons.h"
@@ -651,8 +653,9 @@ static void game_new(GameState *g, Terrain *terrain, Camp *camp, unsigned seed, 
 // cerca: la cortina, la espuma y la bruma); lago, desborde (el lago mas
 // grande y su punto de desborde); capital, aldea, guarida. De la v0.17.0: arrecife (en la playa, mirando el arrecife y el
 // mar hondo), linde-bosque y linde-desierto (la mitad de la transicion de la estepa, mirando afuera) y bosque-seco (adentro
-// de lo seco de la frontera del bosque con el desierto, mirando a lo largo).
-static void go_to(const Terrain *t, Player *p, const char *what) {
+// de lo seco de la frontera del bosque con el desierto, mirando a lo largo). bote y bote-lado: la nave del primer puerto,
+// donde este a la hora world_time (amarrada, de camino o pescando), de atras o de costado.
+static void go_to(const Terrain *t, Player *p, const char *what, float world_time) {
     const World *w = t->world;
     static const char *REG[REGION_COUNT] = { "estepa", "bosque", "altiplano", "fiordos", "desierto" };
     float x = 0, z = 0, lx = 0, lz = 0; // donde y hacia donde mira
@@ -660,6 +663,29 @@ static void go_to(const Terrain *t, Player *p, const char *what) {
     for (int r = 1; r < REGION_COUNT; r++)
         if (!strcmp(what, REG[r])) world_region_point(w, (Region)r, 0.62f * WORLD_RADIUS, &x, &z), lx = x * 1.1f, lz = z * 1.1f, ok = true;
     if (!strcmp(what, "estepa")) x = 260.0f, z = -180.0f, lx = 600.0f, lz = -400.0f, ok = true;
+    if (!strcmp(what, "bote") || !strcmp(what, "bote-lado")) { // la nave del primer embarcadero de la costa (SITE_HARBOR)
+        NavegaAmarre am[NAVEGA_PUESTOS_MAX];
+        int n = navega_amarres_sitio(w, am, NAVEGA_PUESTOS_MAX);
+        for (int i = 0; i < n && !ok; i++) {
+            NavegaPuesto np;
+            NavegaEstado es;
+            if (!navega_puesto(w, &am[i], w->seed ^ (uint32_t)(i + 1) * 0x9E3779B1u, &np)) continue; // la semilla de bg_draw
+            navega_estado(w, &np, world_time, 0.0f, &es);
+            if (!es.valido) continue;
+            // bote: en el agua, 8 m detras de la popa y un poco a estribor, mirando a la proa (la nave y sus remeros, de
+            // atras); bote-lado: 7 m a un costado (estribor, o babor si ahi no hay agua), mirando al centro de la nave.
+            float fx = sinf(es.bote_yaw), fz = cosf(es.bote_yaw); // la proa; estribor, (-fz, fx)
+            if (!strcmp(what, "bote")) {
+                x = es.bote_x - fx * 8.0f - fz * 1.5f, z = es.bote_z - fz * 8.0f + fx * 1.5f;
+                lx = es.bote_x + fx * 20.0f, lz = es.bote_z + fz * 20.0f;
+            } else {
+                float lado = 7.0f, sx = es.bote_x - fz * lado, sz = es.bote_z + fx * lado;
+                if (world_water(w, sx, sz, 0.0f, NULL) <= world_height(w, sx, sz)) lado = -lado; // estribor da a tierra
+                x = es.bote_x - fz * lado, z = es.bote_z + fx * lado, lx = es.bote_x, lz = es.bote_z;
+            }
+            ok = true;
+        }
+    }
     if (!strcmp(what, "puente") || !strcmp(what, "muelle")) { // el decorado del agua cerca de un pueblo (src/world/terrain.c)
         float bx, bz, ux, uz;
         if (terrain_find_water_decor(t, !strcmp(what, "muelle"), &bx, &bz, &ux, &uz)) {
@@ -891,8 +917,9 @@ static void go_to(const Terrain *t, Player *p, const char *what) {
         if (!strcmp(what, "guarida") && w->dens[i].region == REGION_FOREST)
             x = w->dens[i].x + 16.0f, z = w->dens[i].z + 6.0f, lx = w->dens[i].x, lz = w->dens[i].z, ok = true;
     if (!ok) return;
-    // En seco: si cayo en el agua, el punto seco mas cercano (en espiral). Sobre el arrecife, no: ahi se nada.
-    bool swim = !strcmp(what, "arrecife");
+    // En seco: si cayo en el agua, el punto seco mas cercano (en espiral). Sobre el arrecife y junto a la nave, no:
+    // ahi se nada.
+    bool swim = !strcmp(what, "arrecife") || !strcmp(what, "bote") || !strcmp(what, "bote-lado");
     for (float r = 0.0f; !swim && r < 400.0f && terrain_water(t, x, z) > terrain_height(t, x, z) - 0.2f; r += 6.0f) {
         bool found = false;
         for (int k = 0; k < 12 && !found; k++) {
@@ -1408,7 +1435,7 @@ int main(int argc, char **argv) {
         }
     }
 
-    if (start_goto && !gallery_mode) go_to(&terrain, &player, start_goto);
+    if (start_goto && !gallery_mode) go_to(&terrain, &player, start_goto, world_time);
     if (start_goto && !gallery_mode && !strcmp(start_goto, "hoguera"))
         props_add(&g_props, "estructura.campamento.hoguera", (Vector3){ 3.0f, terrain_height(&terrain, 3.0f, -2.0f), -2.0f }, 0.0f);
 
@@ -2155,6 +2182,9 @@ int main(int argc, char **argv) {
         if (!gallery_mode) ct_draw_world(&g_actions, &terrain, &player, (float)GetTime(), world_time); // las ciudades y aldeas
         perf_end(PERF_PLACES);
         if (!gallery_mode) dg_draw_world(&terrain); // calaveras y huesos donde murio el jugador
+        perf_begin(PERF_PEOPLE); // las naves de los embarcaderos, con sus remeros y el pescador
+        if (!gallery_mode) bg_draw(&g_props, &terrain, (float)GetTime());
+        perf_end(PERF_PEOPLE);
         perf_begin(PERF_FAUNA);
         if (!gallery_mode) fg_draw_world(&g_actions, &g_props, &terrain, (float)GetTime());
         perf_end(PERF_FAUNA);

@@ -19,6 +19,94 @@ static int g_failed = 0, g_checks = 0;
         }                                                                           \
     } while (0)
 
+// El casco de la nave de p entero en el agua de su amarre: la proa, la popa y los costados, con fondo bajo el calado.
+static bool casco_en_el_agua(const World *w, const NavegaPuesto *p) {
+    const NaveForma *f = navega_forma(p->nave);
+    float fx = sinf(p->bote_yaw), fz = cosf(p->bote_yaw), sx = -fz, sz = fx; // la proa y estribor
+    const float P[4][2] = { { 0.45f, 0.0f }, { -0.45f, 0.0f }, { 0.0f, 0.45f }, { 0.0f, -0.45f } };
+    for (int i = 0; i < 4; i++) {
+        float x = p->bote_x + fx * P[i][0] * f->largo + sx * P[i][1] * f->manga;
+        float z = p->bote_z + fz * P[i][0] * f->largo + sz * P[i][1] * f->manga;
+        WaterKind wk;
+        float wl = world_water(w, x, z, 0.0f, &wk);
+        if (wk != p->amarre.agua || wl - world_height(w, x, z) < NAVEGA_PROF_MIN + f->calado - 1e-3f) return false;
+    }
+    return true;
+}
+
+// Las naves del PR #207 (tools/modelos/naves.py, src/sim/naves.inc): su forma, la de cada lugar y su amarre.
+static void probar_naves(void) {
+    CHECK(navega_forma(NAVE_COUNT) == NULL && navega_forma((NaveTipo)-1) == NULL);
+    for (int t = 0; t < NAVE_COUNT; t++) {
+        const NaveForma *f = navega_forma((NaveTipo)t);
+        CHECK(f && strncmp(f->id, "vehiculo.agua.nave_", 19) == 0);
+        if (!f) continue;
+        CHECK(f->largo > 6.0f && f->manga > 1.5f && f->calado > 0.0f && f->calado < 0.3f);
+        // Los remeros, dentro del casco, en sus bancos y en dos filas; el timonel, detras de todos.
+        CHECK(f->asientos >= 2 && f->asientos <= NAVE_ASIENTOS_MAX);
+        int estribor = 0, babor = 0;
+        for (int i = 0; i < f->asientos; i++) {
+            const float *a = f->asiento[i];
+            CHECK(fabsf(a[0]) < 0.5f * f->largo && a[1] > f->calado + 0.3f && fabsf(a[2]) < 0.5f * f->manga);
+            CHECK(fabsf(a[2]) >= 0.2f && a[0] > f->timon[0] + 0.5f);
+            estribor += a[2] > 0.0f, babor += a[2] < 0.0f;
+        }
+        CHECK(estribor > 0 && babor > 0);
+        CHECK(fabsf(f->timon[0]) < 0.5f * f->largo && f->timon[2] == 0.0f);
+    }
+    // La de escudos en los puertos, la larga en el mar y la de carga en los lagos y el canal.
+    NavegaAmarre puerto = { 0, 0, 0, 1, WATER_SEA, 3 }, mar = { 0, 0, 0, 1, WATER_SEA, -1 };
+    NavegaAmarre lago = { 0, 0, 0, 1, WATER_LAKE, -1 }, canal = { 0, 0, 0, 1, WATER_CANAL, -1 };
+    CHECK(navega_nave(&puerto) == NAVE_ESCUDOS && navega_nave(&mar) == NAVE_LARGA);
+    CHECK(navega_nave(&lago) == NAVE_CARGA && navega_nave(&canal) == NAVE_CARGA);
+    // En los puertos, la nave entera en el agua (casi siempre); si no cabe, el medio como antes. La quilla, bajo el agua
+    // lo que dice su calado (con el vaiven), y amarrada mira a donde la dejo el amarre.
+    static World w;
+    static const unsigned semillas[3] = { 1206u, 42u, 7u };
+    int puestos = 0, enteras = 0;
+    for (int si = 0; si < 3; si++) {
+        world_generate(&w, semillas[si]);
+        NavegaAmarre a[NAVEGA_PUESTOS_MAX];
+        int na = navega_amarres_sitio(&w, a, NAVEGA_PUESTOS_MAX);
+        for (int i = 0; i < na; i++) {
+            NavegaPuesto p;
+            if (!navega_puesto(&w, &a[i], w.seed ^ (uint32_t)(i + 1) * 0x9E3779B1u, &p)) continue;
+            puestos++;
+            CHECK(p.nave == NAVE_ESCUDOS);
+            if (p.entera) {
+                enteras++;
+                CHECK(casco_en_el_agua(&w, &p));
+            }
+            NavegaEstado e;
+            navega_estado(&w, &p, 0.0f, 3.0f, &e);
+            const NaveForma *f = navega_forma(p.nave);
+            CHECK(e.valido && !e.en_bote && e.nave == p.nave && fabsf(e.bote_yaw - p.bote_yaw) < 1e-5f);
+            CHECK(fabsf(e.bote_y - (p.bote_y - f->calado)) <= 0.031f);
+        }
+    }
+    CHECK(puestos > 0 && enteras * 4 >= puestos * 3);
+    // En los muelles del canal, la de carga; entera donde cabe (al costado, atravesada o mas alla de la punta).
+    const World *cw = world_for_seed(1206u);
+    float cx[WORLD_CANAL_PIERS], cz[WORLD_CANAL_PIERS], cux[WORLD_CANAL_PIERS], cuz[WORLD_CANAL_PIERS];
+    int nc = world_canal_piers(cw, cx, cz, cux, cuz, WORLD_CANAL_PIERS), canal_enteras = 0;
+    for (int i = 0; i < nc; i++) {
+        NavegaAmarre ca = { cx[i], cz[i], cux[i], cuz[i], WATER_CANAL, -1 };
+        NavegaPuesto p;
+        if (!navega_puesto(cw, &ca, 2u, &p)) continue;
+        CHECK(p.nave == NAVE_CARGA);
+        if (p.entera) {
+            canal_enteras++;
+            CHECK(casco_en_el_agua(cw, &p));
+            // Lejos del tablero del muelle: el casco no se le mete encima.
+            float dx = p.bote_x - cx[i], dz = p.bote_z - cz[i], along = dx * cux[i] + dz * cuz[i];
+            float side = fabsf(-dx * cuz[i] + dz * cux[i]);
+            CHECK(along > NAVEGA_MUELLE_PUNTA || side > NAVEGA_MUELLE_LADO + 0.25f * navega_forma(p.nave)->manga);
+        }
+    }
+    printf("naves: %d de %d puertos y %d de %d muelles del canal con el casco entero en el agua\n", enteras, puestos,
+           canal_enteras, nc);
+}
+
 int main(void) {
     static World w;
     const unsigned seeds[] = { 1206u, 42u, 7u };
@@ -163,6 +251,7 @@ int main(void) {
         CHECK(e.valido && e.en_bote && e.pescando);
         CHECK(fabsf(cp.muelle_y - (bw + 0.35f)) < 1e-3f);
     }
+    probar_naves();
     printf("%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }

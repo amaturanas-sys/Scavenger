@@ -274,6 +274,19 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las naves y sus remeros (v0.18.9):
+- **Una nave por embarcadero, según el lugar:** la de escudos en los puertos de los pueblos, la larga en los muelles del
+  mar y la de carga en los de los lagos y el canal: los modelos del usuario, pintados desde sus imágenes. Queda amarrada
+  con el casco entero en el agua y, en un puerto, con la proa hacia afuera.
+- **Los remeros:** van en dos filas, junto a la borda, y reman con el remo de pala casi de pie y la pala en el agua.
+  - El pescador va al timón. En el destino saca la caña, y los remeros descansan con el remo en el agua.
+  - De noche, la nave queda amarrada y vacía.
+- **La nave flota en el agua de la estación:** con la crecida de primavera, o sobre el hielo.
+- **La prueba:** `navega_tests` (213 comprobaciones) mira que las naves de los puertos y de los muelles del canal
+  queden con el casco entero en el agua, y `test_modelos.py`, que el remo vaya casi de pie, por fuera de la borda.
+
+Pruebas: `--ir bote` y `--ir bote-lado` (de atrás o de costado, donde esté la nave a esa hora).
+
 Los botes y la gente que navega (v0.18.8):
 - **Un bote en cada embarcadero:** en los sitios `SITE_HARBOR` de la costa y en los muelles de lagos, mar y canal, un bote
   flota junto a la punta del muelle. En el canal del bosque, cuatro muelles fijos repartidos en la orilla interior

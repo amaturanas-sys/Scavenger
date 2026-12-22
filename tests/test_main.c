@@ -5566,6 +5566,29 @@ static void test_gente(void) {
     CHECK(gente_rol_enemigo(ENEMY_SOLDIER) == GENTE_SOLDADO && gente_rol_enemigo(ENEMY_CROSSBOWMAN) == GENTE_SOLDADO);
 }
 
+static void test_gente_remero(void) {
+    // El remero de las naves (#68, del PR #207): un hombre del cuerpo comun, fuera del reparto y de los legendarios.
+    CHECK(GENTE_REMERO == GENTE_MALLAS);
+    GenteMalla r = gente_malla(GENTE_REMERO);
+    CHECK(r.remero && !r.mujer && !r.guerrero && !r.solo && !r.regiones && r.leyenda == LEYENDA_NO);
+    for (int n = 1; n < GENTE_REMERO; n++) CHECK(!gente_malla(n).remero);
+    CHECK(gente_malla(64).leyenda == LEYENDA_OSO && gente_malla(67).leyenda == LEYENDA_OSO);
+    // Nunca sale en el reparto: ningun papel, region, sexo ni edad lo lleva.
+    int remeros = 0;
+    for (uint32_t id = 1; id <= 300; id++)
+        for (int rol = 0; rol < GENTE_ROL_COUNT; rol++)
+            for (int g = 0; g < REGION_COUNT; g++)
+                for (int s = 0; s < 4; s++)
+                    remeros += gente_cuerpo(id, (GenteRol)rol, (Region)g, s & 1, (s & 2) != 0).numero == GENTE_REMERO;
+    CHECK(remeros == 0);
+    // Armado (tools/modelos/personajes.py armar 68): su piel, su ropa y su cuero, para teñirlos.
+    const unsigned *b = gente_base(GENTE_REMERO);
+    CHECK(b && b[CAPA_PIEL] != GENTE_SIN_CAPA && b[CAPA_ROPA1] != GENTE_SIN_CAPA && b[CAPA_CUERO] != GENTE_SIN_CAPA);
+    unsigned capas[GENTE_CAPAS];
+    gente_colores(68u, GENTE_CIUDADANO, REGION_FJORD, capas);
+    CHECK(capas[CAPA_ROPA1] != capas[CAPA_ROPA2]);
+}
+
 static void test_mounted_archery_and_lance(void) {
     // Quieto y hacia delante, a caballo se tira como a pie (la punteria aparte).
     CHECK(fabsf(mounted_shot_spread(0.0f, 0.0f, 0.0f, 0.0f) - 1.0f) < 1e-5f);
@@ -8517,6 +8540,7 @@ int main(void) {
     RUN(test_coats);
     RUN(test_hare_hops);
     RUN(test_gente);
+    RUN(test_gente_remero);
     RUN(test_mounted_archery_and_lance);
     RUN(test_mount_stamina);
     RUN(test_horse_archer_harass);

@@ -732,6 +732,47 @@
       },
       "updated_at": "2026-11-24T19:59:21+00:00"
     },
+    "arma.distancia.arco_simple": {
+      "file": "arte/fuentes/props/modelos/arco.glb",
+      "category": "arma",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "7323bb6edd6261c9799ae227323277d0a4b4d6d448c1cb1868d1616478ec73e4"
+      },
+      "params": {
+        "malla": "arco",
+        "forma": "arco",
+        "img": "arco_simple-2",
+        "agarre": 0.5,
+        "patron": "white_mesh(27)",
+        "plana": true
+      },
+      "updated_at": "2026-11-24T19:59:30+00:00"
+    },
+    "arma.larga.alabarda": {
+      "file": "arte/fuentes/props/modelos/alabarda.glb",
+      "category": "arma",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "f786f05573d3459500201e2ffc42246f1013bbf3d49c16cce828ff1b97625560"
+      },
+      "params": {
+        "malla": "alabarda",
+        "forma": "arma",
+        "img": "hacha_asta-2",
+        "punta": "arriba",
+        "agarre": 0.35,
+        "patron": "white_mesh(26)",
+        "plana": true
+      },
+      "updated_at": "2026-11-24T19:59:29+00:00"
+    },
     "arma.larga.espada_larga": {
       "file": "arte/fuentes/props/modelos/espada.glb",
       "category": "arma",
@@ -752,6 +793,69 @@
       },
       "updated_at": "2026-11-24T19:59:24+00:00"
     },
+    "arma.larga.lanza": {
+      "file": "arte/fuentes/props/modelos/lanza.glb",
+      "category": "arma",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "37e6ba129ca030ed3effe4dc15523bb13604e581801d45d85a4bb6218ae8f79b"
+      },
+      "params": {
+        "malla": "lanza",
+        "forma": "arma",
+        "img": "lanza-1",
+        "punta": "arriba",
+        "agarre": 0.38,
+        "patron": "white_mesh(24)",
+        "plana": true
+      },
+      "updated_at": "2026-11-24T19:59:27+00:00"
+    },
+    "armadura.botas.fieltro": {
+      "file": "arte/fuentes/props/modelos/botas_montar.glb",
+      "category": "armadura",
+      "has_rig": true,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "47b9e1497616a174d4bb2b66d44df50c23a54f8b85d9feefffc7e3bac5b445c4"
+      },
+      "params": {
+        "malla": "botas_montar",
+        "forma": "botas",
+        "img": "botas_fieltro-2",
+        "patron": [
+          "white_mesh(18) 1",
+          "white_mesh(18) 2"
+        ]
+      },
+      "updated_at": "2026-11-24T19:58:28+00:00"
+    },
+    "armadura.botas.laminar_cuero": {
+      "file": "arte/fuentes/props/modelos/botas_montar.glb",
+      "category": "armadura",
+      "has_rig": true,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "47b9e1497616a174d4bb2b66d44df50c23a54f8b85d9feefffc7e3bac5b445c4"
+      },
+      "params": {
+        "malla": "botas_montar",
+        "forma": "botas",
+        "img": "botas_montar-4",
+        "patron": [
+          "white_mesh(18) 1",
+          "white_mesh(18) 2"
+        ]
+      },
+      "updated_at": "2026-11-24T19:58:20+00:00"
+    },
     "armadura.casco.bronce": {
       "file": "arte/fuentes/props/modelos/casco_carrilleras.glb",
       "category": "armadura",
@@ -771,6 +875,24 @@
       },
       "updated_at": "2026-11-25T20:56:09+00:00"
     },
+    "armadura.casco.culto": {
+      "file": "arte/fuentes/props/modelos/casco_calado.glb",
+      "category": "armadura",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "3eeb02dc1cca4a9503c9e7348be99cd7d8a76c37999b3bc02a5fbf6a1f0ceede"
+      },
+      "params": {
+        "malla": "casco_calado",
+        "forma": "casco",
+        "img": "casco_bronce-1",
+        "az": 30
+      },
+      "updated_at": "2026-11-25T20:55:43+00:00"
+    },
     "armadura.casco.escamas_hierro": {
       "file": "arte/fuentes/props/modelos/casco_nasal.glb",
       "category": "armadura",
@@ -789,6 +911,25 @@
         "patron": "model_equipped_02:white_mesh"
       },
       "updated_at": "2026-11-25T20:56:17+00:00"
+    },
+    "armadura.casco.fieltro": {
+      "file": "arte/fuentes/props/modelos/gorro_piel.glb",
+      "category": "armadura",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/cascos_colocados.glb",
+        "sha256": "51bb35a7e53195ebab76c72cce5b2b21ff9e04206bc20a063670a49b8d2fb09e"
+      },
+      "params": {
+        "malla": "gorro_piel",
+        "forma": "casco",
+        "img": "gorro_piel-1",
+        "az": 0,
+        "patron": "model_equipped_07:white_mesh(1)"
+      },
+      "updated_at": "2026-11-25T20:55:07+00:00"
     },
     "armadura.casco.laminar_cuero": {
       "file": "arte/fuentes/props/modelos/casco_costillas.glb",
@@ -829,6 +970,154 @@
         "patron": "model_equipped_04:white_mesh_4"
       },
       "updated_at": "2026-11-25T20:56:27+00:00"
+    },
+    "armadura.casco.mascara_culto": {
+      "file": "arte/fuentes/props/modelos/casco_visera.glb",
+      "category": "armadura",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/cascos_colocados.glb",
+        "sha256": "4c988799543d6832ee24ed7b693e18ab61d819ac8fb53a9ba34d22b9a8a52ff9"
+      },
+      "params": {
+        "malla": "casco_visera",
+        "forma": "casco",
+        "img": "casco_escamas-3",
+        "az": 330,
+        "patron": "model_equipped_06:white_mesh(22)"
+      },
+      "updated_at": "2026-11-25T20:55:51+00:00"
+    },
+    "armadura.casco.oro_padre": {
+      "file": "arte/fuentes/props/modelos/casco_aguila.glb",
+      "category": "armadura",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "92bd6f19cf6622975825699a02082136b7468836742dd5ab76f87dd43b537f81"
+      },
+      "params": {
+        "malla": "casco_aguila",
+        "forma": "casco",
+        "img": "casco_aguila-1",
+        "az": 270,
+        "tono": "oro",
+        "mezcla": 0.6,
+        "patron": "model"
+      },
+      "updated_at": "2026-11-25T20:54:55+00:00"
+    },
+    "armadura.torso.culto": {
+      "file": "arte/fuentes/props/modelos/coraza_lisa.glb",
+      "category": "armadura",
+      "has_rig": true,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "7f38f758c4a0ce7134b98a0581ae18291bcf117cabb7ecc40c58e81511b6622f"
+      },
+      "params": {
+        "malla": "coraza_lisa",
+        "forma": "torso",
+        "img": "pectoral_oro-1"
+      },
+      "updated_at": "2026-11-24T19:58:13+00:00"
+    },
+    "armadura.torso.escamas_hierro": {
+      "file": "arte/fuentes/props/modelos/laminar_hombreras.glb",
+      "category": "armadura",
+      "has_rig": true,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "43e77148e8475ad58de54893be6e26f109debcee263126e60e1de660cb007866"
+      },
+      "params": {
+        "malla": "laminar_hombreras",
+        "forma": "torso",
+        "img": "laminar_hombreras-1",
+        "tono": "hierro",
+        "mezcla": 0.8
+      },
+      "updated_at": "2026-11-24T19:57:50+00:00"
+    },
+    "armadura.torso.fieltro": {
+      "file": "arte/fuentes/props/modelos/coraza_faldar.glb",
+      "category": "armadura",
+      "has_rig": true,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "d9a97338caf20731202ce7ca7b8fa3e959cd196e41bb695f1b044cf78ce896a1"
+      },
+      "params": {
+        "malla": "coraza_faldar",
+        "forma": "torso",
+        "img": "coraza_cuero-4",
+        "tono": "fieltro",
+        "mezcla": 0.85
+      },
+      "updated_at": "2026-11-24T19:57:28+00:00"
+    },
+    "armadura.torso.laminar_cuero": {
+      "file": "arte/fuentes/props/modelos/chaleco_largo.glb",
+      "category": "armadura",
+      "has_rig": true,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "078ed6aee1838d10d6a41f0fb61685952a1e99274ccfa8f1977c8a1e084e6934"
+      },
+      "params": {
+        "malla": "chaleco_largo",
+        "forma": "torso",
+        "img": "chaleco_cuero-1",
+        "patron": "white_mesh(3)"
+      },
+      "updated_at": "2026-11-24T19:57:03+00:00"
+    },
+    "escudo.mano.cuero": {
+      "file": "arte/fuentes/props/modelos/escudo_redondo_3.glb",
+      "category": "escudo",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "1ef9cff7557b8bc947df6ed880de27450dc7b95d95bb14604c09fdf702a243be"
+      },
+      "params": {
+        "malla": "escudo_redondo_3",
+        "forma": "escudo",
+        "img": "escudo_madera-1",
+        "patron": "hy3d-model(3)"
+      },
+      "updated_at": "2026-11-24T19:59:41+00:00"
+    },
+    "escudo.mano.culto": {
+      "file": "arte/fuentes/props/modelos/escudo_redondo_2.glb",
+      "category": "escudo",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "c4354d40e04ec4d54da9dd3a0e7317ad1b57281b86adba99d56778d318b12dcf"
+      },
+      "params": {
+        "malla": "escudo_redondo_2",
+        "forma": "escudo",
+        "img": "escudo_bronce-3"
+      },
+      "updated_at": "2026-11-24T19:59:52+00:00"
     },
     "escudo.mano.lamina": {
       "file": "assets/models/escudo/mano/lamina.glb",
@@ -1234,85 +1523,38 @@
       "tris": 1298,
       "updated_at": "2026-11-08T18:37:33+00:00"
     },
-    "armadura.torso.laminar_cuero": {
-      "file": "arte/fuentes/props/modelos/chaleco_largo.glb",
-      "category": "armadura",
-      "has_rig": true,
-      "source": {
-        "tool": "patron",
-        "url": "",
-        "file": "arte/fuentes/patron/model_equipped_01.glb",
-        "sha256": "078ed6aee1838d10d6a41f0fb61685952a1e99274ccfa8f1977c8a1e084e6934"
-      },
-      "params": {
-        "malla": "chaleco_largo",
-        "forma": "torso",
-        "img": "chaleco_cuero-1",
-        "patron": "white_mesh(3)"
-      },
-      "updated_at": "2026-11-24T19:57:03+00:00"
-    },
-    "armadura.botas.laminar_cuero": {
-      "file": "arte/fuentes/props/modelos/botas_montar.glb",
-      "category": "armadura",
-      "has_rig": true,
-      "source": {
-        "tool": "patron",
-        "url": "",
-        "file": "arte/fuentes/patron/model_equipped_01.glb",
-        "sha256": "47b9e1497616a174d4bb2b66d44df50c23a54f8b85d9feefffc7e3bac5b445c4"
-      },
-      "params": {
-        "malla": "botas_montar",
-        "forma": "botas",
-        "img": "botas_montar-4",
-        "patron": [
-          "white_mesh(18) 1",
-          "white_mesh(18) 2"
-        ]
-      },
-      "updated_at": "2026-11-24T19:58:20+00:00"
-    },
-    "armadura.casco.oro_padre": {
-      "file": "arte/fuentes/props/modelos/casco_aguila.glb",
-      "category": "armadura",
+    "utileria.herramienta.remo": {
+      "file": "assets/models/utileria/herramienta/remo.glb",
+      "category": "utileria",
       "has_rig": false,
       "source": {
-        "tool": "patron",
+        "tool": "otro",
         "url": "",
-        "file": "arte/fuentes/patron/model_equipped_01.glb",
-        "sha256": "92bd6f19cf6622975825699a02082136b7468836742dd5ab76f87dd43b537f81"
+        "file": "arte/modelos/fuentes/utileria.herramienta.remo.glb",
+        "sha256": "dcb4b258831789533ab509374b4c6d850ddb22bd79e6bd2898eb2b0c0bb159d6",
+        "tris": 5000
       },
       "params": {
-        "malla": "casco_aguila",
-        "forma": "casco",
-        "img": "casco_aguila-1",
-        "az": 270,
-        "tono": "oro",
-        "mezcla": 0.6,
-        "patron": "model"
+        "girar": 90.0,
+        "rotar": [
+          [
+            "z",
+            180.0
+          ]
+        ],
+        "escala": 0.9731924900710561,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 0,
+        "luz": true,
+        "limpiar": 0.01,
+        "suave": true
       },
-      "updated_at": "2026-11-25T20:54:55+00:00"
-    },
-    "arma.distancia.arco_simple": {
-      "file": "arte/fuentes/props/modelos/arco.glb",
-      "category": "arma",
-      "has_rig": false,
-      "source": {
-        "tool": "patron",
-        "url": "",
-        "file": "arte/fuentes/patron/model_equipped_01.glb",
-        "sha256": "7323bb6edd6261c9799ae227323277d0a4b4d6d448c1cb1868d1616478ec73e4"
-      },
-      "params": {
-        "malla": "arco",
-        "forma": "arco",
-        "img": "arco_simple-2",
-        "agarre": 0.5,
-        "patron": "white_mesh(27)",
-        "plana": true
-      },
-      "updated_at": "2026-11-24T19:59:30+00:00"
+      "tris": 150,
+      "updated_at": "2026-12-22T02:45:04+00:00"
     },
     "utileria.objeto.aljaba": {
       "file": "arte/fuentes/props/modelos/aljaba.glb",
@@ -1331,198 +1573,6 @@
         "patron": "white_mesh(28)"
       },
       "updated_at": "2026-11-24T19:59:34+00:00"
-    },
-    "escudo.mano.cuero": {
-      "file": "arte/fuentes/props/modelos/escudo_redondo_3.glb",
-      "category": "escudo",
-      "has_rig": false,
-      "source": {
-        "tool": "patron",
-        "url": "",
-        "file": "arte/fuentes/patron/model_equipped_01.glb",
-        "sha256": "1ef9cff7557b8bc947df6ed880de27450dc7b95d95bb14604c09fdf702a243be"
-      },
-      "params": {
-        "malla": "escudo_redondo_3",
-        "forma": "escudo",
-        "img": "escudo_madera-1",
-        "patron": "hy3d-model(3)"
-      },
-      "updated_at": "2026-11-24T19:59:41+00:00"
-    },
-    "armadura.torso.fieltro": {
-      "file": "arte/fuentes/props/modelos/coraza_faldar.glb",
-      "category": "armadura",
-      "has_rig": true,
-      "source": {
-        "tool": "patron",
-        "url": "",
-        "file": "arte/fuentes/patron/model_equipped_01.glb",
-        "sha256": "d9a97338caf20731202ce7ca7b8fa3e959cd196e41bb695f1b044cf78ce896a1"
-      },
-      "params": {
-        "malla": "coraza_faldar",
-        "forma": "torso",
-        "img": "coraza_cuero-4",
-        "tono": "fieltro",
-        "mezcla": 0.85
-      },
-      "updated_at": "2026-11-24T19:57:28+00:00"
-    },
-    "armadura.torso.escamas_hierro": {
-      "file": "arte/fuentes/props/modelos/laminar_hombreras.glb",
-      "category": "armadura",
-      "has_rig": true,
-      "source": {
-        "tool": "patron",
-        "url": "",
-        "file": "arte/fuentes/patron/model_equipped_01.glb",
-        "sha256": "43e77148e8475ad58de54893be6e26f109debcee263126e60e1de660cb007866"
-      },
-      "params": {
-        "malla": "laminar_hombreras",
-        "forma": "torso",
-        "img": "laminar_hombreras-1",
-        "tono": "hierro",
-        "mezcla": 0.8
-      },
-      "updated_at": "2026-11-24T19:57:50+00:00"
-    },
-    "armadura.torso.culto": {
-      "file": "arte/fuentes/props/modelos/coraza_lisa.glb",
-      "category": "armadura",
-      "has_rig": true,
-      "source": {
-        "tool": "patron",
-        "url": "",
-        "file": "arte/fuentes/patron/model_equipped_01.glb",
-        "sha256": "7f38f758c4a0ce7134b98a0581ae18291bcf117cabb7ecc40c58e81511b6622f"
-      },
-      "params": {
-        "malla": "coraza_lisa",
-        "forma": "torso",
-        "img": "pectoral_oro-1"
-      },
-      "updated_at": "2026-11-24T19:58:13+00:00"
-    },
-    "armadura.botas.fieltro": {
-      "file": "arte/fuentes/props/modelos/botas_montar.glb",
-      "category": "armadura",
-      "has_rig": true,
-      "source": {
-        "tool": "patron",
-        "url": "",
-        "file": "arte/fuentes/patron/model_equipped_01.glb",
-        "sha256": "47b9e1497616a174d4bb2b66d44df50c23a54f8b85d9feefffc7e3bac5b445c4"
-      },
-      "params": {
-        "malla": "botas_montar",
-        "forma": "botas",
-        "img": "botas_fieltro-2",
-        "patron": [
-          "white_mesh(18) 1",
-          "white_mesh(18) 2"
-        ]
-      },
-      "updated_at": "2026-11-24T19:58:28+00:00"
-    },
-    "armadura.casco.fieltro": {
-      "file": "arte/fuentes/props/modelos/gorro_piel.glb",
-      "category": "armadura",
-      "has_rig": false,
-      "source": {
-        "tool": "patron",
-        "url": "",
-        "file": "arte/fuentes/patron/cascos_colocados.glb",
-        "sha256": "51bb35a7e53195ebab76c72cce5b2b21ff9e04206bc20a063670a49b8d2fb09e"
-      },
-      "params": {
-        "malla": "gorro_piel",
-        "forma": "casco",
-        "img": "gorro_piel-1",
-        "az": 0,
-        "patron": "model_equipped_07:white_mesh(1)"
-      },
-      "updated_at": "2026-11-25T20:55:07+00:00"
-    },
-    "armadura.casco.culto": {
-      "file": "arte/fuentes/props/modelos/casco_calado.glb",
-      "category": "armadura",
-      "has_rig": false,
-      "source": {
-        "tool": "patron",
-        "url": "",
-        "file": "arte/fuentes/patron/model_equipped_01.glb",
-        "sha256": "3eeb02dc1cca4a9503c9e7348be99cd7d8a76c37999b3bc02a5fbf6a1f0ceede"
-      },
-      "params": {
-        "malla": "casco_calado",
-        "forma": "casco",
-        "img": "casco_bronce-1",
-        "az": 30
-      },
-      "updated_at": "2026-11-25T20:55:43+00:00"
-    },
-    "armadura.casco.mascara_culto": {
-      "file": "arte/fuentes/props/modelos/casco_visera.glb",
-      "category": "armadura",
-      "has_rig": false,
-      "source": {
-        "tool": "patron",
-        "url": "",
-        "file": "arte/fuentes/patron/cascos_colocados.glb",
-        "sha256": "4c988799543d6832ee24ed7b693e18ab61d819ac8fb53a9ba34d22b9a8a52ff9"
-      },
-      "params": {
-        "malla": "casco_visera",
-        "forma": "casco",
-        "img": "casco_escamas-3",
-        "az": 330,
-        "patron": "model_equipped_06:white_mesh(22)"
-      },
-      "updated_at": "2026-11-25T20:55:51+00:00"
-    },
-    "arma.larga.lanza": {
-      "file": "arte/fuentes/props/modelos/lanza.glb",
-      "category": "arma",
-      "has_rig": false,
-      "source": {
-        "tool": "patron",
-        "url": "",
-        "file": "arte/fuentes/patron/model_equipped_01.glb",
-        "sha256": "37e6ba129ca030ed3effe4dc15523bb13604e581801d45d85a4bb6218ae8f79b"
-      },
-      "params": {
-        "malla": "lanza",
-        "forma": "arma",
-        "img": "lanza-1",
-        "punta": "arriba",
-        "agarre": 0.38,
-        "patron": "white_mesh(24)",
-        "plana": true
-      },
-      "updated_at": "2026-11-24T19:59:27+00:00"
-    },
-    "arma.larga.alabarda": {
-      "file": "arte/fuentes/props/modelos/alabarda.glb",
-      "category": "arma",
-      "has_rig": false,
-      "source": {
-        "tool": "patron",
-        "url": "",
-        "file": "arte/fuentes/patron/model_equipped_01.glb",
-        "sha256": "f786f05573d3459500201e2ffc42246f1013bbf3d49c16cce828ff1b97625560"
-      },
-      "params": {
-        "malla": "alabarda",
-        "forma": "arma",
-        "img": "hacha_asta-2",
-        "punta": "arriba",
-        "agarre": 0.35,
-        "patron": "white_mesh(26)",
-        "plana": true
-      },
-      "updated_at": "2026-11-24T19:59:29+00:00"
     },
     "utileria.objeto.antorcha": {
       "file": "arte/fuentes/props/modelos/antorcha.glb",
@@ -1544,22 +1594,86 @@
       },
       "updated_at": "2026-11-24T19:59:31+00:00"
     },
-    "escudo.mano.culto": {
-      "file": "arte/fuentes/props/modelos/escudo_redondo_2.glb",
-      "category": "escudo",
+    "vehiculo.agua.nave_carga": {
+      "file": "assets/models/vehiculo/agua/nave_carga.glb",
+      "category": "vehiculo",
       "has_rig": false,
       "source": {
-        "tool": "patron",
+        "tool": "otro",
         "url": "",
-        "file": "arte/fuentes/patron/model_equipped_01.glb",
-        "sha256": "c4354d40e04ec4d54da9dd3a0e7317ad1b57281b86adba99d56778d318b12dcf"
+        "file": "arte/modelos/fuentes/vehiculo.agua.nave_carga.glb",
+        "sha256": "512ced1780ed3d2cf32faf20d09754be36dc5e6f3f59b25e9677287cf494ce6d",
+        "tris": 5000
       },
       "params": {
-        "malla": "escudo_redondo_2",
-        "forma": "escudo",
-        "img": "escudo_bronce-3"
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 4.082267073172698,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01
       },
-      "updated_at": "2026-11-24T19:59:52+00:00"
+      "tris": 5000,
+      "updated_at": "2026-12-22T02:43:49+00:00"
+    },
+    "vehiculo.agua.nave_escudos": {
+      "file": "assets/models/vehiculo/agua/nave_escudos.glb",
+      "category": "vehiculo",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/vehiculo.agua.nave_escudos.glb",
+        "sha256": "fb638b509784cf0f539b3e8b06836b384a4dfe8bf3daceb3686901accd5f3b78",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 4.842275961166408,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01
+      },
+      "tris": 5000,
+      "updated_at": "2026-12-22T02:43:50+00:00"
+    },
+    "vehiculo.agua.nave_larga": {
+      "file": "assets/models/vehiculo/agua/nave_larga.glb",
+      "category": "vehiculo",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/vehiculo.agua.nave_larga.glb",
+        "sha256": "bce02ae66c8b29a190ce8d158c9c461349eb4dbabbc5d770221bf7ace5ee874b",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 4.851316224256455,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01
+      },
+      "tris": 5000,
+      "updated_at": "2026-12-22T02:43:46+00:00"
     }
   }
 }

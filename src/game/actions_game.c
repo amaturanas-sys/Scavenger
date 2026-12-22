@@ -1693,6 +1693,8 @@ static const InvItem *gente_item(Props *props, const Inventory *inv, int n) {
     return g_gente_hay[n] > 0 ? g_gente_item[n] : NULL;
 }
 
+const InvItem *ga_person_numero(Props *props, const Inventory *inv, int numero) { return gente_item(props, inv, numero); }
+
 const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
                          unsigned capas[GENTE_CAPAS], bool *tinte) {
     *tinte = false;
