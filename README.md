@@ -274,6 +274,18 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Los botes y la gente que navega (v0.18.8):
+- **Un bote en cada embarcadero:** en los sitios `SITE_HARBOR` de la costa y en los muelles de lagos, mar y canal, un bote
+  flota junto a la punta del muelle. En el canal del bosque, cuatro muelles fijos repartidos en la orilla interior
+  (`world_canal_piers`) se suman a los de los pueblos y las tribus.
+- **Los pescadores:** de día salen en el bote a pescar y vuelven al anochecer. En el mar van al arrecife más cercano
+  frente al amarre (fondo de 0,5 m a `FLORA_REEF_DEPTH`); en el lago y el canal, a lo hondo de su agua. El camino es
+  por agua: el bote no cruza la tierra. De noche esperan en el muelle.
+- **La prueba:** `navega_tests` (120 comprobaciones) recorre los embarcaderos del mar, un muelle de lago y los cuatro
+  muelles del canal, y comprueba el bote, el camino, la pesca y la espera en el muelle.
+
+Pruebas: `--ir embarcadero` y `--ir muelle`.
+
 El choque de aceros, los golpes a caballo y la caída del jinete (v0.18.7):
 - **El choque de aceros:** a pie, si los dos golpean a la vez (`H` cuando al golpe del rival le quedan 0,25 s o menos,
   la misma ventana del parry), las hojas se encuentran: un destello, chispas entre los dos y el tañido del acero.

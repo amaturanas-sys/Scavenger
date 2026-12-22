@@ -612,7 +612,10 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
   - el choque de aceros, los golpes a caballo y la caída del jinete (v0.18.7): los dos golpes a la vez chocan sin herir
     (`melee_clash`, con chispas y el tañido del acero); a caballo, del torso para arriba el golpe según el arma, con las
     capas por hueso (`pose_layer`, `anim_rider_layer`) y el pecho girado hacia el blanco (`rider_twist`); y el jinete
-    que cae de la silla mientras su caballo se encabrita (`rider_fall`), también el jugador en su último aliento.
+    que cae de la silla mientras su caballo se encabrita (`rider_fall`), también el jugador en su último aliento;
+  - los botes y la gente que navega (v0.18.8): un bote en cada embarcadero del mar, los lagos y el canal (con cuatro
+    muelles fijos en la orilla interior del canal, `world_canal_piers`) y pescadores que salen en bote al arrecife o a
+    lo hondo del agua de día y vuelven al muelle al anochecer (`src/sim/navega.c`, `src/game/botes_game.c`).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -650,7 +653,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     paso 8 las texturas del suelo con nodos (`arte/fuentes/texturas/terreno.json` y `tools/assets/nodos.py`; las de
     las cuevas siguen con su pintor en C), y el paso 9, los pies de la gente en la ladera y las colas con resorte
     (`src/sim/ik.c` y `pose_post` en `src/world/props.c`). Con eso sale la v0.18.6. Después, las capas por hueso
-    del BlendingJob de ozz-animation (`pose_layer`), con las que se golpea a caballo (v0.18.7).
+    del BlendingJob de ozz-animation (`pose_layer`), con las que se golpea a caballo (v0.18.7). Después, los botes y la
+    gente que navega (v0.18.8).
 
 ## 10. Cómo informar al usuario
 

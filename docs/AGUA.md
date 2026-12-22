@@ -348,4 +348,4 @@ El nivel del mar (0 m) es el mismo en todo el mundo y es el límite de lo de tie
 su nivel, también crecido; la máscara sale igual de la semilla; a lo largo de la costa, lo marino solo en el mar y en
 la franja del arrecife. `test_world_dry` sigue mirando que nada quede en el agua con las reglas nuevas.
 
-**Pendiente:** los botes y la gente que navega ([ROADMAP.md](ROADMAP.md)).
+**Hecho** (v0.18.8): los botes y la gente que navega en el mar, los lagos y el canal ([ROADMAP.md](ROADMAP.md), [README.md](../README.md)).

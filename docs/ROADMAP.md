@@ -42,8 +42,10 @@ Decisión: el port de Android replica la experiencia de PC y se juega con **tecl
 ## Fase 2 — Movilidad
 - [ ] Caballo, camello, elefante con habilidades propias.
 - [ ] Carreta de bueyes (mover el campamento), botes, veleros, barcos, carruajes.
-- [ ] Los botes y la gente que navega (pendiente desde la v0.17.0): en el mar (`World.ocean`), el canal y los lagos,
-  solo lo que nada o navega; un bote en cada embarcadero de la costa y pescadores que salen al arrecife.
+- [x] Los botes y la gente que navega (v0.18.8): en el mar (`World.ocean`), el canal y los lagos, un bote en cada
+  embarcadero de la costa (`SITE_HARBOR`), de los lagos, del mar y del canal (cuatro muelles fijos en la orilla interior,
+  `world_canal_piers`), y pescadores que salen al arrecife o a lo hondo del agua de día y vuelven al muelle al anochecer
+  (`src/sim/navega.c`, `src/game/botes_game.c`, `tests/test_navega.c`).
 - [ ] Armas a distancia: arco, ballesta, mosquete, cañón.
 
 ## Fase 3 — Personaje

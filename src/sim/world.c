@@ -1578,6 +1578,97 @@ static void make_ocean(World *w) {
 #undef BIT
 #undef SET
 
+// Un muelle en la orilla interior del canal del bosque (el lado de tierra), lejos de los lugares, tribus,
+// cuevas y pueblos: el punto de la orilla (x, z), hacia donde queda el agua (ux, uz) y su nivel (water).
+static bool canal_pier_candidate(const World *w, float th, float *ox, float *oz, float *oux, float *ouz, float *water) {
+    float re = world_edge_radius(w, th), ce = world_canal_offset(w, th), ct = cosf(th), st = sinf(th);
+    for (float d = CANAL_HALF + 0.2f; d <= CANAL_HALF + 4.0f; d += 0.6f) {
+        float r = re - ce - d, x = ct * r, z = st * r;
+        WaterKind wk;
+        float wl = world_water(w, x, z, 0.0f, &wk), h = world_height(w, x, z);
+        if (wk != WATER_CANAL || h < wl + 0.05f || h > wl + 1.2f) continue;
+        for (int i = 0; i < w->site_count; i++) {
+            float dx = x - w->sites[i].x, dz = z - w->sites[i].z, rr = (w->sites[i].kind == SITE_ANCIENT_TOWN ? 38.0f : 32.0f) + 8.0f;
+            if (dx * dx + dz * dz < rr * rr) return false;
+        }
+        for (int i = 0; i < w->tribe_count; i++) {
+            float dx = x - w->tribes[i].x, dz = z - w->tribes[i].z;
+            if (dx * dx + dz * dz < 34.0f * 34.0f) return false;
+        }
+        for (int i = 0; i < w->cave_count; i++) {
+            float dx = x - w->caves[i].x, dz = z - w->caves[i].z;
+            if (dx * dx + dz * dz < 20.0f * 20.0f) return false;
+        }
+        for (int i = 0; i < w->settlement_count; i++) {
+            const Settlement *s = &w->settlements[i];
+            float dx = x - s->x, dz = z - s->z, rr = (s->kind == SETTLE_CAPITAL ? WORLD_FOOT_CAPITAL : WORLD_FOOT_VILLAGE) + 8.0f;
+            if (dx * dx + dz * dz < rr * rr) return false;
+        }
+        // La direccion al agua: perpendicular al canal, con la pendiente de su eje.
+        float dl = 0.01f, slope = (world_canal_offset(w, th + dl) - world_canal_offset(w, th - dl)) / (2.0f * dl) / fmaxf(r, 1.0f);
+        float ux = ct - st * slope, uz = st + ct * slope, ul = sqrtf(ux * ux + uz * uz);
+        ux /= ul, uz /= ul;
+        bool deep = true;
+        for (int q = 0; q < 3 && deep; q++) {
+            float dist = 3.5f + 3.0f * (float)q, qx = x + ux * dist, qz = z + uz * dist;
+            WaterKind qk;
+            float qw = world_water(w, qx, qz, 0.0f, &qk);
+            deep = qk == WATER_CANAL && qw > world_height(w, qx, qz) + 0.5f;
+        }
+        if (!deep || world_height(w, x - ux * 2.5f, z - uz * 2.5f) < wl + 0.1f) continue;
+        *ox = x, *oz = z, *oux = ux, *ouz = uz, *water = wl;
+        return true;
+    }
+    return false;
+}
+
+// Unos pocos muelles repartidos a lo largo del canal del bosque: la orilla interior no tiene pueblos ni tribus
+// cerca en casi ningun mundo, asi que no dependen de find_pier (src/world/terrain.c).
+static void make_canal_piers(World *w) {
+    float cx[360], cz[360], cux[360], cuz[360], ca[360];
+    int n = 0;
+    for (int k = 0; k < 180 && n < 360; k++) {
+        float th = -PI_F + (float)k * (2.0f * PI_F / 180.0f);
+        float x, z, ux, uz, wl;
+        if (canal_pier_candidate(w, th, &x, &z, &ux, &uz, &wl)) {
+            ca[n] = th, cx[n] = x, cz[n] = z, cux[n] = ux, cuz[n] = uz, n++;
+        }
+    }
+    w->canal_pier_count = 0;
+    if (n <= 0) return;
+    if (n <= WORLD_CANAL_PIERS) {
+        for (int i = 0; i < n; i++) {
+            w->canal_pier_x[i] = cx[i], w->canal_pier_z[i] = cz[i];
+            w->canal_pier_ux[i] = cux[i], w->canal_pier_uz[i] = cuz[i];
+        }
+        w->canal_pier_count = n;
+        return;
+    }
+    // Corta el circulo por el hueco mas grande y toma WORLD_CANAL_PIERS repartidos en el arco que queda.
+    int cut = 0;
+    float gap = ca[0] + 2.0f * PI_F - ca[n - 1];
+    for (int i = 1; i < n; i++)
+        if (ca[i] - ca[i - 1] > gap) gap = ca[i] - ca[i - 1], cut = i;
+    for (int k = 0; k < WORLD_CANAL_PIERS; k++) {
+        int i = (cut + (int)((float)k * (float)n / (float)WORLD_CANAL_PIERS)) % n;
+        w->canal_pier_x[k] = cx[i], w->canal_pier_z[k] = cz[i];
+        w->canal_pier_ux[k] = cux[i], w->canal_pier_uz[k] = cuz[i];
+    }
+    w->canal_pier_count = WORLD_CANAL_PIERS;
+}
+
+int world_canal_piers(const World *w, float *x, float *z, float *ux, float *uz, int max) {
+    int n = w->canal_pier_count;
+    if (n > max) n = max;
+    for (int i = 0; i < n; i++) {
+        if (x) x[i] = w->canal_pier_x[i];
+        if (z) z[i] = w->canal_pier_z[i];
+        if (ux) ux[i] = w->canal_pier_ux[i];
+        if (uz) uz[i] = w->canal_pier_uz[i];
+    }
+    return n;
+}
+
 void world_generate(World *w, uint32_t seed) {
     memset(w, 0, sizeof(*w));
     w->seed = seed;
@@ -1742,6 +1833,7 @@ void world_generate(World *w, uint32_t seed) {
     w->shore_v14 = false; // y desde aca, la orilla con su cresta
     make_ocean(w);
     w->water_v16 = false; // y el agua de la v0.17.0
+    make_canal_piers(w);
 }
 
 const char *site_name(SiteKind k) {
