@@ -140,7 +140,7 @@ manchas · la de la estepa al desierto, seca · la frontera del bosque con el de
   ![Vegetación](mundo/vegetacion.png)
 
   *Al galope por la estepa en verano · la estepa en otoño · el cañón de un río en verano · tallos secos en la nieve.*
-- **Estructuras de voxeles, resolución:** cada modelo se refina al doble (`vox_refine`: cada celda en 2×2×2, esquinas salientes gastadas y rincones rellenos) y lleva tono por celda, piedra a piedra y tabla a tabla. Las murallas de las capitales son tramos de voxeles: piedra con almenas o empalizada.
+- **Estructuras de voxeles, resolución:** cada modelo se refina al doble (`vox_refine`: cada celda en 2×2×2, esquinas salientes gastadas y rincones rellenos) y lleva tono por celda, piedra a piedra y tabla a tabla. Las murallas de las capitales son de piezas (abajo, «Las murallas»); del kit quedan sus torres donde no hay modelo.
 - **Horizonte lejano:** una malla gruesa, de una celda por chunk, que llega a ~2,4 km bajo los chunks cargados. Deja un hueco donde están los chunks. Así se ven a lo lejos las montañas, los muros, el hielo y el mar. Lo lejano se pierde en una bruma del color del horizonte. Los muros del cañón y del hielo llevan una textura de rampa (v0.14.2, `far_ramp`): cada píxel toma la franja de su altura, así de lejos se ven los mismos estratos que de cerca y no un biombo de triángulos de un color.
 - **Cielo** (`src/world/sky.c`):
   - un degradado del cenit al horizonte;
@@ -239,6 +239,29 @@ mirar si los vecinos están cargados.
 El censo del mundo entero (`--censo-decorado`) dice cuántos hay de cada modelo y por qué se descarta cada candidato.
 Para mirarlo: `--ir puente` (o `--ir puente-arroyo`), `--ir puente-largo`, `--ir puente-canal`, `--ir muelle` y
 `--sin-decorado`, para comparar antes y después.
+
+## Las murallas
+
+La muralla de cada capital se arma con las piezas del usuario (`estructura.muralla.*`: sus mallas de
+Hunyuan3D, pintadas desde sus imágenes y cortadas con `tools/modelos/murallas.py`), sobre la misma línea de siempre
+(`src/sim/army.h`: las doce torres, los tramos, las cuatro puertas y sus antemuros). La arma `muralla_capital`
+(`src/sim/murallas.c`) una sola vez, al cargar el mundo (`Terrain.muralla`):
+
+- **Por región:** la empalizada sobre su talud en la estepa; el muro de piedra con las cabezas de las vigas en el bosque,
+  el altiplano y los fiordos; el muro de adobe (los dos costados del portón de adobe) en el desierto. Las puertas, el
+  portón de madera y piedra o el de adobe; las torres de las esquinas, la de adobe en el desierto y las del kit de
+  vóxeles en las demás regiones (y en los antemuros), que ahora tienen puerta (las de troncos, una escalera de mano) y
+  un piso arriba.
+- **Cada tramo** entre dos torres se llena con los muros (enteros o cortos) que menos se estiran; cada pieza, al suelo
+  más bajo de su huella: en una ladera se entierra del lado alto.
+- **El hueco de las puertas** es el del portón: 3 m (`CITY_GATE_HALF`, 1,5). Las hojas van aparte: abiertas hacia
+  adentro en paz, cerradas en guerra, ardiendo o quemadas.
+- **El adarve se camina** (`muralla_adarve`, en `terrain_deck`): a 4,6 m en los muros de piedra y adobe y en los
+  portones; a 2,9 m en el tablero de la empalizada. Se sube por las cuatro escaleras de madera (una por cuarto, por
+  adentro y a lo largo del muro, con el descanso al borde del adarve). Arriba no frena la línea de la muralla sino el
+  parapeto de afuera (`muralla_obstaculos`, en `terrain_obstacles`); abajo chocan los muros, los cuerpos de los
+  portones y las torres. Parte de la guarnición hace guardia en el adarve.
+- **Las torres:** F en su puerta sube a la terraza (o al piso de la garita); F junto a la trampilla, baja.
 
 ## Las colisiones
 

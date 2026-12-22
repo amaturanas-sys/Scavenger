@@ -925,7 +925,16 @@ static void rampart(Kit *k, bool along_z, float a0, float a1, float c, int out) 
         }
 }
 
-// Una torre de la region de lado side (m) centrada en (x, z) (m), de alto h (m).
+// La puerta de una torre en su cara de -X (en x, m), centrada en z: dos hojas de tablas oscuras bajo un dintel, un
+// poco hundidas en el muro m.
+static void tower_door(Kit *k, float x, float z, uint8_t m) {
+    fill_m(k, x, 0.0f, z - 0.75f, x + 0.5f, 2.5f, z + 0.75f, m);
+    fill_m(k, x, 0.0f, z - 0.5f, x + 0.5f, 2.0f, z + 0.5f, M_WOOD_DARK);
+    fill_m(k, x, 2.0f, z - 0.75f, x + 0.5f, 2.5f, z + 0.75f, M_WOOD);
+}
+
+// Una torre de la region de lado side (m) centrada en (x, z) (m), de alto h (m). Se sube por su puerta (las de
+// troncos, por su escalera de mano): bk_tower_top dice a que alto queda lo que se pisa arriba.
 static void wall_tower(Kit *k, float x, float z, float side, float h) {
     float a = side * 0.5f;
     switch (k->r) {
@@ -943,25 +952,31 @@ static void wall_tower(Kit *k, float x, float z, float side, float h) {
             }
         for (float y = 2.0f; y < h - 2.5f; y += 2.5f) // las saeteras de afuera
             hole(k, cell_x(k, x + a - 0.5f), cell_y(k, y), cell_z(k, z - 0.25f), cell_x(k, x + a - 0.01f), cell_y(k, y + 0.9f), cell_z(k, z + 0.24f));
+        tower_door(k, x - a, z, desert ? M_ADOBE : M_STONE);
         break;
     }
-    case REGION_FJORD: // piedra oscura y techo de turba a dos aguas
+    case REGION_FJORD: // piedra oscura; arriba, un piso de turba con su reborde de pasto (se sube por la puerta)
         fill_m(k, x - a, -BK_FOUND * CELL_BIG, z - a, x + a, h - 1.5f, z + a, M_STONE_DARK);
-        for (int i = 0; i < 4; i++) fill_m(k, x - a - 0.5f + (float)i * 0.5f, h - 1.5f + (float)i * 0.5f, z - a - 0.5f, x + a + 0.5f - (float)i * 0.5f, h - 1.0f + (float)i * 0.5f, z + a + 0.5f, i == 3 ? M_GRASS : M_TURF);
+        fill_m(k, x - a, h - 1.5f, z - a, x + a, h - 1.0f, z + a, M_TURF);
+        for (int s = -1; s <= 1; s += 2) {
+            fill_m(k, x - a, h - 1.0f, z + (float)s * (a - 0.5f), x + a, h - 0.5f, z + (float)s * (a - 0.5f) + 0.5f, M_GRASS);
+            fill_m(k, x + (float)s * (a - 0.5f), h - 1.0f, z - a, x + (float)s * (a - 0.5f) + 0.5f, h - 0.5f, z + a, M_GRASS);
+        }
+        tower_door(k, x - a, z, M_STONE_DARK);
         break;
     default: { // de troncos: los cuatro postes, la garita de tablas arriba y el techo en punta
         bool forest = k->r == REGION_FOREST;
         for (int sx = -1; sx <= 1; sx += 2)
-            for (int sz = -1; sz <= 1; sz += 2) fill_m(k, x + (float)sx * (a - 0.5f), -BK_FOUND * CELL_BIG, z + (float)sz * (a - 0.5f), x + (float)sx * (a - 0.5f) + 0.5f, h - 1.5f, z + (float)sz * (a - 0.5f) + 0.5f, M_WOOD_DARK);
+            for (int sz = -1; sz <= 1; sz += 2) fill_m(k, x + (float)sx * (a - 0.5f), -BK_FOUND * CELL_BIG, z + (float)sz * (a - 0.5f), x + (float)sx * (a - 0.5f) + 0.5f, h - 1.0f, z + (float)sz * (a - 0.5f) + 0.5f, M_WOOD_DARK);
         fill_m(k, x - a, h - 4.0f, z - a, x + a, h - 3.5f, z + a, M_WOOD_DARK); // el piso
-        for (float y = h - 3.5f; y < h - 1.5f; y += 0.5f) { // las tablas, con saeteras
+        for (float y = h - 3.5f; y < h - 2.5f; y += 0.5f) { // el parapeto de tablas: la garita, abierta arriba
             uint8_t m = ((int)(y * 2.0f) % 2) ? M_WOOD : M_WOOD_DARK;
             fill_m(k, x - a, y, z - a, x + a, y + 0.5f, z - a + 0.5f, m), fill_m(k, x - a, y, z + a - 0.5f, x + a, y + 0.5f, z + a, m);
             fill_m(k, x - a, y, z - a, x - a + 0.5f, y + 0.5f, z + a, m), fill_m(k, x + a - 0.5f, y, z - a, x + a, y + 0.5f, z + a, m);
         }
-        hole(k, cell_x(k, x + a - 0.5f), cell_y(k, h - 2.5f), cell_z(k, z - 0.5f), cell_x(k, x + a - 0.01f), cell_y(k, h - 2.01f), cell_z(k, z + 0.49f));
-        for (int i = 0; i < 4; i++) // el techo en punta: paja en el bosque, cuero en la estepa
-            fill_m(k, x - a - 0.5f + (float)i * 0.5f, h - 1.5f + (float)i * 0.5f, z - a - 0.5f + (float)i * 0.5f, x + a + 0.5f - (float)i * 0.5f, h - 1.0f + (float)i * 0.5f, z + a + 0.5f - (float)i * 0.5f, forest ? M_THATCH : M_HIDE);
+        for (int i = 0; i < 4; i++) // el techo en punta, sobre los postes: paja en el bosque, cuero en la estepa
+            fill_m(k, x - a - 0.5f + (float)i * 0.5f, h - 1.0f + (float)i * 0.5f, z - a - 0.5f + (float)i * 0.5f, x + a + 0.5f - (float)i * 0.5f, h - 0.5f + (float)i * 0.5f, z + a + 0.5f - (float)i * 0.5f, forest ? M_THATCH : M_HIDE);
+        ladder(k, cell_x(k, x - a - 0.25f), cell_z(k, z - 0.75f), k->gy, cell_y(k, h - 3.0f)); // se sube por la de adentro
         put(k, cell_x(k, x), cell_y(k, h + 0.5f), cell_z(k, z), M_RED); // un banderin
         break;
     }
@@ -980,6 +995,15 @@ static bool wall_piece(Kit *k) {
     }
     if (k->r == REGION_HIGHLAND) stones(k, 41u + k->s % 5u);
     return true;
+}
+
+void bk_tower_top(Region r, int variant, float *top, float *half) {
+    Kit k = { .s = mix(bk_variant_seed(BK_TOWER, r, variant) ^ (uint32_t)BK_TOWER * 0x9E3779B9u ^ (uint32_t)r * 0x85EBCA6Bu) | 1u, .r = r };
+    bool wood = r == REGION_STEPPE || r == REGION_FOREST;
+    float side = wood ? 4.0f : 4.5f, h = CITY_WALL_HEIGHT + (wood ? 3.5f : 2.5f) + (float)ki(&k, 0, 2) * 0.5f; // como wall_tower_piece
+    float y = wood ? h - 3.5f : r == REGION_FJORD ? h - 1.0f : h;
+    *top = (floorf((y - 0.01f) / CELL_BIG) + 1.0f) * CELL_BIG; // como lo llena fill_m: hasta el borde de su celda
+    *half = side * 0.5f - 0.5f;
 }
 
 static bool wall_tower_piece(Kit *k) {

@@ -1260,6 +1260,39 @@ def test_puentes_cimiento(tmp):
     assert abajo.any() and arriba.any() and np.all(nrm[abajo, 1] < 0) and np.all(nrm[arriba, 1] > 0)
 
 
+
+def test_murallas(tmp):
+    """Los modulos de las murallas (tools/modelos/murallas.py): src/sim/murallas.inc es el que sale de los GLB del juego;
+    tramos es continua y lleva cada tramo a su escala; aplastar baja solo lo de su mascara que pasa del alto; y hojas
+    abre el hueco de una puerta de prueba (un muro con una losa adelante, en su hueco) y saca las dos hojas, cada una
+    con la mitad del ancho y el alto del hueco."""
+    import trimesh
+    import murallas
+    with open(murallas.SALIDA, encoding="utf-8") as f:
+        assert f.read() == murallas.texto(murallas.medir()), "src/sim/murallas.inc no esta al dia: python3 tools/modelos/murallas.py"
+    x = np.linspace(-2.0, 3.0, 51)
+    y = murallas.tramos(x, [0.0, 1.0], [2.0, 0.5, 3.0])
+    assert np.allclose(np.diff(y)[x[:-1] < -0.01], 0.2) and abs(murallas.tramos(np.array([1.0]), [0.0, 1.0], [2.0, 0.5, 3.0])[0] - 0.5) < 1e-9
+    assert np.all(np.diff(y) > 0)
+    v = np.array([[0, 0, 0], [0, 2, 0], [1, 2, 0], [1, 0.5, 0]], float)
+    out = murallas.aplastar(v, np.array([True, True, False, True]), 1.0)
+    assert np.allclose(out[:, 1], [0, 1.0, 2.0, 0.5])
+    # Una puerta de prueba: un muro de 2 x 1,2 x 0,4 (en z) con el hueco de x -0,3 a 0,3 hasta 0,8, tapado por una losa.
+    muro = trimesh.creation.box(extents=[2.0, 1.2, 0.4])
+    muro.apply_translation([0.0, 0.6, 0.0])
+    losa = trimesh.creation.box(extents=[0.6, 0.8, 0.1])
+    losa.apply_translation([0.0, 0.4, 0.25])
+    me = trimesh.util.concatenate([muro, losa])
+    vv, ff = np.asarray(me.vertices, float), np.asarray(me.faces)
+    resto, a, b = murallas.hojas(vv, np.zeros((len(vv), 2)), ff, -0.3, 0.3, 0.8, 0.19, 0.31)
+    for hv, huv, hf in (a, b):
+        caja = np.ptp(hv, axis=0)
+        assert abs(caja[0] - 0.3) < 1e-6 and abs(caja[1] - 0.8) < 1e-6 and len(huv) == len(hv)
+    assert a[0][:, 0].max() <= 1e-6 and b[0][:, 0].min() >= -1e-6
+    rv, _, rf = resto
+    c = rv[rf].mean(1)
+    assert not np.any((np.abs(c[:, 0]) < 0.29) & (c[:, 1] < 0.79) & (c[:, 2] > 0.19)), "algo de la losa quedo en el hueco"
+
 def main():
     tests = [test_convertir, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -1270,7 +1303,7 @@ def main():
              test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada,
              test_personajes_colores_pintados, test_personajes_calibrar_pintada, test_hunyuan_sin_verde,
              test_hunyuan_lado_de, test_hunyuan_imagen_propia, test_animales_calibrar, test_hunyuan_rasterizar,
-             test_remar_remo_de_pie, test_puentes, test_puentes_cimiento]
+             test_remar_remo_de_pie, test_puentes, test_puentes_cimiento, test_murallas]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

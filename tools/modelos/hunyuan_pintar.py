@@ -19,6 +19,7 @@ Y despues:
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --animales [--repintar | --solo hiena vaca]  # a animales/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --naves [--repintar | --solo larga remo]   # a naves/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --puentes [--repintar | --solo pila]       # a puentes/pintadas
+  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --murallas [--repintar | --solo torre_adobe]  # a murallas/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --malla M.glb --imagen I.png [--mascara K.png] --salida S.glb
 
 Los animales que salieron de una imagen de costado (los de la ficha de animales.py y los de MEJORES de rigs.py, sin
@@ -305,6 +306,7 @@ def trabajos_animales(repintar=False, solo=(), carpeta=None):
 
 NAVES = os.path.join(ROOT, "arte", "fuentes", "naves")
 PUENTES = os.path.join(ROOT, "arte", "fuentes", "puentes")
+MURALLAS = os.path.join(ROOT, "arte", "fuentes", "murallas")
 
 
 def personas():
@@ -314,7 +316,7 @@ def personas():
 
 def trabajos_fuente(fuente, repintar=False, solo=(), carpeta=None):
     """Las mallas de una carpeta de arte/fuentes con modelos/, imagenes/ y pintadas/ (las naves y el remo, NAVES; los
-    puentes, PUENTES): cada malla de modelos/ desde su imagen de imagenes/ (el mismo nombre, sobre fondo blanco), a
+    puentes, PUENTES; las piezas de las murallas, MURALLAS): cada malla de modelos/ desde su imagen de imagenes/ (el mismo nombre, sobre fondo blanco), a
     pintadas/. Las que ya estan, no, salvo repintar; con solo (nombres), solo esas. Las mascaras, en carpeta
     (build/pintar)."""
     out = []
@@ -363,11 +365,13 @@ def main():
                     help="los animales que salieron de una imagen (animales.py y rigs.py) y aun no tienen pintada")
     ap.add_argument("--naves", action="store_true",
                     help="las naves y el remo de arte/fuentes/naves que aun no tienen pintada (desde su imagen)")
+    ap.add_argument("--murallas", action="store_true",
+                    help="las piezas de las murallas de arte/fuentes/murallas que aun no tienen pintada (desde su imagen)")
     ap.add_argument("--puentes", action="store_true",
                     help="los puentes y sus modulos de arte/fuentes/puentes que aun no tienen pintada (desde su imagen)")
-    ap.add_argument("--repintar", action="store_true", help="con --animales, --naves o --puentes, tambien los ya pintados")
+    ap.add_argument("--repintar", action="store_true", help="con --animales, --naves, --puentes o --murallas, tambien los ya pintados")
     ap.add_argument("--solo", nargs="+", default=[],
-                    help="con --animales, --naves o --puentes, solo estas mallas (sin .glb), aunque ya esten")
+                    help="con --animales, --naves, --puentes o --murallas, solo estas mallas (sin .glb), aunque ya esten")
     ap.add_argument("--malla")
     ap.add_argument("--imagen")
     ap.add_argument("--mascara")
@@ -379,8 +383,8 @@ def main():
     if a.animales:
         pintar(trabajos_animales(a.repintar, a.solo))
         return 0
-    if a.naves or a.puentes:
-        pintar(trabajos_fuente(NAVES if a.naves else PUENTES, a.repintar, a.solo))
+    if a.naves or a.puentes or a.murallas:
+        pintar(trabajos_fuente(NAVES if a.naves else PUENTES if a.puentes else MURALLAS, a.repintar, a.solo))
         return 0
     pintar([(os.path.join(FUENTES, "modelos", "p%02d.glb" % n), os.path.join(FUENTES, "imagenes", "p%02d.jpg" % n),
              os.path.join(FUENTES, "imagenes", "p%02d_mascara.png" % n), os.path.join(PINTADAS, "p%02d.glb" % n))
