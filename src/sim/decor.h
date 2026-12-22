@@ -122,13 +122,18 @@ DecorHit decor_collider(DecorKind kind, float *radius, float *half);
 
 // ---------------------------------------------------------------- los puentes largos
 // Los modulos de los puentes del usuario (estructura.puente.*, docs/AGUA.md, «Los puentes»): el completo (las rampas de
-// piedra y el arco de madera), y sus partes y los de cualquier largo: la rampa, el arco, el tramo recto y la pila. Crece
-// al final.
-typedef enum { PUENTE_COMPLETO, PUENTE_RAMPA, PUENTE_ARCO, PUENTE_TRAMO, PUENTE_PILA, PUENTE_MODULOS } PuenteModulo;
+// piedra y el arco de madera), y sus partes y los de cualquier largo: la rampa, el arco, el tramo recto, la pila, la pila
+// alta y el cimiento (la seccion de piedra que va debajo de la pila alta cuando no llega al fondo; sale de su fuste, con
+// la planta de su zocalo). Crece al final.
+typedef enum {
+    PUENTE_COMPLETO, PUENTE_RAMPA, PUENTE_ARCO, PUENTE_TRAMO, PUENTE_PILA, PUENTE_PILA_ALTA, PUENTE_CIMIENTO, PUENTE_MODULOS
+} PuenteModulo;
+// Los soportes: las dos pilas y el cimiento. No se caminan, y su stretch es en alto (no a lo largo).
+static inline bool puente_soporte(PuenteModulo m) { return m == PUENTE_PILA || m == PUENTE_PILA_ALTA || m == PUENTE_CIMIENTO; }
 #define PUENTE_MUESTRAS 17
 // La forma de un modulo, medida de su GLB (tools/modelos/puentes.py escribe src/sim/puentes.inc): el largo (su X, de
 // punta a punta), el alto, el medio ancho de lo que se camina y el alto del tablero sobre su base en PUENTE_MUESTRAS
-// puntos, de la punta de -X a la de +X (la rampa sube hacia +X; la pila: su tope, donde apoya el tramo).
+// puntos, de la punta de -X a la de +X (la rampa sube hacia +X; los soportes: su tope, donde apoya lo de arriba).
 typedef struct {
     const char *id;
     float largo, alto, medio_ancho;
@@ -145,14 +150,18 @@ float puente_modulo_tablero(PuenteModulo m, float stretch, float lx);
 //    de 2 a 8 m sobre el agua, a la altura de la orilla mas alta (la rampa de la otra se corre hacia afuera);
 //  - entre ellas, tramos rectos de pila en pila, estirados a lo largo para cubrir la luz, y el arco en el medio si caben
 //    tramos a los dos lados;
-//  - las pilas, en las juntas de los tramos y el arco, del fondo al tope (estiradas en alto, o una sobre otra).
+//  - en cada junta de los tramos y el arco, una sola pila, sin estirar y nunca una sobre otra: la baja si llega al suelo
+//    (enterrada lo que sobre); si no, la alta y, si tampoco llega, debajo de ella los cimientos, uno sobre otro hasta el
+//    fondo (el ultimo, enterrado lo que sobre).
 #define PUENTE_LEJOS 320.0f
 #define PUENTE_LARGO_MAX 200.0f // m entre las dos rampas, como mucho
-#define PUENTE_PIEZAS_MAX 128
+// Las piezas de un puente, como mucho: el de 200 m de luz y 8 m sobre agua honda lleva unas 30 de tablero y, en sus 29
+// juntas, una pila y hasta 8 cimientos (en 40 mundos de prueba, 125 como mucho).
+#define PUENTE_PIEZAS_MAX 320
 typedef struct {
     PuenteModulo modulo;
     float x, z, y, yaw; // la base y el giro (su X, a lo largo del puente; la rampa, hacia el agua)
-    float stretch;      // a lo largo (la pila: en alto)
+    float stretch;      // a lo largo (los soportes: en alto)
 } PuentePieza;
 typedef struct {
     float x, z, ux, uz; // el medio del cruce y su direccion, de una orilla a la otra

@@ -267,7 +267,8 @@ Los puentes largos sobre los ríos, los trenzados y el canal del bosque, y el de
 
 | | |
 |---|---|
-| ![De lado](capturas/puentes_lado.png) | **El puente entero, de lado** (`--ir puente-arco`): las rampas de piedra en las orillas, los tramos sobre las pilas (apiladas, con su viga) y el arco en el medio. |
+| ![De lado](capturas/puentes_lado.png) | **El puente entero, de lado** (`--ir puente-arco`): las rampas de piedra en las orillas, los tramos sobre las pilas y el arco en el medio. Cada pila, una sola: la alta, sobre sus cimientos hasta el agua. |
+| ![Las pilas](capturas/puentes_pila.png) | **Las pilas, sin apilar** (`--ir puente-pila`): de tres cuartos desde el río, frente a la junta más honda. La pila alta se angosta hasta su viga, bajo los tramos, y abajo de su zócalo siguen derechos los cimientos de piedra, con su misma planta, hasta el fondo. |
 | ![La escolta](capturas/puentes_escolta.png) | **La escolta lo cruza** (`--ir puente-tablero --escolta seguir --caminar adelante`, 200 cuadros): sube por la rampa y va por el tablero, entre las barandas. |
 | ![El jinete](capturas/puentes_jinete.png) | **A caballo** (`--ir puente-tablero --montado trote --vista media`): la montura va sobre el tablero. |
 | ![El del canal](capturas/puentes_canal.png) | **El puente del canal** (`--ir puente-canal`), sobre el canal ya más ancho, con el muro de roca enfrente. |

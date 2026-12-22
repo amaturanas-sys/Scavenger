@@ -240,6 +240,8 @@ shot mercante_muelle 40 --dia 12 --minuto 7 --comerciar muelle --vista media
 # Los puentes largos y el agua mas ancha (v0.18.10, docs/AGUA.md): el puente entero de lado, la escolta cruzandolo, el
 # jinete, el del canal y su cruce hasta el pie del muro.
 shot puentes_lado 60 --dia 11 --minuto 7 --ir puente-arco --camara 0.05
+# Las pilas sin apilar (docs/AGUA.md): desde el rio, frente a la junta mas honda, la pila alta sobre sus cimientos.
+shot puentes_pila 60 --dia 11 --minuto 7 --ir puente-pila --camara 0.05
 shot puentes_escolta 200 --dia 11 --minuto 7 --ir puente-tablero --escolta seguir --caminar adelante
 shot puentes_jinete 260 --dia 11 --minuto 7 --ir puente-tablero --montado trote --vista media
 shot puentes_canal 90 --dia 11 --minuto 7 --ir puente-canal --camara 0.1

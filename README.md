@@ -274,6 +274,19 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+La pila alta y los cimientos (v0.18.12):
+- **La pila alta del usuario:** una pila de piedra más alta, con su viga de madera, pintada con el color de su imagen.
+- **Las pilas no se apilan:** en cada junta de un puente va una sola pila, sin estirar: la de antes si llega al suelo
+  (enterrada lo que sobra); si no, la alta, y si tampoco llega al fondo, debajo de ella los cimientos de piedra, uno
+  sobre otro. El cimiento es una sección del fuste de la pila alta, derecha y con la planta de su zócalo, así la pila
+  apoya pareja encima.
+- **Los mismos puentes:** en 40 mundos de prueba salen los mismos 464 cruces que antes; solo cambian sus pilas.
+- **Las pruebas:** `test_puentes_pilas` (y `test_puentes_largos`, que ahora exige que no haya pilas apiladas) en
+  `sim_tests`, y `test_puentes_cimiento` en `tools/modelos/test_modelos.py`.
+
+Pruebas: `--ir puente-pila` (de tres cuartos desde el río, frente a la junta más honda) y
+`--ver estructura.puente.pila_alta` o `estructura.puente.cimiento`.
+
 Los puertos y las naves mercantes (v0.18.11):
 - **Las naves mercantes:** cada 3 días llega una a cada puerto de la costa, y cada 5 a cada muelle del mar, de los lagos
   y del canal (la de carga, más chica). Entra remando al alba, queda amarrada esa noche junto a la nave del lugar, con el

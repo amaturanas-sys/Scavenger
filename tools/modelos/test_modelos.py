@@ -1231,6 +1231,35 @@ def test_puentes(tmp):
     assert np.all(out[~usado] == np.array([40, 36, 25]))
 
 
+def test_puentes_cimiento(tmp):
+    """El cimiento de la pila alta (puentes.cimiento): en una pila de prueba (un zocalo de 2 x 0,7 y, encima, un fuste
+    que se angosta hacia arriba), el zocalo se ve donde termina; la banda del fuste sale de CIMIENTO de alto, derecha y
+    con la planta del zocalo en todo su alto (uno calza sobre otro), con la tapa de abajo mirando abajo y la de arriba,
+    arriba."""
+    import trimesh
+    from PIL import Image
+    import puentes
+    zocalo = trimesh.creation.box(extents=[2.0, 0.15, 0.7])
+    zocalo.apply_translation([0.0, -0.925, 0.0])
+    fuste = trimesh.convex.convex_hull(np.array([[x * a, y, z * b] for y, a, b in ((-0.85, 0.87, 0.28), (0.9, 0.7, 0.2))
+                                                 for x in (-1, 1) for z in (-1, 1)], float))
+    me = trimesh.util.concatenate([zocalo, fuste])
+    v, f = np.asarray(me.vertices, float), np.asarray(me.faces)
+    tope, (x0, x1, z0, z1) = puentes.zocalo(trimesh.Trimesh(v, f, process=False))
+    assert -0.86 < tope < -0.83, tope
+    assert abs(x0 + 1.0) < 1e-6 and abs(x1 - 1.0) < 1e-6 and abs(z0 + 0.35) < 1e-6 and abs(z1 - 0.35) < 1e-6
+    cv, cuv, cf = puentes.cimiento(v, np.zeros((len(v), 2)), f, Image.new("RGB", (8, 8), (120, 110, 100)))
+    assert len(cuv) == len(cv) and cf.max() < len(cv)
+    assert abs(cv[:, 1].min()) < 1e-6 and abs(cv[:, 1].max() - puentes.CIMIENTO) < 1e-6
+    for y in np.linspace(0.01, puentes.CIMIENTO - 0.01, 9):  # derecho: la misma planta en todo su alto
+        c = puentes.seccion(trimesh.Trimesh(cv, cf, process=False), y)
+        assert c is not None and np.allclose(c, (-1.0, 1.0, -0.35, 0.35), atol=1e-4), (y, c)
+    tri = cv[cf]
+    nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    abajo, arriba = np.all(np.abs(tri[:, :, 1]) < 1e-6, axis=1), np.all(np.abs(tri[:, :, 1] - puentes.CIMIENTO) < 1e-6, axis=1)
+    assert abajo.any() and arriba.any() and np.all(nrm[abajo, 1] < 0) and np.all(nrm[arriba, 1] > 0)
+
+
 def main():
     tests = [test_convertir, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -1241,7 +1270,7 @@ def main():
              test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada,
              test_personajes_colores_pintados, test_personajes_calibrar_pintada, test_hunyuan_sin_verde,
              test_hunyuan_lado_de, test_hunyuan_imagen_propia, test_animales_calibrar, test_hunyuan_rasterizar,
-             test_remar_remo_de_pie, test_puentes]
+             test_remar_remo_de_pie, test_puentes, test_puentes_cimiento]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

@@ -6472,7 +6472,8 @@ static void test_puentes_largos(void) {
     // Los cruces, en tres mundos: siempre los mismos; de punta baja a punta baja, el tablero sin cortes y parejo sobre el
     // agua (el arco sube a lo sumo 0,3 m), con el suelo debajo (salvo en la mitad baja de una rampa, que puede ir
     // enterrada en la cuesta); en las puntas se sube desde el suelo seco; el agua debajo, 2,5 m o mas bajo el tablero; las
-    // pilas, del suelo al tope de los tramos, sin colgar; y lejos de los pueblos y sus campos.
+    // pilas, del suelo (o de sus cimientos) al tope de los tramos, sin colgar y nunca una sobre otra (con la pila alta del
+    // usuario, que lo pidio asi; antes se apilaban); y lejos de los pueblos y sus campos.
     static World pw;
     const unsigned seeds[] = { 1206u, 77u, 555u };
     int rios = 0, canal = 0, arcos = 0, pilas_apiladas = 0;
@@ -6509,17 +6510,16 @@ static void test_puentes_largos(void) {
             for (int k = 0; k < p.piezas; k++) {
                 const PuentePieza *q = &p.pieza[k];
                 tiene_arco = tiene_arco || q->modulo == PUENTE_ARCO;
-                if (q->modulo != PUENTE_PILA) continue;
+                if (q->modulo != PUENTE_PILA && q->modulo != PUENTE_PILA_ALTA) continue;
+                const PuenteForma *f = puente_forma(q->modulo);
                 CHECK(q->stretch > 0.0f && q->stretch <= 1.6f + 1e-3f);
-                float top = q->y + q->stretch * pila->alto;
+                float top = q->y + q->stretch * f->alto;
                 bool abajo = false, arriba = fabsf(top - (p.tablero - 0.5f * (tramo->tablero[0] + tramo->tablero[PUENTE_MUESTRAS - 1]))) < 0.02f;
-                for (int j = 0; j < p.piezas; j++) { // la de abajo de una pila apilada: el tope de otra
+                for (int j = 0; j < p.piezas; j++) { // debajo de una pila, un cimiento; otra pila en su junta, nunca
                     const PuentePieza *o = &p.pieza[j];
-                    if (j != k && o->modulo == PUENTE_PILA && fabsf(o->x - q->x) + fabsf(o->z - q->z) < 1e-3f) {
-                        abajo = abajo || fabsf(o->y + o->stretch * pila->alto - q->y) < 1e-3f;
-                        arriba = arriba || fabsf(o->y - top) < 1e-3f;
-                        pilas_apiladas += fabsf(o->y - top) < 1e-3f;
-                    }
+                    if (j == k || !puente_soporte(o->modulo) || fabsf(o->x - q->x) + fabsf(o->z - q->z) >= 1e-3f) continue;
+                    if (o->modulo == PUENTE_CIMIENTO) abajo = abajo || fabsf(o->y + o->stretch * puente_forma(o->modulo)->alto - q->y) < 1e-3f;
+                    else pilas_apiladas++;
                 }
                 CHECK(arriba && (abajo || q->y <= world_height(&pw, q->x, q->z) + 0.01f));
             }
@@ -6532,7 +6532,7 @@ static void test_puentes_largos(void) {
             }
         }
     }
-    CHECK(rios >= 8 && canal >= 6 && arcos >= 8 && pilas_apiladas > 0);
+    CHECK(rios >= 8 && canal >= 6 && arcos >= 8 && pilas_apiladas == 0);
     // El paso de un puente del canal, mas alla de la frontera invisible: el tablero y la placita del otro lado, adentro; a
     // los costados, sobre el agua, afuera, y lleva al punto mas cercano del paso.
     const PuenteLargo *pc = &uno_del_canal;
@@ -6711,6 +6711,92 @@ static void test_puentes_arroyo(void) {
         frena = frena || sweep_overlap(&sh[k], uno.x - uno.uz * lado, uno.z + uno.ux * lado, 0.35f, &depth, &nx, &nz);
     }
     CHECK(libre && frena);
+}
+
+// Las pilas de los puentes largos, los del canal y los de modulos de los arroyos (docs/AGUA.md, «Los puentes»): nunca una
+// sobre otra. En cada junta de los tramos, una sola pila, sin estirar, con su tope en la base de los tramos: la baja si
+// llega al suelo mas bajo de su planta; si no, la alta y, si tampoco llega, debajo de ella los cimientos, uno sobre otro
+// (cada uno con su tope en la base del de arriba) hasta pasar de ese suelo, el ultimo enterrado menos que su alto. Las
+// formas (src/sim/puentes.inc): la pila alta, mas alta que la baja y con su planta; el cimiento, mas bajo que la alta y
+// con la planta de su zocalo; los soportes no se caminan. Las piezas, con lugar de sobra (PUENTE_PIEZAS_MAX). Y lo que
+// frena: abajo, junto a los cimientos, la pila alta de su junta; en el tablero, sobre ella, nada.
+static void test_puentes_pilas(void) {
+    const PuenteForma *baja = puente_forma(PUENTE_PILA), *alta = puente_forma(PUENTE_PILA_ALTA), *cim = puente_forma(PUENTE_CIMIENTO);
+    const PuenteForma *tramo = puente_forma(PUENTE_TRAMO), *rampa = puente_forma(PUENTE_RAMPA);
+    CHECK(baja && alta && cim && tramo && rampa && !puente_forma(PUENTE_MODULOS));
+    if (!baja || !alta || !cim || !tramo || !rampa) return;
+    CHECK(alta->alto > baja->alto + 0.4f && cim->alto > 0.5f && cim->alto < alta->alto);
+    CHECK(fabsf(alta->largo - baja->largo) < 0.3f && fabsf(cim->largo - alta->largo) < 0.15f);
+    CHECK(alta->medio_ancho == 0.0f && cim->medio_ancho == 0.0f && alta->tablero[0] == alta->alto && cim->tablero[0] == cim->alto);
+    CHECK(puente_soporte(PUENTE_PILA) && puente_soporte(PUENTE_PILA_ALTA) && puente_soporte(PUENTE_CIMIENTO));
+    CHECK(!puente_soporte(PUENTE_TRAMO) && !puente_soporte(PUENTE_RAMPA) && !puente_soporte(PUENTE_ARCO) && !puente_soporte(PUENTE_COMPLETO));
+    static World pw;
+    static PuenteLargo hondo;
+    const unsigned seeds[] = { 1206u, 77u, 555u };
+    int puentes = 0, juntas = 0, bajas = 0, altas = 0, cimientos = 0, hondas = 0, piezas = 0;
+    float hondo_x = 0.0f, hondo_z = 0.0f, hondo_fondo = 0.0f, hondo_alto = -1.0f;
+    for (int si = 0; si < 3; si++) {
+        world_generate(&pw, seeds[si]);
+        int n = pw.settlement_count;
+        for (int i = 0; i < 2 * n + PUENTES_CANAL; i++) { // los de los rios, los del canal y los de los arroyos
+            PuenteLargo p;
+            bool hay = i < n ? decor_bridge_long(&pw, pw.settlements[i].x, pw.settlements[i].z, &p)
+                     : i < n + PUENTES_CANAL ? decor_bridge_canal(&pw, i - n, &p)
+                     : decor_bridge_creek(&pw, pw.settlements[i - n - PUENTES_CANAL].x, pw.settlements[i - n - PUENTES_CANAL].z, &p);
+            if (!hay) continue;
+            puentes++, piezas = p.piezas > piezas ? p.piezas : piezas;
+            float tope = p.tablero - 0.5f * (tramo->tablero[0] + tramo->tablero[PUENTE_MUESTRAS - 1]);
+            for (int k = 0; k < p.piezas; k++) {
+                const PuentePieza *q = &p.pieza[k];
+                if (!puente_soporte(q->modulo)) continue;
+                const PuenteForma *f = puente_forma(q->modulo);
+                CHECK(q->stretch == 1.0f);
+                int otras = 0, nc = 0;
+                bool encima = false;
+                float fondo = q->y;
+                for (int j = 0; j < p.piezas; j++) { // los soportes de su junta
+                    const PuentePieza *o = &p.pieza[j];
+                    if (j == k || !puente_soporte(o->modulo) || fabsf(o->x - q->x) + fabsf(o->z - q->z) >= 1e-3f) continue;
+                    if (o->modulo == PUENTE_CIMIENTO) nc++, fondo = fminf(fondo, o->y);
+                    else otras++;
+                    encima = encima || (o->modulo != PUENTE_PILA && fabsf(o->y - (q->y + f->alto)) < 1e-3f);
+                }
+                if (q->modulo == PUENTE_CIMIENTO) { // bajo la pila alta de su junta o bajo otro cimiento, pegado
+                    CHECK(otras == 1 && encima);
+                    continue;
+                }
+                juntas++;
+                CHECK(otras == 0 && fabsf(q->y + f->alto - tope) < 0.02f); // una sola pila: su tope, la base de los tramos
+                float g = world_height(&pw, q->x, q->z); // el suelo mas bajo de su planta, donde lo mira armar
+                for (int e = -1; e <= 1; e += 2) {
+                    float a = 0.45f * baja->largo * (float)e, c = 0.85f * rampa->medio_ancho * (float)e;
+                    g = fminf(g, fminf(world_height(&pw, q->x + p.ux * a, q->z + p.uz * a), world_height(&pw, q->x - p.uz * c, q->z + p.ux * c)));
+                }
+                if (q->modulo == PUENTE_PILA) {
+                    bajas++;
+                    CHECK(nc == 0 && q->y <= g + 1e-3f);
+                    continue;
+                }
+                altas++, cimientos += nc, hondas += nc > 0;
+                CHECK(tope - baja->alto > g - 1e-3f); // la alta, solo donde la baja no llega
+                CHECK(fondo <= g + 1e-3f && fondo > g - cim->alto - 1e-3f); // hasta pasar del suelo, sin un cimiento de mas
+                CHECK(nc == 0 ? q->y <= g + 1e-3f : q->y > g - 1e-3f);
+                if (nc > 0 && q->y - fondo > hondo_alto) hondo = p, hondo_x = q->x, hondo_z = q->z, hondo_fondo = fondo, hondo_alto = q->y - fondo;
+            }
+        }
+    }
+    CHECK(puentes >= 20 && juntas >= 100 && bajas > 0 && altas > 0 && hondas > 0 && cimientos >= hondas);
+    CHECK(piezas <= PUENTE_PIEZAS_MAX / 2);
+    // Lo que frena junto a la junta mas honda: abajo, a la altura de su primer cimiento, la pila alta de arriba (con la
+    // misma planta); en el tablero, sobre ella, nada en el medio.
+    CHECK(hondo_alto > 0.0f);
+    SweepShape sh[32];
+    float depth, nx, nz;
+    int n = puente_obstaculos(&hondo, hondo_x, hondo_z, hondo_fondo + 0.2f, 1.0f, sh, 32), toca = 0;
+    for (int j = 0; j < n; j++) toca = toca || sweep_overlap(&sh[j], hondo_x + hondo.ux * 0.5f, hondo_z + hondo.uz * 0.5f, 0.35f, &depth, &nx, &nz);
+    CHECK(toca);
+    n = puente_obstaculos(&hondo, hondo_x, hondo_z, puente_tablero(&hondo, hondo_x, hondo_z, NULL), 1.0f, sh, 32);
+    for (int j = 0; j < n; j++) CHECK(!sweep_overlap(&sh[j], hondo_x, hondo_z, 0.35f, &depth, &nx, &nz));
 }
 
 static void test_flora(void) {
@@ -8850,6 +8936,7 @@ int main(void) {
     RUN(test_puentes_largos);
     RUN(test_rios_anchos);
     RUN(test_puentes_arroyo);
+    RUN(test_puentes_pilas);
     RUN(test_ancient);
     RUN(test_buildkit);
     RUN(test_ancient_towns_in_world);

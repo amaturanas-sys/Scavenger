@@ -660,7 +660,8 @@ static void game_new(GameState *g, Terrain *terrain, Camp *camp, unsigned seed, 
 // puente-largo y puente-canal:
 // el primer puente largo sobre un rio (o el primero del canal), de costado desde la primera orilla; puente-tablero: arriba
 // del primero sobre un rio, al pie de su primera rampa, mirando a lo largo (puente-canal-tablero: el del canal, para
-// cruzarlo hasta el pie del muro); puente-arco: nadando a su costado, frente al medio (el arco). puente-arroyo: el
+// cruzarlo hasta el pie del muro); puente-arco: nadando a su costado, frente al medio (el arco); puente-pila: nadando, de
+// tres cuartos frente a la junta mas honda (la pila alta y sus cimientos, si los tiene). puente-arroyo: el
 // primero sobre un arroyo (el completo, o rampas y tramos en una quebrada), desde su primera orilla;
 // puente-arroyo-tablero: al pie de su primera rampa, mirando a lo largo.
 static void go_to(const Terrain *t, Player *p, const char *what, float world_time) {
@@ -727,6 +728,13 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
                 x = pl->x - pl->ux * (punta + 2.0f) + nx * 5.0f, z = pl->z - pl->uz * (punta + 2.0f) + nz * 5.0f, lx = pl->x, lz = pl->z;
             } else if (!strcmp(what, "puente-arco")) { // en el agua, 16 m al costado del medio: el puente entero, de lado
                 x = pl->x + nx * 16.0f, z = pl->z + nz * 16.0f, lx = pl->x, lz = pl->z;
+            } else if (!strcmp(what, "puente-pila")) { // en el agua, de tres cuartos: 18 m al costado y 10 m a lo largo de la
+                float fondo = 1e9f, px = pl->x, pz = pl->z; // junta mas honda, mirandola (con la fila de pilas detras)
+                for (int k = 0; k < pl->piezas; k++) {
+                    const PuentePieza *q = &pl->pieza[k];
+                    if (puente_soporte(q->modulo) && q->y < fondo) fondo = q->y, px = q->x, pz = q->z;
+                }
+                x = px + nx * 18.0f - pl->ux * 10.0f, z = pz + nz * 18.0f - pl->uz * 10.0f, lx = px, lz = pz;
             } else { // 12 m al costado de la punta alta de la primera rampa, mirando el medio del cruce
                 x = pl->x - pl->ux * (h + 1.0f) + nx * 12.0f, z = pl->z - pl->uz * (h + 1.0f) + nz * 12.0f;
                 lx = pl->x + nx * 4.0f, lz = pl->z + nz * 4.0f;
@@ -967,7 +975,8 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
     if (!ok) return;
     // En seco: si cayo en el agua, el punto seco mas cercano (en espiral). Sobre el arrecife y junto a la nave, no:
     // ahi se nada.
-    bool swim = !strcmp(what, "arrecife") || !strcmp(what, "bote") || !strcmp(what, "bote-lado") || !strcmp(what, "puente-arco") || !strcmp(what, "mercante");
+    bool swim = !strcmp(what, "arrecife") || !strcmp(what, "bote") || !strcmp(what, "bote-lado") || !strcmp(what, "puente-arco") ||
+                !strcmp(what, "puente-pila") || !strcmp(what, "mercante");
     for (float r = 0.0f; !swim && r < 400.0f && terrain_water(t, x, z) > terrain_height(t, x, z) - 0.2f; r += 6.0f) {
         bool found = false;
         for (int k = 0; k < 12 && !found; k++) {

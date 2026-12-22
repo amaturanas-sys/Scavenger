@@ -1197,6 +1197,33 @@
       "tris": 1100,
       "updated_at": "2026-12-22T08:53:35+00:00"
     },
+    "estructura.puente.cimiento": {
+      "file": "assets/models/estructura/puente/cimiento.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.puente.cimiento.glb",
+        "sha256": "39ac0e2bf541a79db5d1350ce63a72ca0a82e8fdb898b7672b16de2124a4e8f8",
+        "tris": 2011
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 1.880526864182225,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01
+      },
+      "tris": 398,
+      "updated_at": "2026-12-22T17:27:21+00:00"
+    },
     "estructura.puente.completo": {
       "file": "assets/models/estructura/puente/completo.glb",
       "category": "estructura",
@@ -1250,6 +1277,33 @@
       },
       "tris": 800,
       "updated_at": "2026-12-22T08:53:36+00:00"
+    },
+    "estructura.puente.pila_alta": {
+      "file": "assets/models/estructura/puente/pila_alta.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.puente.pila_alta.glb",
+        "sha256": "2f2ab9b65d5e8c365919e5dbe908745d05f05de78509e436fc3ef5eced86403c",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 1.880526864182225,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01
+      },
+      "tris": 998,
+      "updated_at": "2026-12-22T17:27:20+00:00"
     },
     "estructura.puente.rampa": {
       "file": "assets/models/estructura/puente/rampa.glb",
