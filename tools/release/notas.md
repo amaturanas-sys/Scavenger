@@ -1,6 +1,11 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: los botes y la gente que navega
+## Novedades: las naves y sus remeros
+
+- **Una nave por embarcadero, según el lugar:** la de escudos en los puertos de los pueblos, la larga en los muelles del mar y la de carga en los de los lagos y el canal. Queda amarrada con el casco entero en el agua y flota en el agua de la estación, con la crecida de primavera o sobre el hielo.
+- **Los remeros:** van en dos filas, junto a la borda, con el remo de pala casi de pie y la pala en el agua. El pescador va al timón; en el destino saca la caña y los remeros descansan con el remo en el agua. De noche, la nave queda amarrada y vacía.
+
+## De la v0.18.8: los botes y la gente que navega
 
 - **Un bote en cada embarcadero:** en los embarcaderos de la costa y en los muelles de lagos, mar y canal, un bote flota junto a la punta del muelle. En el canal del bosque hay cuatro muelles fijos repartidos en la orilla interior, además de los de los pueblos y las tribus.
 - **Los pescadores:** de día salen en el bote a pescar y al anochecer vuelven al muelle. En el mar van al arrecife más cercano frente al amarre; en el lago y el canal, a lo hondo de su agua. El camino es siempre por agua: el bote no cruza la tierra. De noche, el pescador espera en el muelle.

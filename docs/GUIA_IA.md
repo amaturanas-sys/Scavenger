@@ -616,7 +616,11 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     que cae de la silla mientras su caballo se encabrita (`rider_fall`), también el jugador en su último aliento;
   - los botes y la gente que navega (v0.18.8): un bote en cada embarcadero del mar, los lagos y el canal (con cuatro
     muelles fijos en la orilla interior del canal, `world_canal_piers`) y pescadores que salen en bote al arrecife o a
-    lo hondo del agua de día y vuelven al muelle al anochecer (`src/sim/navega.c`, `src/game/botes_game.c`).
+    lo hondo del agua de día y vuelven al muelle al anochecer (`src/sim/navega.c`, `src/game/botes_game.c`);
+  - las naves y sus remeros (v0.18.9): las tres naves del usuario, una por embarcadero según el lugar, con el casco
+    entero en el agua y en el agua de la estación; los remeros en dos filas con `remar_der`/`remar_izq` y el remo de
+    pala apoyado en la mano de abajo; el pescador al timón, con la caña al pescar (`tools/modelos/naves.py`,
+    `src/game/botes_game.c`; para mirarlo, `--ir bote` y `--ir bote-lado`).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -655,7 +659,10 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     las cuevas siguen con su pintor en C), y el paso 9, los pies de la gente en la ladera y las colas con resorte
     (`src/sim/ik.c` y `pose_post` en `src/world/props.c`). Con eso sale la v0.18.6. Después, las capas por hueso
     del BlendingJob de ozz-animation (`pose_layer`), con las que se golpea a caballo (v0.18.7). Después, los botes y la
-    gente que navega (v0.18.8).
+    gente que navega (v0.18.8) y las naves con sus remeros (v0.18.9).
+  - **Los puentes del usuario** (en curso): el completo y sus módulos (las rampas y el arco, cortados del completo; la
+    pila y el tramo recto) sobre los ríos, los trenzados y el canal, con los ríos y el canal más anchos, y el tablero
+    para el jugador, el jinete, la gente y los animales.
 
 ## 10. Cómo informar al usuario
 

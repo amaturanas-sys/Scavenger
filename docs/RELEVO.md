@@ -7,16 +7,16 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.18.8, los botes y la gente que navega, en `main` (la última release publicada es la v0.18.7, con
-  el APK y el ZIP de Windows; la v0.18.8 espera si el usuario pide su release).
-- **En `main`:** la v0.18.8 y este relevo.
-- **Abierto:** el PR #208, de las naves (Claude Code, `claude/scavenger-meal-prep-3f4kri`), sin versión todavía:
-  las tres naves, el remo y el remero del PR #207 del usuario (cerrado, con el enlace). Una nave por embarcadero
-  según el lugar, los remeros en dos filas con `remar_der` y `remar_izq` y el pescador al timón ([AGUA.md](AGUA.md),
-  «Las naves»; para mirarlo, `--ir bote` y `--ir bote-lado`). Falta el OK del usuario para fusionarlo.
-- **El turno:** Claude Code. Después de las naves, los puentes del usuario (el puente completo y sus módulos, para
-  ríos y canales más anchos; que pasen el jugador, el jinete, la gente y los animales): sus GLB y sus imágenes
-  vinieron en el mismo chat y todavía no están en el repo.
+- **La versión:** v0.18.9, las naves y sus remeros (PR #208); su release (con el APK y el ZIP de Windows) se publica
+  al fusionarlo. La v0.18.8 (los botes de Freebuff) no tuvo release propia: va en la v0.18.9.
+- **En `main`:** la v0.18.9 y este relevo.
+- **El turno:** Claude Code, con los puentes del usuario. Lo decidido con el usuario:
+  - **Los módulos:** el puente completo (rampas de piedra y arco de madera), la pila de piedra con su viga y el tramo
+    recto con baranda, ya pintados en `arte/fuentes/puentes`. El arco solo y las rampas se cortan del completo.
+  - **Dónde:** puentes largos sobre los ríos de 6-12 m, los trenzados y el canal del bosque. Los arroyos siguen con el
+    puente de siempre.
+  - **El agua:** los ríos y el canal, más anchos, en el mismo PR.
+  - **El tablero:** lo pisan el jugador, el jinete, la gente y los animales.
 - **Lo que sigue** (de [ROADMAP.md](ROADMAP.md); elige el usuario):
   - la gente en todos los lugares, los props y los cardúmenes (lo que falta de las fases 3 y 4 de
     [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md)), y un galope de zancada más larga;
@@ -37,6 +37,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-22 · Claude Code · PR #208 (`claude/scavenger-meal-prep-3f4kri`):** la v0.18.9, con la release que pidió
+  el usuario (que incluye los botes de la v0.18.8).
 - **2026-12-22 · Claude Code · PR #208 (`claude/scavenger-meal-prep-3f4kri`):** las naves del PR #207 sobre los botes de la
   v0.18.8. Las tres naves, el remo y el remero (la persona 68), pintados con Hunyuan desde sus imágenes e importados;
   `tools/modelos/naves.py` mide de cada GLB los bancos, el timón y el calado (`src/sim/naves.inc`); `navega` amarra
