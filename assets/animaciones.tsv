@@ -19,6 +19,8 @@ humanoide	jinete_idle	Sentado en la montura, quieto.	si	*	obligatoria	montado
 humanoide	jinete_paso	Jinete al paso.	si	*	obligatoria	montado
 humanoide	jinete_galope	Jinete al galope.	si	*	obligatoria	montado
 humanoide	jinete_arco	Disparar con arco a caballo.	no	*	opcional	combate montado
+humanoide	remar_der	Sentado en la bancada de una nave, rema con la pala a estribor (la mano derecha abajo, en el asta).	si	*	obligatoria	los remeros de las naves
+humanoide	remar_izq	Sentado en la bancada de una nave, rema con la pala a babor (la mano izquierda abajo, en el asta).	si	*	obligatoria	los remeros de las naves
 humanoide	tomar	Agacharse y recoger un objeto.	no	*	obligatoria	tomar (F)
 humanoide	llevar	Caminar llevando un objeto en brazos.	si	*	obligatoria	tomar (F)
 humanoide	lanzar	Arrojar el objeto que se lleva.	no	*	obligatoria	lanzar (T)

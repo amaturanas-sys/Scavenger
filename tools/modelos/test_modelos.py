@@ -1154,6 +1154,59 @@ def test_hunyuan_rasterizar(tmp):
     assert torch.allclose(bw[fil, col_], l / l.sum(), atol=1e-5), (bw[fil, col_], l / l.sum())
 
 
+def test_remar_remo_de_pie(tmp):
+    """El clip de remar (humanoide.sintetizar_remar). En el maniqui con el que se sintetiza (x a la izquierda, y arriba, z
+    adelante; en m del cuerpo comun de 1,70): el remo (de la mano de arriba por la de abajo, 1,9 m desde la empuñadura, 6
+    cm sobre la mano) va casi de pie, abierto hacia el agua 10 a 32 grados, no tendido como el de una galera, y en la
+    palada (la primera mitad) pasa por fuera de la borda de la nave larga (0,14 m sobre la pelvis, a 0,43 de ella:
+    naves.ASIENTO_BORDA mas su grosor) y la pala se hunde (la punta, 0,85 m o mas bajo la pelvis: el agua de la nave larga
+    esta a 0,65). Los dos lados igual. En el cuerpo comun del juego (x adelante, y arriba, z a la derecha), con otros
+    brazos: la mano de abajo, donde el juego apoya el remo (src/game/botes_game.c), queda del lado del agua y por debajo de
+    la otra."""
+    import humanoide
+    import naves
+    esq = humanoide.Esqueleto(os.path.join(HERE, "..", "..", "arte", "fuentes", "humanoide", "exported-model.glb"))
+    humanoide.sintetizar_remar(esq)
+    T0, R0 = esq.pose_inicial("Idle_A")
+    P0, _ = esq.mundo(T0, R0)
+    k = 1.70 / P0[esq.idx["head_leaf"]][1]
+    borda = naves.ASIENTO_BORDA[0] + 0.16
+    for clip, lado, mano_arriba, mano_abajo in (("_remar_der", -1.0, "hand_l", "hand_r"), ("_remar_izq", 1.0, "hand_r", "hand_l")):
+        n = humanoide.REMO_CUADROS
+        for c in range(n):
+            T, R = T0.copy(), R0.copy()
+            for i, kind, _, vals, _ in esq.clips[clip]:
+                if kind == "rotation":
+                    R[i] = vals[c] / np.linalg.norm(vals[c])
+                elif kind == "translation":
+                    T[i] = vals[c]
+            P = esq.mundo(T, R)[0] * k
+            arriba, abajo = (P[esq.idx[h]] - P[esq.idx["pelvis"]] for h in (mano_arriba, mano_abajo))
+            u = (abajo - arriba) / np.linalg.norm(abajo - arriba)
+            afuera = np.degrees(np.arctan2(lado * u[0], -u[1]))
+            assert 10.0 <= afuera <= 32.0, f"{clip}, cuadro {c}: el remo, {afuera:.1f} grados afuera de la vertical"
+            if c < n // 2:
+                punta = arriba - u * 0.06 + u * 1.9
+                x_borda = lado * (arriba[0] + u[0] * (0.14 - arriba[1]) / u[1])
+                assert x_borda >= borda, f"{clip}, cuadro {c}: el asta, a {x_borda:.2f} m de la pelvis en la borda"
+                assert punta[1] <= -0.85, f"{clip}, cuadro {c}: la punta, a {punta[1]:.2f} m de la pelvis"
+    juego = humanoide.Esqueleto(os.path.join(HERE, "..", "..", "assets", "models", "personaje", "base", "cuerpo_comun.glb"))
+    pel = juego.idx["pelvis"]
+    for clip, lado, mano_arriba, mano_abajo in (("remar_der", 1.0, "hand_l", "hand_r"), ("remar_izq", -1.0, "hand_r", "hand_l")):
+        chans = juego.clips[clip]
+        for c in range(len(chans[0][2]) - 1):
+            T, R = juego.T.copy(), juego.R.copy()
+            for i, kind, _, vals, _ in chans:
+                if kind == "rotation":
+                    R[i] = vals[c] / np.linalg.norm(vals[c])
+                elif kind == "translation":
+                    T[i] = vals[c]
+            P, _ = juego.mundo(T, R)
+            arriba, abajo = P[juego.idx[mano_arriba]] - P[pel], P[juego.idx[mano_abajo]] - P[pel]
+            assert lado * abajo[2] >= 0.25, f"{clip}, cuadro {c}: la mano de abajo, a {lado * abajo[2]:.2f} m del lado del agua"
+            assert arriba[1] - abajo[1] >= 0.10, f"{clip}, cuadro {c}: la mano de arriba, {arriba[1] - abajo[1]:.2f} m mas alta"
+
+
 def main():
     tests = [test_convertir, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -1163,7 +1216,8 @@ def main():
              test_personajes_mascara, test_personajes_uno_a_uno, test_personajes_atlas, test_personajes_membranas,
              test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada,
              test_personajes_colores_pintados, test_personajes_calibrar_pintada, test_hunyuan_sin_verde,
-             test_hunyuan_lado_de, test_hunyuan_imagen_propia, test_animales_calibrar, test_hunyuan_rasterizar]
+             test_hunyuan_lado_de, test_hunyuan_imagen_propia, test_animales_calibrar, test_hunyuan_rasterizar,
+             test_remar_remo_de_pie]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

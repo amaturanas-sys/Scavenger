@@ -53,7 +53,7 @@ static bool casco_cabe(const World *w, float x, float z, float fx, float fz, con
 }
 
 // El amarre de la nave: su centro (bx, bz) y hacia donde mira la proa (fx, fz). En un puerto, mar adentro frente al
-// embarcadero y mirando al mar; en un muelle, al costado (paralela, con la proa hacia el agua), atravesada frente a la
+// embarcadero, con la proa hacia afuera; en un muelle, al costado (paralela, con la proa hacia el agua), atravesada frente a la
 // punta (en el canal, a lo largo del agua) o en linea mas alla. Primero donde cabe el casco entero (casco_cabe); si en
 // ningun lado, como antes: el medio con fondo (entera, false).
 static bool mooring(const World *w, const NavegaAmarre *a, float ux, float uz, const NaveForma *f, float *bx, float *bz,
@@ -72,8 +72,9 @@ static bool mooring(const World *w, const NavegaAmarre *a, float ux, float uz, c
                         float x = a->x + dx * s, z = a->z + dz * s;
                         WaterKind wk;
                         float d = depth_at(w, x, z, &wk);
-                        bool cabe = pasada == 0 ? casco_cabe(w, x, z, ux, uz, f, a->agua) : wk == a->agua && d >= 0.4f;
-                        if (cabe) *bx = x, *bz = z, *entera = pasada == 0, found = true;
+                        // La proa, hacia afuera: en la direccion en que se busco, del embarcadero al agua.
+                        bool cabe = pasada == 0 ? casco_cabe(w, x, z, dx, dz, f, a->agua) : wk == a->agua && d >= 0.4f;
+                        if (cabe) *bx = x, *bz = z, *fx = dx, *fz = dz, *entera = pasada == 0, found = true;
                     }
             }
         return found;

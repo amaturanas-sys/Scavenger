@@ -1,7 +1,5 @@
 #include "game/death_game.h"
 
-#include "game/botes_game.h"
-
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -110,7 +108,6 @@ void dg_draw_world(const Terrain *t) {
         const Remains *r = &g.s.remains[i];
         draw_remains(r, terrain_height(t, r->x, r->z));
     }
-    bg_draw(t, (float)GetTime()); // los botes y los pescadores de los embarcaderos cercanos
 }
 
 // Una partida cargada (src/game/save_game.c): lo guardado, si tiene sentido; si no, de cero.

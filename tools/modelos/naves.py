@@ -10,9 +10,9 @@ la base (la quilla) y la manga en Z, +Z a estribor (la derecha de quien mira a l
 (lo mas alto de cada celda de RES m) dice:
 1. El fondo de adentro: lo mas bajo del medio de la manga, en la mitad del medio del largo.
 2. Las bancadas: franjas que cruzan la nave, planas en el medio de la manga y por encima del fondo, con su alto.
-3. Los asientos: en cada bancada, uno a cada lado, a ASIENTO_BORDA m de la borda de adentro mas cercana (desde ahi el
-   remero alcanza el agua por encima de ella) y a ASIENTO_MIN m del eje como poco. Un asiento sirve si estan libres
-   (nada mas alto que el banco):
+3. Los asientos: en cada bancada, uno a cada lado, lo mas cerca de la borda de adentro que se pueda (ASIENTO_BORDA: la
+   cadera contra ella, y el asta del remo por fuera; si ahi no cabe, un poco mas adentro) y a ASIENTO_MIN m del eje como
+   poco. Un asiento sirve si estan libres (nada mas alto que el banco):
    - el banco y la espalda, de ESPALDA m detras a RODILLA m delante;
    - las piernas, hasta PIES m delante (el fondo, o la bancada de adelante, vacia: hasta LIBRE_PIES m mas alta);
    - la palada: la borda de su lado, de PALADA_ATRAS m detras a PALADA_ADELANTE m delante, a lo sumo BORDA_MAX m sobre el
@@ -38,7 +38,9 @@ NAVES = ("vehiculo.agua.nave_larga", "vehiculo.agua.nave_carga", "vehiculo.agua.
 ASIENTOS_MAX = 16  # NAVE_ASIENTOS_MAX (src/sim/navega.h)
 
 RES = 0.02             # m por celda del mapa de alturas
-ASIENTO_BORDA = 0.38   # m de la pelvis del remero a la borda de adentro de su lado
+# m de la pelvis del remero a la borda de adentro de su lado, del mejor al que todavia deja sentarlo: con 0,27, la cadera
+# contra ella y el asta del remo (a 0,47 m de la pelvis a la altura de la borda: REMO_FASES, humanoide.py), por fuera.
+ASIENTO_BORDA = (0.27, 0.31, 0.35, 0.38)
 ASIENTO_MIN = 0.22     # m del eje, como poco: dos filas lado a lado (los hombros, casi juntos)
 ESPALDA, RODILLA = 0.15, 0.12  # al remar se inclina adelante: la espalda no llega mas atras
 PIES = 0.55
@@ -175,8 +177,14 @@ def medir(ruta):
     for x, y in sorted(bancos, reverse=True):  # desde la proa
         if x < timon[0] + 0.5 or (ultimo is not None and ultimo - x < PASO):
             continue
-        z = round(min(borda_adentro(m, x, y, 1), borda_adentro(m, x, y, -1)) - ASIENTO_BORDA, 3)  # 0,6 - 0,38 < 0,22
-        sirven = [(x, y, lado * z) for lado in (1, -1) if z >= ASIENTO_MIN and libre(x, y, lado * z, lado)]
+        borda, sirven = min(borda_adentro(m, x, y, 1), borda_adentro(m, x, y, -1)), []
+        for d in ASIENTO_BORDA:  # lo mas cerca de la borda donde se sientan los dos (o uno, si no caben los dos)
+            z = round(borda - d, 3)  # 0,49 - 0,27 < 0,22
+            s = [(x, y, lado * z) for lado in (1, -1) if z >= ASIENTO_MIN and libre(x, y, lado * z, lado)]
+            if len(s) > len(sirven):
+                sirven = s
+            if len(sirven) == 2:
+                break
         if sirven:
             asientos += sirven
             ultimo = x

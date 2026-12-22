@@ -10,11 +10,13 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 - **La versión:** v0.18.8, los botes y la gente que navega, en `main` (la última release publicada es la v0.18.7, con
   el APK y el ZIP de Windows; la v0.18.8 espera si el usuario pide su release).
 - **En `main`:** la v0.18.8 y este relevo.
-- **A medias:** nada. El PR `freebuff/los-botes` quedó fusionado: los botes y la gente que navega (un bote en cada
-  embarcadero y pescadores que salen al arrecife), con los cuatro muelles fijos de la orilla interior del canal
-  (`world_canal_piers`, `src/sim/world.c`, y `src/world/terrain.c`), la prueba `tests/test_navega.c` y los documentos.
-  El CI pasó en Linux, Android y Windows.
-- **El turno:** libre. El próximo, Claude Code o Freebuff, empieza desde `origin/main`.
+- **Abierto:** el PR de las naves (Claude Code, `claude/scavenger-meal-prep-3f4kri`), sin versión todavía. Las tres
+  naves, el remo y el remero del PR #207 del usuario (que se cierra con el enlace): una nave por embarcadero según el
+  lugar, los remeros en dos filas con `remar_der` y `remar_izq` y el pescador al timón ([AGUA.md](AGUA.md), «Las
+  naves»; para mirarlo, `--ir bote` y `--ir bote-lado`). Falta el OK del usuario para fusionarlo.
+- **El turno:** Claude Code. Después de las naves, los puentes del usuario (el puente completo y sus módulos, para
+  ríos y canales más anchos; que pasen el jugador, el jinete, la gente y los animales): sus GLB y sus imágenes
+  vinieron en el mismo chat y todavía no están en el repo.
 - **Lo que sigue** (de [ROADMAP.md](ROADMAP.md); elige el usuario):
   - la gente en todos los lugares, los props y los cardúmenes (lo que falta de las fases 3 y 4 de
     [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md)), y un galope de zancada más larga;
@@ -35,6 +37,13 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** las naves del PR #207 sobre los botes de la
+  v0.18.8. Las tres naves, el remo y el remero (la persona 68), pintados con Hunyuan desde sus imágenes e importados;
+  `tools/modelos/naves.py` mide de cada GLB los bancos, el timón y el calado (`src/sim/naves.inc`); `navega` amarra
+  la nave con el casco entero en el agua y la elige por lugar; el clip `remar_der`/`remar_izq` en los cuatro cuerpos;
+  el dibujo de la nave con su gente en `src/game/botes_game.c` (llamado desde `main.c`, ya no desde `death_game.c`),
+  flotando en el agua de la estación. Pruebas: `test_gente_remero`, las naves en `tests/test_navega.c` y
+  `test_remar_remo_de_pie`. Pendiente: el OK para fusionar y, después, los puentes.
 - **2026-12-21 · Freebuff · PR #206 (`freebuff/los-botes`):** los botes y la gente que navega, versión v0.18.8: un
   bote en cada embarcadero de la costa (`SITE_HARBOR` y los muelles de lagos, mar y canal) y pescadores que salen al
   arrecife o a lo hondo del agua de día y vuelven al muelle al anochecer (`src/sim/navega.c`, el dibujo en
