@@ -157,4 +157,67 @@ int city_vassal_tribute(City *c, SettleKind k);
 // La paz con un reino en guerra se compra: tanta plata (segun la tribu).
 int peace_price(int members);
 
+// ---------------------------------------------------------------- la linea de cada ciudadela
+// Cada capital, la muralla de su cultura (docs/PLAN_CIUDADELAS.md): sus torres en orden contrario al reloj visto desde
+// arriba (por angulo creciente desde el centro de la ciudad), los tramos rectos entre ellas (el tramo k, de la torre k a
+// la k + 1) y en el medio de que tramos van sus puertas. Las funciones de arriba (city_wall_*, city_gate_*, city_route)
+// son las del anillo de la estepa (city_line_ring); estas, las de cualquier linea. Todo relativo al centro de la ciudad.
+// La puerta g, en su marco como arriba: X hacia afuera de su tramo, Z a lo largo (de la torre de su tramo a la siguiente).
+#define CITY_LINE_MAX 16
+#define CITY_DOUBLE_OUTER 33.0f // el desierto: el medio lado de su recinto de afuera (el de adentro, CityLine.inner)
+typedef enum {
+    CITADEL_RING,       // la estepa: el anillo de 12 torres, con cuatro puertas acodadas
+    CITADEL_OVAL,       // el bosque: la empalizada ovalada, a lo largo de la ladera
+    CITADEL_RIDGE,      // el altiplano: sobre lo alto de la cresta, alargada
+    CITADEL_PROMONTORY, // los fiordos: sobre lo alto del promontorio, redondeada
+    CITADEL_DOUBLE,     // el desierto: el doble recinto cuadrado
+    CITADEL_TERRACES,   // los fuertes de la estepa seca: el poligono de adobe, con la puerta entre dos torres
+    CITADEL_STYLES
+} CitadelStyle;
+
+typedef struct {
+    int n;                                    // las torres (de 3 a CITY_LINE_MAX)
+    int gates;                                // las puertas (de 1 a CITY_GATES)
+    bool barbican;                            // con su antemuro (la puerta acodada)
+    uint8_t style;                            // CitadelStyle
+    float x[CITY_LINE_MAX], z[CITY_LINE_MAX]; // las torres
+    float a[CITY_LINE_MAX];                   // y su angulo (crece; del primero, en (-pi, pi])
+    int8_t gate_seg[CITY_GATES];              // el tramo de cada puerta (-1: no hay)
+    float reach;                              // nada de la muralla llega mas lejos del centro
+    float in;                                 // y todo lo que esta a menos de esto del centro esta adentro
+    float inner;                              // el desierto: el medio lado del recinto de adentro (0: no tiene)
+    float inner_yaw;                          // y hacia donde mira su puerta (su X: cos, sin)
+} CityLine;
+
+// El anillo de la estepa (el de antes): doce torres a CITY_WALL_R y las cuatro puertas a 15, 105, 195 y 285 grados.
+const CityLine *city_line_ring(void);
+// La linea de la capital idx del mundo, de su region: siempre la misma para la misma semilla. Lee el relieve y el agua
+// sin cambiarlos, y queda dentro de la huella de la capital (WORLD_FOOT_CAPITAL). false si idx no es una capital.
+bool city_line_plan(const World *w, int idx, CityLine *out);
+// El estilo de la ciudadela de cada region.
+CitadelStyle city_citadel_style(Region r);
+// Las escaleras de cada cultura, en el tramo seg de la linea: 0, ninguna (y nunca en una puerta); 1, a lo largo del muro;
+// 2, derecha hacia adentro. La estepa, en cada tramo de muro; el bosque, derechas, en tramos salteados; el altiplano y los
+// fiordos, en algunos; el desierto, junto a cada esquina (y dos en su recinto de adentro: src/sim/murallas.c).
+int city_line_stair(const CityLine *l, int seg);
+// Completa una linea armada a mano (n, x, z, gates, gate_seg, barbican, style): sus angulos, reach e in.
+void city_line_finish(CityLine *l);
+// Lo de arriba, con la linea l.
+float city_line_dist(const CityLine *l, float ang);
+int city_line_segment(const CityLine *l, float ang);
+int city_line_gate(const CityLine *l, int seg);
+// El medio del tramo seg (mx, mz) y hacia afuera de el (ox, oz).
+void city_line_seg_mid(const CityLine *l, int seg, float *mx, float *mz, float *ox, float *oz);
+// El medio de la puerta g y su angulo desde el centro.
+void city_line_gate_mid(const CityLine *l, int gate, float *mx, float *mz, float *ox, float *oz);
+float city_line_gate_angle(const CityLine *l, int gate);
+bool city_line_crossed(const CityLine *l, float x0, float z0, float x1, float z1, int *seg);
+bool city_line_inside(const CityLine *l, float x, float z);
+// El camino por la puerta (como city_gate_path): sin antemuro, afuera a los dos lados de la puerta, delante, el umbral
+// y adentro.
+void city_line_gate_path(const CityLine *l, int gate, float out[CITY_GATE_PATH][2]);
+bool city_line_route(const CityLine *l, float fx, float fz, float tx, float tz, float *wx, float *wz);
+bool city_line_hit(const CityLine *l, const City *c, bool war, float x0, float z0, float x1, float z1, WallHit *hit);
+bool city_line_blocks(const CityLine *l, const City *c, bool war, float x0, float z0, float x1, float z1, int *gate);
+
 #endif

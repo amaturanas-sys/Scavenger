@@ -7,9 +7,28 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.19.1, el bosque desde arriba: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su release,
-  que pidió el usuario. Antes, la v0.19.0 (las murallas de piezas, PR #212), publicada el 23/12 con el APK y el ZIP
-  de Windows.
+- **La versión:** v0.20.0, las ciudadelas del mundo: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su release,
+  que pidió el usuario. Antes, la v0.19.1 (el bosque desde arriba, PR #213), publicada el 23/12 con el APK y el ZIP de
+  Windows.
+- **Lo de la v0.20.0: las ciudadelas del mundo,** por cultura y región ([PLAN_CIUDADELAS.md](PLAN_CIUDADELAS.md); ver
+  [MUNDO.md](MUNDO.md), «Las ciudadelas»):
+  - cada capital, su línea (`CityLine`, `city_line_plan` en `src/sim/army.c`): el anillo de la estepa (el de antes), el
+    óvalo del bosque, la cresta del altiplano, el promontorio de los fiordos y el doble recinto del desierto. El asedio
+    entero usa la línea de cada ciudad (`city_line_*`); las funciones de antes son las del anillo;
+  - las piezas, por cultura (`src/sim/murallas.c`): la empalizada en la estepa y el bosque, la piedra (con torres de
+    piedra) en el altiplano y los fiordos, el adobe en el desierto (con su recinto de adentro); las escaleras de cada
+    cultura (`city_line_stair`), las del bosque derechas hacia adentro (`MurallaPieza.variante` 1);
+  - el interior (`city_layout`): yurtas (el modelo) en la estepa; casas sueltas en las demás, en fila entre los dos
+    muros en el desierto; el templo del fuego, solo en las aldeas; el foso de la estepa y del bosque (color del suelo,
+    `terrain_foso`); las rocas ya no caen en los pueblos;
+  - los fuertes, de su región (`muralla_sitio`): el octógono de adobe en la estepa seca, el óvalo de empalizada en el
+    bosque, seis torres de piedra en el altiplano y los fiordos, el cuadrado en el desierto;
+  - las pruebas: `test_ciudadelas`, nueva; `test_murallas` y `test_murallas_fuertes`, con los valores de la regla
+    nueva (las mismas comprobaciones). `--ir ciudadela-<región>` y `fuerte-<región>`; las capturas `ciudadela_*` y las
+    de las murallas, rehechas.
+  - **Falta:** el paso elevado de los fiordos (su capital va tierra adentro: ¿llevarla a la costa?, pregunta abierta), y
+    los modelos del usuario (la torre redonda, las escaleras de piedra y de adobe, las casas, los salones, el granero y
+    las tinajas, el pozo, la terraza): entran a medida que lleguen.
 - **Lo de la v0.19.0: las murallas modulares del usuario.** Subió 8 mallas de Hunyuan3D (sin color) y 9 imágenes (en
   `arte/fuentes/murallas`, con su procedencia en `murallas.json`). Siete son distintas (`hy3d-model_7` y
   `hy3d-model_8` son el mismo archivo; la `hy3d-model_11`, la torre de madera, llegó después); faltan las mallas de la
@@ -56,8 +75,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
     `test_bosque_agua`, nuevas.
   - Lo que no se hizo: las cascadas en escalones de roca (cambia el relieve) y ríos más sinuosos (movería los
     puentes y los lugares).
-- **Lo siguiente, que pidió el usuario:** las ciudadelas del mundo, desde sus seis vistas aéreas, con atención a las
-  escaleras, las torres, los adarves y el interior. Lo que decidió:
+- **Las ciudadelas, lo que pidió el usuario:** desde sus seis vistas aéreas (`arte/fuentes/mundo/ciudadelas`), con
+  atención a las escaleras, las torres, los adarves y el interior. Lo que decidió:
   - **Cuáles:** las del mundo (las capitales y los fuertes), no una que construya la tribu.
   - **Por región:** en la estepa, el anillo de madera con foso, yurtas y fogón en el medio; en el bosque, la
     empalizada ovalada de troncos con sus casas de troncos; en el altiplano, la de piedra sobre la cresta nevada; en
@@ -97,6 +116,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.20.0, las ciudadelas del mundo, con el PR y la release que pidió el usuario. Sigue: los modelos del usuario para el interior y la pregunta del paso elevado de los fiordos.
+- **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** las ciudadelas del mundo por cultura y región (las líneas, el asedio por ciudad, las piezas y las escaleras de cada cultura, el interior, el foso y los fuertes), sin PR. Falta: el paso elevado de los fiordos y los modelos del usuario; el PR y la v0.20.0, con su OK.
 - **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.19.1, el bosque desde arriba, con el PR y la release que pidió el usuario. Sigue: las ciudadelas del mundo, por región (decidido con el usuario).
 - **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** el bosque desde arriba (rodales y claros, senderos, playas de cantos, hielo nevado), sin PR todavía. Sigue: el plan de las ciudadelas.
 - **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.19.0, las murallas de piezas, con el PR y la release que pidió el usuario. Sigue: el bosque, desde sus vistas aéreas.

@@ -72,16 +72,38 @@ int ct_field_at(const GameActions *ga, const Terrain *t, float x, float z, int *
     return -1;
 }
 
-// La muralla deja sus cuatro puertas a 15, 105, 195 y 285 grados (ver draw_walls).
+// La muralla de piezas del asentamiento idx (src/sim/murallas.h), o NULL.
+static const Muralla *muralla_de(const Terrain *t, int idx) {
+    return t && idx >= 0 && idx < SETTLEMENTS_MAX && idx < t->world->settlement_count && t->muralla_de[idx] >= 0 ? &t->muralla[t->muralla_de[idx]] : NULL;
+}
+
+// La linea de la muralla de la capital idx (src/sim/army.h: la de su cultura, city_line_plan), la de su muralla de
+// piezas; sin ella, el anillo de antes.
+static const CityLine *linea_de(const Terrain *t, int idx) {
+    const Muralla *m = muralla_de(t, idx);
+    return m ? &m->linea : city_line_ring();
+}
+
+// Un punto delante de la puerta g de la capital s (de su linea l): a out m de ella, afuera (positivo), y along m a lo
+// largo.
+static Vector3 gate_spot(const Terrain *t, const Settlement *s, const CityLine *l, int g, float out, float along) {
+    float mx, mz, ox, oz;
+    city_line_gate_mid(l, g, &mx, &mz, &ox, &oz);
+    float x = s->x + mx + ox * out - oz * along, z = s->z + mz + oz * out + ox * along;
+    return (Vector3){ x, terrain_height(t, x, z), z };
+}
+
+// La puerta de su muralla mas cercana a (x, z), 3 m afuera.
 Vector3 ct_gate_toward(const Terrain *t, int idx, float x, float z) {
     const Settlement *s = &t->world->settlements[idx];
     Vector3 out = { s->x, terrain_height(t, s->x, s->z), s->z };
     if (s->kind != SETTLE_CAPITAL) return out;
+    const CityLine *l = linea_de(t, idx);
     float best = 1e30f;
-    for (int k = 0; k < 4; k++) {
-        float a = (15.0f + 90.0f * (float)k) * DEG2RAD, gx = s->x + cosf(a) * (CITY_WALL_R + 3.0f), gz = s->z + sinf(a) * (CITY_WALL_R + 3.0f);
-        float d = dist_xz(gx, gz, x, z);
-        if (d < best) best = d, out = (Vector3){ gx, terrain_height(t, gx, gz), gz };
+    for (int k = 0; k < l->gates; k++) {
+        Vector3 g = gate_spot(t, s, l, k, 3.0f, 0.0f);
+        float d = dist_xz(g.x, g.z, x, z);
+        if (d < best) best = d, out = g;
     }
     return out;
 }
@@ -114,17 +136,18 @@ bool ct_at_war(const GameActions *ga, const Terrain *t, const Troop *troop, int 
 
 bool ct_khanate_fallen(const GameActions *ga, const Terrain *t) { return t && khanate_fallen(ga, t->world); }
 
-// Un punto de la muralla de la capital s: en el angulo ang, a out m de ella (afuera, positivo).
-static Vector3 wall_point(const Terrain *t, const Settlement *s, float ang, float out) {
-    float r = city_wall_dist(ang) + out, x = s->x + cosf(ang) * r, z = s->z + sinf(ang) * r;
+// Un punto de la muralla de la capital s (de su linea l): en el angulo ang, a out m de ella (afuera, positivo).
+static Vector3 wall_point(const Terrain *t, const Settlement *s, const CityLine *l, float ang, float out) {
+    float r = city_line_dist(l, ang) + out, x = s->x + cosf(ang) * r, z = s->z + sinf(ang) * r;
     return (Vector3){ x, terrain_height(t, x, z), z };
 }
 
-static float seg_mid(int seg) { return ((float)seg + 0.5f) * 2.0f * PI / (float)CITY_WALL_SEGMENTS; }
-
-// La muralla de piezas del asentamiento idx (src/sim/murallas.h), o NULL.
-static const Muralla *muralla_de(const Terrain *t, int idx) {
-    return t && idx >= 0 && idx < SETTLEMENTS_MAX && idx < t->world->settlement_count && t->muralla_de[idx] >= 0 ? &t->muralla[t->muralla_de[idx]] : NULL;
+// Un punto del tramo seg de la linea l de la capital s: frente a su medio, a out m de el (afuera, positivo).
+static Vector3 seg_point(const Terrain *t, const Settlement *s, const CityLine *l, int seg, float out) {
+    float mx, mz, ox, oz;
+    city_line_seg_mid(l, seg, &mx, &mz, &ox, &oz);
+    float x = s->x + mx + ox * out, z = s->z + mz + oz * out;
+    return (Vector3){ x, terrain_height(t, x, z), z };
 }
 
 // Cuanto sale hacia afuera de su linea el muro de la region: donde se apoyan las escalas.
@@ -162,9 +185,10 @@ Vector3 ct_route(const GameActions *ga, const Terrain *t, Vector3 from, Vector3 
     (void)ga;
     for (int i = 0; w && i < w->settlement_count && i < SETTLEMENTS_MAX; i++) {
         const Settlement *s = &w->settlements[i];
-        if (s->kind != SETTLE_CAPITAL || dist_xz(from.x, from.z, s->x, s->z) > CITY_WALL_R + 40.0f) continue;
+        const CityLine *l = linea_de(t, i);
+        if (s->kind != SETTLE_CAPITAL || dist_xz(from.x, from.z, s->x, s->z) > l->reach + 28.0f) continue;
         float wx, wz;
-        if (city_route(from.x - s->x, from.z - s->z, to.x - s->x, to.z - s->z, &wx, &wz)) return (Vector3){ s->x + wx, to.y, s->z + wz };
+        if (city_line_route(l, from.x - s->x, from.z - s->z, to.x - s->x, to.z - s->z, &wx, &wz)) return (Vector3){ s->x + wx, to.y, s->z + wz };
     }
     return to;
 }
@@ -174,17 +198,20 @@ bool ct_shot_wall(const GameActions *ga, const Terrain *t, Vector3 from, Vector3
     const Troop *troop = ga->troop_ref;
     for (int i = 0; w && i < w->settlement_count && i < SETTLEMENTS_MAX; i++) {
         const Settlement *s = &w->settlements[i];
-        if (s->kind != SETTLE_CAPITAL || dist_xz(to.x, to.z, s->x, s->z) > CITY_WALL_R + 20.0f) continue;
+        const CityLine *l = linea_de(t, i);
+        if (s->kind != SETTLE_CAPITAL || dist_xz(to.x, to.z, s->x, s->z) > l->reach + 8.0f) continue;
         float x0 = from.x - s->x, z0 = from.z - s->z, x1 = to.x - s->x, z1 = to.z - s->z;
         WallHit wh;
         bool war = at_war(ga, w, troop, i);
-        if (!city_wall_hit(&ga->cities[i], war, x0, z0, x1, z1, &wh)) continue; // la muralla o un antemuro
+        if (!city_line_hit(l, &ga->cities[i], war, x0, z0, x1, z1, &wh)) continue; // la muralla o un antemuro
         int gate = wh.gate;
         Vector3 hit = Vector3Lerp(from, to, wh.t);
         if (hit.y > terrain_height(t, hit.x, hit.z) + CITY_WALL_HEIGHT) continue; // por encima de la muralla
         *at = hit;
         // Encendida en una puerta cerrada: la puerta arde.
-        float a = gate >= 0 ? city_gate_angle(gate) : 0.0f, side = -(hit.x - s->x) * sinf(a) + (hit.z - s->z) * cosf(a);
+        float mx = 0.0f, mz = 0.0f, ox = 1.0f, oz = 0.0f;
+        if (gate >= 0) city_line_gate_mid(l, gate, &mx, &mz, &ox, &oz);
+        float side = -(hit.x - s->x - mx) * oz + (hit.z - s->z - mz) * ox; // a lo largo, desde el medio de la puerta
         if (burning && war && gate >= 0 && fabsf(side) <= CITY_GATE_HALF && g_gate_fire[i][gate] <= 0.0f && !ga->raining)
             g_gate_fire[i][gate] = GATE_BURN_SECONDS, g_sally_cd[i] = 0.0f;
         return true;
@@ -196,15 +223,16 @@ bool ct_wall_ahead(const GameActions *ga, const Terrain *t, const Player *p, Vec
     const World *w = t ? t->world : NULL;
     for (int i = 0; w && i < w->settlement_count && i < SETTLEMENTS_MAX; i++) {
         const Settlement *s = &w->settlements[i];
-        if (s->kind != SETTLE_CAPITAL || dist_xz(p->pos.x, p->pos.z, s->x, s->z) > CITY_WALL_R + 10.0f) continue;
-        float rx = p->pos.x - s->x, rz = p->pos.z - s->z, r = sqrtf(rx * rx + rz * rz), ang = atan2f(rz, rx), wd = city_wall_dist(ang);
+        const CityLine *l = linea_de(t, i);
+        if (s->kind != SETTLE_CAPITAL || dist_xz(p->pos.x, p->pos.z, s->x, s->z) > l->reach) continue;
+        float rx = p->pos.x - s->x, rz = p->pos.z - s->z, r = sqrtf(rx * rx + rz * rz), ang = atan2f(rz, rx), wd = city_line_dist(l, ang);
         if (r < 1.0f || fabsf(r - wd) > 3.5f) continue;
         float ux = rx / r, uz = rz / r, side = r > wd ? 1.0f : -1.0f; // side: de que lado esta (afuera, +)
         if (-(sinf(p->yaw) * ux + cosf(p->yaw) * uz) * side < 0.5f) continue; // tiene que mirar a la muralla
         // ¿Hay muralla (o una puerta cerrada) delante? Por una puerta abierta se pasa caminando.
         bool war = at_war(ga, w, ga->troop_ref, i);
-        if (!city_wall_blocks(&ga->cities[i], war, ux * (wd + side), uz * (wd + side), ux * (wd - side), uz * (wd - side), NULL)) continue;
-        Vector3 near_p = wall_point(t, s, ang, 0.6f * side), far_p = wall_point(t, s, ang, -0.6f * side), land = wall_point(t, s, ang, -1.8f * side);
+        if (!city_line_blocks(l, &ga->cities[i], war, ux * (wd + side), uz * (wd + side), ux * (wd - side), uz * (wd - side), NULL)) continue;
+        Vector3 near_p = wall_point(t, s, l, ang, 0.6f * side), far_p = wall_point(t, s, l, ang, -0.6f * side), land = wall_point(t, s, l, ang, -1.8f * side);
         float h = fmaxf(near_p.y, far_p.y) + CITY_WALL_HEIGHT;
         *top = (Vector3){ near_p.x, h, near_p.z };
         *over = (Vector3){ far_p.x, h, far_p.z };
@@ -222,24 +250,25 @@ static SiegeSpot siege_spot(GameActions *ga, const Props *props, const Terrain *
     const World *w = t ? t->world : NULL;
     for (int i = 0; w && i < w->settlement_count && i < SETTLEMENTS_MAX; i++) {
         const Settlement *s = &w->settlements[i];
-        if (s->kind != SETTLE_CAPITAL || dist_xz(p->pos.x, p->pos.z, s->x, s->z) > CITY_WALL_R + 10.0f) continue;
+        const CityLine *l = linea_de(t, i);
+        if (s->kind != SETTLE_CAPITAL || dist_xz(p->pos.x, p->pos.z, s->x, s->z) > l->reach) continue;
         const City *c = &ga->cities[i];
         *city = i;
-        for (int k = 0; k < CITY_WALL_SEGMENTS; k++) { // una escala apoyada: por afuera o por adentro
+        for (int k = 0; k < l->n; k++) { // una escala apoyada: por afuera o por adentro
             if (!((c->ladders >> k) & 1)) continue;
-            Vector3 o = wall_point(t, s, seg_mid(k), 1.4f), n = wall_point(t, s, seg_mid(k), -1.6f);
+            Vector3 o = seg_point(t, s, l, k, 1.4f), n = seg_point(t, s, l, k, -1.6f);
             if (dist_xz(p->pos.x, p->pos.z, o.x, o.z) < 2.2f || dist_xz(p->pos.x, p->pos.z, n.x, n.z) < 2.2f) return *which = k, SPOT_LADDER;
         }
         if (!at_war(ga, w, ga->troop_ref, i)) continue;
-        float rx = p->pos.x - s->x, rz = p->pos.z - s->z, r = sqrtf(rx * rx + rz * rz), ang = atan2f(rz, rx), wd = city_wall_dist(ang);
+        float rx = p->pos.x - s->x, rz = p->pos.z - s->z, r = sqrtf(rx * rx + rz * rz), ang = atan2f(rz, rx), wd = city_line_dist(l, ang);
         if (ga->torch_lit)
-            for (int g = 0; g < CITY_GATES; g++) {
+            for (int g = 0; g < l->gates; g++) {
                 if (city_gate_open(c, g, true) || g_gate_fire[i][g] > 0.0f) continue;
-                Vector3 o = wall_point(t, s, city_gate_angle(g), 1.0f), n = wall_point(t, s, city_gate_angle(g), -1.0f);
+                Vector3 o = gate_spot(t, s, l, g, 1.0f, 0.0f), n = gate_spot(t, s, l, g, -1.0f, 0.0f);
                 if (dist_xz(p->pos.x, p->pos.z, o.x, o.z) < 3.5f || dist_xz(p->pos.x, p->pos.z, n.x, n.z) < 3.5f) return *which = g, SPOT_TORCH;
             }
-        int seg = city_wall_segment(ang);
-        if (r > wd && r - wd < 3.0f && city_segment_gate(seg) < 0 && !((c->ladders >> seg) & 1) && ig_carried_count(ga, props, p, LADDER_ID) > 0)
+        int seg = city_line_segment(l, ang);
+        if (r > wd && r - wd < 3.0f && city_line_gate(l, seg) < 0 && !((c->ladders >> seg) & 1) && ig_carried_count(ga, props, p, LADDER_ID) > 0)
             return *which = seg, SPOT_PLANT;
     }
     return SPOT_NONE;
@@ -270,8 +299,11 @@ bool ct_try_interact(GameActions *ga, const Props *props, const Terrain *t, Play
             snprintf(log, len, "%s", T("Desmonta antes de subir por la escala (R)."));
             return true;
         }
-        float a = seg_mid(k), rx = p->pos.x - s->x, rz = p->pos.z - s->z, side = sqrtf(rx * rx + rz * rz) > city_wall_dist(a) ? 1.0f : -1.0f;
-        Vector3 near_p = wall_point(t, s, a, 0.6f * side), far_p = wall_point(t, s, a, -0.6f * side), land = wall_point(t, s, a, -1.8f * side);
+        const CityLine *l = linea_de(t, i);
+        float mx, mz, ox, oz;
+        city_line_seg_mid(l, k, &mx, &mz, &ox, &oz);
+        float side = (p->pos.x - s->x - mx) * ox + (p->pos.z - s->z - mz) * oz > 0.0f ? 1.0f : -1.0f; // de que lado del tramo
+        Vector3 near_p = seg_point(t, s, l, k, 0.6f * side), far_p = seg_point(t, s, l, k, -0.6f * side), land = seg_point(t, s, l, k, -1.8f * side);
         float h = fmaxf(near_p.y, far_p.y) + CITY_WALL_HEIGHT;
         p->yaw = atan2f(far_p.x - p->pos.x, far_p.z - p->pos.z);
         ga_climb(ga, p, (Vector3){ near_p.x, h, near_p.z }, (Vector3){ far_p.x, h, far_p.z }, land);
@@ -297,7 +329,7 @@ void ct_draw_hud(int w, int h) {
 bool ct_workshop_at(const GameActions *ga, const Terrain *t, float x, float z) {
     const World *w = t ? t->world : NULL;
     for (int i = 0; w && i < w->settlement_count && i < SETTLEMENTS_MAX; i++)
-        if (w->settlements[i].kind == SETTLE_CAPITAL && ga->cities[i].taken && dist_xz(x, z, w->settlements[i].x, w->settlements[i].z) < CITY_WALL_R)
+        if (w->settlements[i].kind == SETTLE_CAPITAL && ga->cities[i].taken && city_line_inside(linea_de(t, i), x - w->settlements[i].x, z - w->settlements[i].z))
             return true;
     return false;
 }
@@ -306,9 +338,10 @@ int ct_gate_near(const GameActions *ga, const Terrain *t, const Troop *troop, fl
     const World *w = t ? t->world : NULL;
     for (int i = 0; w && i < w->settlement_count && i < SETTLEMENTS_MAX; i++) {
         const Settlement *s = &w->settlements[i];
-        if (s->kind != SETTLE_CAPITAL || dist_xz(x, z, s->x, s->z) > CITY_WALL_R + r + 5.0f || !at_war(ga, w, troop, i)) continue;
-        for (int g = 0; g < CITY_GATES; g++) {
-            Vector3 o = wall_point(t, s, city_gate_angle(g), 0.0f);
+        const CityLine *l = linea_de(t, i);
+        if (s->kind != SETTLE_CAPITAL || dist_xz(x, z, s->x, s->z) > l->reach + r || !at_war(ga, w, troop, i)) continue;
+        for (int g = 0; g < l->gates; g++) {
+            Vector3 o = gate_spot(t, s, l, g, 0.0f, 0.0f);
             if (!city_gate_open(&ga->cities[i], g, true) && dist_xz(x, z, o.x, o.z) < r) return *city = i, g;
         }
     }
@@ -540,21 +573,23 @@ void ct_new_day(GameActions *ga, const Terrain *t, Troop *troop, int day, char *
 
 // La muralla corta el paso del jugador: si el paso de este cuadro la cruza (donde esta cerrada), se
 // queda de este lado (desliza a lo largo si puede). Trepando, no; un salto grande es un viaje.
-static void wall_blocks_player(const GameActions *ga, const World *w, const Troop *troop, Player *p) {
+static void wall_blocks_player(const GameActions *ga, const Terrain *t, const Troop *troop, Player *p) {
+    const World *w = t->world;
     if (!g_last_ok || ga->climbing) return;
     if (p->pos.y > world_height(w, p->pos.x, p->pos.z) + 2.0f) return; // en el adarve o en una torre: lo frenan sus parapetos
     float step = dist_xz(g_last.x, g_last.z, p->pos.x, p->pos.z);
     if (step < 1e-4f || step > 3.0f) return;
     for (int i = 0; i < w->settlement_count && i < SETTLEMENTS_MAX; i++) {
         const Settlement *s = &w->settlements[i];
-        if (s->kind != SETTLE_CAPITAL || dist_xz(p->pos.x, p->pos.z, s->x, s->z) > CITY_WALL_R + CITY_BARBICAN_OUT + 8.0f) continue;
+        const CityLine *l = linea_de(t, i);
+        if (s->kind != SETTLE_CAPITAL || dist_xz(p->pos.x, p->pos.z, s->x, s->z) > l->reach + 3.0f) continue;
         bool war = at_war(ga, w, troop, i);
         float x0 = g_last.x - s->x, z0 = g_last.z - s->z, x1 = p->pos.x - s->x, z1 = p->pos.z - s->z;
         WallHit wh;
-        if (!city_wall_hit(&ga->cities[i], war, x0, z0, x1, z1, &wh)) continue;
+        if (!city_line_hit(l, &ga->cities[i], war, x0, z0, x1, z1, &wh)) continue;
         float along = (x1 - x0) * wh.tx + (z1 - z0) * wh.tz;
         float sx = x0 + wh.tx * along, sz = z0 + wh.tz * along; // solo a lo largo de lo que choca (la muralla o el antemuro)
-        if (!city_wall_blocks(&ga->cities[i], war, x0, z0, sx, sz, NULL)) p->pos.x = s->x + sx, p->pos.z = s->z + sz;
+        if (!city_line_blocks(l, &ga->cities[i], war, x0, z0, sx, sz, NULL)) p->pos.x = s->x + sx, p->pos.z = s->z + sz;
         else p->pos.x = g_last.x, p->pos.z = g_last.z;
         return;
     }
@@ -580,7 +615,7 @@ void ct_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, co
         e->city = 0, e->punitive = false;
     }
     expedition_tick(ga, cb, troop, t, p, log, len);
-    wall_blocks_player(ga, w, troop, p);
+    wall_blocks_player(ga, t, troop, p);
     g_last = p->pos, g_last_ok = true;
     // Las puertas que arden: al consumirse quedan abiertas; la lluvia las apaga.
     for (int i = 0; i < w->settlement_count && i < SETTLEMENTS_MAX; i++)
@@ -601,7 +636,7 @@ void ct_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, co
         for (int i = 0; i < w->settlement_count && i < SETTLEMENTS_MAX; i++) {
             const Settlement *s = &w->settlements[i];
             float d = dist_xz(at.x, at.z, s->x, s->z);
-            bool inside = s->kind == SETTLE_CAPITAL ? d < city_wall_dist(atan2f(at.z - s->z, at.x - s->x)) - 1.0f : d < 20.0f;
+            bool inside = s->kind == SETTLE_CAPITAL ? d < city_line_dist(linea_de(t, i), atan2f(at.z - s->z, at.x - s->x)) - 1.0f : d < 20.0f;
             if (!inside || !at_war(ga, w, troop, i)) continue;
             int burnt = city_burn_grain(&ga->cities[i]);
             add_fire(at);
@@ -616,7 +651,7 @@ void ct_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, co
         g_sally_cd[i] = fmaxf(0.0f, g_sally_cd[i] - dt);
         const Settlement *s = &w->settlements[i];
         bool cap = s->kind == SETTLE_CAPITAL;
-        float d = dist_xz(p->pos.x, p->pos.z, s->x, s->z), wd = cap ? city_wall_dist(atan2f(p->pos.z - s->z, p->pos.x - s->x)) : 0.0f;
+        float d = dist_xz(p->pos.x, p->pos.z, s->x, s->z), wd = cap ? city_line_dist(linea_de(t, i), atan2f(p->pos.z - s->z, p->pos.x - s->x)) : 0.0f;
         if (d > wd + SALLY_NEAR || g_sally_cd[i] > 0.0f || !at_war(ga, w, troop, i) || cb_city_standing(cb, i) > 0) continue;
         bool inside = cap && d < wd;
         ArmyComp a;
@@ -858,7 +893,7 @@ static void draw_pieces(const GameActions *ga, Props *props, const Muralla *m, c
             continue;
         }
         if (q->modulo == MURO_PUERTA_MADERA || q->modulo == MURO_PUERTA_ADOBE) {
-            int g = q->variante, state = !c || !war ? 0 : (c->gates_burnt >> g) & 1 ? 3 : g_gate_fire[idx][g] > 0.0f ? 2 : 1;
+            int g = q->variante, state = !c || !war || g >= CITY_GATES ? 0 : (c->gates_burnt >> g) & 1 ? 3 : g_gate_fire[idx][g] > 0.0f ? 2 : 1;
             bool madera = q->modulo == MURO_PUERTA_MADERA;
             draw_leaves(props, items[madera ? MURO_HOJA_MADERA_IZQ : MURO_HOJA_ADOBE_IZQ], items[madera ? MURO_HOJA_MADERA_DER : MURO_HOJA_ADOBE_DER], q,
                         state, time, idx * 4 + g);
@@ -906,11 +941,14 @@ static void draw_walls(const GameActions *ga, Props *props, const Terrain *t, co
         draw_sentries(m, max < 2 ? 2 : max > 14 ? 14 : max, time);
     }
     static const Color RAIL = { 120, 90, 58, 255 };
+    const CityLine *l = linea_de(t, idx);
     float out = wall_out((Region)s->region);
-    for (int k = 0; k < CITY_WALL_SEGMENTS; k++) { // las escalas, apoyadas por afuera
+    for (int k = 0; k < l->n; k++) { // las escalas, apoyadas por afuera
         if (!((c->ladders >> k) & 1)) continue;
-        float a = seg_mid(k), tx = -sinf(a), tz = cosf(a);
-        Vector3 base = wall_point(t, s, a, out + 1.3f), top = wall_point(t, s, a, out - 0.1f);
+        float mx, mz, ox, oz;
+        city_line_seg_mid(l, k, &mx, &mz, &ox, &oz);
+        float tx = -oz, tz = ox;
+        Vector3 base = seg_point(t, s, l, k, out + 1.3f), top = seg_point(t, s, l, k, out - 0.1f);
         top.y = fmaxf(top.y, base.y) + CITY_WALL_HEIGHT + 0.4f;
         for (int r = -1; r <= 1; r += 2) {
             Vector3 b0 = { base.x + tx * 0.28f * (float)r, base.y, base.z + tz * 0.28f * (float)r }, t0 = { top.x + tx * 0.28f * (float)r, top.y, top.z + tz * 0.28f * (float)r };
@@ -927,13 +965,14 @@ static bool g_fires_out;
 
 // Que hay en el lote de la casa h (desde el centro) del asentamiento idx: casi siempre una casa del
 // kit de la edad del hierro (src/sim/buildkit.h), y entre ellas los graneros, el templo del fuego
-// (en el desierto y el altiplano) y las carretas-casa de la estepa. Las aldeas, las variantes chicas;
-// la capital, las grandes en el anillo de adentro y de todas en el de afuera.
+// (en las aldeas del desierto y del altiplano: en las ciudadelas, entre sus casas sueltas, no cabe;
+// docs/PLAN_CIUDADELAS.md) y las carretas-casa de la estepa. Las aldeas, las variantes chicas; la
+// capital, las grandes en el anillo de adentro y de todas en el de afuera.
 static BkType house_lot(Region rg, bool cap, int idx, int h, int *variant) {
     uint32_t r = (uint32_t)(idx + 1) * 2654435761u ^ (uint32_t)(h + 1) * 0x9E3779B1u;
     r ^= r >> 15;
     *variant = cap && h < 10 ? 2 + (int)(r & 1u) : cap ? (int)(r & 3u) : (int)(r & 1u);
-    if (h == 2 && bk_available(BK_TEMPLE, rg)) return BK_TEMPLE;
+    if (h == 2 && !cap && bk_available(BK_TEMPLE, rg)) return BK_TEMPLE;
     if (h % 5 == 4) return BK_GRANARY;
     if (h % 4 == 1 && bk_available(BK_WAGON, rg)) return BK_WAGON;
     return BK_HOUSE;
@@ -951,6 +990,9 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
     // Los arrasados: tantos como falta sembrar, desde el ultimo que se saqueo.
     int burnt = (int)((1.0f - c->fields) * (float)fields + 0.5f), first = c->raided_lot > 0 ? c->raided_lot - 1 : 0, nfield = 0;
     int house = 0;
+    static const InvItem *yurt;
+    static const Inventory *loaded;
+    if (loaded != ga->inv) yurt = ga->inv ? inventory_find(ga->inv, "estructura.vivienda.yurta_comun") : NULL, loaded = ga->inv;
     Vector3 plaza = { s->x, 0.0f, s->z };
     for (int i = 0; i < n; i++) {
         const CityLot *l = &lots[i];
@@ -977,8 +1019,13 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
         case LOT_HOUSE: { // la del jefe de la aldea, la primera, un poco mas grande
             int v;
             BkType bt = house_lot(s->region, cap, idx, house, &v);
-            voxs_draw_kit(bt, s->region, v, at, -l->yaw, !cap && house == 0 ? 1.15f : 1.0f, WHITE);
             house++;
+            // La capital de la estepa: las casas son yurtas, el modelo (docs/PLAN_CIUDADELAS.md), con su puerta al centro.
+            if (cap && s->region == REGION_STEPPE && bt == BK_HOUSE && yurt) {
+                props_draw_item(props, yurt, at, -l->yaw, 1.0f);
+                break;
+            }
+            voxs_draw_kit(bt, s->region, v, at, -l->yaw, !cap && house == 1 ? 1.15f : 1.0f, WHITE);
             break;
         }
         case LOT_FORGE: voxs_draw_kit(BK_FORGE, s->region, idx & (BK_VARIANTS - 1), at, -l->yaw, 1.0f, WHITE); break;
@@ -1015,14 +1062,15 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
         DrawCube(flag, 2.0f, 1.2f, 0.08f, c->taken ? (Color){ 168, 34, 30, 255 } : folk_color(s->region, idx + 1));
         if (c->taken) DrawCube((Vector3){ flag.x, flag.y, flag.z + 0.05f }, 2.0f, 0.3f, 0.02f, (Color){ 214, 176, 70, 255 });
         // La guardia de las puertas: mas soldados, mas guardias (de a dos por puerta).
-        if (dist_xz(s->x, s->z, eye.x, eye.z) < FOLK_DRAW + CITY_WALL_R) {
-            int guards = c->soldiers / 20;
-            guards = guards < 1 ? (c->soldiers > 0) : guards > 8 ? 8 : guards;
-            for (int k = 0; k < guards; k++) {
-                float a = (15.0f + 90.0f * (float)(k % 4)) * DEG2RAD + (k / 4 ? 0.1f : -0.1f), r = CITY_WALL_R + 2.0f;
-                Vector3 g = { s->x + cosf(a) * r, 0.0f, s->z + sinf(a) * r };
-                g.y = terrain_height(t, g.x, g.z);
-                guard(g, PI * 0.5f - a); // mira hacia afuera
+        const CityLine *l = linea_de(t, idx);
+        if (dist_xz(s->x, s->z, eye.x, eye.z) < FOLK_DRAW + l->reach) {
+            int guards = c->soldiers / 20, most = 2 * l->gates;
+            guards = guards < 1 ? (c->soldiers > 0) : guards > most ? most : guards;
+            for (int k = 0; k < guards; k++) { // de a dos por puerta, a los lados, afuera y mirando afuera
+                int g = k % l->gates;
+                float mx, mz, ox, oz;
+                city_line_gate_mid(l, g, &mx, &mz, &ox, &oz);
+                guard(gate_spot(t, s, l, g, 2.0f, k / l->gates ? 2.6f : -2.6f), PI * 0.5f - atan2f(oz, ox));
             }
         }
     }
@@ -1123,10 +1171,9 @@ void ct_test(GameActions *ga, Combat *cb, Troop *troop, const Props *props, cons
     }
     if (!strcmp(what, "trepa") || !strcmp(what, "escala")) { // al pie de un tramo de muro, mirandolo
         int seg = 1;
-        float a = seg_mid(seg);
         bool ladder = !strcmp(what, "escala");
         if (ladder) c->ladders |= 1 << seg;
-        p->pos = wall_point(t, s, a, ladder ? 4.5f : 1.8f);
+        p->pos = seg_point(t, s, linea_de(t, ki), seg, ladder ? 4.5f : 1.8f);
         p->yaw = atan2f(s->x - p->pos.x, s->z - p->pos.z);
         snprintf(log, len, "%s", ladder ? T("Una escala apoyada en la muralla: F para subir.") : T("Al pie de la muralla: la trepa (Tab) se engancha en las almenas."));
         return;
@@ -1140,15 +1187,17 @@ void ct_test(GameActions *ga, Combat *cb, Troop *troop, const Props *props, cons
     if (!strcmp(what, "fuego")) g_gate_fire[ki][g] = GATE_BURN_SECONDS * 6.0f; // que siga ardiendo para la foto
     if (!strcmp(what, "quemada")) c->gates_burnt |= 1 << g;
     bool sally = !strcmp(what, "salida");
+    const CityLine *l = linea_de(t, ki);
     if (sally) { // lejos, de frente: la guarnicion sale por la puerta acodada
-        p->pos = wall_point(t, s, city_gate_angle(g), 30.0f);
+        p->pos = gate_spot(t, s, l, g, 30.0f, 0.0f);
         p->yaw = atan2f(s->x - p->pos.x, s->z - p->pos.z);
     } else { // en el pasillo de la puerta acodada, pasando la boca del antemuro, mirando la puerta
-        float path[CITY_GATE_PATH][2], a = city_gate_angle(g), door = city_wall_dist(a);
-        city_gate_path(g, path);
+        float path[CITY_GATE_PATH][2];
+        city_line_gate_path(l, g, path);
+        Vector3 door = gate_spot(t, s, l, g, 0.0f, 0.0f);
         float bx = path[2][0] - path[3][0], bz = path[2][1] - path[3][1], x = s->x + path[3][0] + bx * 0.9f, z = s->z + path[3][1] + bz * 0.9f;
         p->pos = (Vector3){ x, terrain_height(t, x, z), z };
-        p->yaw = atan2f(s->x + cosf(a) * door - x, s->z + sinf(a) * door - z);
+        p->yaw = atan2f(door.x - x, door.z - z);
     }
     g_last_ok = false; // un salto: no es un paso
     if (!sally) g_sally_cd[ki] = 120.0f; // que no salga nadie a tapar la puerta

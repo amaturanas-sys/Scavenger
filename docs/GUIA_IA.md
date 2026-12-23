@@ -378,6 +378,7 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | Las naves mercantes | `--ir mercante` (la del primer puerto, desde el agua de su ruta: con `--dia 8 --minuto 0.75`, llega; con `--minuto 7`, amarrada); el comercio en el puerto, con `--comerciar puerto` (con la nave, el día 8; sin ella, el 9), `--comerciar marineros` (la lista para contratar), `--comerciar contratar` (contrata al primero) y `--comerciar muelle` (el primer muelle: con la nave, el día 12). Con `--vista media` (`docs/AGUA.md`, «Las naves mercantes») |
 | El bosque desde arriba | `--ir claro` (el borde de un claro), `--ir sendero` (un sendero en un claro), `--ir lago-bosque` (la orilla del lago del bosque) y `--ir curva` (la curva de río más cerrada del bosque), con `--dron 60` a `300` y `--camara 1.2` para verlo desde arriba. Ver `docs/MUNDO.md`, «El bosque desde arriba». |
 | Las murallas de piezas | `--ir muralla-<región>` (afuera, frente a la primera puerta y su antemuro), `--ir adarve-<región>` (arriba del muro de la primera escalera, mirando hacia la torre más cercana) y `--ir torre-<región>` (en la puerta de la tercera torre: F sube), con la región como en `capital-<región>`; `--ir fuerte` y `--ir fortaleza` (un fuerte con su guarnición y una fortaleza derruida). Ver `docs/MUNDO.md`, «Las murallas». |
+| Las ciudadelas | `--ir ciudadela-<región>` (en el camino del centro de la capital a su primera puerta) y `--ir fuerte-<región>` (en el medio del primer fuerte de esa región), con `--dron 95 --camara 1.4` para verlas desde arriba. Ver `docs/MUNDO.md`, «Las ciudadelas». |
 | Los puentes largos | `--ir puente-largo` (el primero sobre un río, de costado desde la primera orilla), `--ir puente-arco` (nadando a su costado, el puente entero), `--ir puente-pila` (nadando, de tres cuartos frente a la junta más honda: la pila alta sobre sus cimientos), `--ir puente-tablero` (al pie de su primera rampa, mirando a lo largo: con `--caminar adelante`, se cruza; con `--escolta seguir`, la escolta detrás; con `--montado trote`, a caballo), `--ir puente-canal` y `--ir puente-canal-tablero` (el primero del canal del bosque: con `--caminar adelante`, hasta el pie del muro), `--ir puente-arroyo` (el primero sobre un arroyo, el completo o el de módulos, desde su primera orilla) y `--ir puente-arroyo-tablero` (al pie de su primera rampa: con `--caminar adelante`, se cruza). Con `--vista media` (`docs/AGUA.md`, «Los puentes y el agua más ancha») |
 | Las colisiones | `--pos x z --rumbo g --caminar adelante --frames N`: la captura dice dónde terminó el jugador (`Jugador: (x, y, z)`, y si nada o vadea); con el binario de antes, el mismo camino lo atraviesa (`docs/MUNDO.md`, «Las colisiones») |
 | El kit de edificios | `--edificios casa` (o `palacio`, `muralla`, `puerta`, `fortaleza`, `refugio`… ; `:región` para una sola fila; `--dron 24` para verlas de cerca) |
@@ -506,7 +507,7 @@ traba.
 *(Lo actualiza quien publica cada versión, Claude Code o Freebuff: la versión, lo último y lo que sigue. El día a
 día entre una versión y otra, lo que quedó a medias y de quién es el turno, en [RELEVO.md](RELEVO.md).)*
 
-- **Versión:** 0.19.1: el bosque desde arriba (en «Hecho», con las de la 0.18.5 a la 0.19.0). La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
+- **Versión:** 0.20.0: las ciudadelas del mundo, por cultura y región (en «Hecho», con las de la 0.18.5 a la 0.19.1). La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
   de cada tipo, los cofres de vóxeles, las rocas y los derrumbes, las fuentes, el lago, los huesos, las antorchas de
   la pared, las celdas, la puerta del calabozo, las escaleras del imperio con su arco, la boca vista desde adentro y
   las cifras de la escena en el diagnóstico. De la 0.15.1 a la 0.18.3, en «Hecho». La 0.15.0: el decorado, las cuencas, los puentes y las colisiones: los 41 modelos de OpenGameArt
@@ -642,7 +643,10 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     se suben con F y cada pieza lleva su textura horneada (`muralla_capital`, `muralla_sitio`, `lowres.py --textura`;
     [MUNDO.md](MUNDO.md), «Las murallas»);
   - el bosque desde arriba (v0.19.1): rodales y claros, senderos de tierra y el agua de las vistas aéreas del usuario
-    (`world_forest_open`, `world_trail`, `world_river_bank`; [MUNDO.md](MUNDO.md), «El bosque desde arriba»).
+    (`world_forest_open`, `world_trail`, `world_river_bank`; [MUNDO.md](MUNDO.md), «El bosque desde arriba»);
+  - las ciudadelas del mundo (v0.20.0): la línea de cada capital por cultura y región, con el asedio por ciudad, las
+    escaleras y el interior de cada cultura, el foso y los fuertes de cada región (`CityLine` en `src/sim/army.c`,
+    `muralla_capital` y `muralla_sitio`; [MUNDO.md](MUNDO.md), «Las ciudadelas»; [PLAN_CIUDADELAS.md](PLAN_CIUDADELAS.md)).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -683,7 +687,7 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     del BlendingJob de ozz-animation (`pose_layer`), con las que se golpea a caballo (v0.18.7). Después, los botes y la
     gente que navega (v0.18.8), las naves con sus remeros (v0.18.9), los puentes del usuario con las naves en el hielo
     (v0.18.10), los puertos con las naves mercantes (v0.18.11), la pila alta con sus cimientos (v0.18.12), las
-    murallas de piezas (v0.19.0) y el bosque desde arriba (v0.19.1).
+    murallas de piezas (v0.19.0), el bosque desde arriba (v0.19.1) y las ciudadelas del mundo (v0.20.0).
 
 ## 10. Cómo informar al usuario
 

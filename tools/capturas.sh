@@ -253,7 +253,14 @@ shot murallas_torre 90 --dia 11 --minuto 7 --ir torre-desierto --dron 9 --camara
 shot murallas_torre_madera 90 --dia 11 --minuto 7 --ir torre-estepa --dron 9 --camara 0.25
 shot murallas_torre_piedra 90 --dia 11 --minuto 7 --ir torre-altiplano --dron 9 --camara 0.25
 shot murallas_fuerte 90 --dia 11 --minuto 7 --ir fuerte --dron 26 --camara 0.5
-shot murallas_ruina 90 --dia 11 --minuto 7 --ir fortaleza --dron 22 --camara 0.45
+shot murallas_ruina 90 --dia 11 --minuto 7 --ir fortaleza --dron 42 --camara 0.85
+# Las ciudadelas (docs/PLAN_CIUDADELAS.md): cada capital desde arriba, para compararla con su vista
+# (arte/fuentes/mundo/ciudadelas); un fuerte de la estepa seca y las escaleras derechas del bosque.
+for r in estepa bosque altiplano fiordos desierto; do
+    shot "ciudadela_$r" 150 --dia 11 --minuto 7 --ir "ciudadela-$r" --dron 95 --camara 1.4
+done
+shot ciudadela_fuerte_estepa 120 --dia 11 --minuto 7 --ir fuerte-estepa --dron 45 --camara 1.25
+shot ciudadela_escaleras_bosque 120 --dia 11 --minuto 7 --ir fuerte-bosque --dron 24 --camara 0.7
 # El bosque desde arriba (docs/MUNDO.md): los rodales y los claros, un sendero, el lago del bosque en verano y en
 # invierno y la playa de cantos de una curva.
 shot bosque_arriba 150 --dia 11 --minuto 7 --ir bosque --dron 300 --camara 1.3

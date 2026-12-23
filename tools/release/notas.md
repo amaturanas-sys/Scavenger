@@ -1,6 +1,13 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: el bosque desde arriba
+## Novedades: las ciudadelas del mundo
+
+- **Cada capital, la de su cultura:** en la estepa, el anillo de madera de doce torres con su foso, las yurtas en anillos y el fogón en la plaza; en el bosque, la empalizada ovalada de troncos, con su foso y las casas sueltas; en el altiplano, la fortaleza de piedra alargada sobre lo alto, con un antemuro en cada punta; en los fiordos, el recinto de piedra con torres de piedra; en el desierto, el doble recinto de adobe, con el palacio en el de adentro y las casas y los graneros entre los dos muros.
+- **Las escaleras de cada cultura:** una en cada tramo de muro en la estepa, derechas hacia adentro en el bosque, en algunos tramos en el altiplano y los fiordos, y junto a cada esquina en el desierto.
+- **El asedio, con la muralla de cada capital:** las puertas, las escalas, la antorcha, la trepa, la guardia y la salida de la guarnición siguen la forma de cada una.
+- **Los fuertes, al estilo de su región:** el octógono de adobe de la estepa seca, con la puerta entre dos torres; el óvalo de empalizada del bosque; los de piedra del altiplano y los fiordos, y el cuadrado de adobe del desierto. Las fortalezas derruidas, lo mismo, roto.
+
+## De la v0.19.1: el bosque desde arriba
 
 - **Rodales y claros:** el bosque deja de ser un sembrado parejo. Hay pinares tupidos, con el suelo de agujas a la sombra, y claros de pasto con flores, matas y árboles sueltos o en grupitos. La vega de los ríos y la orilla de los lagos quedan abiertas.
 - **Senderos de tierra:** una red que serpentea por los claros y se cruza, sin pasto encima; en invierno, marcados en la nieve.

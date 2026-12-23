@@ -13,13 +13,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "army.h"
 #include "sweep.h"
 #include "world.h"
 
 typedef enum {
-    MURO_EMPALIZADA,       // la estepa: las estacas sobre el talud, el tablero adentro
+    MURO_EMPALIZADA,       // la estepa y el bosque: las estacas sobre el talud, el tablero adentro
     MURO_EMPALIZADA_CORTA, // la mitad
-    MURO_PIEDRA,           // el bosque, el altiplano y los fiordos
+    MURO_PIEDRA,           // el altiplano y los fiordos
     MURO_PIEDRA_CORTO,
     MURO_ADOBE,            // el desierto
     MURO_ADOBE_CORTO,
@@ -31,8 +32,8 @@ typedef enum {
     MURO_HOJA_ADOBE_DER,
     MURO_TORRE_ADOBE,      // la torre de adobe (el desierto)
     MURO_ESCALERA,         // la escalera de madera que sube al adarve
-    MURO_TORRE_MADERA,     // la torre de madera sobre su zocalo de piedra (la estepa, el bosque y los fiordos)
-    MURO_TORRE_PIEDRA,     // la de adobe, de piedra (el altiplano)
+    MURO_TORRE_MADERA,     // la torre de madera sobre su zocalo de piedra (la estepa y el bosque)
+    MURO_TORRE_PIEDRA,     // la de adobe, de piedra (el altiplano y los fiordos)
     MURALLA_MODULOS
 } MurallaModulo;
 #define MURALLA_MUESTRAS 17  // el alto de los escalones, de una punta a la otra de la escalera
@@ -56,13 +57,14 @@ typedef struct {
 } MurallaForma;
 
 const MurallaForma *muralla_forma(MurallaModulo m);
-// El muro de cada region: la empalizada en la estepa, el de adobe en el desierto, el de piedra en las demas.
+// El muro de cada region: la empalizada en la estepa y en el bosque, el de adobe en el desierto, el de piedra en las demas.
 MurallaModulo muralla_muro(Region r);
 
 typedef struct {
     uint8_t modulo;   // MurallaModulo
     uint8_t region;   // Region: el kit y su estilo
-    uint8_t variante; // en los portones, la puerta (0 a CITY_GATES - 1)
+    uint8_t variante; // en los portones, la puerta (0 a CITY_GATES - 1; MURALLA_PUERTA_ADENTRO y la siguiente: las del recinto de adentro);
+                      // en las escaleras, 1: derecha hacia adentro (su -Z contra el muro), 0: a lo largo del muro
     uint8_t roto;     // 0: entera
     float x, y, z;    // el centro de su base en el mundo
     float yaw;
@@ -75,13 +77,18 @@ typedef struct {
 
 
 typedef struct {
-    float x, z, r; // el centro y hasta donde llega
-    int sitio;     // el sitio del mundo (un fuerte o una fortaleza derruida), o -1: la de una capital
+    float x, z, r;  // el centro y hasta donde llega
+    int sitio;      // el sitio del mundo (un fuerte o una fortaleza derruida), o -1: la de una capital
+    CityLine linea; // la de una capital: sobre la que va (src/sim/army.h, city_line_plan)
     int piezas;
     MurallaPieza pieza[MURALLA_PIEZAS_MAX];
 } Muralla;
 
-// La muralla de la capital idx (SETTLE_CAPITAL) del mundo, de piezas. false si no es una capital.
+// La muralla de la capital idx (SETTLE_CAPITAL) del mundo, de piezas, al estilo de su cultura (docs/PLAN_CIUDADELAS.md):
+// las torres sobre su linea, los muros entre ellas, los portones en el medio de los tramos de sus puertas (con su
+// antemuro, si lleva), las escaleras de su cultura y, en el desierto, el recinto de adentro. false si no es una capital.
+#define MURALLA_PUERTA_ADENTRO CITY_GATES // las variantes de los dos portones del recinto de adentro (y la siguiente): siempre
+                                          // abiertos
 bool muralla_capital(const World *w, int idx, Muralla *out);
 // El recinto de un sitio del mundo: el de un fuerte (SITE_FORT), entero, de MURALLA_RECINTO entre sus torres, con su
 // porton adelante (su +X) y una escalera atras; el de una fortaleza derruida (SITE_RUINED_FORT), el mismo recinto

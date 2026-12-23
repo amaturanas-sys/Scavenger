@@ -277,16 +277,17 @@ bioma del bosque: cómo cambia la densidad de la vegetación, los senderos, los 
 ## Las murallas
 
 La muralla de cada capital se arma con las piezas del usuario (v0.19.0; `estructura.muralla.*`: sus mallas de
-Hunyuan3D, pintadas desde sus imágenes y cortadas con `tools/modelos/murallas.py`), sobre la misma línea de siempre
-(`src/sim/army.h`: las doce torres, los tramos, las cuatro puertas y sus antemuros). La arma `muralla_capital`
-(`src/sim/murallas.c`) una sola vez, al cargar el mundo (`Terrain.muralla`):
+Hunyuan3D, pintadas desde sus imágenes y cortadas con `tools/modelos/murallas.py`), sobre la línea de la ciudadela de
+su cultura (`src/sim/army.h`, `city_line_plan`: sus torres, sus tramos, sus puertas y, si lleva, sus antemuros; ver
+«Las ciudadelas», abajo). La arma `muralla_capital` (`src/sim/murallas.c`) una sola vez, al cargar el mundo
+(`Terrain.muralla`):
 
-- **Por región:** la empalizada sobre su talud en la estepa; el muro de piedra con las cabezas de las vigas en el bosque,
-  el altiplano y los fiordos; el muro de adobe (los dos costados del portón de adobe) en el desierto. Las puertas, el
-  portón de madera y piedra o el de adobe. Las torres de las esquinas y las de los antemuros (estas, a tres cuartos)
-  también son modelos: la de adobe en el desierto; la de piedra en el altiplano (la misma malla, pintada desde la
-  imagen de la torre redonda de piedra seca); la de madera sobre su zócalo de piedra en la estepa, el bosque y los
-  fiordos. Nada de vóxeles.
+- **Por región:** la empalizada sobre su talud en la estepa y en el bosque; el muro de piedra con las cabezas de las
+  vigas en el altiplano y los fiordos; el muro de adobe (los dos costados del portón de adobe) en el desierto. Las
+  puertas, el portón de madera y piedra o el de adobe. Las torres de las esquinas y las de los antemuros (estas, a tres
+  cuartos) también son modelos: la de adobe en el desierto; la de piedra en el altiplano y en los fiordos (la misma
+  malla, pintada desde la imagen de la torre redonda de piedra seca); la de madera sobre su zócalo de piedra en la
+  estepa y el bosque. Nada de vóxeles.
 - **Las texturas:** cada pieza lleva su textura horneada (`lowres.py --textura`: 256 px, y 128 en las hojas de las
   puertas), sacada de su malla pintada con su atlas (xatlas): se ven las hiladas de la piedra, las vetas de la madera y
   el revoque del adobe. La luz del sol va horneada en el color de sus vértices, como en las demás estructuras.
@@ -295,20 +296,70 @@ Hunyuan3D, pintadas desde sus imágenes y cortadas con `tools/modelos/murallas.p
 - **El hueco de las puertas** es el del portón: 3 m (`CITY_GATE_HALF`, 1,5). Las hojas van aparte: abiertas hacia
   adentro en paz, cerradas en guerra, ardiendo o quemadas.
 - **El adarve se camina** (`muralla_adarve`, en `terrain_deck`): a 4,6 m en los muros de piedra y adobe y en los
-  portones; a 2,9 m en el tablero de la empalizada. Se sube por las cuatro escaleras de madera (una por cuarto, por
-  adentro y a lo largo del muro, con el descanso al borde del adarve). Arriba no frena la línea de la muralla sino el
-  parapeto de afuera (`muralla_obstaculos`, en `terrain_obstacles`); abajo chocan los muros, los cuerpos de los
-  portones y las torres. Parte de la guarnición hace guardia en el adarve.
+  portones; a 2,9 m en el tablero de la empalizada. Se sube por las escaleras de madera de su cultura
+  (`city_line_stair`): a lo largo del muro, por adentro, con el descanso al borde del adarve (de costado se pasa al
+  muro); o, en el bosque, derechas hacia adentro, con el descanso contra el adarve (se pasa de frente; las dos barandas,
+  enteras). Arriba no frena la línea de la muralla sino el parapeto de afuera (`muralla_obstaculos`, en
+  `terrain_obstacles`); abajo chocan los muros, los cuerpos de los portones y las torres. Parte de la guarnición hace
+  guardia en el adarve.
 - **Las torres:** su puerta son las hojas de un portón, cerradas y de 2,2 m de alto: las del de adobe en las de adobe
   y de piedra; las del de madera en la de madera, en el vano de su zócalo. F en la puerta sube a la terraza (o a la
   plataforma); F junto a la trampilla, baja. Los muros llegan hasta su cuerpo (`MurallaForma.cuerpo`, medido a la
   altura del adarve), sin rendija.
 - **Los fuertes con su guarnición** (`SITE_FORT`, `place_garrison_forts`): dos en la estepa y uno en cada otra región,
-  al final de los sitios y con su propio azar (lo de antes queda con sus índices). Su recinto (`muralla_sitio`) mide
-  22 m entre sus cuatro torres, con el portón adelante, una escalera atrás y guardias en el adarve y a la puerta.
+  al final de los sitios y con su propio azar (lo de antes queda con sus índices). Su recinto (`muralla_sitio`), chico
+  y al estilo de su región (abajo), con el portón adelante, sus escaleras y guardias en el adarve y a la puerta.
 - **Las fortalezas derruidas** son el mismo recinto, roto (las chicas, una torre con un pedazo de muro): de los muros,
   unos cayeron y los demás se hunden e inclinan; las torres de madera se pudrieron y de las de piedra o adobe queda
   el muñón. No se caminan ni se suben.
+
+## Las ciudadelas
+
+Las capitales y los fuertes del mundo cambian de forma, de torres, de escaleras y de interior según su cultura y su
+región (v0.20.0, `docs/PLAN_CIUDADELAS.md`), como las seis vistas aéreas del usuario (`arte/fuentes/mundo/ciudadelas`,
+con su procedencia en `ciudadelas.json`). Cada capital tiene su línea (`CityLine`, `city_line_plan` en
+`src/sim/army.c`): las torres en orden alrededor del centro, los tramos rectos entre ellas y en qué tramos van las
+puertas. Sale del mundo, siempre igual para la misma semilla: lee el relieve y el agua sin cambiarlos, y queda adentro
+de la huella de la capital (`WORLD_FOOT_CAPITAL`: ninguna torre a más de 47 m del centro), así que los lugares no se
+mueven. Es convexa: de adentro a adentro se va derecho.
+
+| Región | La ciudadela | Su línea |
+|---|---|---|
+| La estepa | el anillo de madera con su foso, las yurtas y el fogón (`estepa_anillo.jpg`) | el anillo de siempre: 12 torres a 42 m, cuatro puertas acodadas a 15, 105, 195 y 285 grados |
+| El bosque | la empalizada ovalada de troncos (`bosque_empalizada.jpg`) | un óvalo de 10 torres, de 45 × 32 m, con el eje largo a lo largo de la ladera; dos puertas en las puntas del eje corto, sin antemuro |
+| El altiplano | la fortaleza de piedra sobre la cresta (`altiplano_cresta.jpg`) | 12 torres que siguen lo alto (el muro va donde el suelo no cae más de 5 m desde el centro), alargada a lo largo del eje alto; una puerta en cada punta, con su antemuro |
+| Los fiordos | la fortaleza de piedra en el promontorio (`fiordos_promontorio.jpg`) | 10 torres sobre lo alto, más redonda; una puerta, hacia donde sigue la tierra alta |
+| El desierto | el doble recinto de adobe junto al oasis (`desierto_doble_recinto.jpg`) | el cuadrado de afuera, de 66 m, con 12 torres (las esquinas y dos junto a cada puerta), dos puertas en lados opuestos y el lado sin puerta hacia el agua más cercana; adentro, otro de 32 m con sus cuatro torres y dos puertas frente a las de afuera |
+
+- **El asedio, con la línea de cada ciudad:** cruzar la muralla, las puertas (abiertas en paz, cerradas en guerra, que
+  arden y quedan quemadas), las escalas (un bit por tramo, `City.ladders`), la antorcha, la trepa, la guardia de las
+  puertas, la salida de la guarnición y el rodeo de los que caminan (`city_line_route`: un grafo chico con el camino de
+  cada puerta, de puerta a puerta por adentro y una vuelta frente a las torres por afuera). Las funciones de antes
+  (`city_wall_*`, `city_gate_*`, `city_route`) son las del anillo de la estepa (`city_line_ring`). El recinto de adentro
+  del desierto no es la línea del asedio: sus puertas siempre están abiertas.
+- **Las escaleras de cada cultura** (`city_line_stair`): en la estepa, una en cada tramo de muro; en el bosque, cuatro
+  derechas hacia adentro; en el altiplano, cuatro; en los fiordos, tres; en el desierto, una junto a cada esquina y dos
+  en el recinto de adentro.
+- **El interior** (`city_layout`, que lee la línea): el palacio en el centro (en el desierto, en el recinto de adentro,
+  mirando a su puerta); en la estepa, las casas en anillos y son yurtas, el modelo (`estructura.vivienda.yurta_comun`),
+  con su puerta al centro y el fogón en la plaza; en las demás capitales, las casas van sueltas por el recinto (en el
+  desierto, en fila entre los dos muros), lejos del muro, de sus escaleras, del palacio y de los barrios, y fuera de los
+  caminos del centro a cada puerta. Crecen del centro hacia afuera con la gente. Las demás casas siguen siendo las del
+  kit de vóxeles hasta que lleguen los modelos del usuario; el templo del fuego queda en las aldeas (en las ciudadelas,
+  entre sus casas sueltas, no cabe). Los campos y los corrales, afuera, como antes.
+- **El foso** de la estepa y del bosque (`terrain_foso`, en `src/world/terrain.c`): una franja de tierra oscura de 3,5
+  a 7,5 m afuera del muro, con su hueco delante de cada puerta (y de su antemuro). Es solo el color del suelo: el
+  relieve no se cava.
+- **Los fuertes,** chicos y al estilo de su región (`muralla_sitio`): en la estepa seca, el polígono de adobe de ocho
+  torres con la puerta entre dos de ellas (`estepa_seca_terrazas.jpg`); en el bosque, el óvalo de empalizada de seis,
+  con dos escaleras derechas; en el altiplano y en los fiordos, seis torres de piedra que se quiebran un poco; en el
+  desierto, el cuadrado de adobe de siempre. Las fortalezas derruidas, lo mismo, roto.
+- **Lo que falta** espera los modelos del usuario (la lista, en `docs/PLAN_CIUDADELAS.md`): la torre redonda de los
+  fiordos, las escaleras de piedra y de adobe, las casas y los salones de cada cultura, el granero y las tinajas, el
+  pozo, la terraza de los fuertes de la estepa seca y el paso elevado de los fiordos.
+
+Para verlas desde arriba, `--ir ciudadela-<región>` (en el camino del centro a la primera puerta) y
+`--ir fuerte-<región>` (en el medio del primer fuerte de esa región), con `--dron` y `--camara`.
 
 ## Las colisiones
 
@@ -420,6 +471,9 @@ Sitios de `--ir`:
 - **Pueblos y fieras:** capital, aldea y guarida; `capital-<región>`, `aldea-<región>` y `plaza-<región>` (en la plaza, frente al palacio) para las de cada región (estepa, bosque, altiplano, fiordos o desierto); kanato (la plaza de la capital de la estepa) y campos.
 - **Tribus:** tribu (amiga), rival y neutral.
 - **Estructuras:** kurgan, balbales, piedra, fortaleza, ciudad, petroglifos, caravasar, torre, ovoo, pozo y embarcadero.
+- **Las ciudadelas:** `ciudadela-<región>` (en el camino del centro de la capital a su primera puerta: con `--dron`, desde
+  arriba), `muralla-<región>`, `adarve-<región>` y `torre-<región>`; fuerte (el primero), `fuerte-<región>` (en el medio del
+  primero de esa región) y fortaleza.
 - **Fuegos:** fogata (la del campamento, de cerca) y hoguera (pone una junto a ella).
 
 `--camara` fija la inclinación: 0,05 es casi de canto, con el cielo a la vista; 1,25 es desde arriba. `--rumbo` fija los grados: 0 sur, 90 este, 180 norte, 270 oeste. `--dron <m>` aleja la cámara (para ver una ciudad entera; con `--edificios`, la acerca o la aleja de las variantes), `--edificios tipo[:región]` muestra las variantes del kit de edificios y `--formaciones desierto|hielo|costa`, las de las formaciones del paisaje.
