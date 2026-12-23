@@ -298,6 +298,20 @@ Las murallas de las capitales, los fuertes y las fortalezas derruidas, con las p
 | ![El fuerte](capturas/murallas_fuerte.png) | **Un fuerte con su guarnición** (`--ir fuerte`): el recinto de la estepa, sus cuatro torres y sus guardias. |
 | ![La ruina](capturas/murallas_ruina.png) | **Una fortaleza derruida** (`--ir fortaleza`): los muros hundidos e inclinados; las torres de madera se pudrieron. |
 
+### El bosque desde arriba
+
+El bosque con las seis vistas aéreas del usuario como referencia ([MUNDO.md](MUNDO.md), «El bosque desde arriba»;
+las vistas, en `arte/fuentes/mundo/bosque`), mundo 1206:
+
+| | |
+|---|---|
+| ![Desde arriba](capturas/bosque_arriba.png) | **Rodales y claros** (`--ir bosque --dron 300 --camara 1.3`): un claro grande entre rodales cerrados, con sus senderos. Antes, los árboles eran un sembrado parejo. |
+| ![El borde de un claro](capturas/bosque_claro.png) | **El borde de un claro** (`--ir claro`): el prado con flores y árboles sueltos (más arces) junto al pinar tupido, con el suelo de agujas a la sombra. |
+| ![Un sendero](capturas/bosque_sendero.png) | **Un sendero** (`--ir sendero`): la tierra pisada que serpentea por el claro, sin pasto encima. |
+| ![El lago del bosque](capturas/bosque_lago.png) | **El lago del bosque** (`--ir lago-bosque`): su orilla abierta, de pasto, con los senderos que bajan al agua. Como en [la vista del lago](../arte/fuentes/mundo/bosque/lago.jpg). |
+| ![El lago helado](capturas/bosque_lago_invierno.png) | **El lago en invierno** (`--ir lago-bosque --dia 25`): el hielo con nieve encima, en manchas, y los pinos nevados. Como en [la vista del lago helado](../arte/fuentes/mundo/bosque/lago_helado.jpg). |
+| ![Una curva del río](capturas/bosque_curva.png) | **Una curva del río** (`--ir curva`): la playa de cantos del lado de adentro y la orilla angosta del de afuera. Como en [la de los ríos que se juntan](../arte/fuentes/mundo/bosque/rios_que_se_juntan.jpg). |
+
 ### Los bordes
 
 El muro tras el canal del bosque y el mar abierto ([AGUA.md](AGUA.md), fase 5):

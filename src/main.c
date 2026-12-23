@@ -664,6 +664,9 @@ static void game_new(GameState *g, Terrain *terrain, Camp *camp, unsigned seed, 
 // tres cuartos frente a la junta mas honda (la pila alta y sus cimientos, si los tiene). puente-arroyo: el
 // primero sobre un arroyo (el completo, o rampas y tramos en una quebrada), desde su primera orilla;
 // puente-arroyo-tablero: al pie de su primera rampa, mirando a lo largo.
+// El bosque desde arriba (docs/MUNDO.md), cerca del punto de --ir bosque: claro, en el borde de un claro, mirando al
+// claro; sendero, sobre un sendero de un claro; lago-bosque, en la orilla del lago del bosque mas cerca, mirando al
+// agua; curva, del lado de adentro de la curva de rio mas cerrada del bosque, mirando al rio.
 static void go_to(const Terrain *t, Player *p, const char *what, float world_time) {
     const World *w = t->world;
     static const char *REG[REGION_COUNT] = { "estepa", "bosque", "altiplano", "fiordos", "desierto" };
@@ -672,6 +675,60 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
     for (int r = 1; r < REGION_COUNT; r++)
         if (!strcmp(what, REG[r])) world_region_point(w, (Region)r, 0.62f * WORLD_RADIUS, &x, &z), lx = x * 1.1f, lz = z * 1.1f, ok = true;
     if (!strcmp(what, "estepa")) x = 260.0f, z = -180.0f, lx = 600.0f, lz = -400.0f, ok = true;
+    if (!strcmp(what, "claro") || !strcmp(what, "sendero")) {
+        float bx, bz, best = 1e30f;
+        bool claro = !strcmp(what, "claro");
+        world_region_point(w, REGION_FOREST, 0.62f * WORLD_RADIUS, &bx, &bz);
+        for (float sx = bx - 600.0f; sx <= bx + 600.0f; sx += 6.0f)
+            for (float sz = bz - 600.0f; sz <= bz + 600.0f; sz += 6.0f) {
+                float d = (sx - bx) * (sx - bx) + (sz - bz) * (sz - bz), k[REGION_COUNT];
+                if (d >= best) continue;
+                world_region_weights_soft(w, sx, sz, k);
+                if (k[REGION_FOREST] < 0.9f || world_water(w, sx, sz, 0.0f, NULL) > world_height(w, sx, sz) - 1.0f) continue;
+                float o = world_forest_open(w, sx, sz);
+                if (claro ? fabsf(o - 0.5f) > 0.05f : o < 0.9f || world_trail(w, sx, sz) < 0.9f) continue;
+                best = d, x = sx, z = sz, ok = true;
+            }
+        // Hacia donde crece lo abierto (al claro); en el sendero, igual.
+        float gx = world_forest_open(w, x + 12.0f, z) - world_forest_open(w, x - 12.0f, z), gz = world_forest_open(w, x, z + 12.0f) - world_forest_open(w, x, z - 12.0f);
+        float gl = sqrtf(gx * gx + gz * gz);
+        lx = x + (gl > 1e-3f ? gx / gl : 1.0f) * 40.0f, lz = z + (gl > 1e-3f ? gz / gl : 0.0f) * 40.0f;
+    }
+    if (!strcmp(what, "lago-bosque")) {
+        float bx, bz, best = 1e30f;
+        world_region_point(w, REGION_FOREST, 0.62f * WORLD_RADIUS, &bx, &bz);
+        for (int i = 0; i < w->lake_count; i++) {
+            const Lake *l = &w->lakes[i];
+            float k[REGION_COUNT], d = (l->x - bx) * (l->x - bx) + (l->z - bz) * (l->z - bz);
+            world_region_weights_soft(w, l->x, l->z, k);
+            if (k[REGION_FOREST] < 0.8f || d >= best) continue;
+            // De su centro hacia el punto del bosque, hasta salir del agua (y unos metros mas).
+            float ux = bx - l->x, uz = bz - l->z, ul = sqrtf(ux * ux + uz * uz);
+            ux = ul > 1.0f ? ux / ul : 1.0f, uz = ul > 1.0f ? uz / ul : 0.0f;
+            float r = l->r;
+            while (r < l->r * 3.0f && world_water(w, l->x + ux * r, l->z + uz * r, 0.0f, NULL) > world_height(w, l->x + ux * r, l->z + uz * r) - 0.5f) r += 4.0f;
+            best = d, x = l->x + ux * (r + 10.0f), z = l->z + uz * (r + 10.0f), lx = l->x, lz = l->z, ok = true;
+        }
+    }
+    if (!strcmp(what, "curva")) {
+        float best = 0.0f;
+        for (int i = 0; i < w->river_count; i++) {
+            const River *r = &w->rivers[i];
+            if (r->kind == RIVER_BRAIDED) continue;
+            for (int k = 1; k + 2 < r->n; k++) {
+                float kw[REGION_COUNT];
+                world_region_weights_soft(w, r->x[k], r->z[k], kw);
+                if (kw[REGION_FOREST] < 0.6f) continue;
+                float ux = r->x[k] - r->x[k - 1], uz = r->z[k] - r->z[k - 1], vx = r->x[k + 2] - r->x[k + 1], vz = r->z[k + 2] - r->z[k + 1];
+                float dx = r->x[k + 1] - r->x[k], dz = r->z[k + 1] - r->z[k], l = sqrtf(dx * dx + dz * dz);
+                float turn = (ux * vz - uz * vx) / (sqrtf(ux * ux + uz * uz) * sqrtf(vx * vx + vz * vz) + 1e-6f);
+                if (fabsf(turn) <= best || l < 1.0f) continue;
+                // Del lado de adentro (hacia donde dobla), a tres anchos del medio del tramo, mirando al rio.
+                float sg = turn > 0.0f ? 1.0f : -1.0f, mx = 0.5f * (r->x[k] + r->x[k + 1]), mz = 0.5f * (r->z[k] + r->z[k + 1]), rw = fmaxf(r->width, r->wide[k]);
+                best = fabsf(turn), lx = mx, lz = mz, x = mx - dz / l * sg * rw * 3.0f, z = mz + dx / l * sg * rw * 3.0f, ok = true;
+            }
+        }
+    }
     if (!strcmp(what, "bote") || !strcmp(what, "bote-lado")) { // la nave del primer embarcadero de la costa (SITE_HARBOR)
         NavegaAmarre am[NAVEGA_PUESTOS_MAX];
         int n = navega_amarres_sitio(w, am, NAVEGA_PUESTOS_MAX);
