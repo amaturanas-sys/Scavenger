@@ -243,12 +243,15 @@ shot puentes_lado 60 --dia 11 --minuto 7 --ir puente-arco --camara 0.05
 # Las pilas sin apilar (docs/AGUA.md): desde el rio, frente a la junta mas honda, la pila alta sobre sus cimientos.
 shot puentes_pila 60 --dia 11 --minuto 7 --ir puente-pila --camara 0.05
 # Las murallas de piezas (docs/MUNDO.md, «Las murallas»): la puerta y el antemuro de cada capital, el adarve con su
-# escalera y su guardia, la puerta de una torre, un fuerte con su guarnicion y una fortaleza derruida.
+# escalera y su guardia, la puerta de las torres de adobe, de madera y de piedra, un fuerte con su guarnicion y una
+# fortaleza derruida.
 for r in estepa bosque altiplano fiordos desierto; do
     shot "murallas_$r" 90 --dia 11 --minuto 7 --ir "muralla-$r" --dron 18 --camara 0.3
 done
 shot murallas_adarve 90 --dia 11 --minuto 7 --ir adarve-bosque --dron 6 --camara 0.3
 shot murallas_torre 90 --dia 11 --minuto 7 --ir torre-desierto --dron 9 --camara 0.25
+shot murallas_torre_madera 90 --dia 11 --minuto 7 --ir torre-estepa --dron 9 --camara 0.25
+shot murallas_torre_piedra 90 --dia 11 --minuto 7 --ir torre-altiplano --dron 9 --camara 0.25
 shot murallas_fuerte 90 --dia 11 --minuto 7 --ir fuerte --dron 26 --camara 0.5
 shot murallas_ruina 90 --dia 11 --minuto 7 --ir fortaleza --dron 22 --camara 0.45
 shot puentes_escolta 200 --dia 11 --minuto 7 --ir puente-tablero --escolta seguir --caminar adelante

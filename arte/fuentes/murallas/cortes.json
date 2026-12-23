@@ -43,7 +43,15 @@
   "puerta": 3.0
  },
  "torre_adobe": {
-  "cara": -3.25,
-  "hojas": 0.8
+  "alto_puerta": 2.195087719298246,
+  "hoja_x": -3.05
+ },
+ "torre_madera": {
+  "alto_puerta": 2.195087719298246,
+  "hoja_x": -2.2143192882995635
+ },
+ "torre_piedra": {
+  "alto_puerta": 2.195087719298246,
+  "hoja_x": -3.05
  }
 }

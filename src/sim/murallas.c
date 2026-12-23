@@ -4,7 +4,6 @@
 #include <string.h>
 
 #include "army.h"
-#include "buildkit.h"
 #include "city.h"
 
 #include "murallas.inc"
@@ -13,6 +12,7 @@
 #define METIDO 0.3f   // m: cuanto se mete cada tramo en la torre o en el porton de su punta (que no quede rendija)
 #define HOLGURA 0.15f // m: lo que se camina del adarve llega hasta esto mas adentro de su borde medido
 #define DESCANSO 0.44f // del largo de la escalera, lo de su descanso (en su malla, 0,86 de 1,96)
+#define ANTEMURO 0.75f // las torres del antemuro, mas chicas que las de la muralla
 
 const MurallaForma *muralla_forma(MurallaModulo m) { return &MURALLA_FORMAS[(int)m >= 0 && m < MURALLA_MODULOS ? m : 0]; }
 
@@ -20,7 +20,9 @@ MurallaModulo muralla_muro(Region r) { return r == REGION_STEPPE ? MURO_EMPALIZA
 static MurallaModulo muro_de(Region r) { return muralla_muro(r); }
 static MurallaModulo puerta_de(Region r) { return r == REGION_DESERT ? MURO_PUERTA_ADOBE : MURO_PUERTA_MADERA; }
 static bool con_adarve(int m) { return m <= MURO_PUERTA_ADOBE; } // los muros y los portones
-static bool es_torre(int m) { return m == MURO_TORRE_ADOBE || m == MURALLA_KIT; }
+static bool es_torre(int m) { return m == MURO_TORRE_ADOBE || m == MURO_TORRE_MADERA || m == MURO_TORRE_PIEDRA; }
+// La torre de cada region: la de adobe en el desierto, la de piedra en el altiplano, la de madera en las demas.
+static MurallaModulo torre_de(Region r) { return r == REGION_DESERT ? MURO_TORRE_ADOBE : r == REGION_HIGHLAND ? MURO_TORRE_PIEDRA : MURO_TORRE_MADERA; }
 
 static MurallaPieza *nueva(Muralla *m) { return m->piezas < MURALLA_PIEZAS_MAX ? &m->pieza[m->piezas++] : NULL; }
 
@@ -70,31 +72,18 @@ static MurallaPieza *tramo(Muralla *m, const World *w, Region r, float ax, float
     return medio;
 }
 
-// Una torre con su centro en (x, z) y su X hacia (ox, oz): la de adobe (modelo, en el desierto) o la del kit de voxeles
-// de la region (variante), con lo que se pisa arriba como lo arma el kit (bk_tower_top).
-static void torre(Muralla *m, const World *w, Region r, int variante, float x, float z, float ox, float oz, bool modelo) {
+// La torre de la region con su centro en (x, z), su X hacia (ox, oz) (su puerta, en su cara de -X) y a escala esc.
+static void torre(Muralla *m, const World *w, Region r, float x, float z, float ox, float oz, float esc) {
     MurallaPieza *p = nueva(m);
     if (!p) return;
-    float arriba, medio;
-    modelo = modelo && r == REGION_DESERT;
-    if (modelo) {
-        const MurallaForma *f = muralla_forma(MURO_TORRE_ADOBE);
-        arriba = f->adarve, medio = f->ax1;
-    } else {
-        bk_tower_top(r, variante, &arriba, &medio);
-    }
-    *p = (MurallaPieza){ (uint8_t)(modelo ? MURO_TORRE_ADOBE : MURALLA_KIT), (uint8_t)r, (uint8_t)variante, 0, x,
-                         world_height(w, x, z), z, atan2f(-oz, ox), 1.0f, 1.0f, arriba, medio, 0.0f };
+    const MurallaForma *f = muralla_forma(torre_de(r));
+    *p = (MurallaPieza){ (uint8_t)torre_de(r), (uint8_t)r, 0, 0, x, world_height(w, x, z), z, atan2f(-oz, ox), 1.0f, esc,
+                         f->adarve * esc, f->ax1 * esc, 0.0f };
 }
 
-// Cuanto ocupa la torre de una esquina sobre la cuerda (desde el vertice): su planta (del kit, corrida 0,5 m hacia
-// afuera; la de adobe, en el vertice) vista a 75 grados de su X, que es lo que se aparta la cuerda.
-static float torre_ocupa(Region r) {
-    float arriba, medio;
-    if (r == REGION_DESERT) medio = muralla_forma(MURO_TORRE_ADOBE)->x1 - MURALLA_ALMENA;
-    else bk_tower_top(r, 0, &arriba, &medio);
-    return (medio + MURALLA_ALMENA) / cosf(15.0f * PI_F / 180.0f) - METIDO;
-}
+// Cuanto ocupa la torre de una esquina sobre la cuerda (desde el vertice): su cuerpo (sin el zocalo ni lo que vuela
+// arriba, que el muro no deje rendija) visto a 75 grados de su X, que es lo que se aparta la cuerda.
+static float torre_ocupa(Region r) { return muralla_forma(torre_de(r))->cuerpo / cosf(15.0f * PI_F / 180.0f) - METIDO; }
 
 // La escalera de la region que sube al adarve del muro p (su X hacia (ox, oz)): por adentro, a lo largo del muro, con
 // su descanso (su +X) al borde de adentro del adarve y a su alto (la de la empalizada, mas chica).
@@ -117,9 +106,9 @@ static void antemuro(Muralla *m, const World *w, Region r, int g, float cx, floa
 #define PG(X, Z) cx + ox * (X) + zx * (Z), cz + oz * (X) + zz * (Z)
     tramo(m, w, r, PG(o, -h + 1.0f), PG(o, h - 1.0f), ox, oz);
     tramo(m, w, r, PG(f->x1 - f->linea, s * h), PG(o - 1.0f, s * h), zx * s, zz * s);
-    // Sus torres, las del kit (la de adobe no entra): en la esquina cerrada y en la punta de la boca.
-    torre(m, w, r, g % 2, PG(o + 0.25f, s * (h + 0.25f)), ox, oz, false);
-    torre(m, w, r, (g + 1) % 2, PG(o + 0.25f, -s * (h - 1.25f)), ox, oz, false);
+    // Sus torres, mas chicas: en la esquina cerrada y en la punta de la boca.
+    torre(m, w, r, PG(o + 0.25f, s * (h + 0.25f)), ox, oz, ANTEMURO);
+    torre(m, w, r, PG(o + 0.25f, -s * (h - 1.25f)), ox, oz, ANTEMURO);
 #undef PG
 }
 
@@ -131,10 +120,10 @@ bool muralla_capital(const World *w, int idx, Muralla *out) {
     out->x = s->x, out->z = s->z, out->r = CITY_WALL_R + CITY_BARBICAN_OUT + 10.0f, out->sitio = -1;
     Region r = (Region)s->region;
     float step = 2.0f * PI_F / (float)CITY_WALL_SEGMENTS, vx[CITY_WALL_SEGMENTS], vz[CITY_WALL_SEGMENTS];
-    for (int i = 0; i < CITY_WALL_SEGMENTS; i++) { // las torres de las esquinas (las del kit, 0,5 m hacia afuera)
-        float a = (float)i * step, ca = cosf(a), sa = sinf(a), afuera = r == REGION_DESERT ? 0.0f : 0.5f;
+    for (int i = 0; i < CITY_WALL_SEGMENTS; i++) { // las torres de las esquinas, con su puerta hacia adentro
+        float a = (float)i * step, ca = cosf(a), sa = sinf(a);
         vx[i] = s->x + ca * CITY_WALL_R, vz[i] = s->z + sa * CITY_WALL_R;
-        torre(out, w, r, i % 2, vx[i] + ca * afuera, vz[i] + sa * afuera, ca, sa, true);
+        torre(out, w, r, vx[i], vz[i], ca, sa, 1.0f);
     }
     float ocupa = torre_ocupa(r);
     for (int i = 0; i < CITY_WALL_SEGMENTS; i++) {
@@ -165,7 +154,7 @@ static float azar(uint32_t s, int k) {
     return (float)(h >> 8) / 16777216.0f;
 }
 
-// Rompe las piezas desde la desde (una fortaleza derruida): las torres de troncos se pudrieron y de las de piedra o
+// Rompe las piezas desde la desde (una fortaleza derruida): las torres de madera se pudrieron y de las de piedra o
 // adobe queda el munon; de los muros, unos cayeron (se van) y los demas se hunden de un cuarto a dos tercios de su
 // alto, inclinados. Lo que queda no se camina arriba ni se sube (muralla_adarve, muralla_torre_cerca).
 static void romper(Muralla *m, int desde, uint32_t semilla) {
@@ -173,9 +162,9 @@ static void romper(Muralla *m, int desde, uint32_t semilla) {
     for (int k = desde; k < m->piezas; k++) {
         MurallaPieza p = m->pieza[k];
         float a = azar(semilla, k), b = azar(semilla + 7u, k);
-        bool torre = es_torre(p.modulo), troncos = p.region == REGION_STEPPE || p.region == REGION_FOREST;
+        bool torre = es_torre(p.modulo);
         if (!torre && p.modulo != MURO_ESCALERA && a < 0.3f) caido = k;
-        if (p.modulo == MURO_ESCALERA || (torre && p.modulo == MURALLA_KIT && troncos) || (!torre && a < 0.3f)) continue;
+        if (p.modulo == MURO_ESCALERA || p.modulo == MURO_TORRE_MADERA || (!torre && a < 0.3f)) continue;
         float alto = torre ? p.arriba + 1.0f : muralla_forma((MurallaModulo)p.modulo)->alto;
         p.roto = (uint8_t)(a < 0.6f ? 1 : a < 0.85f ? 2 : 3);
         p.y -= alto * (torre ? 0.45f + 0.2f * b : 0.2f + 0.15f * (float)p.roto + 0.1f * b);
@@ -205,12 +194,9 @@ bool muralla_sitio(const World *w, int site, Muralla *out) {
         float ox = (ux * SX[k] - uz * SZ[k]) * 0.70710678f, oz = (uz * SX[k] + ux * SZ[k]) * 0.70710678f;
         cx[k] = st->x + ux * h * SX[k] - uz * h * SZ[k], cz[k] = st->z + uz * h * SX[k] + ux * h * SZ[k];
         if (chica && k > 0) continue;
-        torre(out, w, r, k % 2, cx[k], cz[k], ox, oz, true);
+        torre(out, w, r, cx[k], cz[k], ox, oz, 1.0f);
     }
-    float arriba, medio;
-    if (r == REGION_DESERT) medio = muralla_forma(MURO_TORRE_ADOBE)->x1 - MURALLA_ALMENA;
-    else bk_tower_top(r, 0, &arriba, &medio);
-    float ocupa = (medio + MURALLA_ALMENA) * 1.41421356f - METIDO;
+    float ocupa = muralla_forma(torre_de(r))->cuerpo * 1.41421356f - METIDO; // su cuerpo, visto por su diagonal
     for (int k = 0; k < 4; k++) { // los lados: el de adelante (+X), con el porton; el de atras, con la escalera
         int j = (k + 3) % 4; // de la esquina j a la k, en sentido contrario al reloj visto desde arriba
         float dx = cx[k] - cx[j], dz = cz[k] - cz[j], l = sqrtf(dx * dx + dz * dz), ox, oz;
@@ -238,11 +224,9 @@ bool muralla_sitio(const World *w, int site, Muralla *out) {
 }
 
 // ------------------------------------------------------------------ lo que se pisa y lo que choca
-// El medio lado de la planta de la torre p: la de adobe, su base (las paredes van en talud); la del kit, la terraza y
-// sus almenas.
-static float planta(const MurallaPieza *p) {
-    return p->modulo == MURO_TORRE_ADOBE ? muralla_forma(MURO_TORRE_ADOBE)->x1 : p->medio + MURALLA_ALMENA;
-}
+// El medio lado de la planta de la torre p: lo que mas sale (la base de las de adobe y de piedra, cuyas paredes van en
+// talud; el zocalo y la plataforma de la de madera).
+static float planta(const MurallaPieza *p) { return muralla_forma((MurallaModulo)p->modulo)->x1 * p->escala; }
 
 // (x, z) en el marco de la pieza: lx a lo largo de su X, lz de su Z.
 static void local(const MurallaPieza *p, float x, float z, float *lx, float *lz) {
@@ -274,8 +258,7 @@ static bool descanso(const MurallaPieza *p, float lz) {
 
 // De que es lo que se pisa arriba de la pieza p: 1, de tablas; 2, de piedra o de adobe.
 static int piso_de(const MurallaPieza *p) {
-    bool troncos = p->modulo == MURALLA_KIT && (p->region == REGION_STEPPE || p->region == REGION_FOREST);
-    return p->modulo == MURO_EMPALIZADA || p->modulo == MURO_EMPALIZADA_CORTA || p->modulo == MURO_ESCALERA || troncos ? 1 : 2;
+    return p->modulo == MURO_EMPALIZADA || p->modulo == MURO_EMPALIZADA_CORTA || p->modulo == MURO_ESCALERA || p->modulo == MURO_TORRE_MADERA ? 1 : 2;
 }
 
 float muralla_adarve(const Muralla *m, float x, float z, float y, int *piso) {
@@ -322,7 +305,7 @@ int muralla_obstaculos(const Muralla *m, float x, float z, float y, float range,
         float dx = x - p->x, dz = z - p->z, near = range + 10.0f;
         if (dx * dx + dz * dz > near * near) continue;
         if (p->roto) { // lo que queda de una pieza rota: su planta, si asoma
-            const MurallaForma *f = muralla_forma(es_torre(p->modulo) ? MURO_TORRE_ADOBE : (MurallaModulo)p->modulo);
+            const MurallaForma *f = muralla_forma((MurallaModulo)p->modulo);
             float alto = es_torre(p->modulo) ? p->arriba : f->alto, a = es_torre(p->modulo) ? planta(p) : 0.0f;
             if (p->y + alto < y + 0.5f) continue;
             if (es_torre(p->modulo)) caja(p, -a, a, -a, a, x, z, range, out, &n, max);
@@ -360,14 +343,14 @@ int muralla_obstaculos(const Muralla *m, float x, float z, float y, float range,
 }
 
 // ------------------------------------------------------------------ las torres
-// La cara de adentro de la torre p, en su X: donde esta su puerta.
+// Donde van las hojas de la puerta de la torre p, en su X (en su cara de adentro).
 static float cara(const MurallaPieza *p) {
-    return p->modulo == MURO_TORRE_ADOBE ? muralla_forma(MURO_TORRE_ADOBE)->hoja_x : -planta(p);
+    return muralla_forma((MurallaModulo)p->modulo)->hoja_x * p->escala;
 }
 
 void muralla_torre_puerta(const Muralla *m, int k, float out[3]) {
     const MurallaPieza *p = &m->pieza[k];
-    mundo(p, cara(p) - 0.7f, 0.0f, &out[0], &out[2]);
+    mundo(p, cara(p) - 0.9f, 0.0f, &out[0], &out[2]);
     out[1] = p->y;
 }
 

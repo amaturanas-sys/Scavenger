@@ -100,6 +100,43 @@ def test_convertir(tmp):
     assert (col <= col_flat + 1).all() and (col < col_flat - 2).any(), "la luz horneada oscurece, no aclara"
 
 
+def test_convertir_textura(tmp):
+    """lowres --textura: el modelo bajo con su atlas (TEXCOORD_0) y una textura de a lo sumo el tamano pedido, horneada
+    de la fuente (la franja negra y la mancha roja, en su lugar despues del giro), y la luz del sol en el color de sus
+    vertices (lo de arriba, mas claro)."""
+    import io
+    src = os.path.join(tmp, "vasija_textura.glb")
+    fuente_trellis(src)
+    data, inf = lowres.convertir(src, (0.35, 0.5, 0.35), 400, girar=90, colores=12, nombre="prueba", textura=64)
+    g, pos, col = faces_of(data)
+    assert inf["textura"] == 64 and inf["tris"] <= 400 and g.triangulos() == inf["tris"], inf
+    assert {"POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"} <= g.atributos(), g.atributos()
+    imgs = g.imagenes()
+    assert len(imgs) == 1 and imgs[0][1] <= 64 and imgs[0][2] <= 64, imgs
+    acc, view = g.json["accessors"], g.json["bufferViews"]
+    a = acc[g.json["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"]]
+    v = view[a["bufferView"]]
+    uv = np.frombuffer(g.bin[v["byteOffset"]:v["byteOffset"] + v["byteLength"]], "<f4").reshape(-1, 3, 2).mean(1)
+    iv = view[g.json["images"][0]["bufferView"]]
+    img = np.asarray(Image.open(io.BytesIO(g.bin[iv["byteOffset"]:iv["byteOffset"] + iv["byteLength"]])).convert("RGB"), float)
+    h, w = img.shape[:2]
+    tex = img[np.clip((uv[:, 1] * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1)]
+    assert (tex.sum(axis=1) < 150).any(), "la franja negra, en la textura"
+    red = (tex[:, 0] > 2.5 * tex[:, 1]) & (tex[:, 0] > 100)
+    centers = pos.mean(axis=1)
+    assert red.any() and centers[red, 0].mean() < -0.1, "la mancha roja, hacia -X despues del giro"
+    t = pos
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    assert col[n[:, 1] > 0.9].min() > 200 and col[n[:, 1] < -0.9].max() < 150, "la luz del sol, en el color de los vertices"
+    for malo in (8, 300):
+        try:
+            lowres.convertir(src, (0.35, 0.5, 0.35), 400, textura=malo)
+            raise AssertionError(f"textura={malo} tendria que fallar")
+        except lowres.ConversionError:
+            pass
+
+
 def test_rotar_y_escala(tmp):
     # Una espada acostada a lo largo de X (como sale de una foto) que va de pie (el inventario: alto).
     blade = trimesh.creation.box(extents=[1.0, 0.04, 0.12])
@@ -1293,8 +1330,37 @@ def test_murallas(tmp):
     c = rv[rf].mean(1)
     assert not np.any((np.abs(c[:, 0]) < 0.29) & (c[:, 1] < 0.79) & (c[:, 2] > 0.19)), "algo de la losa quedo en el hueco"
 
+def test_murallas_vano(tmp):
+    """murallas.vano: en una torre de prueba (un cuerpo de 2 x 2 x 2 sobre un zocalo de 2,8 x 0,5 x 2,8), el vano de la
+    puerta (z de -0,3 a 0,3, hasta 0,8) queda metido hasta la cara del cuerpo (x = -1) y cerrado a los costados por
+    paredes que miran adentro; lo de afuera del vano, como estaba."""
+    import trimesh
+    import murallas
+    cuerpo = trimesh.creation.box(extents=[2.0, 2.0, 2.0])
+    cuerpo.apply_translation([0.0, 1.0, 0.0])
+    zocalo = trimesh.creation.box(extents=[2.8, 0.5, 2.8])
+    zocalo.apply_translation([0.0, 0.25, 0.0])
+    me = trimesh.util.concatenate([cuerpo, zocalo])
+    v, f = np.asarray(me.vertices, float), np.asarray(me.faces)
+    rv, ruv, rf = murallas.vano(v, np.zeros((len(v), 2)), f, -1.0, -0.3, 0.3, 0.8)
+    assert len(ruv) == len(rv)
+    t = rv[rf]
+    c = t.mean(1)
+    en = (np.abs(c[:, 2]) < 0.29) & (c[:, 1] < 0.79)
+    assert t[en][:, :, 0].min() >= -1.0 - 1e-9, "algo sale de la cara del cuerpo en el vano"
+    n = murallas.normales(rv, rf)
+    for z, nz in ((-0.3, 1.0), (0.3, -1.0)):
+        lado = np.all(np.abs(t[:, :, 2] - z) < 1e-6, axis=1) & (c[:, 0] < -1.0)
+        assert lado.any() and np.allclose(n[lado, 2], nz), (z, int(lado.sum()))
+        caja = t[lado].reshape(-1, 3)
+        assert abs(caja[:, 0].min() + 1.4) < 1e-6 and abs(caja[:, 0].max() + 1.0) < 1e-6 and abs(caja[:, 1].max() - 0.5) < 1e-6
+        area = 0.5 * np.linalg.norm(np.cross(t[lado][:, 1] - t[lado][:, 0], t[lado][:, 2] - t[lado][:, 0]), axis=1).sum()
+        assert abs(area - 0.4 * 0.5) < 1e-6, area
+    assert abs(t[np.abs(c[:, 2]) > 0.31][:, :, 0].min() + 1.4) < 1e-9, "el zocalo, afuera del vano, sale como antes"
+
+
 def main():
-    tests = [test_convertir, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
+    tests = [test_convertir, test_convertir_textura, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
              test_tapar_rendijas, test_sanear, test_girar_casco, test_cabeza_signo, test_abertura, test_forro, test_penetran,
              test_asoman, test_contacto, test_regla_casco, test_glb_mallas, test_medir_paso, test_rigs_cuaterniones,
@@ -1303,7 +1369,7 @@ def main():
              test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada,
              test_personajes_colores_pintados, test_personajes_calibrar_pintada, test_hunyuan_sin_verde,
              test_hunyuan_lado_de, test_hunyuan_imagen_propia, test_animales_calibrar, test_hunyuan_rasterizar,
-             test_remar_remo_de_pie, test_puentes, test_puentes_cimiento, test_murallas]
+             test_remar_remo_de_pie, test_puentes, test_puentes_cimiento, test_murallas, test_murallas_vano]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

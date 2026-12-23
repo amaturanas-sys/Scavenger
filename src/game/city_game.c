@@ -798,7 +798,6 @@ static void flames(Vector3 at, float h, float r, float time, int seed) {
                (Color){ 70, 66, 62, (unsigned char)(150.0f * (1.0f - sm)) });
 }
 
-#define TOWER_DOOR 0.8f // las hojas de la puerta de la torre de adobe, de las del porton (murallas.py, HOJA_TORRE)
 
 // Las hojas de la puerta del porton q (src/sim/murallas.h): las del modelo, abiertas hacia adentro en paz (contra los
 // costados del hueco); cerradas en guerra; oscuras y ardiendo; o quemadas (los tocones negros).
@@ -834,8 +833,8 @@ static void draw_leaves(Props *props, const InvItem *izq, const InvItem *der, co
     }
 }
 
-// Las piezas de una muralla (src/sim/murallas.h): los modulos y las torres del kit; las rotas (las de una fortaleza
-// derruida), hundidas, inclinadas y gastadas. Los portones, con sus hojas: las de una capital (c), como su puerta;
+// Las piezas de una muralla (src/sim/murallas.h), todas modelos; las rotas (las de una fortaleza derruida), hundidas,
+// inclinadas y gastadas. Los portones, con sus hojas: las de una capital (c), como su puerta;
 // las de un fuerte (c NULL), abiertas.
 static void draw_pieces(const GameActions *ga, Props *props, const Muralla *m, const City *c, int idx, bool war, float time) {
     static const InvItem *items[MURALLA_MODULOS];
@@ -847,11 +846,6 @@ static void draw_pieces(const GameActions *ga, Props *props, const Muralla *m, c
     for (int k = 0; m && k < m->piezas; k++) {
         const MurallaPieza *q = &m->pieza[k];
         if (q->roto) props_set_tint((Color){ 176, 168, 156, 255 }); // gastada
-        if (q->modulo == MURALLA_KIT) { // la torre del kit esta 0,5 m hacia afuera del origen de su pieza
-            voxs_draw_kit(BK_TOWER, (Region)q->region, q->variante, (Vector3){ q->x - cosf(q->yaw) * 0.5f, q->y, q->z + sinf(q->yaw) * 0.5f }, q->yaw, 1.0f,
-                          q->roto ? (Color){ 176, 168, 156, 255 } : WHITE);
-            continue;
-        }
         const InvItem *it = items[q->modulo];
         if (!it) {
             props_set_tint(WHITE);
@@ -868,14 +862,18 @@ static void draw_pieces(const GameActions *ga, Props *props, const Muralla *m, c
             bool madera = q->modulo == MURO_PUERTA_MADERA;
             draw_leaves(props, items[madera ? MURO_HOJA_MADERA_IZQ : MURO_HOJA_ADOBE_IZQ], items[madera ? MURO_HOJA_MADERA_DER : MURO_HOJA_ADOBE_DER], q,
                         state, time, idx * 4 + g);
-        } else if (q->modulo == MURO_TORRE_ADOBE) { // su puerta: las hojas del porton de adobe, cerradas, en su cara de adentro
-            const MurallaForma *f = muralla_forma(MURO_TORRE_ADOBE), *h = muralla_forma(MURO_HOJA_ADOBE_IZQ);
-            float ux = cosf(q->yaw), uz = -sinf(q->yaw), lx = f->hoja_x + 0.2f;
+        } else if (q->modulo == MURO_TORRE_ADOBE || q->modulo == MURO_TORRE_PIEDRA || q->modulo == MURO_TORRE_MADERA) {
+            // Su puerta: las hojas de un porton (las de madera en la de madera), cerradas, en su cara de adentro y del
+            // alto de su puerta (murallas.py).
+            bool madera = q->modulo == MURO_TORRE_MADERA;
+            MurallaModulo hi = madera ? MURO_HOJA_MADERA_IZQ : MURO_HOJA_ADOBE_IZQ, hd = madera ? MURO_HOJA_MADERA_DER : MURO_HOJA_ADOBE_DER;
+            const MurallaForma *f = muralla_forma((MurallaModulo)q->modulo);
+            float esc = f->hueco_alto / muralla_forma(hi)->alto * q->escala, ux = cosf(q->yaw), uz = -sinf(q->yaw), lx = f->hoja_x * q->escala;
             for (int j = -1; j <= 1; j += 2) {
-                const InvItem *hj = items[j > 0 ? MURO_HOJA_ADOBE_IZQ : MURO_HOJA_ADOBE_DER];
-                float lz = (float)j * 0.5f * h->largo * TOWER_DOOR;
+                const InvItem *hj = items[j > 0 ? hi : hd];
+                float lz = (float)j * 0.5f * muralla_forma(hi)->largo * esc;
                 if (hj)
-                    props_draw_item_matrix(props, hj, MatrixMultiply(MatrixMultiply(MatrixScale(TOWER_DOOR, TOWER_DOOR, TOWER_DOOR), MatrixRotateY(q->yaw)),
+                    props_draw_item_matrix(props, hj, MatrixMultiply(MatrixMultiply(MatrixScale(esc, esc, esc), MatrixRotateY(q->yaw)),
                                                                      MatrixTranslate(q->x + ux * lx - uz * lz, q->y, q->z + uz * lx + ux * lz)));
             }
         }

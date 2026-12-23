@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Los modulos de las murallas (estructura.muralla.*) para las capitales, los fuertes y las fortalezas derruidas. De
 las mallas del usuario (arte/fuentes/murallas: Hunyuan3D, pintadas desde sus imagenes con hunyuan_pintar.py
---murallas) salen los muros, los portones con su hueco y sus hojas, la torre de adobe y la escalera que sube al adarve:
+--murallas) salen los muros, los portones con su hueco y sus hojas, las torres y la escalera que sube al adarve:
 
   python3 tools/modelos/murallas.py cortar       # los modulos, listos para traer: arte/modelos/fuentes/murallas/*.glb
   python3 tools/modelos/murallas.py medidas      # las medidas de cada modulo en el juego (assets/inventario.tsv)
@@ -9,7 +9,8 @@ las mallas del usuario (arte/fuentes/murallas: Hunyuan3D, pintadas desde sus ima
   python3 tools/modelos/murallas.py --verificar  # falla si src/sim/murallas.inc no es el que sale de los GLB
 
 Cada modulo sale en m y en el marco del juego: X hacia afuera de la muralla, Z a lo largo de ella, +Y arriba y el
-origen en el centro de su base (como el kit de voxeles, src/sim/buildkit.c); entra con modelos.py traer --escala 1.
+origen en el centro de su base; entra con modelos.py traer --escala 1 --textura 256 (las hojas, --textura 128): su
+textura horneada, baja pero con lo que se ve de la piedra, el adobe y la madera.
 Las escalas salen del adarve: el de los muros de piedra y de adobe y el de los portones, a ADARVE (CITY_WALL_HEIGHT,
 src/sim/army.h); en la empalizada, ADARVE es el tope de las estacas (lo que se trepa) y el tablero queda mas abajo.
 
@@ -24,14 +25,17 @@ src/sim/army.h); en la empalizada, ADARVE es el tope de las estacas (lo que se t
   sus pilastras.
 - Los cortos (muro_piedra_corto, muro_adobe_corto, empalizada_corta): la mitad de su muro, para los tramos chicos
   junto a las puertas.
-- La torre de adobe (hy3d-model_7) no tiene puerta: el juego le pone las hojas del porton de adobe, cerradas.
+- Las torres no tienen puerta: el juego les pone las hojas de un porton, cerradas, de PUERTA_TORRE de alto. La de
+  adobe (hy3d-model_7), en el desierto; la de piedra, la misma malla pintada desde la imagen de la torre redonda de
+  piedra seca, en el altiplano; la de madera sobre su zocalo de piedra (hy3d-model_11), en las demas: girada 180 (su
+  trampilla, del lado de adentro), con el zocalo metido hasta la cara de troncos en el vano de su puerta.
 - La escalera de madera (hy3d-model_6) sube por un costado del muro hasta su descanso, que da al adarve: la baranda
   de ese lado del descanso se aplasta.
 
 El color de cada modulo se lleva, en Lab, al de su imagen de referencia (puentes.igualar); en la empalizada, el talud
 a lo gris (la piedra) y lo demas a lo pardo (la madera y la tierra). cortar escribe tambien cortes.json, con lo que
 no se mide de los GLB del juego: donde van las hojas de cada porton (abiertas y cerradas) y la puerta y la trampilla
-de la torre. Necesita numpy, pillow, scipy y trimesh (tools/modelos/requirements.txt).
+de las torres. Necesita numpy, pillow, scipy y trimesh (tools/modelos/requirements.txt).
 """
 import argparse
 import json
@@ -53,9 +57,12 @@ ADARVE = 4.6         # m sobre el suelo: el adarve (CITY_WALL_HEIGHT); en la emp
 PUERTA = 3.0         # m: el hueco de las puertas (2 * CITY_GATE_HALF)
 GRUESO = 2.6         # m: el grueso de los muros de piedra y de adobe y del porton de adobe
 ESCALERA = 2.4       # m: el ancho de la escalera (su malla es mas ancha que larga para su alto)
-TORRE = 6.5          # m: el lado de la torre de adobe
-TORRE_ALTO = 8.4     # m: el alto de la torre de adobe, hasta lo mas alto de sus almenas
-HOJA_TORRE = 0.8     # las hojas de la puerta de la torre, de las del porton de adobe
+TORRE = 6.5          # m: el lado de las torres de adobe y de piedra
+TORRE_ALTO = 8.4     # m: el alto de las torres, hasta lo mas alto de sus almenas o de su parapeto
+HOJA_TORRE = 0.8     # la puerta de las torres: tan alta como las hojas del porton de adobe por esto
+ENTRA = 0.2          # m: las hojas de la torre de adobe, tanto adentro de lo que mas sale de ella (su pared va en talud)
+VANO = 0.1           # m: el vano de la puerta de la torre de madera, tanto mas ancho que sus hojas
+DELANTE = 0.07       # m: el medio de las hojas de la torre de madera, delante de la cara de troncos
 HOJA = 0.2           # m: el grueso de las hojas (en la malla, la puerta es un bloque)
 ASTILLA = 0.04       # unidades: lo que esta hasta esto del grueso de las hojas (en z) se recorta en el hueco
 FONDO_HOJA = 0.004   # unidades: el fondo de cada hoja (tapa lo que su malla no cubre), apenas adentro de sus caras
@@ -68,12 +75,14 @@ TALUD = 0.40         # cuanto se angosta el talud de la empalizada (y 0.85 lo de
 ADOBE = dict(adarve=1.14, hojas=(-0.23, 0.19, 0.68, -0.09, 0.06), muro=(-0.405, 0.365))  # hojas: u0, u1, alto, z0, z1
 MADERA = dict(adarve=1.07, hojas=(-0.30, 0.26, 0.83, -0.34, -0.16))
 ESCALON = dict(descanso=1.10, desde=0.05, baranda=0.33)  # el descanso: su alto y desde donde (x); su baranda de +z
+ZOCALO = 0.36        # la torre de madera: el alto de su zocalo de piedra
 
 MODULOS = ("empalizada", "empalizada_corta", "muro_piedra", "muro_piedra_corto", "muro_adobe", "muro_adobe_corto",
            "puerta_madera", "puerta_adobe", "hoja_madera_izq", "hoja_madera_der", "hoja_adobe_izq", "hoja_adobe_der",
-           "torre_adobe", "escalera_madera")
+           "torre_adobe", "escalera_madera", "torre_madera", "torre_piedra")
 IMAGEN = {"empalizada": "empalizada.jpg", "muro_piedra": "muro_piedra.jpg", "puerta_adobe": "puerta_adobe.jpg",
-          "puerta_madera": "puerta_madera.jpg", "torre_adobe": "torre_adobe.jpg", "escalera_madera": "escalera_madera.jpg"}
+          "puerta_madera": "puerta_madera.jpg", "torre_adobe": "torre_adobe.jpg", "escalera_madera": "escalera_madera.jpg",
+          "torre_madera": "torre_madera.jpg", "torre_piedra": "torre_piedra.jpg"}
 FONDO = 235          # de la imagen de referencia, el fondo: lo que tiene sus tres canales por encima
 GRIS = 14.0          # croma (Lab) hasta donde un texel de la referencia de la empalizada es piedra
 MUESTRAS = 17        # el tablero de la escalera, en tantos puntos a lo largo de su Z
@@ -256,6 +265,54 @@ def mitad(v, uv, f, eje, hasta):
     return recortar_donde(v, uv, f, np.ones(len(f), bool), eje, -np.inf, hasta)
 
 
+def bordes(v, uv, f, eje, plano, xb, normal):
+    """Lo que cierra un vano de la cara de -X: de cada arista de la malla sobre el plano (eje = plano) que sale de x = xb,
+    un cuadrilatero hasta xb, que mira a normal, con la UV de sus puntas estirada."""
+    sobre = np.abs(v[:, eje] - plano) < 1e-7
+    aristas = set()
+    for tri in f:
+        for a, b in ((tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])):
+            if sobre[a] and sobre[b] and min(v[a, 0], v[b, 0]) < xb - 1e-4:
+                aristas.add((min(a, b), max(a, b)))
+    partes = []
+    for a, b in sorted(aristas):
+        q = np.array([v[a], v[b], v[b], v[a]], float)
+        q[2:, 0] = np.maximum(q[2:, 0], xb)
+        n = np.cross(q[1] - q[0], q[2] - q[0]) + np.cross(q[2] - q[0], q[3] - q[0])
+        if np.linalg.norm(n) < 1e-9:  # chato: la arista va a lo largo de x (el borde de arriba o de abajo)
+            continue
+        cf = np.array([[0, 1, 2], [0, 2, 3]])
+        if np.dot(n, normal) < 0:
+            cf = cf[:, ::-1]
+        partes.append((q, np.array([uv[a], uv[b], uv[b], uv[a]], float), cf))
+    return partes
+
+
+def vano(v, uv, f, xb, z0, z1, alto):
+    """El vano de una puerta en la cara de -X, de z0 a z1 y hasta alto: lo que sale de x = xb ahi (el zocalo de la torre
+    de madera) se mete hasta xb, recortado justo en los bordes del vano (puentes.recortar); sus costados y su dintel se
+    cierran con la textura de su borde, estirada."""
+    from puentes import recortar
+    cerca = v[f][:, :, 0].min(1) < xb
+
+    def corte(m, eje, a, b):  # lo de m entre a y b en eje (o nada)
+        cv, cuv, cf = recortar(m[0], m[1], m[2], a, b, eje=eje) if len(m[2]) else ([], [], [])
+        if len(cf) == 0:
+            return np.zeros((0, 3)), np.zeros((0, 2)), np.zeros((0, 3), np.int64)
+        return compactar(cv, cuv, cf)
+
+    banda = compactar(v, uv, f[cerca])
+    medio = corte(banda, 2, z0, z1)
+    lados = [corte(corte(banda, 2, -np.inf, z0), 1, -np.inf, alto), corte(corte(banda, 2, z1, np.inf), 1, -np.inf, alto)]
+    altos = [corte(corte(banda, 2, -np.inf, z0), 1, alto, np.inf), corte(corte(banda, 2, z1, np.inf), 1, alto, np.inf)]
+    dentro, arriba = corte(medio, 1, -np.inf, alto), corte(medio, 1, alto, np.inf)
+    paredes = (bordes(*lados[0], 2, z0, xb, (0, 0, 1)) + bordes(*lados[1], 2, z1, xb, (0, 0, -1))
+               + bordes(*arriba, 1, alto, xb, (0, -1, 0)))
+    dv = dentro[0].copy()
+    dv[:, 0] = np.maximum(dv[:, 0], xb)
+    return compactar(*unir(compactar(v, uv, f[~cerca]), (dv, dentro[1], dentro[2]), *lados, *altos, arriba, *paredes))
+
+
 def guardar(nombre, v, uv, f, img):
     import trimesh
     os.makedirs(LISTOS, exist_ok=True)
@@ -341,15 +398,36 @@ def cortar():
             guardar("muro_adobe", al_centro(g)[0], muv, mf, img)
             cv, cuv, cf = mitad(mv, muv, mf, 0, d["muro"][0])
             guardar("muro_adobe_corto", al_centro(al_juego(cv, grados, ex, s, s))[0], cuv, cf, img)
-    # La torre de adobe: TORRE de lado y TORRE_ALTO de alto. La puerta: las hojas del porton, cerradas, en su cara de
-    # adentro (-X); la trampilla, en el medio de la terraza.
-    print("torre_adobe:")
-    v, uv, f, img = datos("torre_adobe")
-    img = igualar(img, uv, [(referencia("torre_adobe"), f)])
-    exz, ey = TORRE / max(np.ptp(v[:, 0]), np.ptp(v[:, 2])), TORRE_ALTO / np.ptp(v[:, 1])
-    g, _ = al_centro(al_juego(v, 0.0, exz, ey, exz))
-    guardar("torre_adobe", g, uv, f, img)
-    info["torre_adobe"] = {"cara": float(g[:, 0].min()), "hojas": HOJA_TORRE}
+    # Las torres: TORRE_ALTO de alto. Su puerta, en su cara de adentro (-X): las hojas de un porton, cerradas, de
+    # alto_puerta (las del porton de adobe en las de adobe y de piedra, las del de madera en la de madera).
+    alto_puerta = HOJA_TORRE * info["puerta_adobe"]["alto_puerta"]
+    for nombre in ("torre_adobe", "torre_piedra"):  # TORRE de lado
+        print(f"{nombre}:")
+        v, uv, f, img = datos(nombre)
+        img = igualar(img, uv, [(referencia(nombre), f)])
+        exz, ey = TORRE / max(np.ptp(v[:, 0]), np.ptp(v[:, 2])), TORRE_ALTO / np.ptp(v[:, 1])
+        g, _ = al_centro(al_juego(v, 0.0, exz, ey, exz))
+        guardar(nombre, g, uv, f, img)
+        info[nombre] = {"hoja_x": float(g[:, 0].min() + ENTRA), "alto_puerta": float(alto_puerta)}
+    # La de madera: girada 180 (la trampilla, del lado de adentro); el zocalo, gris como la piedra de su imagen, y lo
+    # demas, pardo como su madera. En el vano de la puerta, lo que sale de la cara de troncos (el zocalo) se mete hasta
+    # ella, y las hojas van delante.
+    print("torre_madera:")
+    v, uv, f, img = datos("torre_madera")
+    zocalo = v[f].mean(1)[:, 1] < ZOCALO
+    img = igualar(img, uv, [(referencia("torre_madera", (0.0, GRIS)), f[zocalo]), (referencia("torre_madera", (GRIS, 999.0)), f[~zocalo])])
+    e = TORRE_ALTO / np.ptp(v[:, 1])
+    g, _ = al_centro(al_juego(v, 180.0, e, e, e))
+    medio = alto_puerta / info["puerta_madera"]["alto_puerta"] * info["hoja_madera_izq"]["ancho"] + VANO
+    cara = []
+    for y in np.linspace(ZOCALO * e + 0.3, alto_puerta + 0.6, 6):  # la cara de troncos, sobre el zocalo
+        banda = (np.abs(g[:, 2]) < medio) & (np.abs(g[:, 1] - y) < 0.2) & (g[:, 0] < 0.0)
+        cara.append(g[banda, 0].min())
+    xb = float(np.median(cara))
+    g, uv, f = vano(g, uv, f, xb, -medio, medio, alto_puerta)
+    print(f"  la cara de troncos, en x = {xb:+.2f} m; el vano, de {2 * medio:.2f} x {alto_puerta:.2f} m")
+    guardar("torre_madera", g, uv, f, img)
+    info["torre_madera"] = {"hoja_x": xb - DELANTE, "alto_puerta": float(alto_puerta)}
     # La escalera: sube hacia -Z hasta el descanso, que da a +X (al muro); su ancho, a ESCALERA.
     print("escalera_madera:")
     v, uv, f, img = datos("escalera_madera")
@@ -430,6 +508,14 @@ def escalera(ruta):
     return [float(a) for a in perfil], float(bordes[0]), float(bordes[1])
 
 
+def cuerpo(ruta):
+    """De la torre del juego: el medio lado de su cuerpo a la altura del adarve (hasta donde llegan los muros), sin el
+    zocalo ni lo que vuela arriba."""
+    seccion = cargar(ruta).section(plane_origin=[0.0, ADARVE, 0.0], plane_normal=[0.0, 1.0, 0.0])
+    lo, hi = seccion.bounds
+    return float(min(-lo[0], hi[0], -lo[2], hi[2]))
+
+
 def terraza(ruta):
     """De la torre del juego: el alto de su terraza (lo del medio) y su medio ancho adentro de las almenas."""
     m, lo, hi, res = mapa(ruta)
@@ -443,7 +529,7 @@ def terraza(ruta):
 
 def medir(decir=False):
     """De cada modulo importado (en el orden de MODULOS): (largo, alto, x0, x1, adarve, ax0, ax1, tope, linea, hueco,
-    alto del hueco, x de las hojas, perfil)."""
+    alto del hueco, x de las hojas, cuerpo, perfil)."""
     sys.path.insert(0, os.path.join(HERE, "..", "assets"))
     import inventario
     items, errores = inventario.load()
@@ -457,7 +543,7 @@ def medir(decir=False):
         ruta = os.path.join(ROOT, inventario.path_of(por_id["estructura.muralla." + nombre]))
         v = np.asarray(cargar(ruta).vertices, float)
         lo, hi = v.min(0), v.max(0)
-        adarve, ax0, ax1, tope, linea, hueco, hueco_alto, hoja_x = 0.0, 0.0, 0.0, float(hi[1]), 0.0, 0.0, 0.0, 0.0
+        adarve, ax0, ax1, tope, linea, hueco, hueco_alto, hoja_x, medio = 0.0, 0.0, 0.0, float(hi[1]), 0.0, 0.0, 0.0, 0.0, 0.0
         perfil = [0.0] * MUESTRAS
         if nombre.startswith(("empalizada", "muro", "puerta")):
             esperado = ADARVE * EMPALIZADA["tablero"] / EMPALIZADA["estacas"] if nombre.startswith("empalizada") else ADARVE
@@ -471,16 +557,17 @@ def medir(decir=False):
         elif nombre == "escalera_madera":
             perfil, ax0, ax1 = escalera(ruta)
             adarve = max(perfil)
-        elif nombre == "torre_adobe":
+        elif nombre.startswith("torre"):
             adarve, ax1 = terraza(ruta)
             ax0 = -ax1
-            hoja_x = cortes["torre_adobe"]["cara"]
+            hoja_x, hueco_alto, medio = cortes[nombre]["hoja_x"], cortes[nombre]["alto_puerta"], cuerpo(ruta)
         if decir:
             print(f"{nombre}: {hi[2] - lo[2]:.2f} m de largo, {hi[1] - lo[1]:.2f} de alto, x de {lo[0]:+.2f} a {hi[0]:+.2f}; "
                   f"se camina a {adarve:.2f} m, x de {ax0:+.2f} a {ax1:+.2f}; afuera, {tope:.2f}"
-                  + (f"; el hueco, {2 * hueco:.2f} x {hueco_alto:.2f} m" if hueco else ""))
+                  + (f"; el hueco, {2 * hueco:.2f} x {hueco_alto:.2f} m" if hueco else "")
+                  + (f"; el cuerpo, {2 * medio:.2f} m; la puerta, de {hueco_alto:.2f} m en x = {hoja_x:+.2f}" if medio else ""))
         datos.append((float(hi[2] - lo[2]), float(hi[1] - lo[1]), float(lo[0]), float(hi[0]), adarve, ax0, ax1, tope, linea,
-                      hueco, hueco_alto, hoja_x, perfil))
+                      hueco, hueco_alto, hoja_x, medio, perfil))
     return datos
 
 
@@ -490,11 +577,12 @@ def texto(datos):
     out = ["// Generado por tools/modelos/murallas.py: no editar a mano. Los modulos de las murallas (estructura.muralla.*),",
            "// medidos de su GLB: largo (Z), alto, lo que ocupa en X (adentro, afuera), lo que se camina arriba (su alto y de",
            "// donde a donde en X), lo mas alto de afuera, la linea de la muralla, el hueco de los portones (medio ancho y",
-           "// alto) y donde van sus hojas (X), y el alto de los escalones de la escalera de -Z a +Z (MURALLA_MUESTRAS).",
+           "// alto; en las torres, el alto de su puerta) y donde van sus hojas (X), el medio lado del cuerpo de las torres",
+           "// y el alto de los escalones de la escalera de -Z a +Z (MURALLA_MUESTRAS).",
            "static const MurallaForma MURALLA_FORMAS[MURALLA_MODULOS] = {"]
-    for nombre, (largo, alto, x0, x1, adarve, ax0, ax1, tope, linea, hueco, hueco_alto, hoja_x, perfil) in zip(MODULOS, datos):
+    for nombre, (largo, alto, x0, x1, adarve, ax0, ax1, tope, linea, hueco, hueco_alto, hoja_x, medio, perfil) in zip(MODULOS, datos):
         out.append(f'    {{ "estructura.muralla.{nombre}", ' + ", ".join(num(a) for a in (largo, alto, x0, x1, adarve, ax0, ax1, tope,
-                                                                                         linea, hueco, hueco_alto, hoja_x)) + ",")
+                                                                                         linea, hueco, hueco_alto, hoja_x, medio)) + ",")
         out.append("      { " + ", ".join(num(a) for a in perfil) + " } },")
     out.append("};")
     return "\n".join(out) + "\n"

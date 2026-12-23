@@ -6725,12 +6725,12 @@ static void test_puentes_arroyo(void) {
 // puertas sobre la linea (con el hueco de CITY_GATE_HALF libre y sus cuerpos a los lados), cuatro escaleras y lo de
 // cada region. El adarve se pisa solo desde arriba; la escalera sube de a menos de MURALLA_ESCALON hasta el adarve y
 // de su descanso se pasa al muro; abajo los muros chocan y arriba no (los cortos, que van junto a las torres, pueden
-// rozar su planta); las torres del kit tienen arriba el piso que arma el kit (bk_tower_top) y su puerta lleva a la
-// terraza.
+// rozar su planta); las torres son modelos (la de cada region) y su puerta lleva a la terraza.
 static void test_murallas(void) {
     static const char *IDS[MURALLA_MODULOS] = { "empalizada", "empalizada_corta", "muro_piedra", "muro_piedra_corto", "muro_adobe",
                                                 "muro_adobe_corto", "puerta_madera", "puerta_adobe", "hoja_madera_izq", "hoja_madera_der",
-                                                "hoja_adobe_izq", "hoja_adobe_der", "torre_adobe", "escalera_madera" };
+                                                "hoja_adobe_izq", "hoja_adobe_der", "torre_adobe", "escalera_madera", "torre_madera",
+                                                "torre_piedra" };
     for (int k = 0; k < MURALLA_MODULOS; k++) {
         const MurallaForma *f = muralla_forma((MurallaModulo)k);
         char id[64];
@@ -6744,19 +6744,12 @@ static void test_murallas(void) {
     }
     CHECK(fabsf(muralla_forma(MURO_PUERTA_MADERA)->hueco - CITY_GATE_HALF) < 0.01f && fabsf(muralla_forma(MURO_PUERTA_ADOBE)->hueco - CITY_GATE_HALF) < 0.01f);
     CHECK(muralla_muro(REGION_STEPPE) == MURO_EMPALIZADA && muralla_muro(REGION_DESERT) == MURO_ADOBE && muralla_muro(REGION_FOREST) == MURO_PIEDRA);
-    // Las torres del kit: arriba, lo que dice bk_tower_top (lleno abajo y libre arriba, en su medio).
-    for (int r = 0; r < REGION_COUNT; r++)
-        for (int v = 0; v < 2; v++) {
-            VoxGrid g;
-            BkInfo in;
-            float top, half;
-            bk_tower_top((Region)r, v, &top, &half);
-            CHECK(bk_build(BK_TOWER, (Region)r, bk_variant_seed(BK_TOWER, (Region)r, v), v < 2, &g, &in));
-            float cs = g.size, hx = (float)g.nx * cs * 0.5f, hz = (float)g.nz * cs * 0.5f;
-            int x = (int)floorf((0.5f + hx) / cs), z = (int)floorf((0.25f + hz) / cs), y = BK_FOUND + (int)floorf(top / cs + 0.001f);
-            CHECK(half > 1.0f && vox_get(&g, x, y - 1, z) != 0 && vox_get(&g, x, y, z) == 0 && vox_get(&g, x, y + 1, z) == 0);
-            vox_free(&g);
-        }
+    static const MurallaModulo TORRES[3] = { MURO_TORRE_ADOBE, MURO_TORRE_MADERA, MURO_TORRE_PIEDRA };
+    for (int k = 0; k < 3; k++) { // las torres: la terraza arriba del adarve, la puerta en su cara de adentro y su cuerpo
+        const MurallaForma *f = muralla_forma(TORRES[k]);
+        CHECK(f->adarve > CITY_WALL_HEIGHT + 1.5f && f->ax1 > 1.5f && f->ax1 < f->x1 && f->cuerpo > 1.5f && f->cuerpo <= f->x1);
+        CHECK(f->hueco_alto > 1.9f && f->hueco_alto < 2.6f && f->hoja_x < -0.5f * f->cuerpo && f->hoja_x > f->x0 - 0.01f);
+    }
     static World mw;
     static Muralla m;
     const unsigned seeds[] = { 1206u, 77u, 555u };
@@ -6773,8 +6766,10 @@ static void test_murallas(void) {
             int torres = 0, puertas = 0, escaleras = 0, muros = 0;
             for (int k = 0; k < m.piezas; k++) {
                 const MurallaPieza *q = &m.pieza[k];
-                if (q->modulo == MURALLA_KIT || q->modulo == MURO_TORRE_ADOBE) torres++;
-                else if (q->modulo == MURO_ESCALERA) escaleras++;
+                if (q->modulo == MURO_TORRE_ADOBE || q->modulo == MURO_TORRE_MADERA || q->modulo == MURO_TORRE_PIEDRA) { // la de su region
+                    torres++;
+                    malas += q->modulo != (s->region == REGION_DESERT ? MURO_TORRE_ADOBE : s->region == REGION_HIGHLAND ? MURO_TORRE_PIEDRA : MURO_TORRE_MADERA);
+                } else if (q->modulo == MURO_ESCALERA) escaleras++;
                 else if (q->modulo == MURO_PUERTA_MADERA || q->modulo == MURO_PUERTA_ADOBE) {
                     puertas++;
                     CHECK(q->modulo == (s->region == REGION_DESERT ? MURO_PUERTA_ADOBE : MURO_PUERTA_MADERA) && q->variante < CITY_GATES);
@@ -6831,7 +6826,7 @@ static void test_murallas(void) {
                         y = d;
                     }
                 }
-                if (q->modulo == MURALLA_KIT || q->modulo == MURO_TORRE_ADOBE) { // la puerta lleva arriba y la trampilla, abajo
+                if (q->modulo == MURO_TORRE_ADOBE || q->modulo == MURO_TORRE_MADERA || q->modulo == MURO_TORRE_PIEDRA) { // la puerta lleva arriba
                     float pt[3], tp[3];
                     bool bajo = false;
                     muralla_torre_puerta(&m, k, pt);
@@ -6871,7 +6866,7 @@ static void test_murallas_fuertes(void) {
             for (int k = 0; k < m.piezas; k++) {
                 const MurallaPieza *q = &m.pieza[k];
                 rotas += q->roto > 0;
-                if (q->modulo == MURALLA_KIT || q->modulo == MURO_TORRE_ADOBE) {
+                if (q->modulo == MURO_TORRE_ADOBE || q->modulo == MURO_TORRE_MADERA || q->modulo == MURO_TORRE_PIEDRA) {
                     torres++;
                     float pt[3];
                     bool bajo = false;

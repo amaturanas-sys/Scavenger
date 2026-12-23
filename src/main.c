@@ -983,17 +983,29 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
             float a = city_gate_angle(0), d = city_wall_dist(a), r = d + CITY_BARBICAN_OUT + 16.0f;
             x = s->x + cosf(a) * r - sinf(a) * 7.0f, z = s->z + sinf(a) * r + cosf(a) * 7.0f;
             lx = s->x + cosf(a) * d, lz = s->z + sinf(a) * d, ok = true;
-        } else if (n == 6 && !strncmp(what, "adarve", 6)) { // adarve-<region>: arriba del muro de la primera escalera
+        } else if (n == 6 && !strncmp(what, "adarve", 6)) { // adarve-<region>: arriba del muro de la primera escalera,
+            // en su medio y mirando hacia la punta mas cerca de una torre (la camara, del otro lado: las torres son mas
+            // altas que el adarve).
             for (int k = 0; k < m->piezas && !ok; k++) {
                 if (m->pieza[k].modulo != MURO_ESCALERA) continue;
                 int best = -1;
-                float bd = 1e30f, at[3], to[3];
+                float bd = 1e30f, at[3], to[3], other[3];
                 for (int j = 0; j < m->piezas; j++) {
                     float dx = m->pieza[j].x - m->pieza[k].x, dz = m->pieza[j].z - m->pieza[k].z;
                     if (m->pieza[j].modulo <= MURO_ADOBE_CORTO && dx * dx + dz * dz < bd) bd = dx * dx + dz * dz, best = j;
                 }
-                if (best >= 0 && muralla_punto_adarve(m, best, 0.6f, at) && muralla_punto_adarve(m, best, -0.6f, to))
-                    x = at[0], z = at[2], deck_y = at[1], lx = to[0], lz = to[2], ok = true;
+                if (best < 0 || !muralla_punto_adarve(m, best, 0.0f, at) || !muralla_punto_adarve(m, best, 0.6f, to) ||
+                    !muralla_punto_adarve(m, best, -0.6f, other))
+                    continue;
+                float dt = 1e30f, dother = 1e30f;
+                for (int j = 0; j < m->piezas; j++) {
+                    const MurallaPieza *q = &m->pieza[j];
+                    if (q->modulo != MURO_TORRE_ADOBE && q->modulo != MURO_TORRE_MADERA && q->modulo != MURO_TORRE_PIEDRA) continue;
+                    dt = fminf(dt, (q->x - to[0]) * (q->x - to[0]) + (q->z - to[2]) * (q->z - to[2]));
+                    dother = fminf(dother, (q->x - other[0]) * (q->x - other[0]) + (q->z - other[2]) * (q->z - other[2]));
+                }
+                if (dother < dt) to[0] = other[0], to[2] = other[2];
+                x = at[0], z = at[2], deck_y = at[1], lx = to[0], lz = to[2], ok = true;
             }
         } else if (n == 5 && !strncmp(what, "torre", 5)) { // torre-<region>: en la puerta de la tercera torre, mirandola
             float at[3];

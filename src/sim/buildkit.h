@@ -87,10 +87,6 @@ uint32_t bk_variant_seed(BkType t, Region r, int variant);
 // Arma el edificio en g (que reserva; vox_free al terminar). info (o NULL): sus medidas y su
 // puerta. small: que quepa en BK_SMALL x BK_SMALL. false si no lo tiene la region o no hay memoria.
 bool bk_build(BkType t, Region r, uint32_t seed, bool small, VoxGrid *g, BkInfo *info);
-// La torre de la muralla (BK_TOWER) de esa region y variante: el alto de lo que se pisa arriba (la terraza; en los
-// fiordos, el piso de turba; en las de troncos, el piso de la garita) y su medio lado, adentro de las almenas o del
-// parapeto. La torre esta 0,5 m hacia +X del origen de su pieza.
-void bk_tower_top(Region r, int variant, float *top, float *half);
 // El nombre del tipo en esa region (UTF-8, para traducir con T()).
 const char *bk_name(BkType t, Region r);
 // Con que se dibuja un id del inventario de las obras y las viviendas de la tribu (y lo que queda de

@@ -3,9 +3,9 @@
 // Las murallas de piezas (docs/MUNDO.md, «Las murallas»): los muros, los portones, las torres y las escaleras del
 // usuario (estructura.muralla.*: tools/modelos/murallas.py los corta de sus mallas y mide de sus GLB lo que se camina,
 // src/sim/murallas.inc). La muralla de cada capital se arma una vez (muralla_capital), con las piezas de su region,
-// sobre la linea de su muralla (src/sim/army.h: las torres, los tramos, las puertas y sus antemuros). Donde no hay
-// pieza, va la torre de voxeles del kit (BK_TOWER). Esto es solo la lista de piezas, lo que se pisa arriba (el
-// adarve, las escaleras, la terraza de las torres) y lo que choca: src/game/city_game.c la dibuja.
+// sobre la linea de su muralla (src/sim/army.h: las torres, los tramos, las puertas y sus antemuros): todo de modelos,
+// sin voxeles. Esto es solo la lista de piezas, lo que se pisa arriba (el adarve, las escaleras, la terraza de las
+// torres) y lo que choca: src/game/city_game.c la dibuja.
 //
 // Cada pieza es como un modelo: X hacia afuera de la muralla, Z a lo largo y el origen en el centro de su base; su X
 // en el mundo es (cos yaw, -sin yaw) y su Z, (sin yaw, cos yaw).
@@ -31,10 +31,10 @@ typedef enum {
     MURO_HOJA_ADOBE_DER,
     MURO_TORRE_ADOBE,      // la torre de adobe (el desierto)
     MURO_ESCALERA,         // la escalera de madera que sube al adarve
+    MURO_TORRE_MADERA,     // la torre de madera sobre su zocalo de piedra (la estepa, el bosque y los fiordos)
+    MURO_TORRE_PIEDRA,     // la de adobe, de piedra (el altiplano)
     MURALLA_MODULOS
 } MurallaModulo;
-
-#define MURALLA_KIT 255      // la pieza es la torre de voxeles de su region (BK_TOWER), no un modulo
 #define MURALLA_MUESTRAS 17  // el alto de los escalones, de una punta a la otra de la escalera
 #define MURALLA_PIEZAS_MAX 128
 #define MURALLA_ESCALON 0.6f // m: lo que se sube de un paso (como un tablero: terrain_deck)
@@ -49,8 +49,9 @@ typedef struct {
     float tope;        // lo mas alto de afuera: el parapeto, las estacas, las almenas
     float linea;       // donde va la linea de la muralla, en X (las estacas de la empalizada; en los demas, el medio)
     float hueco;       // los portones: el medio ancho del hueco de la puerta (CITY_GATE_HALF)
-    float hueco_alto;  // y su alto
-    float hoja_x;      // los portones: el X de sus hojas cerradas; la torre: el de la cara donde va su puerta
+    float hueco_alto;  // y su alto; las torres: el de su puerta (las hojas de un porton, mas chicas)
+    float hoja_x;      // los portones: el X de sus hojas cerradas; las torres: el de las hojas de su puerta, en su -X
+    float cuerpo;      // las torres: el medio lado de su cuerpo a la altura del adarve (hasta donde llegan los muros)
     float perfil[MURALLA_MUESTRAS]; // la escalera: el alto de sus escalones de -Z a +Z (sube hacia -Z)
 } MurallaForma;
 
@@ -59,20 +60,19 @@ const MurallaForma *muralla_forma(MurallaModulo m);
 MurallaModulo muralla_muro(Region r);
 
 typedef struct {
-    uint8_t modulo;   // MurallaModulo, o MURALLA_KIT
+    uint8_t modulo;   // MurallaModulo
     uint8_t region;   // Region: el kit y su estilo
-    uint8_t variante; // la del kit (BK_TOWER); en los portones, la puerta (0 a CITY_GATES - 1)
+    uint8_t variante; // en los portones, la puerta (0 a CITY_GATES - 1)
     uint8_t roto;     // 0: entera
     float x, y, z;    // el centro de su base en el mundo
     float yaw;
     float largo;      // cuanto se estira a lo largo (Z): 1, como es
-    float escala;     // 1; la escalera de la empalizada, mas chica
+    float escala;     // 1; la escalera de la empalizada y las torres de los antemuros, mas chicas
     float arriba;     // las torres: el alto de lo que se pisa arriba (la terraza), sobre su base
-    float medio;      // las torres: el medio lado de lo que se pisa arriba (y el de su planta, mas MURALLA_ALMENA)
+    float medio;      // las torres: el medio lado de lo que se pisa arriba (adentro de sus almenas o su parapeto)
     float cae;        // las rotas: cuanto se inclina (rad, alrededor de su Z: hacia afuera o hacia adentro)
 } MurallaPieza;
 
-#define MURALLA_ALMENA 0.5f // m: entre la terraza de una torre y su borde de afuera (las almenas)
 
 typedef struct {
     float x, z, r; // el centro y hasta donde llega

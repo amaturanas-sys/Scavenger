@@ -1,5 +1,5 @@
 {
- "_origen": "Las subio el usuario en esta sesion (las murallas, despues de la pila alta): siete mallas de Hunyuan3D sin color (hy3d-model_4 a hy3d-model_10; la 7 y la 8 son el mismo archivo) y nueve imagenes de 2048 x 2048, aca a 1448 px (JPEG 90). Tres imagenes no tienen malla todavia: la torre de madera, la torre redonda y la escalera de piedra. De modelos/ y imagenes/ salen pintadas/ (hunyuan_pintar.py --murallas); de ahi, los catorce modulos estructura.muralla.* (tools/modelos/murallas.py cortar: los muros, los cortos, los portones con su hueco, sus hojas, la torre y la escalera; cortes.json, lo que el juego no mide de los GLB) y modelos.py traer --escala 1. Para las murallas de las capitales, los fuertes con guarnicion y las fortalezas derruidas.",
+ "_origen": "Las subio el usuario en esta sesion (las murallas, despues de la pila alta): siete mallas de Hunyuan3D sin color (hy3d-model_4 a hy3d-model_10; la 7 y la 8 son el mismo archivo) y, despues, la torre de madera (hy3d-model_11) y nueve imagenes de 2048 x 2048, aca a 1448 px (JPEG 90). Dos imagenes no tienen malla todavia: la torre redonda y la escalera de piedra (la torre redonda pinta la torre de piedra, torre_piedra). De modelos/ y imagenes/ salen pintadas/ (hunyuan_pintar.py --murallas); de ahi, los dieciseis modulos estructura.muralla.* (tools/modelos/murallas.py cortar: los muros, los cortos, los portones con su hueco, sus hojas, las torres y la escalera; cortes.json, lo que el juego no mide de los GLB) y modelos.py traer --escala 1 --textura 256 (las hojas, 128). Para las murallas de las capitales, los fuertes con guarnicion y las fortalezas derruidas.",
  "empalizada": {
   "que": "la empalizada de troncos aguzados sobre su terraplén, con la cara de piedra hacia afuera y el adarve de tablas con baranda sobre caballetes hacia adentro: un tramo de la muralla de la estepa",
   "malla": "hy3d-model_4.glb",
@@ -49,13 +49,22 @@
   "imagen_original": "2048 x 2048, sha256 d50dcb5c94c392342a59ba1a70d6a6b122ef16f8f2b0648bfea3adfc441a0000; aca, a 1448 px (JPEG 90)"
  },
  "torre_madera": {
-  "que": "la torre de madera sobre su base de piedra, con la plataforma y su trampilla: sin malla todavía",
+  "que": "la torre de madera sobre su zócalo de piedra: el cuerpo de troncos con sus cruces, la plataforma con su parapeto y su trampilla; la torre de la estepa, el bosque y los fiordos",
+  "malla": "hy3d-model_11.glb",
   "imagen": "torre_madera.jpg",
+  "sha256_malla": "35e1244b51d88894376e46c557ef97424e0a3eac6d9c43cc763eda6e4f216e8f",
   "sha256_imagen": "f3f5d75b0b489c470e7824a6d17128bb663c6b049f31791f1a8d742f0e6bbade",
   "imagen_original": "2048 x 2048, sha256 ebd047934e29fc455403b88ddf5388ed44a09967062d003f3d146f4f739bf38b; aca, a 1448 px (JPEG 90)"
  },
+ "torre_piedra": {
+  "que": "la torre de piedra del altiplano: la malla de la torre de adobe (modelos/torre_piedra.glb es una copia de torre_adobe.glb) pintada desde la imagen de la torre redonda de piedra seca (imagenes/torre_piedra.jpg es una copia de torre_redonda.jpg)",
+  "malla": "hy3d-model_7.glb (la de torre_adobe)",
+  "imagen": "torre_piedra.jpg (la de torre_redonda)",
+  "sha256_malla": "f333ce1ddf6d6e5dd1cf8eee4b69f2c5de6fce4f5b262170c78a58417925f9f5",
+  "sha256_imagen": "9c9224cdc310877e8e33637cd538a56d36d0156ec6ec0fd6598cf33f95424ba0"
+ },
  "torre_redonda": {
-  "que": "la torre redonda de piedra seca, con su puerta abajo, ventanas y el anillo de arriba: sin malla todavía",
+  "que": "la torre redonda de piedra seca, con su puerta abajo, ventanas y el anillo de arriba: sin malla todavía (su imagen pinta la torre de piedra)",
   "imagen": "torre_redonda.jpg",
   "sha256_imagen": "9c9224cdc310877e8e33637cd538a56d36d0156ec6ec0fd6598cf33f95424ba0",
   "imagen_original": "2048 x 2048, sha256 a73996c25d4e1a6e1c7f4328f78385a86a5e8b6c65003f466747f7f1223f14a3; aca, a 1448 px (JPEG 90)"

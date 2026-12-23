@@ -26,6 +26,7 @@ Opciones de la conversion:
                    lugar del facetado de colores planos
   --sin-luz        sin la luz horneada
   --limpiar F      quita los pedazos sueltos de menos de F del area (0.01; 0: ninguno)
+  --textura N      en vez de colores planos, una textura de N x N px (hasta 256) horneada de la original (xatlas)
   --riggeado       un modelo con esqueleto y clips (RigNet, GRAIL): no se convierte, se valida y se copia
   --fuente NOMBRE  de donde salio, para el manifiesto: trellis2, rignet, grail, kiln, otro
   --reemplazar     si el id ya tiene modelo, lo reemplaza
@@ -398,7 +399,7 @@ def check(quiet=False):
 
 
 def traer(mid, url=None, archivo=None, girar=0.0, rotar=None, escala=None, origen=None, colores=24, luz=True, limpiar=0.01,
-          riggeado=False, fuente="otro", reemplazar=False, log=print, suave=False):
+          riggeado=False, fuente="otro", reemplazar=False, log=print, suave=False, textura=0):
     items, errors = inventario.load()
     if errors:
         raise SystemExit("\n".join(errors))
@@ -458,15 +459,18 @@ def traer(mid, url=None, archivo=None, girar=0.0, rotar=None, escala=None, orige
         import lowres  # las dependencias de la conversion, solo aca
 
         data, informe = lowres.convertir(src, dims(it), int(it["tris_max"]) or 300, girar=girar, rotar=rotar, escala=escala,
-                                         origen=origen, colores=colores, luz=luz, limpiar=limpiar, nombre=mid, suave=suave)
+                                         origen=origen, colores=colores, luz=luz, limpiar=limpiar, nombre=mid, suave=suave,
+                                         textura=textura)
         entry["params"] = {"girar": girar, "rotar": informe["rotar"], "escala": informe["escala"], "origen": informe["origen"],
                            "colores": colores, "luz": luz, "limpiar": limpiar}
         if suave:
             entry["params"]["suave"] = True
+        if textura:
+            entry["params"]["textura"] = int(textura)
         entry["tris"] = informe["tris"]
         entry["source"]["tris"] = informe["tris_fuente"]
         log(f"[modelos] {informe['tris_fuente']} -> {informe['tris']} triangulos (tris_max {it['tris_max']}), "
-            f"{informe['paleta']} colores, caja {informe['caja_m'][0]:.2f} x {informe['caja_m'][1]:.2f} x {informe['caja_m'][2]:.2f} m "
+            f"{'textura de %d px' % informe['textura'] if informe.get('textura') else '%d colores' % informe['paleta']}, caja {informe['caja_m'][0]:.2f} x {informe['caja_m'][1]:.2f} x {informe['caja_m'][2]:.2f} m "
             f"(largo x alto x ancho; inventario {dims(it)[2]:g} x {dims(it)[1]:g} x {dims(it)[0]:g})")
         if clips:  # necesita esqueleto y clips: todavia no entra al juego
             os.makedirs(PARA_RIGGEAR, exist_ok=True)
@@ -569,6 +573,7 @@ def conversion_args(p):
     p.add_argument("--colores", type=int, default=None)
     p.add_argument("--sin-luz", action="store_true")
     p.add_argument("--suave", action="store_true")
+    p.add_argument("--textura", type=int, default=0)
     p.add_argument("--limpiar", type=float, default=0.01)
 
 
@@ -602,7 +607,7 @@ def main(argv):
         return estado(a.id)
     colores = a.colores if a.colores is not None else (0 if a.suave else 24)
     opts = dict(girar=a.girar, rotar=parse_rotations(a.rotar), escala=a.escala, origen=parse_origin(a.origen), colores=colores,
-                luz=not a.sin_luz, limpiar=a.limpiar, suave=a.suave)
+                luz=not a.sin_luz, limpiar=a.limpiar, suave=a.suave, textura=a.textura)
     if a.cmd == "bajar":
         return bajar(a.id, a.fuente, a.salida, **opts)
     if a.cmd == "traer":
