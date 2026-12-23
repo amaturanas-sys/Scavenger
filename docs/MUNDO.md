@@ -242,7 +242,7 @@ Para mirarlo: `--ir puente` (o `--ir puente-arroyo`), `--ir puente-largo`, `--ir
 
 ## Las murallas
 
-La muralla de cada capital se arma con las piezas del usuario (`estructura.muralla.*`: sus mallas de
+La muralla de cada capital se arma con las piezas del usuario (v0.19.0; `estructura.muralla.*`: sus mallas de
 Hunyuan3D, pintadas desde sus imágenes y cortadas con `tools/modelos/murallas.py`), sobre la misma línea de siempre
 (`src/sim/army.h`: las doce torres, los tramos, las cuatro puertas y sus antemuros). La arma `muralla_capital`
 (`src/sim/murallas.c`) una sola vez, al cargar el mundo (`Terrain.muralla`):

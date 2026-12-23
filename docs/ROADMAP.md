@@ -57,6 +57,10 @@ Decisión: el port de Android replica la experiencia de PC y se juega con **tecl
 - [x] Los puertos y las naves mercantes (v0.18.11): cada pocos días una nave mercante llega a cada puerto y a cada muelle
   (`navega_mercante`); el puerto vende lo del mar y la nave suma lo de tierras lejanas (`MARKET_PUERTO`, `MARKET_NAVE`);
   sus marineros se contratan con plata y se unen a la tribu (`navega_marineros`, `src/game/trade_game.c`).
+- [x] Las murallas de piezas (v0.19.0): las murallas de las capitales, los fuertes con su guarnición y las
+  fortalezas derruidas, armadas con los modelos del usuario y sin vóxeles (`src/sim/murallas.c`,
+  `tools/modelos/murallas.py`); el adarve y las escaleras se caminan, las torres se suben con F y cada pieza lleva
+  su textura horneada de 256 px (`lowres.py --textura`).
 - [x] La pila alta y los cimientos (v0.18.12): la pila alta del usuario y el cimiento cortado de su fuste
   (`tools/modelos/puentes.py`); en cada junta de un puente, una sola pila, sin estirar, y debajo de la alta los
   cimientos hasta el fondo (`soporte`, en `src/sim/decor.c`).
