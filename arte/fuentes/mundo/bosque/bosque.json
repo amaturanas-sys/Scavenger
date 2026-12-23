@@ -1,0 +1,39 @@
+{
+ "_origen": "Las subió el usuario en esta sesión (después de las murallas), como referencia del bioma del bosque para la generación del mundo: «See the natural changes in vegetation density, paths, grasslands and shape of bodies of water». Seis vistas aéreas desde arriba, de 1024 x 1024; acá en JPEG 90. Ver docs/MUNDO.md, «El bosque desde arriba».",
+ "rio_y_claros": {
+  "que": "un valle de bosque de coníferas visto desde arriba: rodales cerrados y oscuros, claros de pasto con árboles sueltos y grupitos, senderos de tierra que se cruzan y bajan a los vados, dos ríos que serpentean (uno chico entre los claros y otro grande, turquesa, al pie de un farallón de roca gris) con playas de grava en lo de adentro de las curvas",
+  "imagen": "rio_y_claros.jpg",
+  "sha256_imagen": "3165cbd83ac07e3e2dcc5b047874e411d190a5dbf0becc287e8e9c8ffe5febdb",
+  "original": "1024 x 1024, sha256 0bb813d9cb9159e2fcaad30faf39b69ed062a4d1762b8c160ceb0f2faa339c66"
+ },
+ "lago": {
+  "que": "un lago de orilla desigual y lobulada en el bosque, hondo y azul oscuro en el medio y turquesa en lo bajo, con bloques de roca en la orilla y en la salida del arroyo, un claro de pasto amarillento de un lado y un sendero que lo rodea",
+  "imagen": "lago.jpg",
+  "sha256_imagen": "9dc0db2515ea3ffb9a9b78e98f154ba3a018eb5b7446e377b8e9de8dcb230411",
+  "original": "1024 x 1024, sha256 e5dd4254b80510de58d1ac3de2a588bce9f9227e99ad76745c9bc1e2c51207be"
+ },
+ "rios_que_se_juntan": {
+  "que": "dos arroyos de montaña que se juntan entre coníferas: cauces de grava clara con rápidos y troncos varados, barrancas de tierra en las orillas y senderos que llegan al vado",
+  "imagen": "rios_que_se_juntan.jpg",
+  "sha256_imagen": "908f9f22a299af10687d51774a2bcdf1c3ba25b333af39078cd3fd8e4d8cee31",
+  "original": "1024 x 1024, sha256 2601c189c3e22863b742b1695f89054ac67ebcd36a580191e3b0d02f3c3ee955"
+ },
+ "pradera_y_arroyo": {
+  "que": "una pradera abierta dentro del bosque, con árboles sueltos, matas y bloques de roca, una red de senderos que se cruzan y un arroyo de piedras que se ensancha en un remanso",
+  "imagen": "pradera_y_arroyo.jpg",
+  "sha256_imagen": "ee43a71d8a3c47c6ffdce4fa0257bd36d1856b3dff8bb9482fae86b5c097adee",
+  "original": "1024 x 1024, sha256 096931a0ba4952b5b7d029b2a0926d72d1286b28361a56e582905df80e4a1fd2"
+ },
+ "cascada": {
+  "que": "una cascada que cae de un escalón de roca estratificada a una poza con bloques; arriba y abajo, pinares en las laderas; abajo, una pradera seca de pasto amarillo, un río con playas de grava y senderos en zigzag",
+  "imagen": "cascada.jpg",
+  "sha256_imagen": "3f5cb219b3300aefb001a6a7f092a9fb1c8fd4e01916407bf0108cda132369cf",
+  "original": "1024 x 1024, sha256 6c220f5d550d7e1bb1ead0116b372a0447f5464f7bd9999d12502a512028b78a"
+ },
+ "lago_helado": {
+  "que": "en invierno: un lago helado con nieve encima, el arroyo seco de cantos que sale de él, los pinos nevados y los senderos marcados en la nieve",
+  "imagen": "lago_helado.jpg",
+  "sha256_imagen": "0a8d2577ed93422ff5ad9280750a7917b25800ddd45d908677dbbc12ca018548",
+  "original": "1024 x 1024, sha256 e35f95313519287cf42f4a611355e901de259523f12cfb2e4ce5e8f833823851"
+ }
+}

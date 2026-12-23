@@ -6896,6 +6896,135 @@ static void test_murallas_fuertes(void) {
     CHECK(ruinas >= 30 && malas == 0);
 }
 
+// El bosque desde arriba (docs/MUNDO.md, «El bosque desde arriba»; las vistas del usuario en arte/fuentes/mundo/bosque):
+// rodales cerrados y claros de pasto. En tres mundos, de lo que es bosque en tierra firme: abierto, de un sexto a casi
+// la mitad; cerrado, al menos la mitad; los bordes, de varios metros (nada salta de golpe); la vega de los rios, mas
+// abierta que el resto; y siempre igual para la misma semilla. En los rodales, arboles en casi todos sus lugares, de
+// pinos casi todos; en los claros, sueltos (o en grupitos), con mas arces; en el claro, mas pasto y flores, y en el
+// rodal, mas helechos.
+static void test_bosque_claros(void) {
+    static World fw;
+    const unsigned seeds[] = { 1206u, 77u, 555u };
+    double primera = 0.0;
+    for (int si = 0; si < 3; si++) {
+        world_generate(&fw, seeds[si]);
+        int n = 0, abiertos = 0, cerrados = 0, rio = 0;
+        double suma = 0.0, suma_rio = 0.0, firma = 0.0;
+        float salto = 0.0f;
+        for (float x = -3000.0f; x <= 3000.0f; x += 24.0f)
+            for (float z = -3000.0f; z <= 3000.0f; z += 24.0f) {
+                float k[REGION_COUNT];
+                world_region_weights_soft(&fw, x, z, k);
+                if (k[REGION_FOREST] < 0.9f || world_water(&fw, x, z, 0.0f, NULL) > world_height(&fw, x, z)) continue;
+                float o = world_forest_open(&fw, x, z);
+                CHECK(o >= 0.0f && o <= 1.0f);
+                n++, suma += o, firma += o * (double)(n % 7 + 1);
+                abiertos += o > 0.7f, cerrados += o < 0.3f;
+                salto = fmaxf(salto, fmaxf(fabsf(world_forest_open(&fw, x + 1.0f, z) - o), fabsf(world_forest_open(&fw, x, z + 1.0f) - o)));
+                if (world_river_bank(&fw, x, z, NULL) > 0.05f) rio++, suma_rio += o;
+            }
+        CHECK(n > 5000);
+        if (n == 0) continue;
+        CHECK((float)abiertos / (float)n > 0.16f && (float)abiertos / (float)n < 0.48f && (float)cerrados / (float)n > 0.45f);
+        CHECK(salto < 0.3f); // los bordes, de varios metros
+        CHECK(rio > 20 && suma_rio / rio > suma / n + 0.2); // la vega, mas abierta
+        if (si == 0) primera = firma;
+    }
+    world_generate(&fw, seeds[0]); // la misma semilla, el mismo bosque
+    double otra = 0.0;
+    int n = 0;
+    for (float x = -3000.0f; x <= 3000.0f; x += 24.0f)
+        for (float z = -3000.0f; z <= 3000.0f; z += 24.0f) {
+            float k[REGION_COUNT];
+            world_region_weights_soft(&fw, x, z, k);
+            if (k[REGION_FOREST] < 0.9f || world_water(&fw, x, z, 0.0f, NULL) > world_height(&fw, x, z)) continue;
+            n++, otra += world_forest_open(&fw, x, z) * (double)(n % 7 + 1);
+        }
+    CHECK(otra == primera);
+    // Los arboles y las matas.
+    float forest[REGION_COUNT] = { 0 };
+    forest[REGION_FOREST] = 1.0f;
+    for (int i = 0; i <= 10; i++) {
+        float c = (float)i / 10.0f;
+        CHECK(flora_forest_trees(0.0f, c) > 0.9f && flora_forest_trees(1.0f, c) < 0.7f && flora_forest_trees(1.0f, c) >= 0.05f);
+    }
+    CHECK(flora_forest_trees(1.0f, 0.0f) < 0.1f && flora_forest_trees(1.0f, 1.0f) > 0.4f);
+    int arces[2] = { 0, 0 };
+    for (int i = 0; i < 1000; i++) {
+        float r = ((float)i + 0.5f) / 1000.0f;
+        arces[0] += flora_tree_kind_open(forest, 0.0f, 0.0f, r) == TREE_MAPLE;
+        arces[1] += flora_tree_kind_open(forest, 0.0f, 1.0f, r) == TREE_MAPLE;
+        CHECK(flora_tree_kind_open(forest, 0.0f, FLORA_OPEN_MEDIO, r) == flora_tree_kind(forest, 0.0f, r));
+    }
+    CHECK(arces[0] < 150 && arces[1] > 300);
+    CHECK(flora_density_open(FLORA_GRASS, forest, 0.0f, 1.0f) > 2.0f * flora_density_open(FLORA_GRASS, forest, 0.0f, 0.0f));
+    CHECK(flora_density_open(FLORA_FLOWER, forest, 0.0f, 1.0f) > 3.0f * flora_density_open(FLORA_FLOWER, forest, 0.0f, 0.0f));
+    CHECK(flora_density_open(FLORA_FERN, forest, 0.0f, 0.0f) > 3.0f * flora_density_open(FLORA_FERN, forest, 0.0f, 1.0f));
+    CHECK(flora_density(FLORA_FERN, forest, 0.0f) == flora_density_open(FLORA_FERN, forest, 0.0f, FLORA_OPEN_MEDIO));
+}
+
+// Los senderos del bosque (world_trail): en cada mundo hay, pero poco (de un 0,2 % a un 5 % de lo del bosque);
+// sobre su linea, marcados; a mas de 1,5 m, nada; en los claros, mas marcados que bajo los rodales.
+static void test_bosque_senderos(void) {
+    static World fw;
+    const unsigned seeds[] = { 1206u, 77u, 555u };
+    for (int si = 0; si < 3; si++) {
+        world_generate(&fw, seeds[si]);
+        int n = 0, en = 0, linea_claro = 0, linea_rodal = 0, malos = 0;
+        double suma_claro = 0.0, suma_rodal = 0.0;
+        for (float x = -3000.0f; x <= 3000.0f; x += 5.0f)
+            for (float z = -3000.0f; z <= 3000.0f; z += 37.0f) {
+                float k[REGION_COUNT];
+                world_region_weights_soft(&fw, x, z, k);
+                if (k[REGION_FOREST] < 0.9f) continue;
+                float t = world_trail(&fw, x, z), d = world_trail_dist(&fw, x, z);
+                n++, en += t > 0.5f;
+                malos += t < 0.0f || t > 1.0f || (d > 1.5f && t > 0.0f);
+                if (d < 0.3f) {
+                    float o = world_forest_open(&fw, x, z);
+                    malos += t < 0.3f;
+                    if (o > 0.8f) linea_claro++, suma_claro += t;
+                    if (o < 0.2f) linea_rodal++, suma_rodal += t;
+                }
+            }
+        CHECK(n > 10000 && malos == 0);
+        if (n == 0) continue;
+        CHECK((float)en / (float)n > 0.002f && (float)en / (float)n < 0.05f);
+        CHECK(linea_claro > 5 && linea_rodal > 5);
+        if (linea_claro && linea_rodal) CHECK(suma_claro / linea_claro > suma_rodal / linea_rodal + 0.3);
+    }
+}
+
+// Las playas de cantos de las curvas (world_river_bank, como en las vistas del usuario): en las curvas cerradas de los
+// rios (el seno del giro, mas de 0,5), la playa llega mas lejos del lado de adentro que del de afuera, donde queda la
+// barranca. En tres mundos.
+static void test_bosque_agua(void) {
+    static World fw;
+    const unsigned seeds[] = { 1206u, 77u, 555u };
+    int curvas = 0, bien = 0;
+    for (int si = 0; si < 3; si++) {
+        world_generate(&fw, seeds[si]);
+        for (int i = 0; i < fw.river_count; i++) {
+            const River *r = &fw.rivers[i];
+            if (r->kind == RIVER_BRAIDED) continue;
+            for (int k = 1; k + 2 < r->n; k += 3) {
+                float ux = r->x[k] - r->x[k - 1], uz = r->z[k] - r->z[k - 1], vx = r->x[k + 2] - r->x[k + 1], vz = r->z[k + 2] - r->z[k + 1];
+                float lu = sqrtf(ux * ux + uz * uz), lv = sqrtf(vx * vx + vz * vz);
+                float dx = r->x[k + 1] - r->x[k], dz = r->z[k + 1] - r->z[k], l = sqrtf(dx * dx + dz * dz);
+                if (lu < 1.0f || lv < 1.0f || l < 1.0f) continue;
+                float turn = (ux * vz - uz * vx) / (lu * lv);
+                if (fabsf(turn) < 0.5f) continue;
+                // El medio del tramo y su normal del lado hacia donde dobla (lo de adentro).
+                float mx = 0.5f * (r->x[k] + r->x[k + 1]), mz = 0.5f * (r->z[k] + r->z[k + 1]), sg = turn > 0.0f ? 1.0f : -1.0f;
+                float nx = -dz / l * sg, nz = dx / l * sg, rw = fmaxf(r->width, r->wide[k]), d = rw * 3.6f + 3.0f;
+                float adentro = world_river_bank(&fw, mx + nx * d, mz + nz * d, NULL), afuera = world_river_bank(&fw, mx - nx * d, mz - nz * d, NULL);
+                curvas++, bien += adentro > afuera + 0.05f;
+            }
+        }
+    }
+    CHECK(curvas >= 10 && bien * 10 >= curvas * 7);
+}
+
 static void test_puentes_pilas(void) {
     const PuenteForma *baja = puente_forma(PUENTE_PILA), *alta = puente_forma(PUENTE_PILA_ALTA), *cim = puente_forma(PUENTE_CIMIENTO);
     const PuenteForma *tramo = puente_forma(PUENTE_TRAMO), *rampa = puente_forma(PUENTE_RAMPA);
@@ -9115,6 +9244,9 @@ int main(void) {
     RUN(test_puentes_pilas);
     RUN(test_murallas);
     RUN(test_murallas_fuertes);
+    RUN(test_bosque_claros);
+    RUN(test_bosque_senderos);
+    RUN(test_bosque_agua);
     RUN(test_ancient);
     RUN(test_buildkit);
     RUN(test_ancient_towns_in_world);

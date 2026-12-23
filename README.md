@@ -274,6 +274,18 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+El bosque desde arriba (v0.19.1), con las seis vistas aéreas del usuario como referencia:
+- **Rodales y claros:** el bosque deja de ser un sembrado parejo. Hay pinares tupidos, con el suelo de agujas a la
+  sombra, y claros de pasto con flores, matas y árboles sueltos o en grupitos (más arces). Los claros grandes salen
+  cada ~240 m, de bordes desparejos, y la vega de los ríos y la orilla de los lagos quedan abiertas.
+- **Senderos de tierra:** una red que serpentea por los claros y se cruza, sin pasto encima; en invierno, marcados en
+  la nieve.
+- **El agua:** playas de cantos del lado de adentro de las curvas de los ríos, más cantos en las orillas, bloques
+  alrededor de las pozas de las cascadas y, en invierno, el hielo de los lagos con nieve encima.
+- **Las pruebas:** `test_bosque_claros`, `test_bosque_senderos` y `test_bosque_agua` en `sim_tests`.
+
+Pruebas: `--ir claro`, `--ir sendero`, `--ir lago-bosque` y `--ir curva`, con `--dron 60` a `300` y `--camara 1.2`.
+
 Las murallas de piezas, los fuertes y las fortalezas derruidas (v0.19.0):
 - **Las murallas del usuario:** las de las cinco capitales se arman con las piezas de sus modelos, sin vóxeles: la
   empalizada sobre su talud en la estepa, el muro de piedra con las cabezas de las vigas en el bosque, el altiplano y

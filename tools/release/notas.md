@@ -1,6 +1,12 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: las murallas de piezas, los fuertes y las fortalezas derruidas
+## Novedades: el bosque desde arriba
+
+- **Rodales y claros:** el bosque deja de ser un sembrado parejo. Hay pinares tupidos, con el suelo de agujas a la sombra, y claros de pasto con flores, matas y árboles sueltos o en grupitos. La vega de los ríos y la orilla de los lagos quedan abiertas.
+- **Senderos de tierra:** una red que serpentea por los claros y se cruza, sin pasto encima; en invierno, marcados en la nieve.
+- **El agua:** playas de cantos del lado de adentro de las curvas de los ríos, más cantos en las orillas, bloques alrededor de las pozas de las cascadas y, en invierno, el hielo de los lagos con nieve encima.
+
+## De la v0.19.0: las murallas de piezas, los fuertes y las fortalezas derruidas
 
 - **Las murallas de las capitales, de piezas:** los muros, los portones, las torres y las escaleras de los modelos del usuario, sin vóxeles. En la estepa, la empalizada sobre su talud; en el bosque, el altiplano y los fiordos, el muro de piedra con las cabezas de las vigas; en el desierto, el muro de adobe. Las torres: la de madera sobre su zócalo de piedra en la estepa, el bosque y los fiordos, la de piedra en el altiplano y la de adobe en el desierto.
 - **Texturas más realistas:** cada pieza lleva su textura horneada de 256 px, con las hiladas de la piedra, las vetas de la madera y el revoque del adobe, sin dejar de ser de baja resolución.

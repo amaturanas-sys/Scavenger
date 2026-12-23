@@ -254,6 +254,14 @@ shot murallas_torre_madera 90 --dia 11 --minuto 7 --ir torre-estepa --dron 9 --c
 shot murallas_torre_piedra 90 --dia 11 --minuto 7 --ir torre-altiplano --dron 9 --camara 0.25
 shot murallas_fuerte 90 --dia 11 --minuto 7 --ir fuerte --dron 26 --camara 0.5
 shot murallas_ruina 90 --dia 11 --minuto 7 --ir fortaleza --dron 22 --camara 0.45
+# El bosque desde arriba (docs/MUNDO.md): los rodales y los claros, un sendero, el lago del bosque en verano y en
+# invierno y la playa de cantos de una curva.
+shot bosque_arriba 150 --dia 11 --minuto 7 --ir bosque --dron 300 --camara 1.3
+shot bosque_claro 120 --dia 11 --minuto 7 --ir claro --dron 70 --camara 1.15
+shot bosque_sendero 120 --dia 11 --minuto 7 --ir sendero --dron 60 --camara 1.2
+shot bosque_lago 150 --dia 11 --minuto 7 --ir lago-bosque --dron 150 --camara 1.25
+shot bosque_lago_invierno 150 --dia 25 --minuto 7 --ir lago-bosque --dron 150 --camara 1.25
+shot bosque_curva 120 --dia 11 --minuto 7 --ir curva --dron 70 --camara 1.2
 shot puentes_escolta 200 --dia 11 --minuto 7 --ir puente-tablero --escolta seguir --caminar adelante
 shot puentes_jinete 260 --dia 11 --minuto 7 --ir puente-tablero --montado trote --vista media
 shot puentes_canal 90 --dia 11 --minuto 7 --ir puente-canal --camara 0.1

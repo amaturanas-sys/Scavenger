@@ -240,6 +240,40 @@ El censo del mundo entero (`--censo-decorado`) dice cuántos hay de cada modelo 
 Para mirarlo: `--ir puente` (o `--ir puente-arroyo`), `--ir puente-largo`, `--ir puente-canal`, `--ir muelle` y
 `--sin-decorado`, para comparar antes y después.
 
+## El bosque desde arriba
+
+Desde la v0.19.1, seis vistas aéreas del usuario (`arte/fuentes/mundo/bosque`, con su procedencia en `bosque.json`) son la referencia del
+bioma del bosque: cómo cambia la densidad de la vegetación, los senderos, los claros de pasto y la forma del agua.
+
+- **Rodales y claros** (`world_forest_open`, en `src/sim/world.c`): lo abierto del bosque, de 0 (un rodal cerrado) a
+  1 (un claro). Sale de la semilla y no cambia con la estación:
+  - los claros grandes, cada ~240 m, de un ruido suave torcido por otro (no salen redondos) y con un fleco fino que
+    deshilacha su borde: los bordes tienen varios metros;
+  - la vega de los ríos (de la orilla de cantos a unos cinco anchos del cauce) y la orilla de los lagos, abiertas,
+    salvo en los tramos donde el bosque llega hasta el agua.
+
+  En los tres mundos de la prueba (`test_bosque_claros`), un cuarto a un tercio del bosque queda en claros, más de la
+  mitad en rodales cerrados, y la vega, abierta en siete de cada diez puntos.
+- **Los árboles** (`tree_slot`, en `src/world/terrain.c`): en los rodales, uno en casi todos sus lugares, más grandes
+  (las copas se tocan) y pinos casi todos; en los claros, sueltos o en grupitos (`flora_forest_trees`), con más arces
+  (`flora_tree_kind_open`). De lejos, el bosque se tiñe de copas solo donde hay rodal.
+- **El suelo:** bajo los rodales, las agujas a la sombra (más oscuras); en los claros, el pasto del prado, con su
+  textura.
+- **Lo bajo** (`flora_density_open`): en el rodal, helechos y poco pasto; en el claro, pasto, flores y hierbas como en
+  un prado, con el color del prado y algunas matas y cantos sueltos más.
+- **Los senderos** (`world_trail`): las curvas de nivel de dos ruidos torcidos de la semilla, una red que serpentea y
+  se cruza cada ~80 m, de un metro y medio de ancho. Están marcados en los claros y la vega, y son tenues bajo los
+  rodales. No pasan por el agua, las cuestas ni el lecho de cantos. Se ven como tierra pisada (en invierno, nieve
+  pisada), y encima no crece nada: ni pasto ni matas ni árboles. Son locales, como lo demás: cada trozo los calcula
+  solo, sin una red guardada. En la prueba (`test_bosque_senderos`), menos del 1 % del bosque es sendero.
+- **El agua** (sin mover ríos ni lagos):
+  - las playas de cantos de las curvas (`world_river_bank`): del lado de adentro, la playa de grava llega hasta cinco
+    anchos del cauce; del lado de afuera, se angosta, y ahí queda la barranca (`river_turn`; `test_bosque_agua`);
+  - más cantos en las orillas de los lagos y los ríos del bosque, y bloques grandes alrededor de la poza de cada
+    cascada, en seco (`prop_slot`);
+  - en invierno, el hielo de los lagos y los ríos con nieve encima, en manchas: asoma el hielo gris donde el viento
+    la barrió (`mesh_water`).
+
 ## Las murallas
 
 La muralla de cada capital se arma con las piezas del usuario (v0.19.0; `estructura.muralla.*`: sus mallas de
@@ -381,7 +415,7 @@ Están todos en `src/sim/world.c`, salvo donde se indica otro archivo.
 ```
 
 Sitios de `--ir`:
-- **Regiones y paisaje:** estepa, meandro, arroyo, rapidos, bosque, canal, altiplano, trenzado, hielo, cumbre, fiordos, mar, desierto y muro; panorama-hielo y panorama-muro (los muros enteros, a 520 m del borde); arrecife, linde-bosque, linde-desierto y bosque-seco (v0.17.0: el arrecife y el mar hondo, la mitad de la transición de la estepa al bosque y al desierto, y la frontera seca del bosque con el desierto).
+- **Regiones y paisaje:** estepa, meandro, arroyo, rapidos, bosque, canal, altiplano, trenzado, hielo, cumbre, fiordos, mar, desierto y muro; panorama-hielo y panorama-muro (los muros enteros, a 520 m del borde); arrecife, linde-bosque, linde-desierto y bosque-seco (v0.17.0: el arrecife y el mar hondo, la mitad de la transición de la estepa al bosque y al desierto, y la frontera seca del bosque con el desierto). Del bosque desde arriba: claro, sendero, lago-bosque y curva.
 - **El agua:** lago (el más grande fuera del bosque), desborde (por donde sale su río) y cascada (la más grande tierra adentro).
 - **Pueblos y fieras:** capital, aldea y guarida; `capital-<región>`, `aldea-<región>` y `plaza-<región>` (en la plaza, frente al palacio) para las de cada región (estepa, bosque, altiplano, fiordos o desierto); kanato (la plaza de la capital de la estepa) y campos.
 - **Tribus:** tribu (amiga), rival y neutral.
