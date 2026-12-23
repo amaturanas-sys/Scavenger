@@ -240,6 +240,28 @@ El censo del mundo entero (`--censo-decorado`) dice cuántos hay de cada modelo 
 Para mirarlo: `--ir puente` (o `--ir puente-arroyo`), `--ir puente-largo`, `--ir puente-canal`, `--ir muelle` y
 `--sin-decorado`, para comparar antes y después.
 
+## El bosque desde arriba
+
+Seis vistas aéreas del usuario (`arte/fuentes/mundo/bosque`, con su procedencia en `bosque.json`) son la referencia del
+bioma del bosque: cómo cambia la densidad de la vegetación, los senderos, los claros de pasto y la forma del agua.
+
+- **Rodales y claros** (`world_forest_open`, en `src/sim/world.c`): lo abierto del bosque, de 0 (un rodal cerrado) a
+  1 (un claro). Sale de la semilla y no cambia con la estación:
+  - los claros grandes, cada ~240 m, de un ruido suave torcido por otro (no salen redondos) y con un fleco fino que
+    deshilacha su borde: los bordes tienen varios metros;
+  - la vega de los ríos (de la orilla de cantos a unos cinco anchos del cauce) y la orilla de los lagos, abiertas,
+    salvo en los tramos donde el bosque llega hasta el agua.
+
+  En los tres mundos de la prueba (`test_bosque_claros`), un cuarto a un tercio del bosque queda en claros, más de la
+  mitad en rodales cerrados, y la vega, abierta en siete de cada diez puntos.
+- **Los árboles** (`tree_slot`, en `src/world/terrain.c`): en los rodales, uno en casi todos sus lugares, más grandes
+  (las copas se tocan) y pinos casi todos; en los claros, sueltos o en grupitos (`flora_forest_trees`), con más arces
+  (`flora_tree_kind_open`). De lejos, el bosque se tiñe de copas solo donde hay rodal.
+- **El suelo:** bajo los rodales, las agujas a la sombra (más oscuras); en los claros, el pasto del prado, con su
+  textura.
+- **Lo bajo** (`flora_density_open`): en el rodal, helechos y poco pasto; en el claro, pasto, flores y hierbas como en
+  un prado, con el color del prado y algunas matas y cantos sueltos más.
+
 ## Las murallas
 
 La muralla de cada capital se arma con las piezas del usuario (v0.19.0; `estructura.muralla.*`: sus mallas de

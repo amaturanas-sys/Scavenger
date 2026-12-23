@@ -43,9 +43,18 @@ typedef enum {
 // ¿Es del fondo del mar? (el pasto marino y las algas: bajo el agua, no las tapa la nieve y las mece el mar)
 #define FLORA_MARINE(kind) ((kind) == FLORA_SEAGRASS || (kind) == FLORA_KELP)
 
+// Lo abierto de un bosque medio (world_forest_open): lo que suponen flora_density, flora_pick y flora_tree_kind.
+#define FLORA_OPEN_MEDIO 0.55f
 // Matas por m2 de esa clase con los pesos de las regiones k y el agua cerca (near_water [0, 1]: 1
-// en la orilla de un lago o un rio, 0 a 2,5 m sobre el agua o lejos; el mar no cuenta).
+// en la orilla de un lago o un rio, 0 a 2,5 m sobre el agua o lejos; el mar no cuenta). En el bosque, la de un bosque
+// medio (FLORA_OPEN_MEDIO).
 float flora_density(FloraKind kind, const float k[REGION_COUNT], float near_water);
+// La misma, con lo abierto del bosque (open, world_forest_open): en un rodal cerrado (0), helechos y poco pasto a la
+// sombra; en un claro (1), pasto, flores y hierbas como en un prado, y pocos helechos.
+float flora_density_open(FloraKind kind, const float k[REGION_COUNT], float near_water, float open);
+// Cuantos de los lugares de arboles del bosque tienen uno (de 0 a 1) con lo abierto (open) y el grupito de su claro
+// (clump, un ruido de 0 a 1): tupido en los rodales; en los claros, arboles sueltos y algun grupito.
+float flora_forest_trees(float open, float clump);
 // Lo seco de la transicion al desierto (v0.17.0) [0, 1]: desde que el desierto pesa 0,03 hasta que pesa 0,15 (flora_dry),
 // lejos del agua (junto a ella, near_water 1, los oasis y los sotos siguen verdes). Ahi no crece nada fresco: el pasto,
 // la stipa, las hierbas, las matas y el suelo, secos todo el año; ni flores ni helechos; los arboles, secos o muertos
@@ -54,8 +63,9 @@ float flora_dry(float desert);
 float flora_arid(const float k[REGION_COUNT], float near_water);
 // La clase de una mata candidata con su azar r en [0, 1), o -1 si ahi no crece nada (cada
 // candidato ocupa FLORA_CANDIDATE_M2: su probabilidad es la densidad por esa superficie; todas
-// juntas, como mucho 1).
+// juntas, como mucho 1). La de un bosque medio; con open, lo abierto del bosque (flora_density_open).
 int flora_pick(const float k[REGION_COUNT], float near_water, float r);
+int flora_pick_open(const float k[REGION_COUNT], float near_water, float open, float r);
 
 // Una mata sembrada.
 typedef struct {
@@ -91,6 +101,9 @@ typedef enum {
 // La clase de un arbol con los pesos de las regiones k, el agua cerca (near_water [0, 1]: 1 junto a un lago o un
 // rio; el mar no cuenta) y su azar r en [0, 1).
 TreeKind flora_tree_kind(const float k[REGION_COUNT], float near_water, float r);
+// La misma con lo abierto del bosque (open, world_forest_open): los rodales, de pinos casi todos; los arces, en los
+// claros y sus bordes. Con FLORA_OPEN_MEDIO, como flora_tree_kind.
+TreeKind flora_tree_kind_open(const float k[REGION_COUNT], float near_water, float open, float r);
 // Como estan los arboles con el aspecto del paisaje (greenness, autumn y snow_cover del clima, src/sim/climate.h):
 // en verano (y desde que brota la primavera), como en su modelo; en otoño, el arce rojo (y suelta sus hojas:
 // src/game/fx_game.c); pelado el arce cuando caen las hojas y hasta que reverdece; con nieve, el pino y el sauce

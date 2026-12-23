@@ -795,6 +795,36 @@ float world_river_bank(const World *w, float x, float z, float *width) {
     return best;
 }
 
+// Hasta donde puede llegar el agua de un lago desde su centro: 1,3 radios (world_water) por la
+// orilla irregular (hasta 1,28).
+#define LAKE_REACH (1.3f * 1.28f)
+
+float world_forest_open(const World *w, float x, float z) {
+    // Los claros grandes (cada ~240 m): un ruido suave torcido por otro, para que no salgan redondos, y un fleco fino
+    // que deshilacha su borde.
+    float wx = x + 70.0f * fbm2d(x * 0.005f, z * 0.005f, w->seed + 0xC1A0u, 2);
+    float wz = z + 70.0f * fbm2d(x * 0.005f + 13.7f, z * 0.005f - 5.1f, w->seed + 0xC1A1u, 2);
+    float n = 0.5f + 0.5f * fbm2d(wx * 0.0042f, wz * 0.0042f, w->seed + 0xC1A2u, 3) + 0.07f * fbm2d(x * 0.045f, z * 0.045f, w->seed + 0xC1A3u, 2);
+    float open = smooth(0.56f, 0.64f, n);
+    // La vega de los rios (de la orilla de cantos a unos anchos del cauce) y la orilla de los lagos: pasto con arboles
+    // sueltos, salvo donde el bosque llega hasta el agua (banda).
+    float banda = smooth(0.25f, 0.55f, 0.5f + 0.5f * fbm2d(x * 0.011f, z * 0.011f, w->seed + 0xC1A4u, 2));
+    if (banda <= open) return open;
+    for (int i = 0; i < w->river_count; i++) {
+        const River *r = &w->rivers[i];
+        if (!river_box(r, x, z, r->wide_max * 5.0f + 26.0f)) continue;
+        float lv, rw = r->width, d = river_dist(w, r, x, z, &lv, NULL, NULL, &rw);
+        open = fmaxf(open, banda * (1.0f - smooth(rw * 2.6f + 4.0f, rw * 5.0f + 26.0f, d)));
+    }
+    for (int i = 0; i < w->lake_count; i++) {
+        const Lake *l = &w->lakes[i];
+        float dx = x - l->x, dz = z - l->z, reach = l->r * LAKE_REACH;
+        if (fabsf(dx) > reach + 34.0f || fabsf(dz) > reach + 34.0f) continue;
+        open = fmaxf(open, banda * (1.0f - smooth(reach, reach + 34.0f, sqrtf(dx * dx + dz * dz))));
+    }
+    return open;
+}
+
 // ------------------------------------------------------------------ generacion
 static bool far_from_settlements(const World *w, float x, float z, float min) {
     for (int i = 0; i < w->settlement_count; i++) {
@@ -803,10 +833,6 @@ static bool far_from_settlements(const World *w, float x, float z, float min) {
     }
     return true;
 }
-
-// Hasta donde puede llegar el agua de un lago desde su centro: 1,3 radios (world_water) por la
-// orilla irregular (hasta 1,28).
-#define LAKE_REACH (1.3f * 1.28f)
 
 bool world_footprint_dry(const World *w, float x, float z, float r, bool sea_ok) {
     for (int i = 0; i < w->lake_count; i++) { // los lagos, por su forma

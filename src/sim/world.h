@@ -337,6 +337,11 @@ bool world_river_flow(const World *w, int river, float along, float *dx, float *
 // orilla baja, 0 lejos), para rios de meandro, tributarios y arroyos; width (si no es NULL): el
 // ancho de ese rio. Los trenzados ya son de grava.
 float world_river_bank(const World *w, float x, float z, float *width);
+// Lo abierto del bosque en (x, z) (docs/MUNDO.md, «El bosque desde arriba»), de 0 (un rodal cerrado) a 1 (un claro de
+// pasto): los claros grandes, de bordes desparejos (un ruido torcido de la semilla), la vega de los rios y la orilla de
+// los lagos (en unos tramos el bosque llega hasta el agua). Solo cuenta donde hay bosque: quien lo usa lo pesa con
+// k[REGION_FOREST].
+float world_forest_open(const World *w, float x, float z);
 // La orilla de los lagos (world_height), en lake_dist (1: donde empieza el fondo): sube del fondo a una cresta LAKE_LIP m
 // sobre el agua (de 1 a LAKE_BANK), la cresta sigue hasta LAKE_CREST_M metros mas alla de donde llega su agua (lake_dist
 // 1,3) y despues baja al terreno en LAKE_FADE (de lake_dist).

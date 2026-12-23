@@ -6896,6 +6896,73 @@ static void test_murallas_fuertes(void) {
     CHECK(ruinas >= 30 && malas == 0);
 }
 
+// El bosque desde arriba (docs/MUNDO.md, «El bosque desde arriba»; las vistas del usuario en arte/fuentes/mundo/bosque):
+// rodales cerrados y claros de pasto. En tres mundos, de lo que es bosque en tierra firme: abierto, de un sexto a casi
+// la mitad; cerrado, al menos la mitad; los bordes, de varios metros (nada salta de golpe); la vega de los rios, mas
+// abierta que el resto; y siempre igual para la misma semilla. En los rodales, arboles en casi todos sus lugares, de
+// pinos casi todos; en los claros, sueltos (o en grupitos), con mas arces; en el claro, mas pasto y flores, y en el
+// rodal, mas helechos.
+static void test_bosque_claros(void) {
+    static World fw;
+    const unsigned seeds[] = { 1206u, 77u, 555u };
+    double primera = 0.0;
+    for (int si = 0; si < 3; si++) {
+        world_generate(&fw, seeds[si]);
+        int n = 0, abiertos = 0, cerrados = 0, rio = 0;
+        double suma = 0.0, suma_rio = 0.0, firma = 0.0;
+        float salto = 0.0f;
+        for (float x = -3000.0f; x <= 3000.0f; x += 24.0f)
+            for (float z = -3000.0f; z <= 3000.0f; z += 24.0f) {
+                float k[REGION_COUNT];
+                world_region_weights_soft(&fw, x, z, k);
+                if (k[REGION_FOREST] < 0.9f || world_water(&fw, x, z, 0.0f, NULL) > world_height(&fw, x, z)) continue;
+                float o = world_forest_open(&fw, x, z);
+                CHECK(o >= 0.0f && o <= 1.0f);
+                n++, suma += o, firma += o * (double)(n % 7 + 1);
+                abiertos += o > 0.7f, cerrados += o < 0.3f;
+                salto = fmaxf(salto, fmaxf(fabsf(world_forest_open(&fw, x + 1.0f, z) - o), fabsf(world_forest_open(&fw, x, z + 1.0f) - o)));
+                if (world_river_bank(&fw, x, z, NULL) > 0.05f) rio++, suma_rio += o;
+            }
+        CHECK(n > 5000);
+        if (n == 0) continue;
+        CHECK((float)abiertos / (float)n > 0.16f && (float)abiertos / (float)n < 0.48f && (float)cerrados / (float)n > 0.45f);
+        CHECK(salto < 0.3f); // los bordes, de varios metros
+        CHECK(rio > 20 && suma_rio / rio > suma / n + 0.2); // la vega, mas abierta
+        if (si == 0) primera = firma;
+    }
+    world_generate(&fw, seeds[0]); // la misma semilla, el mismo bosque
+    double otra = 0.0;
+    int n = 0;
+    for (float x = -3000.0f; x <= 3000.0f; x += 24.0f)
+        for (float z = -3000.0f; z <= 3000.0f; z += 24.0f) {
+            float k[REGION_COUNT];
+            world_region_weights_soft(&fw, x, z, k);
+            if (k[REGION_FOREST] < 0.9f || world_water(&fw, x, z, 0.0f, NULL) > world_height(&fw, x, z)) continue;
+            n++, otra += world_forest_open(&fw, x, z) * (double)(n % 7 + 1);
+        }
+    CHECK(otra == primera);
+    // Los arboles y las matas.
+    float forest[REGION_COUNT] = { 0 };
+    forest[REGION_FOREST] = 1.0f;
+    for (int i = 0; i <= 10; i++) {
+        float c = (float)i / 10.0f;
+        CHECK(flora_forest_trees(0.0f, c) > 0.9f && flora_forest_trees(1.0f, c) < 0.7f && flora_forest_trees(1.0f, c) >= 0.05f);
+    }
+    CHECK(flora_forest_trees(1.0f, 0.0f) < 0.1f && flora_forest_trees(1.0f, 1.0f) > 0.4f);
+    int arces[2] = { 0, 0 };
+    for (int i = 0; i < 1000; i++) {
+        float r = ((float)i + 0.5f) / 1000.0f;
+        arces[0] += flora_tree_kind_open(forest, 0.0f, 0.0f, r) == TREE_MAPLE;
+        arces[1] += flora_tree_kind_open(forest, 0.0f, 1.0f, r) == TREE_MAPLE;
+        CHECK(flora_tree_kind_open(forest, 0.0f, FLORA_OPEN_MEDIO, r) == flora_tree_kind(forest, 0.0f, r));
+    }
+    CHECK(arces[0] < 150 && arces[1] > 300);
+    CHECK(flora_density_open(FLORA_GRASS, forest, 0.0f, 1.0f) > 2.0f * flora_density_open(FLORA_GRASS, forest, 0.0f, 0.0f));
+    CHECK(flora_density_open(FLORA_FLOWER, forest, 0.0f, 1.0f) > 3.0f * flora_density_open(FLORA_FLOWER, forest, 0.0f, 0.0f));
+    CHECK(flora_density_open(FLORA_FERN, forest, 0.0f, 0.0f) > 3.0f * flora_density_open(FLORA_FERN, forest, 0.0f, 1.0f));
+    CHECK(flora_density(FLORA_FERN, forest, 0.0f) == flora_density_open(FLORA_FERN, forest, 0.0f, FLORA_OPEN_MEDIO));
+}
+
 static void test_puentes_pilas(void) {
     const PuenteForma *baja = puente_forma(PUENTE_PILA), *alta = puente_forma(PUENTE_PILA_ALTA), *cim = puente_forma(PUENTE_CIMIENTO);
     const PuenteForma *tramo = puente_forma(PUENTE_TRAMO), *rampa = puente_forma(PUENTE_RAMPA);
@@ -9115,6 +9182,7 @@ int main(void) {
     RUN(test_puentes_pilas);
     RUN(test_murallas);
     RUN(test_murallas_fuertes);
+    RUN(test_bosque_claros);
     RUN(test_ancient);
     RUN(test_buildkit);
     RUN(test_ancient_towns_in_world);

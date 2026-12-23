@@ -26,31 +26,42 @@ float flora_dry(float desert) { return smooth(0.03f, 0.15f, desert); }
 float flora_arid(const float k[REGION_COUNT], float near_water) { return flora_dry(k[REGION_DESERT]) * (1.0f - clamp01(near_water)); }
 
 float flora_density(FloraKind kind, const float k[REGION_COUNT], float near_water) {
-    float nw = clamp01(near_water), fresh = 1.0f - flora_arid(k, nw); // lo fresco no crece en la transicion al desierto
+    return flora_density_open(kind, k, near_water, FLORA_OPEN_MEDIO);
+}
+
+float flora_density_open(FloraKind kind, const float k[REGION_COUNT], float near_water, float open) {
+    float nw = clamp01(near_water), fresh = 1.0f - flora_arid(k, nw), op = clamp01(open); // lo fresco no crece en la transicion al desierto
     switch (kind) {
-    case FLORA_GRASS: // en el desierto, solo junto al agua (los oasis); en el bosque, el pasto entre los helechos
-        return k[REGION_STEPPE] * 1.75f + k[REGION_FOREST] * 1.15f + k[REGION_HIGHLAND] * 0.6f + k[REGION_FJORD] * 0.7f +
+    case FLORA_GRASS: // en el desierto, solo junto al agua (los oasis); en el bosque, poco a la sombra y un prado en los claros
+        return k[REGION_STEPPE] * 1.75f + k[REGION_FOREST] * (0.55f + 1.05f * op) + k[REGION_HIGHLAND] * 0.6f + k[REGION_FJORD] * 0.7f +
                k[REGION_DESERT] * (0.024f + 0.56f * nw);
     case FLORA_STIPA: // la estepa seca: lejos del agua
         return (k[REGION_STEPPE] * 0.95f + k[REGION_HIGHLAND] * 0.08f + k[REGION_DESERT] * 0.04f) * (1.0f - 0.7f * nw);
     case FLORA_FLOWER:
-        return (k[REGION_STEPPE] * 0.22f + k[REGION_HIGHLAND] * 0.08f + k[REGION_FOREST] * 0.04f + k[REGION_FJORD] * 0.04f) * fresh;
-    case FLORA_FERN:
-        return (k[REGION_FOREST] * 0.44f + k[REGION_FJORD] * 0.14f) * fresh;
+        return (k[REGION_STEPPE] * 0.22f + k[REGION_HIGHLAND] * 0.08f + k[REGION_FOREST] * (0.04f + 0.26f * op) + k[REGION_FJORD] * 0.04f) * fresh;
+    case FLORA_FERN: // el sotobosque: bajo los rodales; en los claros, pocos
+        return (k[REGION_FOREST] * (0.5f - 0.42f * op) + k[REGION_FJORD] * 0.14f) * fresh;
     case FLORA_REED: // las orillas (en la estepa, tan juntos que no queda suelo pelado)
         return nw * nw *
                (k[REGION_STEPPE] * 1.6f + k[REGION_FOREST] * 0.7f + k[REGION_HIGHLAND] * 0.24f + k[REGION_FJORD] * 0.4f +
                 k[REGION_DESERT] * 0.9f);
     case FLORA_HERB: // el ajenjo, el tomillo y la salvia de la estepa seca (en la orilla, menos)
-        return (k[REGION_STEPPE] * 0.45f + k[REGION_HIGHLAND] * 0.1f + k[REGION_FOREST] * 0.03f + k[REGION_DESERT] * 0.03f) *
+        return (k[REGION_STEPPE] * 0.45f + k[REGION_HIGHLAND] * 0.1f + k[REGION_FOREST] * (0.03f + 0.1f * op) + k[REGION_DESERT] * 0.03f) *
                (1.0f - 0.5f * nw);
     default: return 0.0f;
     }
 }
 
-int flora_pick(const float k[REGION_COUNT], float near_water, float r) {
+float flora_forest_trees(float open, float clump) {
+    float op = clamp01(open);
+    return (1.0f - op) * 0.96f + op * (0.05f + 0.6f * smooth(0.6f, 0.8f, clump));
+}
+
+int flora_pick(const float k[REGION_COUNT], float near_water, float r) { return flora_pick_open(k, near_water, FLORA_OPEN_MEDIO, r); }
+
+int flora_pick_open(const float k[REGION_COUNT], float near_water, float open, float r) {
     float d[FLORA_KINDS], total = 0.0f;
-    for (int i = 0; i < FLORA_KINDS; i++) total += d[i] = flora_density((FloraKind)i, k, near_water) * FLORA_CANDIDATE_M2;
+    for (int i = 0; i < FLORA_KINDS; i++) total += d[i] = flora_density_open((FloraKind)i, k, near_water, open) * FLORA_CANDIDATE_M2;
     float scale = total > 1.0f ? 1.0f / total : 1.0f; // como mucho una mata por candidato
     for (int i = 0; i < FLORA_KINDS; i++) {
         r -= d[i] * scale;
@@ -141,6 +152,7 @@ int flora_cell(const World *w, uint32_t seed, int gx, int gz, FloraTuft *out) {
     bool bare_a = 1.0f - ya > steep, bare_b = 1.0f - yb > steep;
     if (bare_a && bare_b) return 0;
     float patch = 0.5f + 0.5f * fbm2d(mx * 0.08f, mz * 0.08f, seed + 303u, 2);
+    float open = k[REGION_FOREST] > 0.02f ? world_forest_open(w, mx, mz) : 0.0f; // los claros del bosque
     float trodden = smooth(FLORA_CAMP_R, FLORA_CAMP_R + 8.0f, r_camp); // al borde del campamento, menos
     int n = 0;
     for (int i = 0; i < FLORA_PER_CELL; i++) {
@@ -155,7 +167,7 @@ int flora_cell(const World *w, uint32_t seed, int gx, int gz, FloraTuft *out) {
         if (trodden < 1.0f) r /= fmaxf(trodden, 0.001f);
         bool marsh = y < SEA_LEVEL; // bajo el nivel del mar, aunque el relieve lo deje seco: pantano (v0.17.0)
         float nw = marsh ? 1.0f : lake ? clamp01(1.0f - above / 2.5f) : 0.0f, arid = flora_arid(k, nw);
-        int kind = flora_pick(k, fmaxf(nw, clay), r); // la arcilla del desierto: algo de hierba seca
+        int kind = flora_pick_open(k, fmaxf(nw, clay), open, r); // la arcilla del desierto: algo de hierba seca
         if (kind < 0 || ((above < 0.0f || marsh) && kind != FLORA_REED)) continue; // en el agua baja y bajo el nivel del mar, solo juncos
         // Lo fresco, no en lo seco (la arcilla, que cuenta como agua para la hierba seca, no lo trae de vuelta).
         if ((kind == FLORA_FLOWER || kind == FLORA_FERN) && (float)(hash3(gz, gx * FLORA_PER_CELL + i, seed ^ 0xA21Du) & 0xFFFFu) / 65536.0f < arid) continue;
@@ -167,7 +179,8 @@ int flora_cell(const World *w, uint32_t seed, int gx, int gz, FloraTuft *out) {
         t->rnd = (float)(h2 >> 16) / 65536.0f;
         t->patch = patch;
         t->kind = (unsigned char)kind;
-        t->forest = (unsigned char)(k[REGION_FOREST] * 255.0f + 0.5f), t->high = (unsigned char)(k[REGION_HIGHLAND] * 255.0f + 0.5f);
+        // En un claro, el pasto del prado (no el del sotobosque): pesa menos el bosque en su color.
+        t->forest = (unsigned char)(k[REGION_FOREST] * (1.0f - 0.8f * open) * 255.0f + 0.5f), t->high = (unsigned char)(k[REGION_HIGHLAND] * 255.0f + 0.5f);
         t->fjord = (unsigned char)(k[REGION_FJORD] * 255.0f + 0.5f), t->desert = (unsigned char)(k[REGION_DESERT] * 255.0f + 0.5f);
         t->arid = (unsigned char)(arid * 255.0f + 0.5f);
     }
@@ -176,11 +189,16 @@ int flora_cell(const World *w, uint32_t seed, int gx, int gz, FloraTuft *out) {
 
 // ---------------------------------------------------------------- los arboles
 TreeKind flora_tree_kind(const float k[REGION_COUNT], float near_water, float r) {
+    return flora_tree_kind_open(k, near_water, FLORA_OPEN_MEDIO, r);
+}
+
+TreeKind flora_tree_kind_open(const float k[REGION_COUNT], float near_water, float open, float r) {
     float nw = clamp01(near_water);
     // Los sauces: junto al agua dulce, mas en el bosque y la costa que en la estepa, el desierto y el altiplano.
     float willow = nw * (0.8f * (k[REGION_FOREST] + k[REGION_FJORD]) + 0.6f * (k[REGION_STEPPE] + k[REGION_DESERT]) + 0.3f * k[REGION_HIGHLAND]);
     willow = fminf(willow, 0.85f);
-    float maple = 0.3f * k[REGION_FOREST] * (1.0f - willow); // en el bosque, 3 de 10 (en damero: uno de cada seis arboles)
+    // En el bosque, de 1 de 10 en los rodales a casi la mitad en los claros (3 de 10 en el medio; en damero: la mitad).
+    float maple = (0.12f + 0.33f * clamp01(open)) * k[REGION_FOREST] * (1.0f - willow);
     if (r < willow) return TREE_WILLOW;
     if (r < willow + maple) return TREE_MAPLE;
     return TREE_PINE;

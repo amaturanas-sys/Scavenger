@@ -19,7 +19,7 @@
 // costa, distancia sobre el agua (para la orilla), que es (suelo, copa o tronco) y cuanto tiene que
 // avanzar el glaciar para cubrirlo (world_glacier_reach).
 // A_WALL: cuanto es el muro de roca del otro lado del canal del bosque (world_forest_wall, docs/AGUA.md fase 5).
-enum { A_H, A_SLOPE, A_LIGHT, A_PATCH, A_DESERT, A_FOREST, A_HIGH, A_FJORD, A_SHORE, A_EDGE, A_BANK, A_KIND, A_GLACIER, A_WALL, A_CLAY, TRI_ATTRS };
+enum { A_H, A_SLOPE, A_LIGHT, A_PATCH, A_DESERT, A_FOREST, A_HIGH, A_FJORD, A_SHORE, A_EDGE, A_BANK, A_KIND, A_GLACIER, A_WALL, A_CLAY, A_OPEN, TRI_ATTRS };
 enum { KIND_GROUND, KIND_CANOPY, KIND_TRUNK, KIND_ROCK, KIND_BUSH };
 // Las mallas de agua de cada chunk: el agua (cada vertice con el color de su agua y su hielo), el hielo que
 // aguanta (sin el brillo de las ondas) y la espuma (rompientes y rapidos).
@@ -210,7 +210,9 @@ static Color ground_color(const TerrainLook *L, const float *a, float h) {
     grass = mixc(grass, ochre, L->autumn * 0.85f);
     grass = mixc(dormant, grass, 0.35f + 0.65f * Clamp(L->greenness + L->autumn, 0.0f, 1.0f));
     if (h > 6.0f) grass = mixc(grass, dry, 0.45f); // lomas mas secas
-    grass = mixc(grass, mixc(needles, ochre, L->autumn * 0.3f), a[A_FOREST]); // el suelo del bosque
+    // El suelo del bosque: bajo los rodales, las agujas a la sombra; en los claros, el prado.
+    Color floor = mixc(mixc(needles, ochre, L->autumn * 0.3f), (Color){ 0, 0, 0, 255 }, 0.3f * (1.0f - a[A_OPEN]));
+    grass = mixc(grass, floor, a[A_FOREST] * (1.0f - 0.85f * a[A_OPEN]));
     grass = mixc(grass, tundra, a[A_HIGH]);                                    // la tundra del altiplano
     grass = mixc(grass, moss, a[A_FJORD]);                                     // el musgo de la costa
     grass = mixc(grass, dry, flora_dry(desert));                               // la transicion al desierto: seco todo el año
@@ -333,7 +335,7 @@ static TerrainTex ground_tex(const float *a, float slope) {
     if (de > 0.5f) return slope > 0.45f ? TT_STRATA : a[A_CLAY] > 0.5f ? TT_MUD : TT_SAND; // la arcilla agrietada (takyr), en manchas
     if (slope > 0.6f) return TT_ROCK;
     if (hi > 0.5f) return TT_TUNDRA;
-    if (fo > 0.5f) return TT_FOREST;
+    if (fo > 0.5f && a[A_OPEN] < 0.5f) return TT_FOREST; // bajo los rodales; en los claros, el pasto de abajo
     if (fj > 0.5f) return TT_MOSS;
     return a[A_PATCH] > 0.55f ? TT_TALLGRASS : TT_TUSSOCK;
 }
@@ -602,12 +604,16 @@ static float bush_density(const float *k, float near_water) {
            k[REGION_DESERT] * (0.02f + 0.2f * near_water);
 }
 
-// Densidad de arboles: bosque cerrado; algunos en la costa y en las faldas del altiplano;
-// pocos en la estepa (mas junto al agua; los bosquecillos, en tree_slot); ninguno en el desierto.
-static float tree_density(const float *k, float near_water) {
-    return k[REGION_FOREST] * 0.85f + k[REGION_FJORD] * 0.20f + k[REGION_HIGHLAND] * 0.10f + k[REGION_STEPPE] * (0.02f + 0.35f * near_water) +
-           k[REGION_DESERT] * 0.25f * near_water; // sotos junto a rios y oasis
+// Densidad de arboles: el bosque, tupido en sus rodales y suelto en sus claros (open, world_forest_open; clump, sus
+// grupitos: flora_forest_trees); algunos en la costa y en las faldas del altiplano; pocos en la estepa (mas junto al
+// agua; los bosquecillos, en tree_slot); ninguno en el desierto.
+static float tree_density(const float *k, float near_water, float open, float clump) {
+    return k[REGION_FOREST] * flora_forest_trees(open, clump) + k[REGION_FJORD] * 0.20f + k[REGION_HIGHLAND] * 0.10f +
+           k[REGION_STEPPE] * (0.02f + 0.35f * near_water) + k[REGION_DESERT] * 0.25f * near_water; // sotos junto a rios y oasis
 }
+
+// Los grupitos de arboles de los claros del bosque, de 0 a 1 (un ruido de la semilla, cada ~25 m).
+static float forest_clump(const Terrain *t, float x, float z) { return 0.5f + 0.5f * fbm2d(x * 0.04f, z * 0.04f, t->seed + 0xC1A5u, 2); }
 
 // De 0 (en a) a 1 (en b), suave.
 static float ramp01(float a, float b, float x) {
@@ -1395,7 +1401,8 @@ static bool tree_slot(const Terrain *t, int gx, int gz, ChunkTree *out) {
     world_region_weights(t->world, x / rr * 2600.0f, z / rr * 2600.0f, kd);
     float woods = fminf((kd[REGION_FOREST] + kd[REGION_FJORD]) * expf(4.0f * (rr / 1800.0f - 1.0f)), 1.0f);
     // v0.15.2: en la estepa prevalecen las hierbas y los pastos: un tercio de los arboles de antes.
-    float dens = tree_density(k, wet ? 1.0f : 0.0f) * (1.0f - 0.65f * k[REGION_STEPPE]);
+    float open = k[REGION_FOREST] > 0.02f ? world_forest_open(t->world, x, z) : 0.0f;
+    float dens = tree_density(k, wet ? 1.0f : 0.0f, open, forest_clump(t, x, z)) * (1.0f - 0.65f * k[REGION_STEPPE]);
     if (r0 > dens + k[REGION_STEPPE] * woods * (0.06f + 0.3f * steppe_grove(t, x, z))) return false;
     if (world_submerged(y, wl, 0.8f) || y > t->look.snowline + 8.0f) return false; // en el agua, bajo el nivel del mar o en el glaciar, no
     if (world_river_bank(t->world, x, z, NULL) > 0.45f) return false; // el lecho que el rio lava
@@ -1407,10 +1414,11 @@ static bool tree_slot(const Terrain *t, int gx, int gz, ChunkTree *out) {
     if (si >= 0 && dist < (t->world->settlements[si].kind == SETTLE_CAPITAL ? CITY_FIELDS_R1 + 8.0f : VILLAGE_FIELDS_R1 + 6.0f)) return false; // claros de los pueblos (y sus campos)
     if (near_site(t->world, x, z) || near_bridge(t, x, z, 1.0f)) return false;
     float nw = wet && wk != WATER_SEA ? 1.0f : 0.0f;
-    TreeKind kind = flora_tree_kind(k, nw, (float)(h2 & 0xFFFF) / 65536.0f);
+    TreeKind kind = flora_tree_kind_open(k, nw, open, (float)(h2 & 0xFFFF) / 65536.0f);
     if (kind != TREE_PINE && ((gx + gz) & 1)) return false;
     TreeSeason state = flora_tree_state(flora_arid(k, nw), (float)(hash2(gx, gz, t->seed ^ 0xD5EADu) & 0xFFFF) / 65536.0f);
-    *out = (ChunkTree){ x, y, z, 0.6f + 0.4f * r1 * (0.6f + 0.4f * k[REGION_FOREST]), (float)(h2 >> 16) / 65536.0f * 2.0f * PI,
+    float rodal = k[REGION_FOREST] * (1.0f - open); // en un rodal cerrado, las copas se tocan
+    *out = (ChunkTree){ x, y, z, 0.6f + 0.4f * r1 * (0.6f + 0.4f * k[REGION_FOREST]) + 0.3f * rodal, (float)(h2 >> 16) / 65536.0f * 2.0f * PI,
                         (unsigned char)kind, (unsigned char)state };
     return true;
 }
@@ -1418,7 +1426,7 @@ static bool tree_slot(const Terrain *t, int gx, int gz, ChunkTree *out) {
 // Una roca (1) o una mata (2) en la casilla (gx, gz), o nada (0): su base, tamaño y lo que pide su dibujo.
 typedef struct {
     Vector3 base;
-    float size, size2, patch, slope;
+    float size, size2, patch, slope, open; // open: lo abierto del bosque (world_forest_open)
     uint32_t hash;
     float k[REGION_COUNT];
 } PropSlot;
@@ -1437,6 +1445,9 @@ static int prop_slot(const Terrain *t, int gx, int gz, PropSlot *o) {
     float near_water = wl > -1e8f && y - wl < 5.0f ? 1.0f : 0.0f;
     rd *= 1.0f - 0.75f * k[REGION_STEPPE] * (1.0f - near_water); // en la estepa, pocas rocas salvo junto a rios y lagos
     float bd = bush_density(k, near_water) * (1.0f + k[REGION_STEPPE] * (1.7f * steppe_scrub(t, x, z) - 0.7f));
+    o->open = k[REGION_FOREST] > 0.02f ? world_forest_open(t->world, x, z) : 0.0f;
+    bd *= 1.0f + 0.5f * o->open * k[REGION_FOREST]; // los claros del bosque: algunas matas mas
+    rd += 0.03f * o->open * k[REGION_FOREST];         // y algun canto suelto en el pasto
     if (k[REGION_DESERT] > 0.5f && near_water == 0.0f) bd *= world_desert_clay(t->world, x, z) > 0.5f ? 2.5f : 0.15f; // secos, en la arcilla
     if (r0 > rd + bd) return 0;
     if (world_submerged(y, wl, 0.4f)) return 0; // en el agua o bajo el nivel del mar, no
@@ -1991,6 +2002,7 @@ static void cell_attrs(const Terrain *t, float mx, float mz, float hm, float *at
     at[A_KIND] = KIND_GROUND;
     at[A_GLACIER] = world_glacier_reach(t->world, mx, mz);
     at[A_WALL] = world_forest_wall(t->world, mx, mz);
+    at[A_OPEN] = k[REGION_FOREST] > 0.02f ? world_forest_open(t->world, mx, mz) : 0.0f; // los claros del bosque
 }
 
 static Chunk build_chunk(const Terrain *t, int cx, int cz) {
@@ -2092,7 +2104,8 @@ static Chunk build_chunk(const Terrain *t, int cx, int cz) {
             int kind = prop_slot(t, cx * PROP_SLOTS + ix, cz * PROP_SLOTS + iz, &ps);
             if (!kind) continue;
             float at[TRI_ATTRS] = { 0 };
-            at[A_DESERT] = ps.k[REGION_DESERT], at[A_FOREST] = ps.k[REGION_FOREST], at[A_HIGH] = ps.k[REGION_HIGHLAND], at[A_FJORD] = ps.k[REGION_FJORD];
+            at[A_DESERT] = ps.k[REGION_DESERT], at[A_FOREST] = ps.k[REGION_FOREST] * (1.0f - 0.6f * ps.open), at[A_HIGH] = ps.k[REGION_HIGHLAND],
+            at[A_FJORD] = ps.k[REGION_FJORD]; // en un claro, las matas del prado (no las del sotobosque)
             at[A_SLOPE] = ps.slope;
             if (kind == 1) push_rock(&b, ps.base, ps.size, ps.hash, at);
             else push_bush(&b, ps.base, ps.size, ps.size2, ps.patch, at);
@@ -2191,7 +2204,7 @@ static void free_chunk(Chunk *c) {
 #define FAR_VERTS (FAR_CELLS + 1)
 #define FAR_HAZE_NEAR 350.0f
 typedef struct {
-    float h, k[REGION_COUNT], edge, glacier, wall;
+    float h, k[REGION_COUNT], edge, glacier, wall, open;
     WaterBodies wb; // sus aguas: far_fill las resuelve en la estacion de las mallas
 } FarVert;
 static struct {
@@ -2244,6 +2257,7 @@ static void far_sample(const Terrain *t, FarVert *f, int gx, int gz) {
     f->edge = world_edge_distance(t->world, x, z);
     f->glacier = world_glacier_reach(t->world, x, z);
     f->wall = world_forest_wall(t->world, x, z);
+    f->open = f->k[REGION_FOREST] > 0.02f ? world_forest_open(t->world, x, z) : 0.0f;
 }
 
 // Mueve la ventana de datos a la nueva esquina: copia lo que ya estaba y pide lo nuevo.
@@ -2310,6 +2324,7 @@ static void far_fill(const Terrain *t) {
                 at[A_EDGE] = (a->edge + b->edge + c->edge) / 3.0f;
                 at[A_GLACIER] = (a->glacier + b->glacier + c->glacier) / 3.0f;
                 at[A_WALL] = (a->wall + b->wall + c->wall) / 3.0f;
+                at[A_OPEN] = (a->open + b->open + c->open) / 3.0f;
                 float water = (wlv[va] + wlv[vb] + wlv[vc]) / 3.0f;
                 Color base;
                 int ramp = 0; // la columna de la rampa: 0, nada; 1, los estratos; 8, el hielo (mas la bruma)
@@ -2322,7 +2337,7 @@ static void far_fill(const Terrain *t) {
                     base = mixc(base, ice, wice[w]);
                 } else {
                     base = ground_color(&t->look, at, at[A_H] - t->plain);
-                    float trees = Clamp(tree_density(a->k, 0.0f) / 0.62f, 0.0f, 1.0f) * (at[A_H] < t->look.snowline ? 0.85f : 0.0f) *
+                    float trees = Clamp(tree_density(a->k, 0.0f, at[A_OPEN], 0.5f) / 0.62f, 0.0f, 1.0f) * (at[A_H] < t->look.snowline ? 0.85f : 0.0f) *
                                   (1.0f - Clamp(at[A_WALL] * 2.0f, 0.0f, 1.0f)) * // el muro tras el canal: roca, sin bosque
                                   (1.0f - 0.8f * flora_dry(at[A_DESERT]));          // la transicion al desierto: secos, sin copa verde
                     base = mixc(base, tree_color(&t->look, (float[TRI_ATTRS]){ [A_PATCH] = 0.6f, [A_KIND] = KIND_CANOPY, [A_H] = at[A_H] }), trees);
