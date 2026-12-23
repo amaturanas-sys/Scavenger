@@ -19,7 +19,8 @@
 // costa, distancia sobre el agua (para la orilla), que es (suelo, copa o tronco) y cuanto tiene que
 // avanzar el glaciar para cubrirlo (world_glacier_reach).
 // A_WALL: cuanto es el muro de roca del otro lado del canal del bosque (world_forest_wall, docs/AGUA.md fase 5).
-enum { A_H, A_SLOPE, A_LIGHT, A_PATCH, A_DESERT, A_FOREST, A_HIGH, A_FJORD, A_SHORE, A_EDGE, A_BANK, A_KIND, A_GLACIER, A_WALL, A_CLAY, A_OPEN, A_TRAIL, TRI_ATTRS };
+// A_DITCH: cuanto es el foso de una ciudadela (terrain_foso).
+enum { A_H, A_SLOPE, A_LIGHT, A_PATCH, A_DESERT, A_FOREST, A_HIGH, A_FJORD, A_SHORE, A_EDGE, A_BANK, A_KIND, A_GLACIER, A_WALL, A_CLAY, A_OPEN, A_TRAIL, A_DITCH, TRI_ATTRS };
 enum { KIND_GROUND, KIND_CANOPY, KIND_TRUNK, KIND_ROCK, KIND_BUSH };
 // Las mallas de agua de cada chunk: el agua (cada vertice con el color de su agua y su hielo), el hielo que
 // aguanta (sin el brillo de las ondas) y la espuma (rompientes y rapidos).
@@ -222,6 +223,7 @@ static Color ground_color(const TerrainLook *L, const float *a, float h) {
     if (slope > steep) c = dirt, bare = true;
     if (slope > 0.75f || (slope > 0.35f && a[A_HIGH] + a[A_FJORD] > 0.5f && h > 30.0f)) c = rock, bare = true;
     if (!bare && a[A_TRAIL] > 0.0f) c = mixc(c, (Color){ 132, 108, 78, 255 }, Clamp(a[A_TRAIL] * 1.1f, 0.0f, 0.95f)); // los senderos
+    if (a[A_DITCH] > 0.0f) c = mixc(c, (Color){ 92, 74, 54, 255 }, a[A_DITCH] * 0.9f);                                // el foso
     // Orillas: el lecho que el agua deja al bajar, y el barro (o los guijarros del mar) junto al agua.
     float above_water = a[A_SHORE];
     if (above_water > 0.0f && above_water < TERRAIN_LAKE_FLOOD)
@@ -336,7 +338,7 @@ static TerrainTex ground_tex(const float *a, float slope) {
     if (de > 0.5f) return slope > 0.45f ? TT_STRATA : a[A_CLAY] > 0.5f ? TT_MUD : TT_SAND; // la arcilla agrietada (takyr), en manchas
     if (slope > 0.6f) return TT_ROCK;
     if (hi > 0.5f) return TT_TUNDRA;
-    if (a[A_TRAIL] > 0.5f) return TT_MUD;                // los senderos: la tierra pisada
+    if (a[A_TRAIL] > 0.5f || a[A_DITCH] > 0.5f) return TT_MUD; // los senderos (la tierra pisada) y el foso
     if (fo > 0.5f && a[A_OPEN] < 0.5f) return TT_FOREST; // bajo los rodales; en los claros, el pasto de abajo
     if (fj > 0.5f) return TT_MOSS;
     return a[A_PATCH] > 0.55f ? TT_TALLGRASS : TT_TUSSOCK;
@@ -2021,6 +2023,33 @@ static void cell_attrs(const Terrain *t, float mx, float mz, float hm, float *at
     at[A_OPEN] = k[REGION_FOREST] > 0.02f ? world_forest_open(t->world, mx, mz) : 0.0f; // los claros del bosque
 }
 
+// El foso de las ciudadelas de la estepa y del bosque (docs/PLAN_CIUDADELAS.md): una franja de tierra oscura afuera de
+// su muralla, de FOSO_DE a FOSO_A m de su linea, con su hueco frente a cada puerta (y a su antemuro). Solo el color del
+// suelo: el relieve no se cava (cada capa lee las de abajo sin cambiarlas). De 0 a 1.
+#define FOSO_DE 3.5f
+#define FOSO_A 7.5f
+static float ramp(float a, float b, float v) { return Clamp((v - a) / (b - a), 0.0f, 1.0f); }
+
+static float terrain_foso(const Terrain *t, float x, float z) {
+    float best = 0.0f;
+    for (int i = 0; i < t->murallas; i++) {
+        const Muralla *m = &t->muralla[i];
+        const CityLine *l = &m->linea;
+        if (m->sitio >= 0 || (l->style != CITADEL_RING && l->style != CITADEL_OVAL)) continue;
+        float rx = x - m->x, rz = z - m->z, far = l->reach + FOSO_A;
+        if (rx * rx + rz * rz > far * far) continue;
+        float d = sqrtf(rx * rx + rz * rz) - city_line_dist(l, atan2f(rz, rx));
+        float f = ramp(FOSO_DE - 0.8f, FOSO_DE + 0.4f, d) * (1.0f - ramp(FOSO_A - 0.4f, FOSO_A + 0.8f, d));
+        for (int g = 0; g < l->gates && f > 0.0f; g++) { // el hueco delante de la puerta
+            float mx, mz, ox, oz, half = l->barbican ? CITY_BARBICAN_HALF + 3.5f : 3.5f;
+            city_line_gate_mid(l, g, &mx, &mz, &ox, &oz);
+            f *= ramp(half, half + 1.5f, fabsf(-(rx - mx) * oz + (rz - mz) * ox));
+        }
+        best = fmaxf(best, f);
+    }
+    return best;
+}
+
 static Chunk build_chunk(const Terrain *t, int cx, int cz) {
     // El suelo, cortado en franjas en las paredes (push_tri: los muros del borde, de 2 a 5 veces mas triangulos que
     // en el llano), y las rocas y matas.
@@ -2063,6 +2092,8 @@ static Chunk build_chunk(const Terrain *t, int cx, int cz) {
                 // Los senderos del bosque, en el medio de cada triangulo: ni en las cuestas, ni en el agua, ni en el lecho.
                 if (g[A_FOREST] > 0.02f && g[A_SLOPE] < 0.4f && g[A_SHORE] > 0.3f && g[A_BANK] < 0.45f)
                     g[A_TRAIL] = g[A_FOREST] * world_trail(t->world, (tri[k][0].x + tri[k][1].x + tri[k][2].x) / 3.0f, (tri[k][0].z + tri[k][1].z + tri[k][2].z) / 3.0f);
+                if (g[A_SHORE] > 0.3f) // el foso de las ciudadelas, en seco
+                    g[A_DITCH] = terrain_foso(t, (tri[k][0].x + tri[k][1].x + tri[k][2].x) / 3.0f, (tri[k][0].z + tri[k][1].z + tri[k][2].z) / 3.0f);
                 gmat[iz + 1][ix + 1][k] = (unsigned char)ground_tex(g, g[A_SLOPE]);
                 gwall[iz + 1][ix + 1][k] = g[A_SLOPE] > WALL_SLOPE;
             }
@@ -2152,6 +2183,9 @@ static Chunk build_chunk(const Terrain *t, int cx, int cz) {
             float r0 = (float)(h & 0xFFFF) / 65535.0f, r1 = (float)((h >> 16) & 0xFF) / 255.0f, r2 = (float)(h >> 24) / 255.0f;
             float x = ox + (ix + 0.15f + 0.7f * r1) * fslot, z = oz + (iz + 0.15f + 0.7f * r2) * fslot;
             if (x * x + z * z < 90.0f * 90.0f || near_site(t->world, x, z)) continue;
+            float sd; // ni en los pueblos, sus murallas y sus campos (como los arboles)
+            int si = world_nearest_settlement(t->world, x, z, &sd);
+            if (si >= 0 && sd < (t->world->settlements[si].kind == SETTLE_CAPITAL ? CITY_FIELDS_R1 + 8.0f : VILLAGE_FIELDS_R1 + 6.0f)) continue;
             float k[REGION_COUNT];
             world_region_weights_soft(t->world, x, z, k);
             float y = terrain_height(t, x, z), e = world_edge_distance(t->world, x, z);

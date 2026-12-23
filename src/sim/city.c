@@ -3,6 +3,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "sim/army.h"
 #include "sim/rng.h"
 
 #define PI_F 3.14159265f
@@ -202,6 +203,65 @@ static void add_lot(CityLot *out, int *n, int max, float x, float z, float yaw, 
     if (*n < max) out[(*n)++] = (CityLot){ x, z, yaw, wd, ln, k };
 }
 
+// Los lugares de las casas de una ciudadela que no es el anillo de la estepa (docs/PLAN_CIUDADELAS.md). En el desierto,
+// en fila entre los dos recintos (a lo largo de cada lado y en las esquinas); en las demas, sueltos, en una grilla corrida
+// de HOUSE_STEP m (cada uno movido un poco, siempre igual). Siempre adentro de la linea y lejos de ella (el adarve y los
+// guardias), lejos de sus escaleras, del palacio y de los barrios, y fuera de los caminos del centro a cada puerta. Del
+// centro hacia afuera: la ciudad crece desde adentro. Relativos al centro.
+#define HOUSE_STEP 9.0f
+#define HOUSE_SLOTS 128
+static bool house_free(const CityLine *l, const float bx[3], const float bz[3], float x, float z) {
+    float r = sqrtf(x * x + z * z), ca = cosf(l->inner_yaw), sa = sinf(l->inner_yaw);
+    if (city_line_dist(l, atan2f(z, x)) - r < 6.5f) return false; // la muralla
+    if (l->inner > 0.0f ? fmaxf(fabsf(x * ca + z * sa), fabsf(-x * sa + z * ca)) < l->inner + 5.5f : r < 14.0f) return false; // el palacio
+    for (int q = 0; q < 3; q++)
+        if ((x - bx[q]) * (x - bx[q]) + (z - bz[q]) * (z - bz[q]) < 9.0f * 9.0f) return false; // los barrios
+    for (int g = 0; g < l->gates; g++) { // el camino a la puerta g
+        float mx, mz, ox, oz;
+        city_line_gate_mid(l, g, &mx, &mz, &ox, &oz);
+        float t = (x * mx + z * mz) / (mx * mx + mz * mz);
+        t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+        if ((x - mx * t) * (x - mx * t) + (z - mz * t) * (z - mz * t) < 5.5f * 5.5f) return false;
+    }
+    for (int k = 0; k < l->n; k++) { // las escaleras: del medio de su tramo, 10 m
+        float mx, mz, ox, oz;
+        if (!city_line_stair(l, k)) continue;
+        city_line_seg_mid(l, k, &mx, &mz, &ox, &oz);
+        if ((x - mx) * (x - mx) + (z - mz) * (z - mz) < 10.0f * 10.0f) return false;
+    }
+    return true;
+}
+
+static int house_slots(const CityLine *l, const float bx[3], const float bz[3], uint32_t seed, float slot[HOUSE_SLOTS][2]) {
+    float dist[HOUSE_SLOTS], c[HOUSE_SLOTS][2];
+    int nc = 0, n = 0;
+    if (l->inner > 0.0f) { // entre los dos recintos: el medio de la franja, a lo largo de cada lado, y las esquinas
+        float mid = 0.5f * (l->inner + CITY_DOUBLE_OUTER);
+        static const float T[5] = { -22.0f, -11.0f, 0.0f, 11.0f, 22.0f };
+        for (int j = 0; j < 4; j++) {
+            float a = l->inner_yaw + (float)j * 1.5707963f, ux = cosf(a), uz = sinf(a);
+            for (int k = 0; k < 5; k++) c[nc][0] = ux * mid - uz * T[k], c[nc][1] = uz * mid + ux * T[k], nc++;
+            float b = a + 0.7853982f; // la esquina, entre este lado y el siguiente
+            c[nc][0] = cosf(b) * mid * 1.41421356f, c[nc][1] = sinf(b) * mid * 1.41421356f, nc++;
+        }
+    } else
+        for (int i = -5; i <= 5; i++)
+            for (int j = -5; j <= 5 && nc < HOUSE_SLOTS; j++) {
+                uint32_t h = seed ^ (uint32_t)(i + 8) * 0x9E3779B1u ^ (uint32_t)(j + 8) * 0x85EBCA6Bu;
+                h ^= h >> 15, h *= 0x2C1B3C6Du, h ^= h >> 12;
+                c[nc][0] = (float)i * HOUSE_STEP + ((float)(h & 255u) / 255.0f - 0.5f) * 3.0f;
+                c[nc][1] = (float)j * HOUSE_STEP + ((float)((h >> 8) & 255u) / 255.0f - 0.5f) * 3.0f, nc++;
+            }
+    for (int i = 0; i < nc; i++) {
+        float x = c[i][0], z = c[i][1], r = sqrtf(x * x + z * z);
+        if (!house_free(l, bx, bz, x, z)) continue;
+        int k = n++;
+        while (k > 0 && dist[k - 1] > r) dist[k] = dist[k - 1], slot[k][0] = slot[k - 1][0], slot[k][1] = slot[k - 1][1], k--;
+        dist[k] = r, slot[k][0] = x, slot[k][1] = z;
+    }
+    return n;
+}
+
 int city_layout(const World *w, int idx, const City *c, CityLot *out, int max) {
     if (!w || idx < 0 || idx >= w->settlement_count || !out || max <= 0) return 0;
     const Settlement *s = &w->settlements[idx];
@@ -211,32 +271,61 @@ int city_layout(const World *w, int idx, const City *c, CityLot *out, int max) {
     rng_seed(&rng, w->seed * 2654435761u ^ (uint32_t)(idx + 1) * 0x9E3779B1u ^ 0xC17Au);
     rng_next(&rng);
     int n = 0;
-    // La capital mira a una de sus cuatro puertas (la muralla deja huecos a 15, 105, 195 y 285 grados).
-    float gate = (15.0f + 90.0f * (float)rng_range(&rng, 4)) * PI_F / 180.0f, house_r[2], ring_n[2];
+    // La capital mira a una de sus puertas (las de su linea, src/sim/army.h; las del anillo de la estepa, a 15, 105, 195 y
+    // 285 grados). Las aldeas, a uno de esos angulos.
+    CityLine line;
+    bool lined = cap && city_line_plan(w, idx, &line), ring = !lined || line.style == CITADEL_RING;
+    int main_gate = rng_range(&rng, lined ? line.gates : 4);
+    float gate = ring ? (15.0f + 90.0f * (float)main_gate) * PI_F / 180.0f : city_line_gate_angle(&line, main_gate), house_r[2], ring_n[2];
+    float bx[3] = { 0.0f, 0.0f, 0.0f }, bz[3] = { 0.0f, 0.0f, 0.0f };
     if (cap) {
-        add_lot(out, &n, max, s->x, s->z, gate, 12.0f, 14.0f, LOT_PALACE);
+        // El palacio, en el centro; en el desierto, en el recinto de adentro, mirando a su puerta.
+        add_lot(out, &n, max, s->x, s->z, lined && line.inner > 0.0f ? line.inner_yaw : gate, 12.0f, 14.0f, LOT_PALACE);
         static const LotKind Q[3] = { LOT_FORGE, LOT_BARRACKS, LOT_CARPENTRY }; // los barrios, alrededor
         for (int q = 0; q < 3; q++) {
-            float a = gate + 2.0944f * ((float)q + 0.5f);
-            add_lot(out, &n, max, s->x + cosf(a) * 16.0f, s->z + sinf(a) * 16.0f, a + PI_F, 6.0f, 6.0f, Q[q]);
+            float a = gate + 2.0944f * ((float)q + 0.5f), r = 16.0f;
+            if (lined && line.inner > 0.0f) { // el desierto: entre los dos recintos, en los lados sin puerta (el del oasis y el opuesto)
+                static const float SIDE[3] = { -1.0f, 1.0f, 1.0f }, ALONG[3] = { 0.0f, 0.0f, 12.0f };
+                float ux = cosf(line.inner_yaw), uz = sinf(line.inner_yaw), sx = -uz * SIDE[q], sz = ux * SIDE[q];
+                r = 0.5f * (line.inner + CITY_DOUBLE_OUTER);
+                bx[q] = sx * r + ux * ALONG[q], bz[q] = sz * r + uz * ALONG[q], a = atan2f(bz[q], bx[q]);
+            } else
+                bx[q] = cosf(a) * r, bz[q] = sinf(a) * r;
+            add_lot(out, &n, max, s->x + bx[q], s->z + bz[q], a + PI_F, 6.0f, 6.0f, Q[q]);
         }
         house_r[0] = 24.0f, house_r[1] = 33.0f, ring_n[0] = 10.0f, ring_n[1] = 14.0f;
     } else {
         house_r[0] = 14.0f, house_r[1] = 17.0f, ring_n[0] = 9.0f, ring_n[1] = 0.0f;
     }
-    // Las casas: crece desde el centro (el anillo de adentro primero) con la gente.
+    // Las casas: crece desde el centro con la gente. En la estepa y en las aldeas, en anillos (el de adentro primero); en
+    // las demas capitales, sueltas por el recinto (house_slots).
     int houses = clampi(people / (cap ? CITY_MAX_ALMAS_HOGAR_CAPITAL : CITY_MAX_ALMAS_HOGAR_ALDEA), cap ? 6 : 4, cap ? 24 : 9);
-    for (int ring = 0, made = 0; ring < 2; ring++)
-        for (int k = 0; k < (int)ring_n[ring] && made < houses; k++, made++) {
-            float a = gate + ((float)k + 0.5f) * 2.0f * PI_F / ring_n[ring] + (float)ring * 0.12f;
-            add_lot(out, &n, max, s->x + cosf(a) * house_r[ring], s->z + sinf(a) * house_r[ring], a + PI_F, 0.0f, 0.0f, LOT_HOUSE);
+    if (ring) {
+        for (int rg = 0, made = 0; rg < 2; rg++)
+            for (int k = 0; k < (int)ring_n[rg] && made < houses; k++, made++) {
+                float a = gate + ((float)k + 0.5f) * 2.0f * PI_F / ring_n[rg] + (float)rg * 0.12f;
+                add_lot(out, &n, max, s->x + cosf(a) * house_r[rg], s->z + sinf(a) * house_r[rg], a + PI_F, 0.0f, 0.0f, LOT_HOUSE);
+            }
+    } else {
+        float slot[HOUSE_SLOTS][2];
+        int ns = house_slots(&line, bx, bz, w->seed ^ (uint32_t)(idx + 1) * 0x51ED27u, slot);
+        for (int k = 0; k < ns && k < houses; k++) {
+            float a = atan2f(slot[k][1], slot[k][0]);
+            add_lot(out, &n, max, s->x + slot[k][0], s->z + slot[k][1], a + PI_F, 0.0f, 0.0f, LOT_HOUSE);
         }
+    }
     // Las tiendas de los mercenarios, junto a la puerta principal, afuera (mas alla del antemuro).
     if (cap && c) {
-        static const float TENT[4] = { -0.09f, 0.09f, -0.2f, 0.2f };
+        static const float TENT[4] = { -0.09f, 0.09f, -0.2f, 0.2f }, ALONG[4] = { -5.0f, 5.0f, -11.0f, 11.0f };
         int tents = clampi((c->mercs + 11) / 12, 0, 4);
         for (int k = 0; k < tents; k++) {
             float a = gate + TENT[k], x = s->x + cosf(a) * 55.0f, z = s->z + sinf(a) * 55.0f;
+            if (!ring) { // delante de su puerta principal
+                float mx, mz, ox, oz;
+                city_line_gate_mid(&line, main_gate, &mx, &mz, &ox, &oz);
+                float out_m = line.barbican ? CITY_BARBICAN_OUT + 8.0f : 12.0f;
+                x = s->x + mx + ox * out_m - oz * ALONG[k], z = s->z + mz + oz * out_m + ox * ALONG[k], a = atan2f(z - s->z, x - s->x);
+            }
             if (lot_ok(w, x, z, a, 3.0f, 3.0f)) add_lot(out, &n, max, x, z, a + PI_F, 3.0f, 3.0f, LOT_MERC_TENT);
         }
     }

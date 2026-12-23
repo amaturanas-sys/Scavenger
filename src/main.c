@@ -916,6 +916,16 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
         { "torre", SITE_WATCHTOWER },    { "ovoo", SITE_OVOO },               { "pozo", SITE_WELL },         { "embarcadero", SITE_HARBOR },
         { "asentamiento", SITE_ANCIENT_TOWN },
     };
+    for (int i = 0; i < t->murallas && !ok; i++) { // fuerte-<region>: en el medio del primer fuerte de esa region (con el dron,
+        // desde arriba), mirando su puerta
+        const Muralla *m = &t->muralla[i];
+        if (m->sitio < 0 || strncmp(what, "fuerte-", 7) || w->sites[m->sitio].kind != SITE_FORT || (unsigned)w->sites[m->sitio].region >= REGION_COUNT ||
+            strcmp(what + 7, REG[w->sites[m->sitio].region]))
+            continue;
+        float mx, mz, ox, oz;
+        city_line_gate_mid(&m->linea, 0, &mx, &mz, &ox, &oz);
+        x = m->x + mx * 0.3f, z = m->z + mz * 0.3f, lx = m->x + mx, lz = m->z + mz, ok = true;
+    }
     for (size_t k = 0; k < sizeof(SITE_PLACES) / sizeof(SITE_PLACES[0]) && !ok; k++) // una estructura: a unos pasos, mirandola
         for (int i = 0; i < w->site_count && !ok; i++)
             if (!strcmp(what, SITE_PLACES[k].name) && w->sites[i].kind == SITE_PLACES[k].kind)
@@ -1036,10 +1046,16 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
             continue;
         const Muralla *m = &t->muralla[t->muralla_de[i]];
         size_t n = (size_t)(dash - what);
-        if (n == 7 && !strncmp(what, "muralla", 7)) { // muralla-<region>: afuera, frente a la primera puerta y su antemuro
-            float a = city_gate_angle(0), d = city_wall_dist(a), r = d + CITY_BARBICAN_OUT + 16.0f;
-            x = s->x + cosf(a) * r - sinf(a) * 7.0f, z = s->z + sinf(a) * r + cosf(a) * 7.0f;
-            lx = s->x + cosf(a) * d, lz = s->z + sinf(a) * d, ok = true;
+        if (n == 9 && !strncmp(what, "ciudadela", 9)) { // ciudadela-<region>: en el camino del centro a su primera puerta
+            // (con el dron, desde arriba), mirandola
+            float mx, mz, ox, oz;
+            city_line_gate_mid(&m->linea, 0, &mx, &mz, &ox, &oz);
+            x = s->x + mx * 0.4f, z = s->z + mz * 0.4f, lx = s->x + mx, lz = s->z + mz, ok = true;
+        } else if (n == 7 && !strncmp(what, "muralla", 7)) { // muralla-<region>: afuera, frente a la primera puerta (y su antemuro)
+            float mx, mz, ox, oz, r = (m->linea.barbican ? CITY_BARBICAN_OUT : 0.0f) + 16.0f;
+            city_line_gate_mid(&m->linea, 0, &mx, &mz, &ox, &oz);
+            x = s->x + mx + ox * r - oz * 7.0f, z = s->z + mz + oz * r + ox * 7.0f;
+            lx = s->x + mx, lz = s->z + mz, ok = true;
         } else if (n == 6 && !strncmp(what, "adarve", 6)) { // adarve-<region>: arriba del muro de la primera escalera,
             // en su medio y mirando hacia la punta mas cerca de una torre (la camara, del otro lado: las torres son mas
             // altas que el adarve).

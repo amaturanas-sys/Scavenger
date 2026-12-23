@@ -6721,11 +6721,13 @@ static void test_puentes_arroyo(void) {
 // formas (src/sim/puentes.inc): la pila alta, mas alta que la baja y con su planta; el cimiento, mas bajo que la alta y
 // con la planta de su zocalo; los soportes no se caminan. Las piezas, con lugar de sobra (PUENTE_PIEZAS_MAX). Y lo que
 // frena: abajo, junto a los cimientos, la pila alta de su junta; en el tablero, sobre ella, nada.
-// Las murallas de piezas (src/sim/murallas.h): en cada capital de tres mundos, doce torres en sus esquinas, las cuatro
-// puertas sobre la linea (con el hueco de CITY_GATE_HALF libre y sus cuerpos a los lados), cuatro escaleras y lo de
-// cada region. El adarve se pisa solo desde arriba; la escalera sube de a menos de MURALLA_ESCALON hasta el adarve y
-// de su descanso se pasa al muro; abajo los muros chocan y arriba no (los cortos, que van junto a las torres, pueden
-// rozar su planta); las torres son modelos (la de cada region) y su puerta lleva a la terraza.
+// Las murallas de piezas (src/sim/murallas.h): en cada capital de tres mundos, la ciudadela de su cultura
+// (docs/PLAN_CIUDADELAS.md): una torre en cada esquina de su linea (y dos en cada antemuro, y cuatro en el recinto de
+// adentro del desierto), sus puertas en el medio de sus tramos (con el hueco de CITY_GATE_HALF libre y sus cuerpos a
+// los lados), las escaleras de su cultura y lo de cada region. El adarve se pisa solo desde arriba; la escalera sube de a
+// menos de MURALLA_ESCALON hasta el adarve y de su descanso se pasa al muro (de costado, o derecho la que va hacia
+// adentro); abajo los muros chocan y arriba no (los cortos, que van junto a las torres, pueden rozar su planta); las
+// torres son modelos (la de cada region) y su puerta lleva a la terraza.
 static void test_murallas(void) {
     static const char *IDS[MURALLA_MODULOS] = { "empalizada", "empalizada_corta", "muro_piedra", "muro_piedra_corto", "muro_adobe",
                                                 "muro_adobe_corto", "puerta_madera", "puerta_adobe", "hoja_madera_izq", "hoja_madera_der",
@@ -6743,7 +6745,8 @@ static void test_murallas(void) {
         CHECK(k <= MURO_EMPALIZADA_CORTA ? fabsf(f->adarve - 2.88f) < 0.2f : fabsf(f->adarve - CITY_WALL_HEIGHT) < 0.2f);
     }
     CHECK(fabsf(muralla_forma(MURO_PUERTA_MADERA)->hueco - CITY_GATE_HALF) < 0.01f && fabsf(muralla_forma(MURO_PUERTA_ADOBE)->hueco - CITY_GATE_HALF) < 0.01f);
-    CHECK(muralla_muro(REGION_STEPPE) == MURO_EMPALIZADA && muralla_muro(REGION_DESERT) == MURO_ADOBE && muralla_muro(REGION_FOREST) == MURO_PIEDRA);
+    CHECK(muralla_muro(REGION_STEPPE) == MURO_EMPALIZADA && muralla_muro(REGION_DESERT) == MURO_ADOBE && muralla_muro(REGION_FOREST) == MURO_EMPALIZADA &&
+          muralla_muro(REGION_HIGHLAND) == MURO_PIEDRA && muralla_muro(REGION_FJORD) == MURO_PIEDRA);
     static const MurallaModulo TORRES[3] = { MURO_TORRE_ADOBE, MURO_TORRE_MADERA, MURO_TORRE_PIEDRA };
     for (int k = 0; k < 3; k++) { // las torres: la terraza arriba del adarve, la puerta en su cara de adentro y su cuerpo
         const MurallaForma *f = muralla_forma(TORRES[k]);
@@ -6768,13 +6771,20 @@ static void test_murallas(void) {
                 const MurallaPieza *q = &m.pieza[k];
                 if (q->modulo == MURO_TORRE_ADOBE || q->modulo == MURO_TORRE_MADERA || q->modulo == MURO_TORRE_PIEDRA) { // la de su region
                     torres++;
-                    malas += q->modulo != (s->region == REGION_DESERT ? MURO_TORRE_ADOBE : s->region == REGION_HIGHLAND ? MURO_TORRE_PIEDRA : MURO_TORRE_MADERA);
+                    malas += q->modulo != (s->region == REGION_DESERT                                    ? MURO_TORRE_ADOBE
+                                           : s->region == REGION_HIGHLAND || s->region == REGION_FJORD ? MURO_TORRE_PIEDRA
+                                                                                                         : MURO_TORRE_MADERA);
                 } else if (q->modulo == MURO_ESCALERA) escaleras++;
                 else if (q->modulo == MURO_PUERTA_MADERA || q->modulo == MURO_PUERTA_ADOBE) {
                     puertas++;
-                    CHECK(q->modulo == (s->region == REGION_DESERT ? MURO_PUERTA_ADOBE : MURO_PUERTA_MADERA) && q->variante < CITY_GATES);
-                    // Sobre la linea, en el angulo de su puerta: el hueco libre, sus cuerpos a los lados.
-                    float a = city_gate_angle(q->variante), d = city_wall_dist(a), gx = s->x + cosf(a) * d, gz = s->z + sinf(a) * d;
+                    bool adentro = m.linea.inner > 0.0f && (q->variante == MURALLA_PUERTA_ADENTRO || q->variante == MURALLA_PUERTA_ADENTRO + 1);
+                    CHECK(q->modulo == (s->region == REGION_DESERT ? MURO_PUERTA_ADOBE : MURO_PUERTA_MADERA) && (q->variante < m.linea.gates || adentro));
+                    // En el medio del tramo de su puerta (las del recinto de adentro, en el medio de su lado y del opuesto): el
+                    // hueco libre, sus cuerpos a los lados.
+                    float mx, mz, ox, oz, signo = q->variante == MURALLA_PUERTA_ADENTRO ? 1.0f : -1.0f;
+                    if (adentro) ox = cosf(m.linea.inner_yaw), oz = sinf(m.linea.inner_yaw), mx = signo * ox * m.linea.inner, mz = signo * oz * m.linea.inner;
+                    else city_line_gate_mid(&m.linea, q->variante, &mx, &mz, &ox, &oz);
+                    float gx = s->x + mx, gz = s->z + mz;
                     CHECK(fabsf(q->x - gx) < 0.05f && fabsf(q->z - gz) < 0.05f);
                     SweepShape sh[64];
                     int n = muralla_obstaculos(&m, gx, gz, q->y, 6.0f, sh, 64);
@@ -6782,7 +6792,7 @@ static void test_murallas(void) {
                     bool libre = true, lado = false;
                     for (int j = 0; j < n; j++) {
                         libre &= !sweep_overlap(&sh[j], gx, gz, 0.35f, &dep, &nx, &nz);
-                        lado |= sweep_overlap(&sh[j], gx - sinf(a) * (CITY_GATE_HALF + 1.0f), gz + cosf(a) * (CITY_GATE_HALF + 1.0f), 0.35f, &dep, &nx, &nz);
+                        lado |= sweep_overlap(&sh[j], gx - oz * (CITY_GATE_HALF + 1.0f), gz + ox * (CITY_GATE_HALF + 1.0f), 0.35f, &dep, &nx, &nz);
                     }
                     malas += !libre || !lado;
                 } else if (q->modulo == muralla_muro((Region)s->region) || q->modulo == muralla_muro((Region)s->region) + 1) {
@@ -6790,7 +6800,12 @@ static void test_murallas(void) {
                     CHECK(q->largo > 0.6f && q->largo < 1.45f);
                 }
             }
-            CHECK(torres == CITY_WALL_SEGMENTS + 2 * CITY_GATES && puertas == CITY_GATES && escaleras == 4 && muros >= 2 * CITY_WALL_SEGMENTS);
+            // Por cultura: el anillo, una escalera en cada tramo de muro; el ovalo, cuatro derechas hacia adentro; la cresta,
+            // cuatro; el promontorio, tres; el desierto, una junto a cada esquina y dos en el recinto de adentro.
+            static const int ESCALERAS[CITADEL_STYLES] = { 8, 4, 4, 3, 6, 0 };
+            int adentro = m.linea.inner > 0.0f;
+            CHECK(torres == m.linea.n + (m.linea.barbican ? 2 * m.linea.gates : 0) + 4 * adentro && puertas == m.linea.gates + 2 * adentro &&
+                  escaleras == ESCALERAS[m.linea.style] && muros >= 2 * m.linea.n && m.linea.style == city_citadel_style((Region)s->region));
             CHECK(m.piezas <= MURALLA_PIEZAS_MAX);
             for (int k = 0; k < m.piezas; k++) {
                 const MurallaPieza *q = &m.pieza[k];
@@ -6810,7 +6825,7 @@ static void test_murallas(void) {
                     for (int j = 0; j < n; j++) choca |= sweep_overlap(&sh[j], at[0], at[2], 0.3f, &dep, &nx, &nz);
                     malas += !choca;
                 }
-                if (q->modulo == MURO_ESCALERA) { // de su pie (+Z) a su descanso (-Z), y del descanso al adarve (+X)
+                if (q->modulo == MURO_ESCALERA) { // de su pie (+Z) a su descanso (-Z), y del descanso al adarve (+X; la derecha, por su -Z)
                     const MurallaForma *e = muralla_forma(MURO_ESCALERA);
                     float ux = cosf(q->yaw), uz = -sinf(q->yaw), l = 0.5f * e->largo * q->escala, xm = 0.5f * (e->ax0 + e->ax1) * q->escala;
                     float y = q->y + e->perfil[MURALLA_MUESTRAS - 1] * q->escala, sube = 0.0f;
@@ -6820,8 +6835,10 @@ static void test_murallas(void) {
                         sube = fmaxf(sube, d - y), y = d;
                     }
                     malas += sube > MURALLA_ESCALON || fabsf(y - (q->y + e->adarve * q->escala)) > 0.3f;
-                    for (float lx = xm; lx < e->x1 * q->escala + 1.0f; lx += 0.25f) { // hacia el muro, siempre algo que pisar
-                        float lz = -l + 0.8f * q->escala, px = q->x + ux * lx - uz * lz, pz = q->z + uz * lx + ux * lz, d = muralla_adarve(&m, px, pz, y, NULL);
+                    float tx = q->variante ? 0.0f : 1.0f, tz = q->variante ? -1.0f : 0.0f, hasta = q->variante ? 0.8f * q->escala + 1.2f : e->x1 * q->escala + 1.0f - xm;
+                    for (float u = 0.0f; u < hasta; u += 0.25f) { // hacia el muro, siempre algo que pisar
+                        float lx = xm + tx * u, lz = -l + 0.8f * q->escala + tz * u, px = q->x + ux * lx - uz * lz, pz = q->z + uz * lx + ux * lz;
+                        float d = muralla_adarve(&m, px, pz, y, NULL);
                         if (d < -1e8f) { malas++; break; }
                         y = d;
                     }
@@ -6843,9 +6860,10 @@ static void test_murallas(void) {
 }
 
 // Los fuertes con su guarnicion y las fortalezas derruidas, de piezas (muralla_sitio): en tres mundos, de 4 a 6 fuertes,
-// todos al final de los sitios (los de antes quedan con sus indices); cada fuerte, con sus cuatro torres (con su
-// puerta y su terraza), su porton (el hueco libre), su escalera y sus muros; cada fortaleza derruida, solo piezas
-// rotas: ni adarve, ni escalera, ni torre que se suba.
+// todos al final de los sitios (los de antes quedan con sus indices); cada fuerte, al estilo de su region
+// (docs/PLAN_CIUDADELAS.md), con una torre en cada esquina de su linea (con su puerta y su terraza), su porton (el hueco
+// libre), las escaleras de su estilo y sus muros; cada fortaleza derruida, solo piezas rotas: ni adarve, ni escalera,
+// ni torre que se suba.
 static void test_murallas_fuertes(void) {
     static World fw;
     static Muralla m;
@@ -6883,9 +6901,11 @@ static void test_murallas_fuertes(void) {
                 float at[3];
                 if (q->modulo <= MURO_PUERTA_ADOBE) malas += muralla_punto_adarve(&m, k, 0.0f, at) == (st->kind == SITE_RUINED_FORT); // el adarve, solo en el fuerte
             }
-            if (st->kind == SITE_FORT) {
+            if (st->kind == SITE_FORT) { // las escaleras: el poligono de la estepa seca, el ovalo, la cresta y el promontorio,
+                // dos; el cuadrado del desierto, una
+                static const int ESCALERAS_FUERTE[CITADEL_STYLES] = { 0, 2, 2, 2, 1, 2 };
                 fuertes++;
-                malas += torres != 4 || puertas != 1 || escaleras != 1 || muros < 6 || rotas != 0;
+                malas += torres != m.linea.n || puertas != 1 || escaleras != ESCALERAS_FUERTE[m.linea.style] || muros < m.linea.n - 1 || rotas != 0;
             } else {
                 ruinas++;
                 malas += rotas != m.piezas || escaleras != 0 || m.piezas == 0;
@@ -7023,6 +7043,79 @@ static void test_bosque_agua(void) {
         }
     }
     CHECK(curvas >= 10 && bien * 10 >= curvas * 7);
+}
+
+// Las ciudadelas del mundo, por cultura y region (docs/PLAN_CIUDADELAS.md; las vistas del usuario en
+// arte/fuentes/mundo/ciudadelas). En cada capital de tres mundos, la linea de su estilo, siempre la misma: cerrada, en
+// orden y convexa; sus torres a no mas de 47 m del centro (adentro de la huella de la capital) y en seco, igual que el
+// medio de cada tramo; sus puertas, en tramos que alcanzan para el porton. Desde afuera se llega al centro, y del centro
+// afuera, siguiendo el rodeo (city_line_route) sin cruzar nunca el muro. Las casas y los barrios, adentro y lejos del
+// muro; los campos y los corrales, afuera. Cada estilo de capital, en cada mundo. Y el anillo de la estepa es el de antes.
+static void test_ciudadelas(void) {
+    static World cw;
+    const unsigned seeds[] = { 1206u, 77u, 555u };
+    int capitales = 0, malas = 0, estilos[CITADEL_STYLES] = { 0 }, stuck = 0, crossed = 0, walks = 0, casas = 0;
+    for (int si = 0; si < 3; si++) {
+        world_generate(&cw, seeds[si]);
+        for (int i = 0; i < cw.settlement_count; i++) {
+            const Settlement *s = &cw.settlements[i];
+            CityLine l, otra;
+            if (!city_line_plan(&cw, i, &l)) {
+                malas += s->kind == SETTLE_CAPITAL;
+                continue;
+            }
+            capitales++, estilos[l.style]++;
+            city_line_plan(&cw, i, &otra);
+            malas += memcmp(&l, &otra, sizeof(l)) != 0 || l.style != city_citadel_style((Region)s->region);
+            malas += l.n < 4 || l.n > CITY_LINE_MAX || l.gates < 1 || l.gates > CITY_GATES || l.a[l.n - 1] - l.a[0] >= 2.0f * PI_T;
+            for (int k = 0; k < l.n; k++) {
+                int j = (k + 1) % l.n, h = (k + 2) % l.n;
+                float r = sqrtf(l.x[k] * l.x[k] + l.z[k] * l.z[k]), ex = l.x[j] - l.x[k], ez = l.z[j] - l.z[k];
+                float mx = 0.5f * (l.x[k] + l.x[j]), mz = 0.5f * (l.z[k] + l.z[j]);
+                malas += r > 47.01f || r < 26.0f || (k > 0 && l.a[k] <= l.a[k - 1]);    // en la huella, en orden
+                malas += ex * (l.z[h] - l.z[k]) - ez * (l.x[h] - l.x[k]) < -0.01f;    // convexa
+                malas += world_water(&cw, s->x + l.x[k], s->z + l.z[k], 0.0f, NULL) > world_height(&cw, s->x + l.x[k], s->z + l.z[k]) - 0.05f;
+                malas += world_water(&cw, s->x + mx, s->z + mz, 0.0f, NULL) > world_height(&cw, s->x + mx, s->z + mz) - 0.05f;
+            }
+            for (int g = 0; g < l.gates; g++) { // el tramo de cada puerta: el porton y sus torres
+                int a = l.gate_seg[g], b = (a + 1) % l.n;
+                float len = a >= 0 && a < l.n ? sqrtf((l.x[b] - l.x[a]) * (l.x[b] - l.x[a]) + (l.z[b] - l.z[a]) * (l.z[b] - l.z[a])) : 0.0f;
+                malas += len < 12.0f || city_line_gate(&l, a) != g;
+            }
+            malas += !city_line_inside(&l, 0.0f, 0.0f) || city_line_inside(&l, l.reach + 1.0f, 0.0f);
+            for (int k = 0; k < 6; k++) { // de afuera al centro y de vuelta, a paso de medio metro
+                float ao = (float)k * 1.047f + 0.3f, ro = l.reach + 4.0f, ai = (float)k * 2.1f, ri = 0.4f * l.in;
+                float pts[2][2] = { { cosf(ao) * ro, sinf(ao) * ro }, { cosf(ai) * ri, sinf(ai) * ri } };
+                for (int leg = 0; leg < 2; leg++, walks++) {
+                    float x = pts[leg][0], z = pts[leg][1], gx = pts[1 - leg][0], gz = pts[1 - leg][1];
+                    int n = 0;
+                    for (; n < 900 && (x - gx) * (x - gx) + (z - gz) * (z - gz) > 0.3f; n++) {
+                        float wx = gx, wz = gz;
+                        city_line_route(&l, x, z, gx, gz, &wx, &wz);
+                        float dx = wx - x, dz = wz - z, d = sqrtf(dx * dx + dz * dz), st = fminf(0.5f, d);
+                        if (d < 1e-4f) break;
+                        float nx = x + dx / d * st, nz = z + dz / d * st;
+                        crossed += city_line_blocks(&l, NULL, false, x, z, nx, nz, NULL);
+                        x = nx, z = nz;
+                    }
+                    stuck += n >= 900 || (x - gx) * (x - gx) + (z - gz) * (z - gz) > 0.3f;
+                }
+            }
+            CityLot lots[CITY_LOTS_MAX];
+            int n = city_layout(&cw, i, NULL, lots, CITY_LOTS_MAX);
+            for (int k = 0; k < n; k++) { // lo de adentro, lejos del muro; lo de afuera, afuera
+                float x = lots[k].x - s->x, z = lots[k].z - s->z, d = city_line_dist(&l, atan2f(z, x)) - sqrtf(x * x + z * z);
+                if (lots[k].kind == LOT_FIELD || lots[k].kind == LOT_CORRAL || lots[k].kind == LOT_MERC_TENT) malas += d > -4.0f;
+                else malas += d < (lots[k].kind == LOT_HOUSE ? 6.0f : 3.0f), casas += lots[k].kind == LOT_HOUSE;
+            }
+        }
+    }
+    CHECK(capitales == 15 && malas == 0);
+    for (int e = 0; e < CITADEL_TERRACES; e++) CHECK(estilos[e] == 3); // cada estilo de capital, una en cada mundo
+    CHECK(walks == 15 * 12 && stuck == 0 && crossed == 0 && casas >= 15 * 8);
+    const CityLine *ring = city_line_ring(); // el anillo de antes
+    CHECK(ring->n == CITY_WALL_SEGMENTS && ring->gates == CITY_GATES && ring->barbican && fabsf(city_line_dist(ring, 0.4f) - city_wall_dist(0.4f)) < 1e-4f);
+    CHECK(fabsf(city_line_gate_angle(ring, 1) - city_gate_angle(1)) < 1e-4f && city_line_stair(ring, 1) == 1 && city_line_stair(ring, 3) == 0);
 }
 
 static void test_puentes_pilas(void) {
@@ -9247,6 +9340,7 @@ int main(void) {
     RUN(test_bosque_claros);
     RUN(test_bosque_senderos);
     RUN(test_bosque_agua);
+    RUN(test_ciudadelas);
     RUN(test_ancient);
     RUN(test_buildkit);
     RUN(test_ancient_towns_in_world);
