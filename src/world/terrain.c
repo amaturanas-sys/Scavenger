@@ -1049,6 +1049,8 @@ int terrain_obstacles(const Terrain *t, float x, float z, float y, float range, 
     }
     for (int i = 0; i < TERRAIN_PUENTES && n < max; i++) // los puentes largos: sus barandas, a la altura del tablero; sus pilas, debajo
         if (t->has_puente[i]) n += puente_obstaculos(&t->puente[i], x, z, y, range, out + n, max - n);
+    for (int i = 0; i < t->murallas && n < max; i++) // las murallas: sus muros abajo; arriba, sus parapetos y almenas
+        n += muralla_obstaculos(&t->muralla[i], x, z, y, range, out + n, max - n);
     return n;
 }
 
@@ -1069,6 +1071,10 @@ float terrain_deck(const Terrain *t, float x, float z, float y) {
     for (int i = 0; i < TERRAIN_PUENTES; i++) { // los puentes largos: sus rampas, sus tramos y su arco
         float deck = t->has_puente[i] ? puente_tablero(&t->puente[i], x, z, NULL) : -1e9f;
         if (deck > best && y >= deck - 0.6f) best = deck;
+    }
+    for (int i = 0; i < t->murallas; i++) { // las murallas: el adarve, las escaleras y la terraza de las torres
+        float deck = muralla_adarve(&t->muralla[i], x, z, y, NULL);
+        if (deck > best) best = deck;
     }
     return best;
 }
@@ -1118,6 +1124,10 @@ int terrain_ground_kind(const Terrain *t, float x, float z, float y) {
         if (m == PUENTE_COMPLETO) // el completo de un arroyo (su unica pieza): de piedra fuera de sus estribos
             return fabsf((x - pl->x) * pl->ux + (z - pl->z) * pl->uz) > PUENTE_ESTRIBO * pl->pieza[0].stretch ? 2 : 1;
         return m == PUENTE_RAMPA ? 2 : 1;
+    }
+    for (int i = 0; i < t->murallas; i++) { // una muralla: el adarve, la escalera o la terraza de una torre
+        int piso = 0;
+        if (fabsf(muralla_adarve(&t->muralla[i], x, z, y, &piso) - y) < 0.3f) return piso;
     }
     return 0;
 }
@@ -2416,6 +2426,13 @@ void terrain_init(Terrain *t, unsigned seed) {
         for (int j = 0; j < a && t->has_puente[a]; j++)
             if (t->has_puente[j] && puente_cerca(&t->puente[j], t->puente[a].x, t->puente[a].z, 8.0f)) t->has_puente[a] = false;
     }
+    // Las murallas de piezas: la de cada capital.
+    for (int i = 0; i < t->world->settlement_count && i < SETTLEMENTS_MAX; i++) {
+        t->muralla_de[i] = -1;
+        if (t->murallas < TERRAIN_MURALLAS && muralla_capital(t->world, i, &t->muralla[t->murallas])) t->muralla_de[i] = (int8_t)t->murallas++;
+    }
+    for (int i = 0; i < t->world->site_count && t->murallas < TERRAIN_MURALLAS; i++) // los fuertes y las fortalezas derruidas
+        if (muralla_sitio(t->world, i, &t->muralla[t->murallas])) t->murallas++;
     // Aspecto inicial: verano seco, sin nieve, el glaciar atras y los cauces llenos.
     t->look = (TerrainLook){ .greenness = 0.4f, .snowline = t->plain + 40.0f, .temp = 20.0f, .temp_late = 20.0f, .melt = 1.0f };
     t->meshed = look_season(&t->look);

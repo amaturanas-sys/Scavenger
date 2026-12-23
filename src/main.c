@@ -854,7 +854,7 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
         }
     }
     static const struct { const char *name; SiteKind kind; } SITE_PLACES[] = {
-        { "kurgan", SITE_KURGAN },       { "balbales", SITE_BALBALS },        { "piedra", SITE_DEER_STONE }, { "fortaleza", SITE_RUINED_FORT },
+        { "kurgan", SITE_KURGAN },       { "balbales", SITE_BALBALS },        { "piedra", SITE_DEER_STONE }, { "fortaleza", SITE_RUINED_FORT }, { "fuerte", SITE_FORT },
         { "ciudad", SITE_BURIED_CITY },  { "petroglifos", SITE_PETROGLYPHS }, { "caravasar", SITE_CARAVANSERAI },
         { "torre", SITE_WATCHTOWER },    { "ovoo", SITE_OVOO },               { "pozo", SITE_WELL },         { "embarcadero", SITE_HARBOR },
         { "asentamiento", SITE_ANCIENT_TOWN },
@@ -972,6 +972,47 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
     for (int i = 0; i < w->den_count && !ok; i++)
         if (!strcmp(what, "guarida") && w->dens[i].region == REGION_FOREST)
             x = w->dens[i].x + 16.0f, z = w->dens[i].z + 6.0f, lx = w->dens[i].x, lz = w->dens[i].z, ok = true;
+    for (int i = 0; i < w->settlement_count && i < SETTLEMENTS_MAX && !ok; i++) { // la muralla de piezas de una capital
+        const Settlement *s = &w->settlements[i];
+        const char *dash = strchr(what, '-');
+        if (!dash || s->kind != SETTLE_CAPITAL || (unsigned)s->region >= REGION_COUNT || strcmp(dash + 1, REG[s->region]) || t->muralla_de[i] < 0)
+            continue;
+        const Muralla *m = &t->muralla[t->muralla_de[i]];
+        size_t n = (size_t)(dash - what);
+        if (n == 7 && !strncmp(what, "muralla", 7)) { // muralla-<region>: afuera, frente a la primera puerta y su antemuro
+            float a = city_gate_angle(0), d = city_wall_dist(a), r = d + CITY_BARBICAN_OUT + 16.0f;
+            x = s->x + cosf(a) * r - sinf(a) * 7.0f, z = s->z + sinf(a) * r + cosf(a) * 7.0f;
+            lx = s->x + cosf(a) * d, lz = s->z + sinf(a) * d, ok = true;
+        } else if (n == 6 && !strncmp(what, "adarve", 6)) { // adarve-<region>: arriba del muro de la primera escalera,
+            // en su medio y mirando hacia la punta mas cerca de una torre (la camara, del otro lado: las torres son mas
+            // altas que el adarve).
+            for (int k = 0; k < m->piezas && !ok; k++) {
+                if (m->pieza[k].modulo != MURO_ESCALERA) continue;
+                int best = -1;
+                float bd = 1e30f, at[3], to[3], other[3];
+                for (int j = 0; j < m->piezas; j++) {
+                    float dx = m->pieza[j].x - m->pieza[k].x, dz = m->pieza[j].z - m->pieza[k].z;
+                    if (m->pieza[j].modulo <= MURO_ADOBE_CORTO && dx * dx + dz * dz < bd) bd = dx * dx + dz * dz, best = j;
+                }
+                if (best < 0 || !muralla_punto_adarve(m, best, 0.0f, at) || !muralla_punto_adarve(m, best, 0.6f, to) ||
+                    !muralla_punto_adarve(m, best, -0.6f, other))
+                    continue;
+                float dt = 1e30f, dother = 1e30f;
+                for (int j = 0; j < m->piezas; j++) {
+                    const MurallaPieza *q = &m->pieza[j];
+                    if (q->modulo != MURO_TORRE_ADOBE && q->modulo != MURO_TORRE_MADERA && q->modulo != MURO_TORRE_PIEDRA) continue;
+                    dt = fminf(dt, (q->x - to[0]) * (q->x - to[0]) + (q->z - to[2]) * (q->z - to[2]));
+                    dother = fminf(dother, (q->x - other[0]) * (q->x - other[0]) + (q->z - other[2]) * (q->z - other[2]));
+                }
+                if (dother < dt) to[0] = other[0], to[2] = other[2];
+                x = at[0], z = at[2], deck_y = at[1], lx = to[0], lz = to[2], ok = true;
+            }
+        } else if (n == 5 && !strncmp(what, "torre", 5)) { // torre-<region>: en la puerta de la tercera torre, mirandola
+            float at[3];
+            muralla_torre_puerta(m, 2, at);
+            x = at[0], z = at[2], lx = m->pieza[2].x, lz = m->pieza[2].z, ok = true;
+        }
+    }
     if (!ok) return;
     // En seco: si cayo en el agua, el punto seco mas cercano (en espiral). Sobre el arrecife y junto a la nave, no:
     // ahi se nada.
@@ -2244,7 +2285,7 @@ int main(int argc, char **argv) {
         perf_end(PERF_PEOPLE);
         perf_begin(PERF_PLACES);
         if (!gallery_mode) wd_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime());
-        if (!gallery_mode) ct_draw_world(&g_actions, &terrain, &player, (float)GetTime(), world_time); // las ciudades y aldeas
+        if (!gallery_mode) ct_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime(), world_time); // las ciudades y aldeas
         perf_end(PERF_PLACES);
         if (!gallery_mode) dg_draw_world(&terrain); // calaveras y huesos donde murio el jugador
         perf_begin(PERF_PEOPLE); // las naves de los embarcaderos, con sus remeros y el pescador

@@ -1170,6 +1170,454 @@
       },
       "updated_at": "2026-11-24T19:59:46+00:00"
     },
+    "estructura.muralla.empalizada": {
+      "file": "assets/models/estructura/muralla/empalizada.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.empalizada.glb",
+        "sha256": "e8c346ba42de3f99ed22e0b895864cd29d6bc0f7bf42b6f2a09b46317a6f9ae5",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 998,
+      "updated_at": "2026-12-23T00:44:16+00:00"
+    },
+    "estructura.muralla.empalizada_corta": {
+      "file": "assets/models/estructura/muralla/empalizada_corta.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.empalizada_corta.glb",
+        "sha256": "834e96477004760ef9cd3ef47d2deb9b9dc9233c915e038748435acb067addea",
+        "tris": 2728
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 549,
+      "updated_at": "2026-12-23T00:44:19+00:00"
+    },
+    "estructura.muralla.escalera_madera": {
+      "file": "assets/models/estructura/muralla/escalera_madera.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.escalera_madera.glb",
+        "sha256": "d6dacbc1001cc1703c2238828805eca6f5291e01cdd8ed62573678c0650f337c",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 998,
+      "updated_at": "2026-12-23T00:45:07+00:00"
+    },
+    "estructura.muralla.hoja_adobe_der": {
+      "file": "assets/models/estructura/muralla/hoja_adobe_der.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.hoja_adobe_der.glb",
+        "sha256": "9761892131cdb1422408f978f0ed972d370be926327b3052113e2d59f7c4e9b0",
+        "tris": 258
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 128
+      },
+      "tris": 119,
+      "updated_at": "2026-12-23T00:44:58+00:00"
+    },
+    "estructura.muralla.hoja_adobe_izq": {
+      "file": "assets/models/estructura/muralla/hoja_adobe_izq.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.hoja_adobe_izq.glb",
+        "sha256": "555d874f1e677ba5e3bff8f9835ada9ed542a86c1723f812eab8995721ee03bb",
+        "tris": 264
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 128
+      },
+      "tris": 120,
+      "updated_at": "2026-12-23T00:44:54+00:00"
+    },
+    "estructura.muralla.hoja_madera_der": {
+      "file": "assets/models/estructura/muralla/hoja_madera_der.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.hoja_madera_der.glb",
+        "sha256": "03e8a6e1971a1f8937d610a1899137d4751f79c7904cdfd4dced55d56e6bb696",
+        "tris": 362
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 128
+      },
+      "tris": 120,
+      "updated_at": "2026-12-23T00:44:51+00:00"
+    },
+    "estructura.muralla.hoja_madera_izq": {
+      "file": "assets/models/estructura/muralla/hoja_madera_izq.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.hoja_madera_izq.glb",
+        "sha256": "8d1e824dff8896053627e1e7d6cca2d31b747e9989ca1efba49bb142c6711d05",
+        "tris": 384
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 128
+      },
+      "tris": 119,
+      "updated_at": "2026-12-23T00:44:47+00:00"
+    },
+    "estructura.muralla.muro_adobe": {
+      "file": "assets/models/estructura/muralla/muro_adobe.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.muro_adobe.glb",
+        "sha256": "aa4889335fd2618bfb9c392dcd2fabebf1313e4d59ae9d14a5595a518b2ec0f2",
+        "tris": 3227
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 700,
+      "updated_at": "2026-12-23T00:44:31+00:00"
+    },
+    "estructura.muralla.muro_adobe_corto": {
+      "file": "assets/models/estructura/muralla/muro_adobe_corto.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.muro_adobe_corto.glb",
+        "sha256": "df087b156b0db5d17363f1ea7ed26e33ea0f50d7bf23e35cf6fd3aee11f54f29",
+        "tris": 1978
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 399,
+      "updated_at": "2026-12-23T00:44:35+00:00"
+    },
+    "estructura.muralla.muro_piedra": {
+      "file": "assets/models/estructura/muralla/muro_piedra.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.muro_piedra.glb",
+        "sha256": "fbd93f7b3f959b8109a81405f7caf1b02c77de9412f0a8208a78ffbc85545191",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 900,
+      "updated_at": "2026-12-23T00:44:24+00:00"
+    },
+    "estructura.muralla.muro_piedra_corto": {
+      "file": "assets/models/estructura/muralla/muro_piedra_corto.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.muro_piedra_corto.glb",
+        "sha256": "eb28ec39b976fbc6f3cd273277f213a4bece33f9a7b69f77bbc5af825085791d",
+        "tris": 2671
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 499,
+      "updated_at": "2026-12-23T00:44:27+00:00"
+    },
+    "estructura.muralla.puerta_adobe": {
+      "file": "assets/models/estructura/muralla/puerta_adobe.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.puerta_adobe.glb",
+        "sha256": "1fb2da4d2a19790a2b4f6c4de611da50781ecb26d4e6be57cffc262fb4b48a7a",
+        "tris": 4813
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 1199,
+      "updated_at": "2026-12-23T00:44:43+00:00"
+    },
+    "estructura.muralla.puerta_madera": {
+      "file": "assets/models/estructura/muralla/puerta_madera.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.puerta_madera.glb",
+        "sha256": "e85979501b8c7dc81bdb7d15a3ec7f18b1e0e98810505144099684ec3d5a8938",
+        "tris": 4729
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 1199,
+      "updated_at": "2026-12-23T00:44:39+00:00"
+    },
+    "estructura.muralla.torre_adobe": {
+      "file": "assets/models/estructura/muralla/torre_adobe.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.torre_adobe.glb",
+        "sha256": "d3dd26ec3a8bdfb174daf9cdfb343b8fb5632d8858df2c328b7744d0ae98f5b2",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 1200,
+      "updated_at": "2026-12-23T00:45:02+00:00"
+    },
+    "estructura.muralla.torre_madera": {
+      "file": "assets/models/estructura/muralla/torre_madera.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.torre_madera.glb",
+        "sha256": "01979f04275e66e07ca78218d5b87e7109a0ce82fb7e479c4a5aa2cf9ee1133a",
+        "tris": 5472
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 1200,
+      "updated_at": "2026-12-23T00:45:11+00:00"
+    },
+    "estructura.muralla.torre_piedra": {
+      "file": "assets/models/estructura/muralla/torre_piedra.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.torre_piedra.glb",
+        "sha256": "2fc73a2bb4df69f64221630ddb6731b2c5af1583b45db0426051f38e526fc7c8",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 1200,
+      "updated_at": "2026-12-23T00:45:15+00:00"
+    },
     "estructura.puente.arco": {
       "file": "assets/models/estructura/puente/arco.glb",
       "category": "estructura",

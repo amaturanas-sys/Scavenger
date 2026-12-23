@@ -229,6 +229,8 @@ El medio-hermano	The half-brother
 El padre (jefe de la confederación)	The father (confederation chief)
 El rey (anciano)	The king (elder)
 Elefante de guerra	War elephant
+Empalizada corta	Short palisade
+Empalizada de la muralla	City palisade
 Empalizada modular	Modular palisade
 Env Bridge 01	Env Bridge 01
 Env Bridge 02	Env Bridge 02
@@ -292,6 +294,7 @@ Env Rock Sand 01E	Env Rock Sand 01E
 Env Rock Sand 01E 1	Env Rock Sand 01E 1
 Env Rock Sand 01G	Env Rock Sand 01G
 Env Rock Sand 01I	Env Rock Sand 01I
+Escalera de la muralla	Wall stairs
 Escombros	Rubble
 Escudo ceremonial del culto	Cult ceremonial shield
 Escudo de cuero endurecido	Hardened leather shield
@@ -355,6 +358,10 @@ Hierba marchita	Withered grass
 Hierbas curativas	Healing herbs
 Hoguera grande	Large bonfire
 Hoja de sable de acero	Steel sabre blade
+Hoja del portón de adobe (derecha)	Adobe gate leaf (right)
+Hoja del portón de adobe (izquierda)	Adobe gate leaf (left)
+Hoja del portón de madera (derecha)	Timber gate leaf (right)
+Hoja del portón de madera (izquierda)	Timber gate leaf (left)
 Hombreras (par) de escamas de hierro	Iron scale pauldrons (pair)
 Hombreras (par) de fieltro acolchado	Padded felt pauldrons (pair)
 Hombreras (par) de malla	Mail pauldrons (pair)
@@ -400,6 +407,10 @@ Mosquete de mecha	Matchlock musket
 Mosquetero	Musketeer
 Mosquito (nube)	Mosquito (cloud)
 Muralla modular	Modular city wall
+Muro de adobe corto	Short adobe wall
+Muro de adobe de la muralla	Adobe city wall
+Muro de piedra corto	Short stone wall
+Muro de piedra de la muralla	Stone city wall
 Muro de piedra seca	Dry stone wall
 Muro en ruinas	Ruined wall
 Máscara ritual del culto	Cult ritual mask
@@ -521,6 +532,8 @@ Placa de arreo de estilo animal del padre	Father's animal-style harness plaque
 Planta	Plant
 Plata	Silver
 Plumas	Feathers
+Portón de adobe	Adobe gatehouse
+Portón de madera y piedra	Timber and stone gatehouse
 Poste de castigo	Punishment post
 Poste tótem del clan	Clan totem pole
 Pradera libre (30 modelos)	Free meadow (30 models)
@@ -591,7 +604,10 @@ Telar de fieltro	Felt loom
 Templo del culto	Cult temple
 Tendones	Sinew
 Tienda ligera de viaje	Light travel tent
+Torre de adobe	Adobe tower
 Torre de asedio	Siege tower
+Torre de madera	Wooden tower
+Torre de piedra	Stone tower
 Tramo de puente	Bridge span
 Tramo de río modular	Modular river section
 Trebuchet	Trebuchet
@@ -1014,6 +1030,8 @@ agua quieta, cruda	still water, raw
 Al pie de la muralla: la trepa (Tab) se engancha en las almenas.	At the foot of the wall: the grappling hook (Tab) catches on the battlements.
 Apoyas la escala en la muralla de %s: F para subir.	You set the ladder against the wall of %s: F to climb.
 Arde un techo en %s: se queman %d raciones de su granero.	A roof burns in %s: %d rations of its granary go up in flames.
+Bajas de la torre por la trampilla.	You climb down the tower through the hatch.
+Desmonta antes de subir a la torre (R).	Dismount before climbing the tower (R).
 Desmonta antes de subir por la escala (R).	Dismount before climbing the ladder (R).
 El %s no recibió tu tributo la estación pasada: la relación baja (-%d). Se paga en su capital.	The %s got no tribute from you last season: your standing drops (-%d). It is paid in its capital.
 El tributo de esta estación, pagado.	This season's tribute: paid.
@@ -1023,7 +1041,9 @@ En invierno los campos no dan.	In winter the fields yield nothing.
 Es de la tribu: te paga tributo cada estación y su fundición es tu taller.	It belongs to the tribe: it pays you tribute every season and its foundry is your workshop.
 Es de la tribu: te paga tributo cada estación.	It belongs to the tribe: it pays you tribute every season.
 F: apoyar la escala en la muralla	F: set the ladder against the wall
+F: bajar por la trampilla	F: climb down through the hatch
 F: prender la puerta con la antorcha	F: set the gate on fire with the torch
+F: subir a la torre	F: climb the tower
 F: subir por la escala	F: climb the ladder
 Guarnición: %d soldados y %d mercenarios.	Garrison: %d soldiers and %d mercenaries.
 Guarnición: %d soldados.	Garrison: %d soldiers.
@@ -1039,6 +1059,7 @@ No comercian contigo: les saqueaste los campos.	They won't trade with you: you p
 Pasas la muralla de %s y bajas por la escala.	You cross the wall of %s and climb down the ladder.
 Prendes fuego a la puerta de %s con la antorcha: arde.	You set the gate of %s on fire with the torch: it burns.
 Relación con el %s: %d.	Standing with the %s: %d.
+Subes a lo alto de la torre.	You climb to the top of the tower.
 Subes por la escala a la muralla de %s.	You climb the ladder onto the wall of %s.
 Te guardan rencor por los saqueos.	They bear you a grudge for the raids.
 Tesoro: %d de plata (los escribas cobran %d al día). Armería: %d juegos de armas.	Treasury: %d silver (the scribes collect %d a day). Armory: %d sets of arms.
@@ -2697,6 +2718,7 @@ sureste	southeast
 suroeste	southwest
 un caravasar	a caravanserai
 un embarcadero	a jetty
+un fuerte con su guarnición	a garrisoned fort
 un kurgán	a kurgan
 un ovoo	an ovoo
 un pozo	a well

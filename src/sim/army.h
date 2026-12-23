@@ -96,7 +96,7 @@ bool city_wall_crossed(float x0, float z0, float x1, float z1, int *seg);
 // (mas alla de CITY_GATE_HALF del centro de la puerta) y la puerta misma si esta cerrada (war: la
 // ciudad esta en guerra; c NULL: abierta); y los antemuros de las puertas, siempre. gate: por que
 // puerta pasa o choca (-1: muro o antemuro).
-#define CITY_GATE_HALF 3.0f
+#define CITY_GATE_HALF 1.5f // el hueco de los portones de piezas (src/sim/murallas.h): 3 m
 bool city_wall_blocks(const City *c, bool war, float x0, float z0, float x1, float z1, int *gate);
 // La puerta acodada: delante de cada puerta, un antemuro (el muro de adelante, a CITY_BARBICAN_OUT
 // de la muralla y de 2 * CITY_BARBICAN_HALF de largo, cerrado de un costado). Se entra por el

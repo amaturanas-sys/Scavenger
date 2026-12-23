@@ -79,7 +79,7 @@ void ct_report(const GameActions *ga, const Terrain *t, const Troop *troop, int 
 const char *ct_hint(void);
 void ct_draw_hud(int w, int h);
 // Las ciudades cercanas. world_time: la estacion y si es de dia (los labradores).
-void ct_draw_world(const GameActions *ga, const Terrain *t, const Player *p, float time, float world_time);
+void ct_draw_world(const GameActions *ga, Props *props, const Terrain *t, const Player *p, float time, float world_time);
 // Pruebas: --asedio (puerta, trepa, escala, fuego, rendicion, tomada) y --expedicion.
 void ct_test(GameActions *ga, Combat *cb, Troop *troop, const Props *props, const Terrain *t, Player *p, const char *what, int day, char *log,
              size_t len);

@@ -279,6 +279,25 @@ Los puentes largos sobre los ríos, los trenzados y el canal del bosque, y el de
 El meandro (`mundo_meandro.png`), el canal (`mundo_canal.png`) y el muro desde la orilla (`borde_muro_canal.png`) ya
 salen con el agua más ancha.
 
+### Las murallas de piezas
+
+Las murallas de las capitales, los fuertes y las fortalezas derruidas, con las piezas del usuario ([MUNDO.md](MUNDO.md),
+«Las murallas»), en verano (`--dia 11 --minuto 7`, mundo 1206):
+
+| | |
+|---|---|
+| ![La estepa](capturas/murallas_estepa.png) | **La estepa** (`--ir muralla-estepa`): la empalizada sobre su talud, las torres de madera sobre su zócalo de piedra y la puerta con su antemuro. |
+| ![El bosque](capturas/murallas_bosque.png) | **El bosque** (`--ir muralla-bosque`): el muro de piedra con las cabezas de las vigas, las torres de madera y el portón de madera y piedra. |
+| ![El altiplano](capturas/murallas_altiplano.png) | **El altiplano** (`--ir muralla-altiplano`): el mismo muro, con las torres de piedra (la malla de la de adobe, pintada desde la torre redonda de piedra seca). |
+| ![Los fiordos](capturas/murallas_fiordos.png) | **Los fiordos** (`--ir muralla-fiordos`): el muro de piedra con las torres de madera. |
+| ![El desierto](capturas/murallas_desierto.png) | **El desierto** (`--ir muralla-desierto`): el muro de adobe (los costados del portón), el portón de adobe y la torre de adobe. |
+| ![El adarve](capturas/murallas_adarve.png) | **El adarve** (`--ir adarve-bosque`): arriba del muro, mirando hacia la torre de madera, con un guardia y el descanso de la escalera al costado. |
+| ![La torre](capturas/murallas_torre.png) | **La puerta de una torre** (`--ir torre-desierto`): las hojas del portón de adobe, cerradas; «F: subir a la torre». |
+| ![La torre de madera](capturas/murallas_torre_madera.png) | **La torre de madera** (`--ir torre-estepa`): su puerta, las hojas del portón de madera en el vano de su zócalo de piedra. |
+| ![La torre de piedra](capturas/murallas_torre_piedra.png) | **La torre de piedra** (`--ir torre-altiplano`): las hojas del portón de adobe en su cara de piedra. |
+| ![El fuerte](capturas/murallas_fuerte.png) | **Un fuerte con su guarnición** (`--ir fuerte`): el recinto de la estepa, sus cuatro torres y sus guardias. |
+| ![La ruina](capturas/murallas_ruina.png) | **Una fortaleza derruida** (`--ir fortaleza`): los muros hundidos e inclinados; las torres de madera se pudrieron. |
+
 ### Los bordes
 
 El muro tras el canal del bosque y el mar abierto ([AGUA.md](AGUA.md), fase 5):

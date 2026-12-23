@@ -4,6 +4,8 @@ numpy>=1.26
 scipy>=1.11
 trimesh>=4.4
 fast-simplification>=0.1.7
+# El atlas de las texturas horneadas (lowres --textura: los modulos de las murallas).
+xatlas>=0.0.9
 # La superficie suave de un volumen (tools/voxeles: voxeles.py ... -o algo.glb): marching cubes y su alisado.
 PyMCubes>=0.1.4
 pillow>=10.0

@@ -7,28 +7,50 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.18.12, la pila alta y los cimientos: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su
-  release, que pidió el usuario. Antes, la v0.18.11 (los puertos y las naves mercantes, PR #210), publicada el 22/12
-  con el APK y el ZIP de Windows.
-- **Lo de la v0.18.12** (lo pidió el usuario: «Supports must not be stacked»):
-  - la pila alta (`estructura.puente.pila_alta`, pintada con Hunyuan desde su imagen) y el cimiento
-    (`estructura.puente.cimiento`), una banda de su fuste enderezada a la planta del zócalo (`tools/modelos/puentes.py
-    cortar`);
-  - en cada junta, una sola pila sin estirar: la baja si llega al suelo; si no, la alta, y debajo los cimientos hasta
-    el fondo (`soporte`, en `src/sim/decor.c`); `PUENTE_PIEZAS_MAX`, de 128 a 320;
-  - `test_puentes_largos` exige ahora que no haya pilas apiladas (antes, que las hubiera), con las mismas
-    comprobaciones; `test_puentes_pilas` y `test_puentes_cimiento`, nuevas. `--ir puente-pila`.
-- **Lo siguiente, ya pedido (otro PR, después de la v0.18.12): las murallas modulares del usuario.** Subió 7 mallas de
-  Hunyuan3D (sin color) y 9 imágenes, sin ponerlas en el repo todavía. Seis son distintas: la empalizada sobre su
-  terraplén con el adarve, el muro de piedra con el adarve, la escalera de madera, la torre de adobe, el portón de adobe
-  y el portón de madera y piedra (`hy3d-model_7` y `hy3d-model_8` son el mismo archivo). Faltan las mallas de la torre
-  de madera, la torre redonda de piedra y la escalera de piedra y adobe. Lo que decidió el usuario:
+- **La versión:** v0.19.0, las murallas de piezas: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su release,
+  que pidió el usuario. Antes, la v0.18.12 (la pila alta y los cimientos, PR #211), publicada el 22/12 con el APK y el
+  ZIP de Windows.
+- **Lo de la v0.19.0: las murallas modulares del usuario.** Subió 8 mallas de Hunyuan3D (sin color) y 9 imágenes (en
+  `arte/fuentes/murallas`, con su procedencia en `murallas.json`). Siete son distintas (`hy3d-model_7` y
+  `hy3d-model_8` son el mismo archivo; la `hy3d-model_11`, la torre de madera, llegó después); faltan las mallas de la
+  torre redonda de piedra y de la escalera de piedra y adobe. Lo que decidió el usuario:
   - **Dónde:** las murallas de las capitales (sin tocar lo que ya anda: puertas, antemuro, escalas, trepa, asedio y
     guarnición), fuertes nuevos con guarnición en cada región y las fortalezas derruidas, armadas con las piezas.
-  - **Lo que falta:** seguir con las seis; donde falte una pieza, la de voxeles de hoy, y la escalera de madera en todas
-    las regiones.
+  - **Solo modelos:** la mezcla de vóxeles y modelos en las murallas «se ve rara»; nada de torres de vóxeles. La
+    escalera de madera, en todas las regiones.
+  - **Las texturas:** más realistas, aunque de baja resolución.
   - **El adarve:** se camina subiendo por las escaleras, el jugador y parte de la guarnición, de guardia arriba.
   - **Las torres:** se entra por su puerta con F, como a una cueva, y se sube a lo alto.
+- **Lo hecho de las murallas** (ver [MUNDO.md](MUNDO.md), «Las murallas»):
+  - las siete mallas, pintadas con Hunyuan (`hunyuan_pintar.py --murallas`) y cortadas en dieciséis módulos
+    (`tools/modelos/murallas.py`: muros enteros y cortos, los portones con su hueco de 3 m y sus hojas aparte, las tres
+    torres y la escalera), importados y medidos en `src/sim/murallas.inc`;
+  - las torres, todas modelos: la de adobe en el desierto, la de piedra en el altiplano (la malla de la de adobe,
+    pintada desde la imagen de la torre redonda) y la de madera en las demás (girada 180°, con el vano de su puerta en
+    el zócalo: `murallas.vano`). Su puerta, las hojas de un portón de 2,2 m; los muros llegan a su cuerpo
+    (`MurallaForma.cuerpo`). El kit de vóxeles (`src/sim/buildkit.c`) quedó como estaba;
+  - cada módulo con su textura horneada de 256 px (128 en las hojas): `lowres.py --textura` (`modelos.py traer
+    --textura N`), con el atlas de xatlas (nuevo en `tools/modelos/requirements.txt`) y la luz en el color de los
+    vértices;
+  - las cinco capitales, de piezas por región (`muralla_capital`, en `src/sim/murallas.c`), con el adarve y las
+    escaleras que se caminan, los guardias arriba y las torres con F (sube a la terraza; la trampilla, baja);
+  - `CITY_GATE_HALF`, de 3 a 1,5 m (el hueco del portón). `--ir muralla-<región>`, `adarve-<región>`,
+    `torre-<región>`, `fuerte` y `fortaleza`;
+  - los fuertes con su guarnición (`SITE_FORT`, al final de los sitios con su azar: dos en la estepa y uno en cada
+    otra región) y las fortalezas derruidas, de piezas rotas (`muralla_sitio`);
+  - las pruebas: `test_murallas` y `test_murallas_fuertes` (y las dos del orden de los sitios, al día: los fuertes van
+    después de las ruinas) en `sim_tests`; `test_murallas`, `test_murallas_vano` y `test_convertir_textura` en
+    `test_modelos.py`.
+- **Lo que falta de las murallas,** si el usuario lo pide: que la guarnición de los fuertes pelee en guerra (hoy hace
+  guardia), las mallas de la torre redonda y de la escalera de piedra, y las casas de adentro de las capitales, que
+  siguen de vóxeles (no hay modelos de ellas).
+- **Lo siguiente, que pidió el usuario:** el bosque desde sus seis vistas aéreas, por capas: la densidad de la
+  vegetación (pinares tupidos y claros de pasto con árboles sueltos), senderos de tierra por los claros, y el agua
+  (ríos que serpentean con playas de grava, lagos de orilla desigual con rocas, cascadas en escalones de roca y el
+  hielo con nieve en invierno).
+- **Lo de la v0.18.12** (lo pidió el usuario: «Supports must not be stacked»): la pila alta y el cimiento cortado de su
+  fuste; en cada junta de un puente, una sola pila, sin estirar, y debajo de la alta los cimientos hasta el fondo
+  (`soporte`, en `src/sim/decor.c`).
 - **Lo de la v0.18.11** (decidido con el usuario):
   - **Las naves:** mercantes de visita, cada 3 días en un puerto y cada 5 en un muelle (`navega_mercante`).
   - **Los reclutas:** marineros contratados con plata (`navega_marineros`, «Contratar marineros» en
@@ -58,6 +80,9 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.19.0, las murallas de piezas, con el PR y la release que pidió el usuario. Sigue: el bosque, desde sus vistas aéreas.
+- **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** las murallas, solo de modelos: la torre de madera del usuario (en la estepa, el bosque y los fiordos, con el vano de su puerta en el zócalo), la de piedra (en el altiplano) y ninguna de vóxeles; las dieciséis piezas con su textura horneada de 256 px (`lowres.py --textura`). Falta el PR; después, las vistas aéreas del bosque.
+- **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** las murallas de piezas en las cinco capitales (los catorce módulos del usuario, el adarve y las escaleras que se caminan, los guardias arriba y las torres con F), los fuertes con su guarnición y las fortalezas derruidas, rotas; capturas en `docs/capturas/murallas_*`. Falta el PR.
 - **2026-12-22 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.18.12, con el PR y la release que pidió el
   usuario. Pendiente: las murallas modulares (arriba, «Lo siguiente»).
 

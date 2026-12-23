@@ -140,7 +140,7 @@ manchas · la de la estepa al desierto, seca · la frontera del bosque con el de
   ![Vegetación](mundo/vegetacion.png)
 
   *Al galope por la estepa en verano · la estepa en otoño · el cañón de un río en verano · tallos secos en la nieve.*
-- **Estructuras de voxeles, resolución:** cada modelo se refina al doble (`vox_refine`: cada celda en 2×2×2, esquinas salientes gastadas y rincones rellenos) y lleva tono por celda, piedra a piedra y tabla a tabla. Las murallas de las capitales son tramos de voxeles: piedra con almenas o empalizada.
+- **Estructuras de voxeles, resolución:** cada modelo se refina al doble (`vox_refine`: cada celda en 2×2×2, esquinas salientes gastadas y rincones rellenos) y lleva tono por celda, piedra a piedra y tabla a tabla. Las murallas de las capitales, los fuertes y las fortalezas derruidas son de piezas, sin vóxeles (abajo, «Las murallas»).
 - **Horizonte lejano:** una malla gruesa, de una celda por chunk, que llega a ~2,4 km bajo los chunks cargados. Deja un hueco donde están los chunks. Así se ven a lo lejos las montañas, los muros, el hielo y el mar. Lo lejano se pierde en una bruma del color del horizonte. Los muros del cañón y del hielo llevan una textura de rampa (v0.14.2, `far_ramp`): cada píxel toma la franja de su altura, así de lejos se ven los mismos estratos que de cerca y no un biombo de triángulos de un color.
 - **Cielo** (`src/world/sky.c`):
   - un degradado del cenit al horizonte;
@@ -162,11 +162,11 @@ manchas · la de la estepa al desierto, seca · la frontera del bosque con el de
   - con la cámara dentro de una nube (según la densidad de sus voxeles), la vista se cubre de niebla.
 - **Estructuras de voxeles** (`src/world/voxstruct.c`): cada estructura del mundo y cada casa son un modelo de voxeles de 0,25 a 0,5 m.
   - **Malla:** solo las caras expuestas, como en la representación por voxeles de nubes de puntos, con oclusión ambiental por vértice y sombreado por cara.
-  - **Ruinas** (v0.10.2): la fortaleza derruida y la ciudad enterrada salen del kit de edificios, con la muralla de su región o las casas de ladrillo de adobe del desierto. Las fortalezas (v0.14.2): las grandes, con el torreón del homenaje de tres pisos y torres en ruinas de uno a tres pisos en las esquinas; las chicas, una torre sola con un pedazo de muralla (ver [ARQUITECTURA_EDAD_DEL_HIERRO.md](ARQUITECTURA_EDAD_DEL_HIERRO.md)). Las nueve de más se agregan al final de los sitios, con su propio azar, y después otras doce fortalezas y cuatro ciudades enterradas (v0.14.7, `place_more_ruins`): las partidas viejas valen (los sitios vistos pasan de 64: los de después, en `seen_sites_hi`). Después pasa el tiempo: cada columna pierde lo de arriba hasta una altura que da el ruido (lo alto cae primero y nada queda en el aire), lo caído se amontona al pie y crece el pasto, el musgo o la arena. Cada ruina es una de cuatro variantes, según donde esté.
+  - **Ruinas** (v0.10.2): la fortaleza derruida (ahora de piezas: abajo, «Las murallas») y la ciudad enterrada salen del kit de edificios, con la muralla de su región o las casas de ladrillo de adobe del desierto. Las fortalezas (v0.14.2): las grandes, con el torreón del homenaje de tres pisos y torres en ruinas de uno a tres pisos en las esquinas; las chicas, una torre sola con un pedazo de muralla (ver [ARQUITECTURA_EDAD_DEL_HIERRO.md](ARQUITECTURA_EDAD_DEL_HIERRO.md)). Las nueve de más se agregan al final de los sitios, con su propio azar, y después otras doce fortalezas y cuatro ciudades enterradas (v0.14.7, `place_more_ruins`): las partidas viejas valen (los sitios vistos pasan de 64: los de después, en `seen_sites_hi`). Después pasa el tiempo: cada columna pierde lo de arriba hasta una altura que da el ruido (lo alto cae primero y nada queda en el aire), lo caído se amontona al pie y crece el pasto, el musgo o la arena. Cada ruina es una de cuatro variantes, según donde esté.
   - **Asentamientos antiguos** (v0.14.0): los vestigios de un pueblo de otros tiempos, como en las excavaciones (Ras Ibn Hani, Elefantina). La planta (`src/sim/ancient.c`, de una semilla) es un palacio de cuartos alrededor de su patio y de tres a seis casas de dos a cinco cuartos, separadas por calles, en un cuadrado de 44 m. Los muros son de ladrillo sobre zócalo de piedra, y el tiempo dejó poco: casi todos a ras del suelo, con brechas y puertas, y de dos a cuatro tramos de pie (el muro en ruinas del inventario). De uno a tres por región (tres en la estepa, dos en el desierto y el altiplano, uno en el bosque y los fiordos), en un llano; se agregan después de los demás sitios, así que las partidas viejas valen. `--ir asentamiento`.
   - **Color por región:** arenisca en el desierto, liquen en el bosque y la costa.
   - **El ladrillo** (v0.14.2, `M_BRICK`): el mallador lo traba (`VoxGrid.brick`): cada ladrillo, dos celdas de un tono; cada hilada, corrida media pieza; la junta, más oscura abajo y al principio de cada ladrillo. De adobe en el desierto, cocido en lo demás. Lo llevan la ciudad enterrada, las fortalezas del desierto y los asentamientos antiguos.
-  - **Los edificios de las ciudades, las aldeas y las tribus** salen del kit de la edad del hierro (`src/sim/buildkit.c`, v0.10.0): la yurta y la carreta-casa en la estepa (rehecha en la v0.14.1: la casilla de fieltro sobre la plataforma, la plataforma sobre los ejes y cuatro o seis ruedas de rayos de 1,25 m por fuera, sin tocarse), la casa de postes y paja en el bosque, la de piedra y adobe en el altiplano, la casa larga de turba en los fiordos y la de adobe con patio en el desierto; cada tipo y región con cuatro variantes (dos chicas, dos grandes), el palacio, los talleres, los graneros y el templo del fuego. De cerca (menos de 32 m), refinados; de lejos, simples. Ver [ARQUITECTURA_EDAD_DEL_HIERRO.md](ARQUITECTURA_EDAD_DEL_HIERRO.md). La muralla de las capitales (v0.10.2), también del kit: el muro y las torres de su región, y la puerta acodada con su antemuro.
+  - **Los edificios de las ciudades, las aldeas y las tribus** salen del kit de la edad del hierro (`src/sim/buildkit.c`, v0.10.0): la yurta y la carreta-casa en la estepa (rehecha en la v0.14.1: la casilla de fieltro sobre la plataforma, la plataforma sobre los ejes y cuatro o seis ruedas de rayos de 1,25 m por fuera, sin tocarse), la casa de postes y paja en el bosque, la de piedra y adobe en el altiplano, la casa larga de turba en los fiordos y la de adobe con patio en el desierto; cada tipo y región con cuatro variantes (dos chicas, dos grandes), el palacio, los talleres, los graneros y el templo del fuego. De cerca (menos de 32 m), refinados; de lejos, simples. Ver [ARQUITECTURA_EDAD_DEL_HIERRO.md](ARQUITECTURA_EDAD_DEL_HIERRO.md). La muralla de las capitales (v0.10.2), con la puerta acodada y su antemuro, ya no sale del kit: es de piezas, muros y torres (abajo, «Las murallas»).
   - **Claro:** alrededor de las estructuras y los campamentos no crecen árboles ni rocas.
 - **Barrancos del altiplano:** son permafrost; sus paredes son hielo (seracs) todo el año. Un lago o un río no flota sobre un cañón: donde el suelo cae muy por debajo de su nivel, manda el agua de abajo.
 - **Fogatas y hogueras** (`src/world/hearth.c`), a partir de fotos de fogatas reales:
@@ -239,6 +239,42 @@ mirar si los vecinos están cargados.
 El censo del mundo entero (`--censo-decorado`) dice cuántos hay de cada modelo y por qué se descarta cada candidato.
 Para mirarlo: `--ir puente` (o `--ir puente-arroyo`), `--ir puente-largo`, `--ir puente-canal`, `--ir muelle` y
 `--sin-decorado`, para comparar antes y después.
+
+## Las murallas
+
+La muralla de cada capital se arma con las piezas del usuario (v0.19.0; `estructura.muralla.*`: sus mallas de
+Hunyuan3D, pintadas desde sus imágenes y cortadas con `tools/modelos/murallas.py`), sobre la misma línea de siempre
+(`src/sim/army.h`: las doce torres, los tramos, las cuatro puertas y sus antemuros). La arma `muralla_capital`
+(`src/sim/murallas.c`) una sola vez, al cargar el mundo (`Terrain.muralla`):
+
+- **Por región:** la empalizada sobre su talud en la estepa; el muro de piedra con las cabezas de las vigas en el bosque,
+  el altiplano y los fiordos; el muro de adobe (los dos costados del portón de adobe) en el desierto. Las puertas, el
+  portón de madera y piedra o el de adobe. Las torres de las esquinas y las de los antemuros (estas, a tres cuartos)
+  también son modelos: la de adobe en el desierto; la de piedra en el altiplano (la misma malla, pintada desde la
+  imagen de la torre redonda de piedra seca); la de madera sobre su zócalo de piedra en la estepa, el bosque y los
+  fiordos. Nada de vóxeles.
+- **Las texturas:** cada pieza lleva su textura horneada (`lowres.py --textura`: 256 px, y 128 en las hojas de las
+  puertas), sacada de su malla pintada con su atlas (xatlas): se ven las hiladas de la piedra, las vetas de la madera y
+  el revoque del adobe. La luz del sol va horneada en el color de sus vértices, como en las demás estructuras.
+- **Cada tramo** entre dos torres se llena con los muros (enteros o cortos) que menos se estiran; cada pieza, al suelo
+  más bajo de su huella: en una ladera se entierra del lado alto.
+- **El hueco de las puertas** es el del portón: 3 m (`CITY_GATE_HALF`, 1,5). Las hojas van aparte: abiertas hacia
+  adentro en paz, cerradas en guerra, ardiendo o quemadas.
+- **El adarve se camina** (`muralla_adarve`, en `terrain_deck`): a 4,6 m en los muros de piedra y adobe y en los
+  portones; a 2,9 m en el tablero de la empalizada. Se sube por las cuatro escaleras de madera (una por cuarto, por
+  adentro y a lo largo del muro, con el descanso al borde del adarve). Arriba no frena la línea de la muralla sino el
+  parapeto de afuera (`muralla_obstaculos`, en `terrain_obstacles`); abajo chocan los muros, los cuerpos de los
+  portones y las torres. Parte de la guarnición hace guardia en el adarve.
+- **Las torres:** su puerta son las hojas de un portón, cerradas y de 2,2 m de alto: las del de adobe en las de adobe
+  y de piedra; las del de madera en la de madera, en el vano de su zócalo. F en la puerta sube a la terraza (o a la
+  plataforma); F junto a la trampilla, baja. Los muros llegan hasta su cuerpo (`MurallaForma.cuerpo`, medido a la
+  altura del adarve), sin rendija.
+- **Los fuertes con su guarnición** (`SITE_FORT`, `place_garrison_forts`): dos en la estepa y uno en cada otra región,
+  al final de los sitios y con su propio azar (lo de antes queda con sus índices). Su recinto (`muralla_sitio`) mide
+  22 m entre sus cuatro torres, con el portón adelante, una escalera atrás y guardias en el adarve y a la puerta.
+- **Las fortalezas derruidas** son el mismo recinto, roto (las chicas, una torre con un pedazo de muro): de los muros,
+  unos cayeron y los demás se hunden e inclinan; las torres de madera se pudrieron y de las de piedra o adobe queda
+  el muñón. No se caminan ni se suben.
 
 ## Las colisiones
 

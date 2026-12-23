@@ -10,6 +10,7 @@
 #include "raylib.h"
 #include "sim/hazards.h"
 #include "sim/decor.h"
+#include "sim/murallas.h"
 #include "sim/sweep.h"
 #include "sim/world.h"
 
@@ -22,6 +23,7 @@
 #define TERRAIN_PUENTES_CANAL SETTLEMENTS_MAX
 #define TERRAIN_PUENTES_ARROYO (SETTLEMENTS_MAX + PUENTES_CANAL)
 #define TERRAIN_PUENTES (TERRAIN_PUENTES_ARROYO + SETTLEMENTS_MAX)
+#define TERRAIN_MURALLAS 48 // las capitales, los fuertes y las fortalezas derruidas
 
 // La crecida maxima de lagos y rios sobre su nivel base (deshielo + lluvias), para la orilla.
 #define TERRAIN_LAKE_FLOOD 3.0f
@@ -119,6 +121,11 @@ typedef struct {
     // una quebrada). Dos pueblos con el mismo cruce, uno solo.
     PuenteLargo puente[TERRAIN_PUENTES];
     bool has_puente[TERRAIN_PUENTES];
+    // Las murallas de piezas (src/sim/murallas.h), que se arman una vez: la de cada capital, la de cada fuerte y la de
+    // cada fortaleza derruida. muralla_de: la de cada asentamiento, o -1.
+    Muralla muralla[TERRAIN_MURALLAS];
+    int murallas;
+    int8_t muralla_de[SETTLEMENTS_MAX];
 } Terrain;
 
 float terrain_height(const Terrain *t, float x, float z);

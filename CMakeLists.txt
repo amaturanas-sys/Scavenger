@@ -78,6 +78,7 @@ add_library(estepa_sim STATIC
   src/sim/decor.c
   src/sim/ancient.c
   src/sim/buildkit.c
+  src/sim/murallas.c
   src/sim/sonido.c
   src/sim/pose.c
   src/sim/skin.c

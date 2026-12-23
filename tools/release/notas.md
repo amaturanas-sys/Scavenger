@@ -1,6 +1,15 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: la pila alta y los cimientos
+## Novedades: las murallas de piezas, los fuertes y las fortalezas derruidas
+
+- **Las murallas de las capitales, de piezas:** los muros, los portones, las torres y las escaleras de los modelos del usuario, sin vóxeles. En la estepa, la empalizada sobre su talud; en el bosque, el altiplano y los fiordos, el muro de piedra con las cabezas de las vigas; en el desierto, el muro de adobe. Las torres: la de madera sobre su zócalo de piedra en la estepa, el bosque y los fiordos, la de piedra en el altiplano y la de adobe en el desierto.
+- **Texturas más realistas:** cada pieza lleva su textura horneada de 256 px, con las hiladas de la piedra, las vetas de la madera y el revoque del adobe, sin dejar de ser de baja resolución.
+- **El adarve se camina:** se sube por las escaleras de madera y se anda por arriba del muro, con parte de la guarnición de guardia. El hueco de las puertas mide 3 m, y sus hojas se abren en paz y se cierran en guerra.
+- **Las torres se suben:** F en su puerta lleva a lo alto; F junto a la trampilla, abajo.
+- **Fuertes con su guarnición:** dos en la estepa y uno en cada otra región, con sus cuatro torres, su portón, su escalera y guardias arriba y a la puerta.
+- **Las fortalezas derruidas:** el mismo recinto, roto: muros hundidos e inclinados y muñones de torres (las de madera se pudrieron). No se suben.
+
+## De la v0.18.12: la pila alta y los cimientos
 
 - **La pila alta:** la pila de piedra más alta del usuario, con su viga de madera, en los puentes de los ríos, los trenzados y el canal.
 - **Las pilas no se apilan:** en cada junta de un puente va una sola pila, sin estirar: la de antes si llega al suelo; si no, la alta, y si tampoco llega al fondo, debajo de ella los cimientos de piedra, uno sobre otro. Ya no se ven pilas una encima de otra con la viga a media altura.

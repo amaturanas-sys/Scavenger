@@ -13,6 +13,10 @@ convertir(fuente, medidas, tris_max, ...) devuelve el GLB low-poly (bytes) y un 
      suave=True (personas, animales y armas, al estilo de PS2): los vertices se comparten, la normal de
      cada uno es el promedio de sus caras y el color (y la luz) va por vertice, asi que se interpola
      entre las caras en lugar de facetarlas.
+     textura=N (las murallas): en vez de colores planos, una textura de N x N px (como mucho 256, el
+     estilo pixelado) horneada de la superficie original sobre el modelo bajo: su atlas UV sale de
+     xatlas y cada texel toma el color de lo que tiene debajo (una nube densa de la superficie). La
+     luz del sol va en el color de los vertices, por cara, y raylib la multiplica por la textura.
 Dependencias (no las necesita el juego ni el chequeo del CI): tools/modelos/requirements.txt.
 """
 import io
@@ -23,6 +27,10 @@ import numpy as np
 import trimesh
 from PIL import Image
 from scipy.spatial import cKDTree
+
+TEXTURA_MAX = 256           # px: la textura horneada, como mucho (el estilo pixelado: modelos.py check)
+TEXTURA_PUNTOS = 2000000    # muestras de la superficie original para hornearla (en un muro de 8 m, una cada ~1 cm)
+TEXTURA_BORDE = 3           # px que se estira cada isla del atlas hacia afuera (que no se vean las costuras)
 
 # La luz horneada del terreno (src/world/terrain.c: push_tri).
 SUN = np.array([-0.45, 1.0, -0.3]) / np.linalg.norm([-0.45, 1.0, -0.3])
@@ -62,11 +70,12 @@ def _colors_at(mesh, face, bary):
     return np.tile(np.asarray(main[:3] if main is not None else (160, 160, 160), dtype=np.float64), (n, 1))
 
 
-def _surface_colors(mesh):
+def _surface_colors(mesh, count=None):
     """Muestras de la superficie (puntos y colores): al azar segun el area (con semilla) y el centro
     de cada cara, asi en las mallas gruesas cada cara tiene la suya. Los colores quedan como los da
-    la textura (sRGB): raylib no convierte, y asi se ven igual que con la textura."""
-    count = int(min(400000, max(20000, len(mesh.faces) * 2)))
+    la textura (sRGB): raylib no convierte, y asi se ven igual que con la textura. count: cuantas (si
+    no, segun las caras)."""
+    count = int(count or min(400000, max(20000, len(mesh.faces) * 2)))
     pts, face = trimesh.sample.sample_surface(mesh, count, seed=1)
     tri = mesh.triangles[face]
     bary = trimesh.triangles.points_to_barycentric(tri, pts)
@@ -79,8 +88,22 @@ def _surface_colors(mesh):
     return np.asarray(pts, dtype=np.float64), np.asarray(cols, dtype=np.float64)
 
 
-def _load(path):
-    """Todas las mallas de la escena en una (en metros del archivo), con su nube de colores."""
+def _area_total(scene):
+    """El area de todas las mallas de la escena (con sus transformaciones)."""
+    total = 0.0
+    for node in scene.graph.nodes_geometry:
+        transform, name = scene.graph[node]
+        geom = scene.geometry.get(name)
+        if isinstance(geom, trimesh.Trimesh) and len(geom.faces):
+            m = geom.copy()
+            m.apply_transform(transform)
+            total += m.area
+    return total
+
+
+def _load(path, puntos=None):
+    """Todas las mallas de la escena en una (en metros del archivo), con su nube de colores (puntos: cuantas
+    muestras de la superficie, repartidas entre las mallas segun su area; si no, segun sus caras)."""
     scene = trimesh.load(path, force="scene", process=False)
     verts, faces, cloud_p, cloud_c, offset = [], [], [], [], 0
     for node in scene.graph.nodes_geometry:
@@ -90,7 +113,7 @@ def _load(path):
             continue
         m = geom.copy()
         m.apply_transform(transform)
-        p, c = _surface_colors(m)
+        p, c = _surface_colors(m, puntos and max(20000, int(puntos * m.area / max(_area_total(scene), 1e-12))))
         cloud_p.append(p)
         cloud_c.append(c)
         verts.append(np.asarray(m.vertices, dtype=np.float64))
@@ -422,13 +445,15 @@ def _suave(v, f, cloud_p, cloud_c, colores, luz):
 
 
 def convertir(fuente, medidas, tris_max, girar=0.0, rotar=None, escala=None, origen=None, colores=24, luz=True, limpiar=0.01,
-              nombre="modelo", suave=False):
+              nombre="modelo", suave=False, textura=0):
     """fuente: ruta a un GLB (o glTF/OBJ). medidas: (ancho, alto, largo) en m, las del inventario.
     rotar: giros previos [(eje, grados), ...] (una espada acostada: [('z', 90)]); girar: el giro
     final alrededor de +Y, para el frente. escala: el factor a mano (si no, el lado mas largo del
     inventario manda); origen: (x, y, z) en m del modelo ya escalado que queda en el origen (el
     agarre de un arma; si no, el centro de la base). Devuelve (bytes del GLB, informe)."""
-    mesh, cloud_p, cloud_c = _load(fuente)
+    if textura and not 16 <= textura <= TEXTURA_MAX:
+        raise ConversionError(f"textura: de 16 a {TEXTURA_MAX} px")
+    mesh, cloud_p, cloud_c = _load(fuente, TEXTURA_PUNTOS if textura else None)
     tris_in = len(mesh.faces)
     if limpiar > 0:
         mesh = _drop_crumbs(mesh, limpiar)
@@ -439,6 +464,8 @@ def convertir(fuente, medidas, tris_max, girar=0.0, rotar=None, escala=None, ori
     mesh = trimesh.Trimesh(np.asarray(mesh.vertices) @ rot.T, np.asarray(mesh.faces), process=False)
     cloud_p = cloud_p @ rot.T
     v, f = _decimate(mesh, tris_max)
+    if textura:
+        return _convertir_textura(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, escala, origen, luz, nombre, int(textura))
     if suave:
         return _convertir_suave(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, escala, origen, colores, luz, nombre)
     tri = v[f]  # (caras, 3, 3), todavia en las unidades de la fuente
@@ -482,6 +509,169 @@ def convertir(fuente, medidas, tris_max, girar=0.0, rotar=None, escala=None, ori
         "origen": [float(x) for x in (origen if origen is not None else (0.0, 0.0, 0.0))],
         "caja_m": [round(float(x), 4) for x in (hi - lo)],  # X (largo), Y (alto), Z (ancho)
         "paleta": int(palette),
+        "bytes": len(data),
+    }
+    return data, informe
+
+
+def _hornear(v, f, uv, cloud_p, cloud_c, tam):
+    """La textura de tam x tam del modelo bajo (v, f, con su atlas uv): cada texel adentro de un triangulo (o hasta
+    medio texel de su borde), el color de la nube (cloud_p, cloud_c) mas cerca del punto que le toca, promediando
+    las cuatro mas cercanas por su distancia; las islas, estiradas TEXTURA_BORDE px hacia afuera, y lo vacio, del
+    color de en medio. La fila 0 de la imagen es v = 0 (como glTF)."""
+    px = np.asarray(uv, dtype=np.float64) * tam - 0.5
+    pix_x, pix_y, puntos = [], [], []
+    for t in f:
+        a, b, c = px[t]
+        x0, x1 = int(np.floor(min(a[0], b[0], c[0]) - 1)), int(np.ceil(max(a[0], b[0], c[0]) + 1))
+        y0, y1 = int(np.floor(min(a[1], b[1], c[1]) - 1)), int(np.ceil(max(a[1], b[1], c[1]) + 1))
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, tam - 1), min(y1, tam - 1)
+        if x1 < x0 or y1 < y0:
+            continue
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1))
+        q = np.stack([gx.ravel(), gy.ravel()], 1).astype(np.float64)
+        d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(d) < 1e-12:
+            continue
+        l0 = ((b[1] - c[1]) * (q[:, 0] - c[0]) + (c[0] - b[0]) * (q[:, 1] - c[1])) / d
+        l1 = ((c[1] - a[1]) * (q[:, 0] - c[0]) + (a[0] - c[0]) * (q[:, 1] - c[1])) / d
+        bar = np.stack([l0, l1, 1.0 - l0 - l1], 1)
+        # adentro, o hasta medio texel afuera: el borde de cada triangulo tambien se pinta
+        lado = np.array([np.linalg.norm(b - c), np.linalg.norm(c - a), np.linalg.norm(a - b)])
+        alto = np.abs(d) / np.maximum(lado, 1e-12)  # la altura de cada vertice sobre su lado opuesto, en px
+        ok = np.all(bar * alto >= -0.5, axis=1)
+        if not ok.any():
+            continue
+        bar = np.clip(bar[ok], 0.0, None)
+        bar /= bar.sum(axis=1, keepdims=True)
+        pix_x.append(gx.ravel()[ok])
+        pix_y.append(gy.ravel()[ok])
+        puntos.append(bar @ v[t])
+    img = np.zeros((tam, tam, 3))
+    lleno = np.zeros((tam, tam), bool)
+    if puntos:
+        pts = np.vstack(puntos)
+        dist, idx = cKDTree(cloud_p).query(pts, k=4)
+        w = 1.0 / np.maximum(dist, 1e-6)
+        cols = np.einsum("nk,nkc->nc", w, cloud_c[idx]) / w.sum(axis=1, keepdims=True)
+        xs, ys = np.concatenate(pix_x), np.concatenate(pix_y)
+        img[ys, xs] = cols
+        lleno[ys, xs] = True
+    for _ in range(TEXTURA_BORDE):  # cada isla, estirada un texel por vuelta
+        suma, cuenta = np.zeros_like(img), np.zeros((tam, tam))
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)):
+            m = np.roll(np.roll(lleno, dy, 0), dx, 1)
+            suma += np.roll(np.roll(img, dy, 0), dx, 1) * m[:, :, None]
+            cuenta += m
+        nuevo = ~lleno & (cuenta > 0)
+        img[nuevo] = suma[nuevo] / cuenta[nuevo][:, None]
+        lleno |= nuevo
+    if lleno.any():
+        img[~lleno] = np.median(img[lleno], axis=0)
+    return Image.fromarray(np.clip(np.rint(img), 0, 255).astype(np.uint8), "RGB")
+
+
+def _glb_bytes_textura(positions, normals, uvs, colors, image, name):
+    """Un GLB sin indices (tres vertices por cara, facetado) con su UV, la luz en el color de sus vertices y la
+    textura PNG (filtro de punto, como las demas del juego)."""
+    n = len(positions)
+    png = io.BytesIO()
+    image.save(png, "PNG", optimize=True)
+    png = png.getvalue()
+    pos = positions.astype("<f4").tobytes()
+    nor = normals.astype("<f4").tobytes()
+    st = np.asarray(uvs, dtype="<f4").tobytes()
+    col = np.concatenate([colors.astype(np.uint8), np.full((n, 1), 255, np.uint8)], axis=1).tobytes()
+    blob = pos + nor + st + col
+    o_img = len(blob)
+    blob += png + b"\x00" * (-len(png) % 4)
+    doc = {
+        "asset": {"version": "2.0", "generator": "estepa tools/modelos/lowres.py (textura)"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": name, "mesh": 0}],
+        "meshes": [{"name": name, "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2, "COLOR_0": 3},
+                                                  "material": 0}]}],
+        "materials": [{"name": "horneado", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0,
+                                                                     "roughnessFactor": 1}}],
+        "samplers": [{"magFilter": 9728, "minFilter": 9728, "wrapS": 33071, "wrapT": 33071}],
+        "textures": [{"sampler": 0, "source": 0}],
+        "images": [{"bufferView": 4, "mimeType": "image/png"}],
+        "buffers": [{"byteLength": len(blob)}],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": len(pos), "target": 34962},
+            {"buffer": 0, "byteOffset": len(pos), "byteLength": len(nor), "target": 34962},
+            {"buffer": 0, "byteOffset": len(pos) + len(nor), "byteLength": len(st), "target": 34962},
+            {"buffer": 0, "byteOffset": len(pos) + len(nor) + len(st), "byteLength": len(col), "target": 34962},
+            {"buffer": 0, "byteOffset": o_img, "byteLength": len(png)},
+        ],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": n, "type": "VEC3",
+             "min": positions.min(axis=0).tolist(), "max": positions.max(axis=0).tolist()},
+            {"bufferView": 1, "componentType": 5126, "count": n, "type": "VEC3"},
+            {"bufferView": 2, "componentType": 5126, "count": n, "type": "VEC2"},
+            {"bufferView": 3, "componentType": 5121, "normalized": True, "count": n, "type": "VEC4"},
+        ],
+    }
+    js = json.dumps(doc, separators=(",", ":")).encode("utf-8")
+    js += b" " * (-len(js) % 4)
+    out = io.BytesIO()
+    out.write(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(js) + 8 + len(blob)))
+    out.write(struct.pack("<I4s", len(js), b"JSON") + js)
+    out.write(struct.pack("<I4s", len(blob), b"BIN\x00") + blob)
+    return out.getvalue()
+
+
+def _convertir_textura(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, escala, origen, luz, nombre, tam):
+    """El modelo bajo (v, f) con su textura horneada (_hornear) de la nube de la superficie original: primero a las
+    medidas del inventario (y la nube con el mismo cambio), despues su atlas (xatlas, con TEXTURA_BORDE px entre las
+    islas) y la textura; la luz del sol, por cara en el color de los vertices."""
+    import xatlas
+    tri = v[f]
+    nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    lens = np.linalg.norm(nrm, axis=1)
+    f = f[lens > 1e-12 * max(1.0, float(lens.max(initial=0.0)))]
+    if len(f) == 0:
+        raise ConversionError("no quedo ninguna cara")
+    usados = v[np.unique(f)]
+    lo, hi = usados.min(axis=0), usados.max(axis=0)
+    ancho, alto, largo = medidas
+    target = np.array([largo, alto, ancho], dtype=np.float64)
+    if escala is None:
+        axis = int(np.argmax(target))
+        if hi[axis] - lo[axis] <= 1e-12:
+            raise ConversionError("el modelo es plano en el eje de su medida mas larga: revisa --girar")
+        escala = float(target[axis] / (hi[axis] - lo[axis]))
+    base = np.array([(lo[0] + hi[0]) * 0.5, lo[1], (lo[2] + hi[2]) * 0.5])
+    corrido = np.zeros(3) if origen is None else np.asarray(origen, dtype=np.float64)
+    vm = (v - base) * escala - corrido
+    cm = (cloud_p - base) * escala - corrido
+    atlas = xatlas.Atlas()
+    atlas.add_mesh(vm.astype(np.float32), f.astype(np.uint32))
+    po = xatlas.PackOptions()
+    po.resolution, po.padding, po.bilinear = tam, TEXTURA_BORDE, True
+    atlas.generate(pack_options=po)
+    vmap, fi, uv = atlas[0]
+    pv = vm[vmap]
+    image = _hornear(pv, fi, uv, cm, cloud_c, tam)
+    tri = pv[fi]
+    normals = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
+    shade = AMBIENT + DIFFUSE * np.clip(normals @ SUN, 0.0, 1.0) if luz else np.ones(len(tri))
+    positions = tri.reshape(-1, 3)
+    vcolors = np.repeat(np.tile(np.clip(np.rint(shade * 255.0), 0, 255)[:, None], (1, 3)), 3, axis=0)
+    data = _glb_bytes_textura(positions, np.repeat(normals, 3, axis=0), uv[fi].reshape(-1, 2), vcolors, image, nombre)
+    lo, hi = positions.min(axis=0), positions.max(axis=0)
+    informe = {
+        "tris_fuente": int(tris_in),
+        "tris": int(len(fi)),
+        "escala": float(escala),
+        "girar": float(girar),
+        "rotar": [[a, float(d)] for a, d in (rotar or [])],
+        "origen": [float(x) for x in (origen if origen is not None else (0.0, 0.0, 0.0))],
+        "caja_m": [round(float(x), 4) for x in (hi - lo)],
+        "paleta": 0,
+        "textura": int(tam),
         "bytes": len(data),
     }
     return data, informe

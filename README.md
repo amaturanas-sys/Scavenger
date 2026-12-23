@@ -274,6 +274,24 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las murallas de piezas, los fuertes y las fortalezas derruidas (v0.19.0):
+- **Las murallas del usuario:** las de las cinco capitales se arman con las piezas de sus modelos, sin vóxeles: la
+  empalizada sobre su talud en la estepa, el muro de piedra con las cabezas de las vigas en el bosque, el altiplano y
+  los fiordos, y el de adobe en el desierto, con el portón de madera y piedra o el de adobe. Las torres: la de madera
+  sobre su zócalo de piedra (estepa, bosque y fiordos), la de piedra (altiplano) y la de adobe (desierto).
+- **Texturas más realistas:** cada pieza lleva su textura horneada de 256 px, con las hiladas de la piedra, las vetas
+  de la madera y el revoque del adobe, sin dejar de ser de baja resolución.
+- **El adarve se camina:** se sube por las escaleras de madera y se anda por arriba del muro, con parte de la guarnición
+  de guardia. Las puertas tienen 3 m de hueco y sus hojas se abren en paz y se cierran en guerra.
+- **Las torres se suben:** F en su puerta lleva a lo alto; F junto a la trampilla, abajo.
+- **Fuertes con su guarnición:** dos en la estepa y uno en cada otra región, con cuatro torres, su portón, su escalera
+  y guardias arriba y a la puerta. Las fortalezas derruidas son el mismo recinto, roto: muros hundidos e inclinados,
+  muñones de torres y nada que se suba.
+- **Las pruebas:** `test_murallas` y `test_murallas_fuertes` en `sim_tests`; `test_murallas`, `test_murallas_vano` y
+  `test_convertir_textura` en `tools/modelos/test_modelos.py`.
+
+Pruebas: `--ir muralla-<región>`, `--ir adarve-<región>`, `--ir torre-<región>`, `--ir fuerte` y `--ir fortaleza`.
+
 La pila alta y los cimientos (v0.18.12):
 - **La pila alta del usuario:** una pila de piedra más alta, con su viga de madera, pintada con el color de su imagen.
 - **Las pilas no se apilan:** en cada junta de un puente va una sola pila, sin estirar: la de antes si llega al suelo
