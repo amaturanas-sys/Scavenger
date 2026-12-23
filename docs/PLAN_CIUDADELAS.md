@@ -1,0 +1,120 @@
+# Plan: las ciudadelas del mundo, por cultura y región (v0.20)
+
+Pedido del usuario (23 de diciembre de 2026), con seis vistas aéreas de referencia
+(`arte/fuentes/mundo/ciudadelas/`, su procedencia en `ciudadelas.json`):
+
+> «These top view aereal images are rendering of different citadels, with distinct cultural styles and biome. These
+> must inform the new Citadel building mechanics for the Game. Pay special attention to the stairways, towers, wall
+> guarding platforms and the interior of the fortifications.»
+
+Lo que eligió el usuario:
+
+- **Las del mundo:** las capitales y los fuertes que arma el mundo cambian de forma, torres, escaleras, adarves e
+  interior según su cultura y su región. No son obras del jugador.
+- **Cada región, con su vista:**
+
+  | Región | La ciudadela | La vista |
+  |---|---|---|
+  | La estepa | el anillo de madera con su foso, las yurtas y el fogón en el medio | `estepa_anillo.jpg` |
+  | El bosque | la empalizada ovalada de troncos con sus casas de troncos | `bosque_empalizada.jpg` |
+  | El altiplano | la fortaleza de piedra sobre la cresta nevada | `altiplano_cresta.jpg` |
+  | Los fiordos | la fortaleza de piedra en el promontorio, con torres redondas y paso elevado | `fiordos_promontorio.jpg` |
+  | El desierto | el doble recinto de adobe junto al oasis | `desierto_doble_recinto.jpg` |
+  | Los fuertes de la estepa seca | el fuerte de adobe con terrazas y tinajas | `estepa_seca_terrazas.jpg` |
+
+- **El interior, con los modelos del usuario:** los manda como los de las murallas y entran a medida que llegan.
+  Mientras tanto quedan las casas de hoy (los kits de vóxeles) y las yurtas, que ya son modelo.
+
+Antes (v0.19.1) todas las capitales eran el mismo polígono de 12 torres a 42 m, con cuatro puertas acodadas a 15, 105,
+195 y 285 grados y cuatro escaleras, y los fuertes, un cuadrado de cuatro torres.
+
+**Dónde va (rama `claude/scavenger-meal-prep-3f4kri`):** las fases 1 a 4 están hechas, con sus pruebas
+(`test_ciudadelas`, y `test_murallas` y `test_murallas_fuertes` con los valores nuevos), y la 5, salvo la versión. Lo
+que falta espera los modelos del usuario (abajo) o una decisión suya:
+- el paso elevado de los fiordos: la capital de los fiordos va tierra adentro (a más de 500 m del borde, como todas las
+  de fuera de la estepa), así que no hay promontorio sobre el mar. ¿Se la lleva a la costa? Cambiaría su lugar;
+- las terrazas y las tinajas de los fuertes de la estepa seca, y la torre redonda de los fiordos: con sus modelos.
+- «La estepa seca» son los fuertes de la estepa (los dos de cada mundo).
+
+---
+
+## Fase 1. La línea de cada ciudadela (`src/sim/army.c`, con sus pruebas): hecha
+
+- **La línea** (`CityWall`, en `src/sim/army.h`): las torres en orden, desde el centro, qué tramo lleva cada puerta y
+  si las puertas llevan antemuro. Sale del mundo, siempre igual para la misma semilla (`city_line_plan`): de la
+  región, del relieve (capa 2) y del agua (capa 3), sin cambiarlos.
+  - **La estepa:** el anillo de hoy (12 torres a 42 m, cuatro puertas con su antemuro).
+  - **El bosque:** un óvalo de 10 torres (45 × 32 m) con el eje largo a lo largo de la ladera, dos puertas en las
+    puntas del eje corto y sin antemuro.
+  - **El altiplano:** 12 torres que siguen lo alto del terreno (el muro va donde el suelo no cae más de unos metros
+    desde el centro), alargado a lo largo de la cresta; dos puertas, en las puntas, con su antemuro.
+  - **Los fiordos:** 10 torres que siguen lo alto del terreno, más redondo; una puerta, hacia donde se llega mejor.
+  - **El desierto:** el recinto de afuera, cuadrado, de 12 torres (las esquinas y dos junto a cada puerta), con dos
+    puertas en lados opuestos y el lado sin puerta hacia el agua más cercana.
+  - Todo dentro de la huella de la capital (`WORLD_FOOT_CAPITAL`, 50 m): los lugares no se mueven.
+- **El asedio, con la línea de cada ciudad:** cruzar la muralla, las puertas y su estado, las escalas por tramo, el
+  rodeo por las puertas (`city_route`), lo que choca (`city_wall_hit`) y quién está adentro. Las funciones de hoy
+  quedan como las del anillo de la estepa (las usan sus pruebas).
+- **El juego** (`src/game/city_game.c`) usa la línea de cada capital: la guardia de las puertas, las escalas, la
+  antorcha, la trepa, la salida de la guarnición y lo que corta el paso.
+- **Pruebas nuevas:** cada línea, cerrada y en orden; dentro de la huella; los muros en seco; desde afuera se llega
+  adentro por cada puerta y no por el muro; el rodeo pasa por las puertas en todas las capitales de varios mundos.
+
+## Fase 2. Las piezas de cada cultura (`src/sim/murallas.c`): hecha
+
+- **Las torres y los muros** sobre la línea, de la región: la empalizada y las torres de madera en la estepa, el muro
+  de piedra y las torres de madera en el bosque, la piedra en el altiplano y en los fiordos (las torres redondas,
+  cuando llegue su modelo), el adobe en el desierto.
+- **Las escaleras, por cultura** (la escalera de madera de hoy; las de piedra y de adobe, cuando lleguen sus modelos):
+  - la estepa, una en cada tramo de muro, a lo largo del muro;
+  - el bosque, derechas hacia adentro, en tramos alternados;
+  - el altiplano y los fiordos, largas contra el muro, en algunos tramos;
+  - el desierto, junto a las esquinas, en los dos recintos.
+- **El desierto, el recinto de adentro:** un cuadrado más chico, con sus torres y dos puertas siempre abiertas, frente a
+  las dos de afuera. Choca y se camina como el de afuera, pero no es la línea del asedio.
+- **La prueba de las murallas** (`test_murallas`) pasa a contar lo de cada cultura: las torres, las puertas y las
+  escaleras de su línea, con las mismas comprobaciones (las pruebas no se recortan: cambian sus valores).
+
+## Fase 3. El interior y lo de afuera: hecha, menos el paso elevado
+
+- **El trazado** (`city_layout`) lee la línea: las casas, adentro; los campos y los corrales, afuera.
+  - La estepa: las yurtas en anillo alrededor del fogón de la plaza, y las casas en el anillo de afuera.
+  - El bosque: las casas sueltas por el recinto, el salón en el medio y corrales cercados.
+  - El altiplano y los fiordos: las casas a lo largo del eje largo.
+  - El desierto: el palacio y los graneros en el recinto de adentro; las casas, entre los dos muros.
+- **El foso** de la estepa y del bosque: una franja de tierra oscura afuera del muro, con su hueco frente a cada
+  puerta (en el color del suelo, sin cavar el relieve).
+- **El paso elevado** de los fiordos: con las piezas de los puentes, cuando el suelo cae delante de la puerta. Pendiente
+  (arriba).
+- **El templo del fuego** queda en las aldeas: en las ciudadelas, entre las casas sueltas, no cabe (vuelve con su
+  modelo).
+- **Las formaciones de roca** (las del desierto, del altiplano y de la costa) ya no caen en los pueblos ni en sus
+  campos, como los árboles.
+
+## Fase 4. Los fuertes: hecha, menos las terrazas
+
+- **Los de la estepa seca** (los de la estepa): de adobe, un polígono de 8 a 10 torres sobre su loma, la puerta entre
+  dos torres; las terrazas y las tinajas, cuando lleguen sus modelos.
+- **Los de las demás regiones:** su recinto, al estilo de su capital y más chico. Las fortalezas derruidas, lo mismo,
+  roto.
+
+## Fase 5. Capturas, documentos y versión: hecha, menos la versión
+
+- `--ir ciudadela-<región>` desde arriba, junto a cada vista; `docs/MUNDO.md` y `docs/CAPTURAS.md`; todas las pruebas
+  de cero; la versión (v0.20.0) con el OK del usuario.
+
+---
+
+## Los modelos que faltan (los manda el usuario)
+
+Para que cada ciudadela quede como su vista. Hasta que lleguen, queda lo de hoy:
+
+- la torre redonda de piedra (los fiordos) y el torreón redondo;
+- las escaleras de piedra y de adobe;
+- las casas: de troncos (el bosque), la casa larga de piedra con techo de pasto (los fiordos), de piedra con techo de
+  lajas (el altiplano) y de adobe de techo plano (el desierto y los fuertes);
+- el salón o palacio de cada cultura;
+- el granero abovedado y el depósito con tinajas;
+- el pozo o la cisterna redonda;
+- la terraza con su muro de contención y su escalera ancha;
+- la rampa de tablas sobre el foso.

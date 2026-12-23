@@ -287,16 +287,33 @@ Las murallas de las capitales, los fuertes y las fortalezas derruidas, con las p
 | | |
 |---|---|
 | ![La estepa](capturas/murallas_estepa.png) | **La estepa** (`--ir muralla-estepa`): la empalizada sobre su talud, las torres de madera sobre su zócalo de piedra y la puerta con su antemuro. |
-| ![El bosque](capturas/murallas_bosque.png) | **El bosque** (`--ir muralla-bosque`): el muro de piedra con las cabezas de las vigas, las torres de madera y el portón de madera y piedra. |
-| ![El altiplano](capturas/murallas_altiplano.png) | **El altiplano** (`--ir muralla-altiplano`): el mismo muro, con las torres de piedra (la malla de la de adobe, pintada desde la torre redonda de piedra seca). |
-| ![Los fiordos](capturas/murallas_fiordos.png) | **Los fiordos** (`--ir muralla-fiordos`): el muro de piedra con las torres de madera. |
-| ![El desierto](capturas/murallas_desierto.png) | **El desierto** (`--ir muralla-desierto`): el muro de adobe (los costados del portón), el portón de adobe y la torre de adobe. |
-| ![El adarve](capturas/murallas_adarve.png) | **El adarve** (`--ir adarve-bosque`): arriba del muro, mirando hacia la torre de madera, con un guardia y el descanso de la escalera al costado. |
+| ![El bosque](capturas/murallas_bosque.png) | **El bosque** (`--ir muralla-bosque`): la empalizada de troncos con sus torres de madera y, en el medio, el portón de madera y piedra. |
+| ![El altiplano](capturas/murallas_altiplano.png) | **El altiplano** (`--ir muralla-altiplano`): el muro de piedra con las cabezas de las vigas y las torres de piedra (la malla de la de adobe, pintada desde la torre redonda de piedra seca), sobre lo alto. |
+| ![Los fiordos](capturas/murallas_fiordos.png) | **Los fiordos** (`--ir muralla-fiordos`): el muro de piedra con las torres de piedra y su portón. |
+| ![El desierto](capturas/murallas_desierto.png) | **El desierto** (`--ir muralla-desierto`): el muro de adobe, el portón de adobe entre sus dos torres y, adentro, el recinto de adentro. |
+| ![El adarve](capturas/murallas_adarve.png) | **El adarve** (`--ir adarve-bosque`): arriba de la empalizada, mirando hacia la torre de madera, con guardias y, al costado, la escalera que baja derecho hacia adentro. |
 | ![La torre](capturas/murallas_torre.png) | **La puerta de una torre** (`--ir torre-desierto`): las hojas del portón de adobe, cerradas; «F: subir a la torre». |
 | ![La torre de madera](capturas/murallas_torre_madera.png) | **La torre de madera** (`--ir torre-estepa`): su puerta, las hojas del portón de madera en el vano de su zócalo de piedra. |
 | ![La torre de piedra](capturas/murallas_torre_piedra.png) | **La torre de piedra** (`--ir torre-altiplano`): las hojas del portón de adobe en su cara de piedra. |
-| ![El fuerte](capturas/murallas_fuerte.png) | **Un fuerte con su guarnición** (`--ir fuerte`): el recinto de la estepa, sus cuatro torres y sus guardias. |
-| ![La ruina](capturas/murallas_ruina.png) | **Una fortaleza derruida** (`--ir fortaleza`): los muros hundidos e inclinados; las torres de madera se pudrieron. |
+| ![El fuerte](capturas/murallas_fuerte.png) | **Un fuerte con su guarnición** (`--ir fuerte`): el de la estepa seca, de adobe, con sus ocho torres y sus guardias. |
+| ![La ruina](capturas/murallas_ruina.png) | **Una fortaleza derruida** (`--ir fortaleza --dron 42`): la del bosque, entre los pinos: los tramos de empalizada hundidos e inclinados; las torres de madera se pudrieron. |
+
+### Las ciudadelas
+
+Las capitales y los fuertes de cada cultura, desde arriba, con las seis vistas aéreas del usuario como referencia
+([MUNDO.md](MUNDO.md), «Las ciudadelas»; el plan, en [PLAN_CIUDADELAS.md](PLAN_CIUDADELAS.md); las vistas, en
+`arte/fuentes/mundo/ciudadelas`), en verano (`--dia 11 --minuto 7`, mundo 1206). Las casas siguen siendo las del kit de
+vóxeles hasta que lleguen los modelos del usuario, menos las yurtas.
+
+| | |
+|---|---|
+| ![La estepa](capturas/ciudadela_estepa.png) | **La estepa** (`--ir ciudadela-estepa --dron 95 --camara 1.4`): el anillo de empalizada de doce torres, con sus cuatro puertas acodadas y su foso; adentro, las yurtas en anillos alrededor del palacio y el fogón de la plaza. Como en [la vista del anillo](../arte/fuentes/mundo/ciudadelas/estepa_anillo.jpg). |
+| ![El bosque](capturas/ciudadela_bosque.png) | **El bosque** (`--ir ciudadela-bosque`): la empalizada ovalada de diez torres a lo largo de la ladera, con su foso y sus dos puertas; las casas sueltas alrededor del salón. Como en [la de troncos](../arte/fuentes/mundo/ciudadelas/bosque_empalizada.jpg). |
+| ![El altiplano](capturas/ciudadela_altiplano.png) | **El altiplano** (`--ir ciudadela-altiplano`): la fortaleza de piedra alargada sobre lo alto, con un antemuro en cada punta y las casas de piedra a lo largo. Como en [la de la cresta](../arte/fuentes/mundo/ciudadelas/altiplano_cresta.jpg). |
+| ![Los fiordos](capturas/ciudadela_fiordos.png) | **Los fiordos** (`--ir ciudadela-fiordos`): el recinto de piedra de diez torres sobre lo alto, con su puerta hacia la tierra alta y las casas de techo de pasto. Las torres redondas y el paso elevado esperan sus modelos. Como en [la del promontorio](../arte/fuentes/mundo/ciudadelas/fiordos_promontorio.jpg). |
+| ![El desierto](capturas/ciudadela_desierto.png) | **El desierto** (`--ir ciudadela-desierto`): el doble recinto de adobe: el cuadrado de afuera con sus dos puertas entre torres, el de adentro con el palacio, y entre los dos, en fila, las casas, los barrios y los graneros. Como en [el del oasis](../arte/fuentes/mundo/ciudadelas/desierto_doble_recinto.jpg). |
+| ![Un fuerte de la estepa seca](capturas/ciudadela_fuerte_estepa.png) | **Un fuerte de la estepa seca** (`--ir fuerte-estepa --dron 45 --camara 1.25`): el polígono de adobe de ocho torres, con la puerta entre dos de ellas y dos escaleras. Las terrazas y las tinajas esperan sus modelos. Como en [el de terrazas](../arte/fuentes/mundo/ciudadelas/estepa_seca_terrazas.jpg). |
+| ![Las escaleras del bosque](capturas/ciudadela_escaleras_bosque.png) | **Las escaleras del bosque** (`--ir fuerte-bosque --dron 24 --camara 0.7`): en el fuerte de empalizada, las escaleras que bajan derecho del adarve hacia adentro, con sus dos barandas. |
 
 ### El bosque desde arriba
 

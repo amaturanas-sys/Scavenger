@@ -1,0 +1,39 @@
+{
+ "_origen": "Las subió el usuario en esta sesión (después del bosque), como referencia de las ciudadelas del mundo: «These top view aereal images are rendering of different citadels, with distinct cultural styles and biome. These must inform the new Citadel building mechanics for the Game. Pay special attention to the stairways, towers, wall guarding platforms and the interior of the fortifications». Seis vistas aéreas desde arriba, de 1024 x 1024; acá en JPEG 90. Qué va en cada región lo eligió el usuario: ver docs/PLAN_CIUDADELAS.md.",
+ "estepa_anillo": {
+  "que": "la capital de la estepa: un anillo de troncos con una decena de torres cuadradas de madera repartidas parejo, el adarve de tablas corrido por adentro y muchas escaleras que bajan de él; afuera, un foso de tierra con sus huecos frente a las entradas y caminos que llegan de todos lados; adentro, un anillo de manzanas de casas bajas con techo de pasto, un salón, un corral y, en el medio, seis yurtas alrededor del fogón",
+  "imagen": "estepa_anillo.jpg",
+  "sha256_imagen": "e2511fbb3a4c76fb83932ba18cd6945efcef077139615b41155e6dea019244c5",
+  "original": "1024 x 1024, sha256 4eab54035d2bcd5cc47e56ce4b927811075283285469295a081770cc980494ba"
+ },
+ "bosque_empalizada": {
+  "que": "la capital del bosque: una empalizada ovalada de troncos con ocho torres de tablas, el adarve corrido y escaleras de troncos que bajan derecho hacia adentro; el portón, con una rampa de tablas sobre el foso; adentro, casas de troncos con techo de tablillas sueltas por el claro, un salón grande en el medio, corrales cercados, un huerto y un fogón; afuera, el foso y el pinar",
+  "imagen": "bosque_empalizada.jpg",
+  "sha256_imagen": "e0faf7886308fdb5afaf237c14811efaacb348a20cfa3a3bdd6a82197a7b9c7f",
+  "original": "1024 x 1024, sha256 057fbe805d2bef0b654441f0e3942c7c1b6709bdd03bf7470ffb6618c9b0d3a2"
+ },
+ "altiplano_cresta": {
+  "que": "la capital del altiplano: una fortaleza de piedra larga y quebrada que sigue la cresta nevada entre barrancos, con muchas torres cuadradas almenadas, el adarve corrido y tramos largos de escalera de piedra contra el muro; la puerta, abajo, dentro de un antemuro curvo al que llega el camino; adentro, casas de piedra con el techo nevado, una fragua con humo y pozos redondos",
+  "imagen": "altiplano_cresta.jpg",
+  "sha256_imagen": "5de9cf41367633cab37c90e13e8d15ec30b186d79741e2a73b0cc08b4fadf5fa",
+  "original": "1024 x 1024, sha256 8ae61a85fb0cfee9b8e1061dcd18a2bedd0ec284e188eac5feb64a720c1aa01a"
+ },
+ "fiordos_promontorio": {
+  "que": "la capital de los fiordos: un recinto de piedra redondeado que sigue el borde del acantilado de un promontorio, con torres redondas huecas en las vueltas y un torreón redondo grande; se llega por un paso elevado de piedra desde tierra firme hasta una torre de puerta cuadrada; adentro, casas largas de piedra con techo de pasto, recintos redondos y escaleras que suben al adarve",
+  "imagen": "fiordos_promontorio.jpg",
+  "sha256_imagen": "e526a9ca087c844f8c038aa1920cb3584f5c36d084273d6180b891852cf9e67d",
+  "original": "1024 x 1024, sha256 4cfc3c5d3ebc447bca81f15c48ddb03c751a1236dcb34191802e9cbab8dbce66"
+ },
+ "desierto_doble_recinto": {
+  "que": "la capital del desierto: un doble recinto cuadrado de adobe junto al oasis (un estanque con palmeras); el de afuera, con muchas torres rectangulares almenadas, dos puertas en lados opuestos entre dos torres y escaleras largas contra el muro en las esquinas; el de adentro, más bajo, con torres redondeadas en las esquinas; en el medio, el palacio de patios; contra el muro de adentro, graneros abovedados en fila y depósitos",
+  "imagen": "desierto_doble_recinto.jpg",
+  "sha256_imagen": "af67ed073dc2896bb892d0b5a5c09fc3d02c231958d58794c9b62c541a368dfc",
+  "original": "1024 x 1024, sha256 374f86dafb4dace947df87cbf83d17f8d621542d78c3fc1f55a15438716e74c9"
+ },
+ "estepa_seca_terrazas": {
+  "que": "un fuerte de adobe en la estepa seca: un polígono irregular sobre una loma pedregosa, con una decena de torres cuadradas almenadas y la puerta entre dos torres, a la que llega el camino; adentro, dos terrazas unidas por escaleras anchas, depósitos llenos de tinajas en fila, un patio con columnas, casas de techo plano y un patio empedrado",
+  "imagen": "estepa_seca_terrazas.jpg",
+  "sha256_imagen": "f6972341f7d50365d436380a0d49ac02421fa401a13bc7140bcd58e519576096",
+  "original": "1024 x 1024, sha256 8b1988bda889f23837b8b2ebe560114fe3475cb8c699f1476bd7843be24be71e"
+ }
+}
