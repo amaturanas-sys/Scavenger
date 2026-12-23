@@ -57,6 +57,10 @@ Decisión: el port de Android replica la experiencia de PC y se juega con **tecl
 - [x] Los puertos y las naves mercantes (v0.18.11): cada pocos días una nave mercante llega a cada puerto y a cada muelle
   (`navega_mercante`); el puerto vende lo del mar y la nave suma lo de tierras lejanas (`MARKET_PUERTO`, `MARKET_NAVE`);
   sus marineros se contratan con plata y se unen a la tribu (`navega_marineros`, `src/game/trade_game.c`).
+- [x] Las ciudadelas del mundo (v0.20.0): cada capital con la línea de su cultura (`CityLine`, `city_line_plan`): el
+  anillo de la estepa, el óvalo del bosque, la cresta del altiplano, el promontorio de los fiordos y el doble recinto
+  del desierto; el asedio con la línea de cada ciudad, las escaleras y el interior de cada cultura, el foso y los
+  fuertes de cada región (`docs/PLAN_CIUDADELAS.md`).
 - [x] El bosque desde arriba (v0.19.1): rodales cerrados y claros de pasto (`world_forest_open`), senderos de tierra
   (`world_trail`) y el agua de las vistas aéreas del usuario (las playas de cantos de las curvas, los cantos de las
   orillas y el hielo nevado).

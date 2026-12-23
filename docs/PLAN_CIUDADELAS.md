@@ -1,4 +1,4 @@
-# Plan: las ciudadelas del mundo, por cultura y región (v0.20)
+# Plan: las ciudadelas del mundo, por cultura y región (v0.20.0)
 
 Pedido del usuario (23 de diciembre de 2026), con seis vistas aéreas de referencia
 (`arte/fuentes/mundo/ciudadelas/`, su procedencia en `ciudadelas.json`):
@@ -28,8 +28,8 @@ Lo que eligió el usuario:
 Antes (v0.19.1) todas las capitales eran el mismo polígono de 12 torres a 42 m, con cuatro puertas acodadas a 15, 105,
 195 y 285 grados y cuatro escaleras, y los fuertes, un cuadrado de cuatro torres.
 
-**Dónde va (rama `claude/scavenger-meal-prep-3f4kri`):** las fases 1 a 4 están hechas, con sus pruebas
-(`test_ciudadelas`, y `test_murallas` y `test_murallas_fuertes` con los valores nuevos), y la 5, salvo la versión. Lo
+**Dónde va (v0.20.0):** las cinco fases están hechas, con sus pruebas (`test_ciudadelas`, y `test_murallas` y
+`test_murallas_fuertes` con los valores nuevos). Lo
 que falta espera los modelos del usuario (abajo) o una decisión suya:
 - el paso elevado de los fiordos: la capital de los fiordos va tierra adentro (a más de 500 m del borde, como todas las
   de fuera de la estepa), así que no hay promontorio sobre el mar. ¿Se la lleva a la costa? Cambiaría su lugar;
@@ -98,7 +98,7 @@ que falta espera los modelos del usuario (abajo) o una decisión suya:
 - **Los de las demás regiones:** su recinto, al estilo de su capital y más chico. Las fortalezas derruidas, lo mismo,
   roto.
 
-## Fase 5. Capturas, documentos y versión: hecha, menos la versión
+## Fase 5. Capturas, documentos y versión: hecha (v0.20.0)
 
 - `--ir ciudadela-<región>` desde arriba, junto a cada vista; `docs/MUNDO.md` y `docs/CAPTURAS.md`; todas las pruebas
   de cero; la versión (v0.20.0) con el OK del usuario.

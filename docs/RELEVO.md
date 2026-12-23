@@ -7,10 +7,10 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.19.1, el bosque desde arriba (PR #213), publicada el 23/12 con el APK y el ZIP de Windows. Antes,
-  la v0.19.0 (las murallas de piezas, PR #212).
-- **Abierto, en `claude/scavenger-meal-prep-3f4kri`, sin PR ni versión todavía:** las ciudadelas del mundo, por cultura
-  y región ([PLAN_CIUDADELAS.md](PLAN_CIUDADELAS.md): las fases 1 a 4 hechas y la 5 sin la versión; ver
+- **La versión:** v0.20.0, las ciudadelas del mundo: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su release,
+  que pidió el usuario. Antes, la v0.19.1 (el bosque desde arriba, PR #213), publicada el 23/12 con el APK y el ZIP de
+  Windows.
+- **Lo de la v0.20.0: las ciudadelas del mundo,** por cultura y región ([PLAN_CIUDADELAS.md](PLAN_CIUDADELAS.md); ver
   [MUNDO.md](MUNDO.md), «Las ciudadelas»):
   - cada capital, su línea (`CityLine`, `city_line_plan` en `src/sim/army.c`): el anillo de la estepa (el de antes), el
     óvalo del bosque, la cresta del altiplano, el promontorio de los fiordos y el doble recinto del desierto. El asedio
@@ -28,7 +28,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
     de las murallas, rehechas.
   - **Falta:** el paso elevado de los fiordos (su capital va tierra adentro: ¿llevarla a la costa?, pregunta abierta), y
     los modelos del usuario (la torre redonda, las escaleras de piedra y de adobe, las casas, los salones, el granero y
-    las tinajas, el pozo, la terraza). Después, con su OK, el PR y la v0.20.0.
+    las tinajas, el pozo, la terraza): entran a medida que lleguen.
 - **Lo de la v0.19.0: las murallas modulares del usuario.** Subió 8 mallas de Hunyuan3D (sin color) y 9 imágenes (en
   `arte/fuentes/murallas`, con su procedencia en `murallas.json`). Siete son distintas (`hy3d-model_7` y
   `hy3d-model_8` son el mismo archivo; la `hy3d-model_11`, la torre de madera, llegó después); faltan las mallas de la
@@ -116,6 +116,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.20.0, las ciudadelas del mundo, con el PR y la release que pidió el usuario. Sigue: los modelos del usuario para el interior y la pregunta del paso elevado de los fiordos.
 - **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** las ciudadelas del mundo por cultura y región (las líneas, el asedio por ciudad, las piezas y las escaleras de cada cultura, el interior, el foso y los fuertes), sin PR. Falta: el paso elevado de los fiordos y los modelos del usuario; el PR y la v0.20.0, con su OK.
 - **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.19.1, el bosque desde arriba, con el PR y la release que pidió el usuario. Sigue: las ciudadelas del mundo, por región (decidido con el usuario).
 - **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** el bosque desde arriba (rodales y claros, senderos, playas de cantos, hielo nevado), sin PR todavía. Sigue: el plan de las ciudadelas.

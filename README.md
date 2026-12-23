@@ -274,6 +274,27 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las ciudadelas del mundo (v0.20.0), con las seis vistas aéreas de ciudadelas del usuario como referencia:
+- **Cada capital, la de su cultura:** en la estepa, el anillo de madera de doce torres con su foso, las yurtas (el
+  modelo) en anillos y el fogón de la plaza; en el bosque, la empalizada ovalada de troncos a lo largo de la ladera,
+  con su foso y las casas sueltas; en el altiplano, la fortaleza de piedra alargada sobre lo alto, con un antemuro en
+  cada punta; en los fiordos, el recinto de piedra con torres de piedra; en el desierto, el doble recinto de adobe, con
+  el palacio en el de adentro y las casas, los barrios y los graneros entre los dos muros. Ninguna se mueve de lugar.
+- **Las escaleras de cada cultura:** una en cada tramo de muro en la estepa; derechas hacia adentro en el bosque; en
+  algunos tramos en el altiplano y los fiordos; junto a cada esquina en el desierto.
+- **El asedio, con la muralla de cada capital:** las puertas, las escalas, la antorcha, la trepa, la guardia, la
+  salida de la guarnición y el rodeo de los soldados siguen la forma de cada una.
+- **Los fuertes, al estilo de su región:** el octógono de adobe de la estepa seca con la puerta entre dos torres, el
+  óvalo de empalizada del bosque, los de piedra del altiplano y los fiordos y el cuadrado de adobe del desierto. Las
+  fortalezas derruidas, lo mismo, roto.
+- **De paso:** el templo del fuego queda en las aldeas; las rocas ya no caen dentro de los pueblos.
+- **Las pruebas:** `test_ciudadelas`, nueva, y `test_murallas` y `test_murallas_fuertes` con los valores de cada
+  cultura, en `sim_tests`.
+
+Pruebas: `--ir ciudadela-<región>` y `--ir fuerte-<región>`, con `--dron 95 --camara 1.4`. Lo que falta (la torre
+redonda, las casas y los salones de cada cultura, las terrazas y las tinajas) espera los modelos del usuario: ver
+`docs/PLAN_CIUDADELAS.md`.
+
 El bosque desde arriba (v0.19.1), con las seis vistas aéreas del usuario como referencia:
 - **Rodales y claros:** el bosque deja de ser un sembrado parejo. Hay pinares tupidos, con el suelo de agujas a la
   sombra, y claros de pasto con flores, matas y árboles sueltos o en grupitos (más arces). Los claros grandes salen

@@ -316,7 +316,7 @@ su cultura (`src/sim/army.h`, `city_line_plan`: sus torres, sus tramos, sus puer
 ## Las ciudadelas
 
 Las capitales y los fuertes del mundo cambian de forma, de torres, de escaleras y de interior según su cultura y su
-región (v0.20, `docs/PLAN_CIUDADELAS.md`), como las seis vistas aéreas del usuario (`arte/fuentes/mundo/ciudadelas`,
+región (v0.20.0, `docs/PLAN_CIUDADELAS.md`), como las seis vistas aéreas del usuario (`arte/fuentes/mundo/ciudadelas`,
 con su procedencia en `ciudadelas.json`). Cada capital tiene su línea (`CityLine`, `city_line_plan` en
 `src/sim/army.c`): las torres en orden alrededor del centro, los tramos rectos entre ellas y en qué tramos van las
 puertas. Sale del mundo, siempre igual para la misma semilla: lee el relieve y el agua sin cambiarlos, y queda adentro
