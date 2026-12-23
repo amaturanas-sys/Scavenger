@@ -261,6 +261,11 @@ bioma del bosque: cómo cambia la densidad de la vegetación, los senderos, los 
   textura.
 - **Lo bajo** (`flora_density_open`): en el rodal, helechos y poco pasto; en el claro, pasto, flores y hierbas como en
   un prado, con el color del prado y algunas matas y cantos sueltos más.
+- **Los senderos** (`world_trail`): las curvas de nivel de dos ruidos torcidos de la semilla, una red que serpentea y
+  se cruza cada ~80 m, de un metro y medio de ancho. Están marcados en los claros y la vega, y son tenues bajo los
+  rodales. No pasan por el agua, las cuestas ni el lecho de cantos. Se ven como tierra pisada (en invierno, nieve
+  pisada), y encima no crece nada: ni pasto ni matas ni árboles. Son locales, como lo demás: cada trozo los calcula
+  solo, sin una red guardada. En la prueba (`test_bosque_senderos`), menos del 1 % del bosque es sendero.
 
 ## Las murallas
 

@@ -6963,6 +6963,38 @@ static void test_bosque_claros(void) {
     CHECK(flora_density(FLORA_FERN, forest, 0.0f) == flora_density_open(FLORA_FERN, forest, 0.0f, FLORA_OPEN_MEDIO));
 }
 
+// Los senderos del bosque (world_trail): en cada mundo hay, pero poco (de un 0,2 % a un 5 % de lo del bosque);
+// sobre su linea, marcados; a mas de 1,5 m, nada; en los claros, mas marcados que bajo los rodales.
+static void test_bosque_senderos(void) {
+    static World fw;
+    const unsigned seeds[] = { 1206u, 77u, 555u };
+    for (int si = 0; si < 3; si++) {
+        world_generate(&fw, seeds[si]);
+        int n = 0, en = 0, linea_claro = 0, linea_rodal = 0, malos = 0;
+        double suma_claro = 0.0, suma_rodal = 0.0;
+        for (float x = -3000.0f; x <= 3000.0f; x += 5.0f)
+            for (float z = -3000.0f; z <= 3000.0f; z += 37.0f) {
+                float k[REGION_COUNT];
+                world_region_weights_soft(&fw, x, z, k);
+                if (k[REGION_FOREST] < 0.9f) continue;
+                float t = world_trail(&fw, x, z), d = world_trail_dist(&fw, x, z);
+                n++, en += t > 0.5f;
+                malos += t < 0.0f || t > 1.0f || (d > 1.5f && t > 0.0f);
+                if (d < 0.3f) {
+                    float o = world_forest_open(&fw, x, z);
+                    malos += t < 0.3f;
+                    if (o > 0.8f) linea_claro++, suma_claro += t;
+                    if (o < 0.2f) linea_rodal++, suma_rodal += t;
+                }
+            }
+        CHECK(n > 10000 && malos == 0);
+        if (n == 0) continue;
+        CHECK((float)en / (float)n > 0.002f && (float)en / (float)n < 0.05f);
+        CHECK(linea_claro > 5 && linea_rodal > 5);
+        if (linea_claro && linea_rodal) CHECK(suma_claro / linea_claro > suma_rodal / linea_rodal + 0.3);
+    }
+}
+
 static void test_puentes_pilas(void) {
     const PuenteForma *baja = puente_forma(PUENTE_PILA), *alta = puente_forma(PUENTE_PILA_ALTA), *cim = puente_forma(PUENTE_CIMIENTO);
     const PuenteForma *tramo = puente_forma(PUENTE_TRAMO), *rampa = puente_forma(PUENTE_RAMPA);
@@ -9183,6 +9215,7 @@ int main(void) {
     RUN(test_murallas);
     RUN(test_murallas_fuertes);
     RUN(test_bosque_claros);
+    RUN(test_bosque_senderos);
     RUN(test_ancient);
     RUN(test_buildkit);
     RUN(test_ancient_towns_in_world);

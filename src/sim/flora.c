@@ -153,6 +153,8 @@ int flora_cell(const World *w, uint32_t seed, int gx, int gz, FloraTuft *out) {
     if (bare_a && bare_b) return 0;
     float patch = 0.5f + 0.5f * fbm2d(mx * 0.08f, mz * 0.08f, seed + 303u, 2);
     float open = k[REGION_FOREST] > 0.02f ? world_forest_open(w, mx, mz) : 0.0f; // los claros del bosque
+    // Los senderos del bosque: si alguno pasa por la celda (a menos de su media diagonal mas su ancho), cada mata se mira.
+    bool sendero = k[REGION_FOREST] > 0.02f && world_trail_dist(w, mx, mz) < 2.8f;
     float trodden = smooth(FLORA_CAMP_R, FLORA_CAMP_R + 8.0f, r_camp); // al borde del campamento, menos
     int n = 0;
     for (int i = 0; i < FLORA_PER_CELL; i++) {
@@ -164,6 +166,7 @@ int flora_cell(const World *w, uint32_t seed, int gx, int gz, FloraTuft *out) {
         float y = tri_b ? h11 + (1.0f - u) * (h01 - h11) + (1.0f - v) * (h10 - h11) : h00 + u * (h10 - h00) + v * (h01 - h00);
         float above = lake ? y - wl : 99.0f;
         if (above < -0.5f) continue; // el agua honda
+        if (sendero && k[REGION_FOREST] * world_trail(w, x0 + u * c, z0 + v * c) > 0.3f) continue; // la tierra pisada
         if (trodden < 1.0f) r /= fmaxf(trodden, 0.001f);
         bool marsh = y < SEA_LEVEL; // bajo el nivel del mar, aunque el relieve lo deje seco: pantano (v0.17.0)
         float nw = marsh ? 1.0f : lake ? clamp01(1.0f - above / 2.5f) : 0.0f, arid = flora_arid(k, nw);

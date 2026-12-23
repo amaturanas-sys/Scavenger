@@ -19,7 +19,7 @@
 // costa, distancia sobre el agua (para la orilla), que es (suelo, copa o tronco) y cuanto tiene que
 // avanzar el glaciar para cubrirlo (world_glacier_reach).
 // A_WALL: cuanto es el muro de roca del otro lado del canal del bosque (world_forest_wall, docs/AGUA.md fase 5).
-enum { A_H, A_SLOPE, A_LIGHT, A_PATCH, A_DESERT, A_FOREST, A_HIGH, A_FJORD, A_SHORE, A_EDGE, A_BANK, A_KIND, A_GLACIER, A_WALL, A_CLAY, A_OPEN, TRI_ATTRS };
+enum { A_H, A_SLOPE, A_LIGHT, A_PATCH, A_DESERT, A_FOREST, A_HIGH, A_FJORD, A_SHORE, A_EDGE, A_BANK, A_KIND, A_GLACIER, A_WALL, A_CLAY, A_OPEN, A_TRAIL, TRI_ATTRS };
 enum { KIND_GROUND, KIND_CANOPY, KIND_TRUNK, KIND_ROCK, KIND_BUSH };
 // Las mallas de agua de cada chunk: el agua (cada vertice con el color de su agua y su hielo), el hielo que
 // aguanta (sin el brillo de las ondas) y la espuma (rompientes y rapidos).
@@ -221,6 +221,7 @@ static Color ground_color(const TerrainLook *L, const float *a, float h) {
     float steep = 0.45f + 0.15f * a[A_HIGH];
     if (slope > steep) c = dirt, bare = true;
     if (slope > 0.75f || (slope > 0.35f && a[A_HIGH] + a[A_FJORD] > 0.5f && h > 30.0f)) c = rock, bare = true;
+    if (!bare && a[A_TRAIL] > 0.0f) c = mixc(c, (Color){ 132, 108, 78, 255 }, Clamp(a[A_TRAIL] * 1.1f, 0.0f, 0.95f)); // los senderos
     // Orillas: el lecho que el agua deja al bajar, y el barro (o los guijarros del mar) junto al agua.
     float above_water = a[A_SHORE];
     if (above_water > 0.0f && above_water < TERRAIN_LAKE_FLOOD)
@@ -270,7 +271,7 @@ static Color ground_color(const TerrainLook *L, const float *a, float h) {
     // cara del muro de hielo es hielo en todas las estaciones (la nieve no se le pega).
     bool ice_face = a[A_HIGH] > 0.5f && a[A_EDGE] < 150.0f && slope > WALL_SLOPE;
     float cover = L->snow_cover * (slope > 0.75f ? 0.55f : 1.0f) * (1.0f - 0.6f * desert);
-    if (patch < cover * 1.15f - 0.05f && !ice_face) c = snow;
+    if (patch < cover * 1.15f - 0.05f && !ice_face) c = a[A_TRAIL] > 0.3f ? mixc(snow, (Color){ 150, 140, 128, 255 }, 0.5f * a[A_TRAIL]) : snow; // los senderos, pisados
     if (ice_face) return c;
     // Glaciares y nieve permanente en las cumbres; una franja de manchas por debajo. No en el desierto: lo alto del
     // muro del cañon son estratos todo el año (la nieve del invierno, arriba, si).
@@ -335,6 +336,7 @@ static TerrainTex ground_tex(const float *a, float slope) {
     if (de > 0.5f) return slope > 0.45f ? TT_STRATA : a[A_CLAY] > 0.5f ? TT_MUD : TT_SAND; // la arcilla agrietada (takyr), en manchas
     if (slope > 0.6f) return TT_ROCK;
     if (hi > 0.5f) return TT_TUNDRA;
+    if (a[A_TRAIL] > 0.5f) return TT_MUD;                // los senderos: la tierra pisada
     if (fo > 0.5f && a[A_OPEN] < 0.5f) return TT_FOREST; // bajo los rodales; en los claros, el pasto de abajo
     if (fj > 0.5f) return TT_MOSS;
     return a[A_PATCH] > 0.55f ? TT_TALLGRASS : TT_TUSSOCK;
@@ -1402,6 +1404,7 @@ static bool tree_slot(const Terrain *t, int gx, int gz, ChunkTree *out) {
     float woods = fminf((kd[REGION_FOREST] + kd[REGION_FJORD]) * expf(4.0f * (rr / 1800.0f - 1.0f)), 1.0f);
     // v0.15.2: en la estepa prevalecen las hierbas y los pastos: un tercio de los arboles de antes.
     float open = k[REGION_FOREST] > 0.02f ? world_forest_open(t->world, x, z) : 0.0f;
+    if (k[REGION_FOREST] > 0.02f && k[REGION_FOREST] * world_trail(t->world, x, z) > 0.15f) return false; // en el sendero, no
     float dens = tree_density(k, wet ? 1.0f : 0.0f, open, forest_clump(t, x, z)) * (1.0f - 0.65f * k[REGION_STEPPE]);
     if (r0 > dens + k[REGION_STEPPE] * woods * (0.06f + 0.3f * steppe_grove(t, x, z))) return false;
     if (world_submerged(y, wl, 0.8f) || y > t->look.snowline + 8.0f) return false; // en el agua, bajo el nivel del mar o en el glaciar, no
@@ -1446,6 +1449,7 @@ static int prop_slot(const Terrain *t, int gx, int gz, PropSlot *o) {
     rd *= 1.0f - 0.75f * k[REGION_STEPPE] * (1.0f - near_water); // en la estepa, pocas rocas salvo junto a rios y lagos
     float bd = bush_density(k, near_water) * (1.0f + k[REGION_STEPPE] * (1.7f * steppe_scrub(t, x, z) - 0.7f));
     o->open = k[REGION_FOREST] > 0.02f ? world_forest_open(t->world, x, z) : 0.0f;
+    if (k[REGION_FOREST] > 0.02f && k[REGION_FOREST] * world_trail(t->world, x, z) > 0.2f) return 0; // en el sendero, nada
     bd *= 1.0f + 0.5f * o->open * k[REGION_FOREST]; // los claros del bosque: algunas matas mas
     rd += 0.03f * o->open * k[REGION_FOREST];         // y algun canto suelto en el pasto
     if (k[REGION_DESERT] > 0.5f && near_water == 0.0f) bd *= world_desert_clay(t->world, x, z) > 0.5f ? 2.5f : 0.15f; // secos, en la arcilla
@@ -2044,6 +2048,9 @@ static Chunk build_chunk(const Terrain *t, int cx, int cz) {
                 Vector3 n = Vector3Normalize(Vector3CrossProduct(Vector3Subtract(tri[k][1], tri[k][0]), Vector3Subtract(tri[k][2], tri[k][0])));
                 g[A_SLOPE] = 1.0f - n.y; // como push_tri
                 g[A_H] = (tri[k][0].y + tri[k][1].y + tri[k][2].y) / 3.0f;
+                // Los senderos del bosque, en el medio de cada triangulo: ni en las cuestas, ni en el agua, ni en el lecho.
+                if (g[A_FOREST] > 0.02f && g[A_SLOPE] < 0.4f && g[A_SHORE] > 0.3f && g[A_BANK] < 0.45f)
+                    g[A_TRAIL] = g[A_FOREST] * world_trail(t->world, (tri[k][0].x + tri[k][1].x + tri[k][2].x) / 3.0f, (tri[k][0].z + tri[k][1].z + tri[k][2].z) / 3.0f);
                 gmat[iz + 1][ix + 1][k] = (unsigned char)ground_tex(g, g[A_SLOPE]);
                 gwall[iz + 1][ix + 1][k] = g[A_SLOPE] > WALL_SLOPE;
             }

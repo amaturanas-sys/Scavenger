@@ -825,6 +825,29 @@ float world_forest_open(const World *w, float x, float z) {
     return open;
 }
 
+// Una familia de senderos: lo que hay de (x, z) a la curva de nivel 0 de un ruido torcido (f, su frecuencia), en m: su
+// valor sobre lo que cambia por metro.
+static float trail_dist(float x, float z, uint32_t seed, float f) {
+    float v[3];
+    for (int i = 0; i < 3; i++) {
+        float px = x + (i == 1 ? 1.0f : 0.0f), pz = z + (i == 2 ? 1.0f : 0.0f);
+        float wx = px + 45.0f * fbm2d(px * 0.009f, pz * 0.009f, seed + 1u, 2), wz = pz + 45.0f * fbm2d(px * 0.009f + 7.3f, pz * 0.009f - 2.9f, seed + 2u, 2);
+        v[i] = fbm2d(wx * f, wz * f, seed, 2);
+    }
+    float g = sqrtf((v[1] - v[0]) * (v[1] - v[0]) + (v[2] - v[0]) * (v[2] - v[0]));
+    return fabsf(v[0]) / fmaxf(g, 1e-5f);
+}
+
+float world_trail_dist(const World *w, float x, float z) {
+    return fminf(trail_dist(x, z, w->seed + 0x5E4Du, 0.0084f), trail_dist(x, z, w->seed + 0x5E4Eu, 0.0059f));
+}
+
+float world_trail(const World *w, float x, float z) {
+    float t = 1.0f - smooth(0.45f, 1.3f, world_trail_dist(w, x, z));
+    if (t <= 0.0f) return 0.0f;
+    return t * (0.35f + 0.65f * smooth(0.25f, 0.6f, world_forest_open(w, x, z))); // bajo los rodales, tenues
+}
+
 // ------------------------------------------------------------------ generacion
 static bool far_from_settlements(const World *w, float x, float z, float min) {
     for (int i = 0; i < w->settlement_count; i++) {

@@ -342,6 +342,14 @@ float world_river_bank(const World *w, float x, float z, float *width);
 // los lagos (en unos tramos el bosque llega hasta el agua). Solo cuenta donde hay bosque: quien lo usa lo pesa con
 // k[REGION_FOREST].
 float world_forest_open(const World *w, float x, float z);
+// Los senderos del bosque en (x, z) (docs/MUNDO.md, «El bosque desde arriba»): de 0 a 1 en su medio. Son las curvas de
+// nivel de dos ruidos torcidos de la semilla: una red que serpentea y se cruza, cada ~80 m, de un metro y medio de
+// ancho; marcados en los claros y la vega, mas tenues bajo los rodales. Quien lo usa lo pesa con k[REGION_FOREST] y no
+// lo pone en el agua ni en las cuestas.
+float world_trail(const World *w, float x, float z);
+// Lo que hay de (x, z) a la linea de un sendero, en m (aproximado; sin pesar los claros): lejos de 1,3 m, world_trail
+// es 0. Sirve para descartar rapido una celda entera.
+float world_trail_dist(const World *w, float x, float z);
 // La orilla de los lagos (world_height), en lake_dist (1: donde empieza el fondo): sube del fondo a una cresta LAKE_LIP m
 // sobre el agua (de 1 a LAKE_BANK), la cresta sigue hasta LAKE_CREST_M metros mas alla de donde llega su agua (lake_dist
 // 1,3) y despues baja al terreno en LAKE_FADE (de lake_dist).
