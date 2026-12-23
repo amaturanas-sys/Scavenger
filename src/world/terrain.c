@@ -1302,6 +1302,10 @@ static void mesh_water(const Terrain *t, Chunk *ch) {
                 memcpy(&verts[m][o * 3], q[c], sizeof(q[0]));
                 Color vb = kind == WATER_SEA ? sea_tint(q[c][1] - ch->wground[ci[c][1] * V + ci[c][0]]) : base; // el mar, por su hondura
                 Color k = mixc(vb, icec, qi[c]);
+                // La nieve sobre el hielo (el lago helado de las vistas del usuario): con el hielo y la nieve del paisaje,
+                // blanca en manchas; asoma el hielo gris donde el viento la barrio.
+                float nieve = qi[c] * t->look.snow_cover * (0.55f + 0.45f * noise2d(q[c][0] * 0.07f, q[c][2] * 0.07f, t->seed + 0x1CE5u));
+                k = mixc(k, (Color){ 232, 238, 244, 255 }, Clamp(nieve * 1.2f, 0.0f, 0.9f));
                 float boost = m == W_WATER ? 1.0f / 0.94f : 1.0f;
                 cols[m][o * 4 + 0] = (unsigned char)fminf(255.0f, k.r * boost), cols[m][o * 4 + 1] = (unsigned char)fminf(255.0f, k.g * boost);
                 cols[m][o * 4 + 2] = (unsigned char)fminf(255.0f, k.b * boost), cols[m][o * 4 + 3] = (unsigned char)Lerp(vb.a, icec.a, Clamp(qi[c], 0.0f, 1.0f));
@@ -1447,6 +1451,14 @@ static int prop_slot(const Terrain *t, int gx, int gz, PropSlot *o) {
     float rd = rock_density(k), wl = world_water(t->world, x, z, 0.0f, NULL), y = terrain_height(t, x, z);
     float near_water = wl > -1e8f && y - wl < 5.0f ? 1.0f : 0.0f;
     rd *= 1.0f - 0.75f * k[REGION_STEPPE] * (1.0f - near_water); // en la estepa, pocas rocas salvo junto a rios y lagos
+    rd += 0.06f * near_water * k[REGION_FOREST]; // los cantos de las orillas del bosque (sus lagos y sus rios)
+    float bloques = 0.0f; // los bloques alrededor de la poza de una cascada
+    for (int i = 0; i < t->world->fall_count; i++) {
+        const Waterfall *f = &t->world->falls[i];
+        float dx = x - f->bx, dz = z - f->bz, r = f->width + 10.0f, d2 = dx * dx + dz * dz;
+        if (d2 < r * r) bloques = fmaxf(bloques, 1.0f - sqrtf(d2) / r);
+    }
+    rd += 0.4f * bloques;
     float bd = bush_density(k, near_water) * (1.0f + k[REGION_STEPPE] * (1.7f * steppe_scrub(t, x, z) - 0.7f));
     o->open = k[REGION_FOREST] > 0.02f ? world_forest_open(t->world, x, z) : 0.0f;
     if (k[REGION_FOREST] > 0.02f && k[REGION_FOREST] * world_trail(t->world, x, z) > 0.2f) return 0; // en el sendero, nada
@@ -1466,7 +1478,7 @@ static int prop_slot(const Terrain *t, int gx, int gz, PropSlot *o) {
     o->hash = h;
     o->patch = r2;
     if (r0 < rd) {
-        o->size = 0.4f + 1.4f * r1 * r1 + (k[REGION_HIGHLAND] + k[REGION_FJORD]) * 0.8f * r2;
+        o->size = 0.4f + 1.4f * r1 * r1 + (k[REGION_HIGHLAND] + k[REGION_FJORD]) * 0.8f * r2 + 1.2f * bloques * r2;
         return 1;
     }
     if (o->slope < 0.9f && y < t->look.snowline - 6.0f && world_glacier_reach(t->world, x, z) > 1.0f) { // ni en el glaciar ni en su morrena

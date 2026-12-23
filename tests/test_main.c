@@ -6995,6 +6995,36 @@ static void test_bosque_senderos(void) {
     }
 }
 
+// Las playas de cantos de las curvas (world_river_bank, como en las vistas del usuario): en las curvas cerradas de los
+// rios (el seno del giro, mas de 0,5), la playa llega mas lejos del lado de adentro que del de afuera, donde queda la
+// barranca. En tres mundos.
+static void test_bosque_agua(void) {
+    static World fw;
+    const unsigned seeds[] = { 1206u, 77u, 555u };
+    int curvas = 0, bien = 0;
+    for (int si = 0; si < 3; si++) {
+        world_generate(&fw, seeds[si]);
+        for (int i = 0; i < fw.river_count; i++) {
+            const River *r = &fw.rivers[i];
+            if (r->kind == RIVER_BRAIDED) continue;
+            for (int k = 1; k + 2 < r->n; k += 3) {
+                float ux = r->x[k] - r->x[k - 1], uz = r->z[k] - r->z[k - 1], vx = r->x[k + 2] - r->x[k + 1], vz = r->z[k + 2] - r->z[k + 1];
+                float lu = sqrtf(ux * ux + uz * uz), lv = sqrtf(vx * vx + vz * vz);
+                float dx = r->x[k + 1] - r->x[k], dz = r->z[k + 1] - r->z[k], l = sqrtf(dx * dx + dz * dz);
+                if (lu < 1.0f || lv < 1.0f || l < 1.0f) continue;
+                float turn = (ux * vz - uz * vx) / (lu * lv);
+                if (fabsf(turn) < 0.5f) continue;
+                // El medio del tramo y su normal del lado hacia donde dobla (lo de adentro).
+                float mx = 0.5f * (r->x[k] + r->x[k + 1]), mz = 0.5f * (r->z[k] + r->z[k + 1]), sg = turn > 0.0f ? 1.0f : -1.0f;
+                float nx = -dz / l * sg, nz = dx / l * sg, rw = fmaxf(r->width, r->wide[k]), d = rw * 3.6f + 3.0f;
+                float adentro = world_river_bank(&fw, mx + nx * d, mz + nz * d, NULL), afuera = world_river_bank(&fw, mx - nx * d, mz - nz * d, NULL);
+                curvas++, bien += adentro > afuera + 0.05f;
+            }
+        }
+    }
+    CHECK(curvas >= 10 && bien * 10 >= curvas * 7);
+}
+
 static void test_puentes_pilas(void) {
     const PuenteForma *baja = puente_forma(PUENTE_PILA), *alta = puente_forma(PUENTE_PILA_ALTA), *cim = puente_forma(PUENTE_CIMIENTO);
     const PuenteForma *tramo = puente_forma(PUENTE_TRAMO), *rampa = puente_forma(PUENTE_RAMPA);
@@ -9216,6 +9246,7 @@ int main(void) {
     RUN(test_murallas_fuertes);
     RUN(test_bosque_claros);
     RUN(test_bosque_senderos);
+    RUN(test_bosque_agua);
     RUN(test_ancient);
     RUN(test_buildkit);
     RUN(test_ancient_towns_in_world);

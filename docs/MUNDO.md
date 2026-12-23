@@ -266,6 +266,13 @@ bioma del bosque: cómo cambia la densidad de la vegetación, los senderos, los 
   rodales. No pasan por el agua, las cuestas ni el lecho de cantos. Se ven como tierra pisada (en invierno, nieve
   pisada), y encima no crece nada: ni pasto ni matas ni árboles. Son locales, como lo demás: cada trozo los calcula
   solo, sin una red guardada. En la prueba (`test_bosque_senderos`), menos del 1 % del bosque es sendero.
+- **El agua** (sin mover ríos ni lagos):
+  - las playas de cantos de las curvas (`world_river_bank`): del lado de adentro, la playa de grava llega hasta cinco
+    anchos del cauce; del lado de afuera, se angosta, y ahí queda la barranca (`river_turn`; `test_bosque_agua`);
+  - más cantos en las orillas de los lagos y los ríos del bosque, y bloques grandes alrededor de la poza de cada
+    cascada, en seco (`prop_slot`);
+  - en invierno, el hielo de los lagos y los ríos con nieve encima, en manchas: asoma el hielo gris donde el viento
+    la barrió (`mesh_water`).
 
 ## Las murallas
 

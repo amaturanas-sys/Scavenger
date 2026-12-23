@@ -385,8 +385,8 @@ static float canal_level(const World *w, float th) {
 // Distancia de (x, z) al rio, nivel del agua en el punto mas cercano, y (si se piden) los
 // metros recorridos y el lado (la distancia con signo).
 // wide: el medio ancho del agua alli (River.wide; con el agua de la v0.16, World.water_v16, el de antes: width), si no
-// es NULL.
-static float river_dist(const World *w, const River *r, float x, float z, float *level, float *along, float *side, float *wide) {
+// es NULL; seg: el tramo (de seg a seg + 1) donde cae el punto mas cercano, si no es NULL.
+static float river_dist(const World *w, const River *r, float x, float z, float *level, float *along, float *side, float *wide, int *seg) {
     float best = 1e9f;
     for (int i = 0; i + 1 < r->n; i++) {
         float ax = r->x[i], az = r->z[i], bx = r->x[i + 1], bz = r->z[i + 1];
@@ -399,9 +399,20 @@ static float river_dist(const World *w, const River *r, float x, float z, float 
             if (along) *along = lerpf(r->along[i], r->along[i + 1], t);
             if (side) *side = (vx * pz - vz * px) >= 0.0f ? d : -d;
             if (wide) *wide = w->water_v16 ? r->width : lerpf(r->wide[i], r->wide[i + 1], t);
+            if (seg) *seg = i;
         }
     }
     return best;
+}
+
+// Cuanto dobla el rio en su tramo seg (de seg a seg + 1), de -1 a 1: el seno del angulo entre el de antes y el de
+// despues; con el mismo signo que el lado (river_dist) hacia donde dobla, que es lo de adentro de la curva.
+static float river_turn(const River *r, int seg) {
+    int a = seg > 0 ? seg - 1 : 0, b = seg + 2 < r->n ? seg + 2 : r->n - 1, m = seg + 1 < r->n ? seg + 1 : seg;
+    float ux = r->x[seg] - r->x[a], uz = r->z[seg] - r->z[a], vx = r->x[b] - r->x[m], vz = r->z[b] - r->z[m];
+    float lu = sqrtf(ux * ux + uz * uz), lv = sqrtf(vx * vx + vz * vz);
+    if (lu < 1e-3f || lv < 1e-3f) return 0.0f;
+    return (ux * vz - uz * vx) / (lu * lv);
 }
 
 // Rio trenzado: canales que se separan y se juntan por el lecho de grava (las curvas de
@@ -507,7 +518,7 @@ float world_height(const World *w, float x, float z) {
     for (int i = 0; i < w->river_count; i++) { // rios: meandros, tributarios y trenzados
         const River *r = &w->rivers[i];
         if (!river_box(r, x, z, r->wide_max * 2.5f)) continue;
-        float lv = 0.0f, along = 0.0f, side = 0.0f, rw = r->width, d = river_dist(w, r, x, z, &lv, &along, &side, &rw);
+        float lv = 0.0f, along = 0.0f, side = 0.0f, rw = r->width, d = river_dist(w, r, x, z, &lv, &along, &side, &rw, NULL);
         if (r->kind == RIVER_BRAIDED) {
             if (d < rw) h = fminf(h, braid_channel(w, r, along, side) ? lv - 0.6f : lv + 0.12f); // grava y canales
             else if (d < rw * 1.6f) h = fminf(h, lerpf(lv + 0.12f, fmaxf(h, lv + 0.12f), smooth(rw, rw * 1.6f, d)));
@@ -589,7 +600,7 @@ void world_water_bodies(const World *w, float x, float z, WaterBodies *b) {
     for (int i = 0; i < w->river_count; i++) {
         const River *r = &w->rivers[i];
         if (!river_box(r, x, z, r->wide_max * 1.5f)) continue;
-        float lv = 0.0f, along = 0.0f, rw = r->width, d = river_dist(w, r, x, z, &lv, &along, NULL, &rw);
+        float lv = 0.0f, along = 0.0f, rw = r->width, d = river_dist(w, r, x, z, &lv, &along, NULL, &rw, NULL);
         float reach = r->kind == RIVER_BRAIDED ? rw : rw * 1.25f;
         if (d >= reach || lv <= b->river_level[WATER_RIVERS_HERE - 1]) continue;
         if (b->ground < -1e8f) b->ground = world_height(w, x, z);
@@ -783,10 +794,15 @@ float world_river_bank(const World *w, float x, float z, float *width) {
     float best = 0.0f;
     for (int i = 0; i < w->river_count; i++) {
         const River *r = &w->rivers[i];
-        if (r->kind == RIVER_BRAIDED || !river_box(r, x, z, r->wide_max * 3.0f)) continue;
-        float lv = 0.0f, rw = r->width, d = river_dist(w, r, x, z, &lv, NULL, NULL, &rw);
-        // Barras de cantos: el cauce y una orilla de hasta 2,6 anchos, mas ancha en los rios grandes.
-        float b = 1.0f - smooth(rw * 1.3f, rw * 2.6f + 3.0f, d);
+        if (r->kind == RIVER_BRAIDED || !river_box(r, x, z, r->wide_max * 5.0f + 4.0f)) continue;
+        float lv = 0.0f, side = 0.0f, rw = r->width;
+        int seg = 0;
+        float d = river_dist(w, r, x, z, &lv, NULL, &side, &rw, &seg);
+        // Barras de cantos: el cauce y una orilla de hasta 2,6 anchos, mas ancha en los rios grandes. En una curva, la
+        // playa de grava de lo de adentro crece hasta 5 anchos y lo de afuera (la barranca) se angosta.
+        float turn = river_turn(r, seg), in = side * turn > 0.0f ? fabsf(turn) : -fabsf(turn);
+        float hasta = rw * (2.6f + (in > 0.0f ? 2.4f : 1.2f) * fminf(1.0f, 2.0f * in)) + 3.0f;
+        float b = 1.0f - smooth(rw * 1.3f, fmaxf(hasta, rw * 1.3f + 1.0f), d);
         if (b > best) {
             best = b;
             if (width) *width = rw;
@@ -813,7 +829,7 @@ float world_forest_open(const World *w, float x, float z) {
     for (int i = 0; i < w->river_count; i++) {
         const River *r = &w->rivers[i];
         if (!river_box(r, x, z, r->wide_max * 5.0f + 26.0f)) continue;
-        float lv, rw = r->width, d = river_dist(w, r, x, z, &lv, NULL, NULL, &rw);
+        float lv, rw = r->width, d = river_dist(w, r, x, z, &lv, NULL, NULL, &rw, NULL);
         open = fmaxf(open, banda * (1.0f - smooth(rw * 2.6f + 4.0f, rw * 5.0f + 26.0f, d)));
     }
     for (int i = 0; i < w->lake_count; i++) {
@@ -866,7 +882,7 @@ bool world_footprint_dry(const World *w, float x, float z, float r, bool sea_ok)
     for (int i = 0; i < w->river_count; i++) { // los rios: su eje lejos de la huella
         const River *rv = &w->rivers[i];
         float lv;
-        if (river_box(rv, x, z, r + rv->width * 2.0f) && river_dist(w, rv, x, z, &lv, NULL, NULL, NULL) < r + rv->width * 1.5f) return false;
+        if (river_box(rv, x, z, r + rv->width * 2.0f) && river_dist(w, rv, x, z, &lv, NULL, NULL, NULL, NULL) < r + rv->width * 1.5f) return false;
     }
     // El canal y el mar (grandes): el centro y dos anillos de 12 puntos.
     for (int ring = 0; ring <= 2; ring++)
