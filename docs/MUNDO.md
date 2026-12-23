@@ -242,7 +242,7 @@ Para mirarlo: `--ir puente` (o `--ir puente-arroyo`), `--ir puente-largo`, `--ir
 
 ## El bosque desde arriba
 
-Seis vistas aéreas del usuario (`arte/fuentes/mundo/bosque`, con su procedencia en `bosque.json`) son la referencia del
+Desde la v0.19.1, seis vistas aéreas del usuario (`arte/fuentes/mundo/bosque`, con su procedencia en `bosque.json`) son la referencia del
 bioma del bosque: cómo cambia la densidad de la vegetación, los senderos, los claros de pasto y la forma del agua.
 
 - **Rodales y claros** (`world_forest_open`, en `src/sim/world.c`): lo abierto del bosque, de 0 (un rodal cerrado) a

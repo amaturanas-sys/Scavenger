@@ -7,9 +7,9 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.19.0, las murallas de piezas: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su release,
-  que pidió el usuario. Antes, la v0.18.12 (la pila alta y los cimientos, PR #211), publicada el 22/12 con el APK y el
-  ZIP de Windows.
+- **La versión:** v0.19.1, el bosque desde arriba: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su release,
+  que pidió el usuario. Antes, la v0.19.0 (las murallas de piezas, PR #212), publicada el 23/12 con el APK y el ZIP
+  de Windows.
 - **Lo de la v0.19.0: las murallas modulares del usuario.** Subió 8 mallas de Hunyuan3D (sin color) y 9 imágenes (en
   `arte/fuentes/murallas`, con su procedencia en `murallas.json`). Siete son distintas (`hy3d-model_7` y
   `hy3d-model_8` son el mismo archivo; la `hy3d-model_11`, la torre de madera, llegó después); faltan las mallas de la
@@ -44,7 +44,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 - **Lo que falta de las murallas,** si el usuario lo pide: que la guarnición de los fuertes pelee en guerra (hoy hace
   guardia), las mallas de la torre redonda y de la escalera de piedra, y las casas de adentro de las capitales, que
   siguen de vóxeles (no hay modelos de ellas).
-- **Hecho después de la v0.19.0, en `claude/scavenger-meal-prep-3f4kri` (sin PR todavía): el bosque desde arriba,**
+- **Lo de la v0.19.1: el bosque desde arriba,**
   con las seis vistas aéreas del usuario como referencia (`arte/fuentes/mundo/bosque`; ver [MUNDO.md](MUNDO.md), «El
   bosque desde arriba»):
   - rodales cerrados y claros de pasto (`world_forest_open`): los árboles, tupidos en los rodales y sueltos en los
@@ -56,10 +56,15 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
     `test_bosque_agua`, nuevas.
   - Lo que no se hizo: las cascadas en escalones de roca (cambia el relieve) y ríos más sinuosos (movería los
     puentes y los lugares).
-- **Lo siguiente, que pidió el usuario:** las ciudadelas, desde sus seis vistas aéreas (la de adobe en la estepa seca,
-  la de piedra en un promontorio de la costa, el anillo de madera de la estepa con sus yurtas, la de troncos del
-  bosque, el doble recinto de adobe junto al oasis y la de piedra en la montaña nevada): que informen cómo se arma una
-  ciudadela, con atención a las escaleras, las torres, los adarves y el interior. Primero un plan corto, con su OK.
+- **Lo siguiente, que pidió el usuario:** las ciudadelas del mundo, desde sus seis vistas aéreas, con atención a las
+  escaleras, las torres, los adarves y el interior. Lo que decidió:
+  - **Cuáles:** las del mundo (las capitales y los fuertes), no una que construya la tribu.
+  - **Por región:** en la estepa, el anillo de madera con foso, yurtas y fogón en el medio; en el bosque, la
+    empalizada ovalada de troncos con sus casas de troncos; en el altiplano, la de piedra sobre la cresta nevada; en
+    los fiordos, la de piedra en el promontorio, con torres redondas y paso elevado; en el desierto, el doble recinto
+    de adobe junto al oasis. La de adobe con terrazas y tinajas, para los fuertes de la estepa seca.
+  - **El interior:** con los modelos que mande el usuario, a medida que lleguen; mientras tanto, las casas de hoy (las
+    yurtas ya son modelo).
 - **Lo de la v0.18.12** (lo pidió el usuario: «Supports must not be stacked»): la pila alta y el cimiento cortado de su
   fuste; en cada junta de un puente, una sola pila, sin estirar, y debajo de la alta los cimientos hasta el fondo
   (`soporte`, en `src/sim/decor.c`).
@@ -92,6 +97,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.19.1, el bosque desde arriba, con el PR y la release que pidió el usuario. Sigue: las ciudadelas del mundo, por región (decidido con el usuario).
 - **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** el bosque desde arriba (rodales y claros, senderos, playas de cantos, hielo nevado), sin PR todavía. Sigue: el plan de las ciudadelas.
 - **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.19.0, las murallas de piezas, con el PR y la release que pidió el usuario. Sigue: el bosque, desde sus vistas aéreas.
 - **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** las murallas, solo de modelos: la torre de madera del usuario (en la estepa, el bosque y los fiordos, con el vano de su puerta en el zócalo), la de piedra (en el altiplano) y ninguna de vóxeles; las dieciséis piezas con su textura horneada de 256 px (`lowres.py --textura`). Falta el PR; después, las vistas aéreas del bosque.

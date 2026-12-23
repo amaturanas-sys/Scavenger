@@ -506,7 +506,7 @@ traba.
 *(Lo actualiza quien publica cada versión, Claude Code o Freebuff: la versión, lo último y lo que sigue. El día a
 día entre una versión y otra, lo que quedó a medias y de quién es el turno, en [RELEVO.md](RELEVO.md).)*
 
-- **Versión:** 0.19.0: las murallas de piezas, los fuertes y las fortalezas derruidas (en «Hecho», con las de la 0.18.5 a la 0.18.12). La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
+- **Versión:** 0.19.1: el bosque desde arriba (en «Hecho», con las de la 0.18.5 a la 0.19.0). La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
   de cada tipo, los cofres de vóxeles, las rocas y los derrumbes, las fuentes, el lago, los huesos, las antorchas de
   la pared, las celdas, la puerta del calabozo, las escaleras del imperio con su arco, la boca vista desde adentro y
   las cifras de la escena en el diagnóstico. De la 0.15.1 a la 0.18.3, en «Hecho». La 0.15.0: el decorado, las cuencas, los puentes y las colisiones: los 41 modelos de OpenGameArt
@@ -640,7 +640,9 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
   - las murallas de piezas (v0.19.0): las de las capitales, los fuertes con su guarnición (`SITE_FORT`) y las
     fortalezas derruidas, con los modelos del usuario y sin vóxeles; el adarve y las escaleras se caminan, las torres
     se suben con F y cada pieza lleva su textura horneada (`muralla_capital`, `muralla_sitio`, `lowres.py --textura`;
-    [MUNDO.md](MUNDO.md), «Las murallas»).
+    [MUNDO.md](MUNDO.md), «Las murallas»);
+  - el bosque desde arriba (v0.19.1): rodales y claros, senderos de tierra y el agua de las vistas aéreas del usuario
+    (`world_forest_open`, `world_trail`, `world_river_bank`; [MUNDO.md](MUNDO.md), «El bosque desde arriba»).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -680,8 +682,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     (`src/sim/ik.c` y `pose_post` en `src/world/props.c`). Con eso sale la v0.18.6. Después, las capas por hueso
     del BlendingJob de ozz-animation (`pose_layer`), con las que se golpea a caballo (v0.18.7). Después, los botes y la
     gente que navega (v0.18.8), las naves con sus remeros (v0.18.9), los puentes del usuario con las naves en el hielo
-    (v0.18.10), los puertos con las naves mercantes (v0.18.11), la pila alta con sus cimientos (v0.18.12) y las
-    murallas de piezas (v0.19.0).
+    (v0.18.10), los puertos con las naves mercantes (v0.18.11), la pila alta con sus cimientos (v0.18.12), las
+    murallas de piezas (v0.19.0) y el bosque desde arriba (v0.19.1).
 
 ## 10. Cómo informar al usuario
 

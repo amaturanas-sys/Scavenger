@@ -57,6 +57,9 @@ Decisión: el port de Android replica la experiencia de PC y se juega con **tecl
 - [x] Los puertos y las naves mercantes (v0.18.11): cada pocos días una nave mercante llega a cada puerto y a cada muelle
   (`navega_mercante`); el puerto vende lo del mar y la nave suma lo de tierras lejanas (`MARKET_PUERTO`, `MARKET_NAVE`);
   sus marineros se contratan con plata y se unen a la tribu (`navega_marineros`, `src/game/trade_game.c`).
+- [x] El bosque desde arriba (v0.19.1): rodales cerrados y claros de pasto (`world_forest_open`), senderos de tierra
+  (`world_trail`) y el agua de las vistas aéreas del usuario (las playas de cantos de las curvas, los cantos de las
+  orillas y el hielo nevado).
 - [x] Las murallas de piezas (v0.19.0): las murallas de las capitales, los fuertes con su guarnición y las
   fortalezas derruidas, armadas con los modelos del usuario y sin vóxeles (`src/sim/murallas.c`,
   `tools/modelos/murallas.py`); el adarve y las escaleras se caminan, las torres se suben con F y cada pieza lleva
