@@ -8,7 +8,7 @@ yurtas de la capital de la estepa (v0.20.0). Cada modelo de esta lista reemplaza
 abajo, y los demás siguen con el kit.
 
 Todos tienen su fila en `assets/inventario.tsv` (estado `pendiente`), con sus medidas y su presupuesto de triángulos:
-`python3 tools/modelos/modelos.py estado <id>` los muestra.
+`python3 tools/modelos/modelos.py estado <id>` los muestra. Los tramos de muralla para las laderas, también (abajo, 6).
 
 ## Cómo pedirlos
 
@@ -318,6 +318,110 @@ A single field scarecrow, a wooden pole with a crossbar for arms, an old patched
 
 ---
 
+## 6. Los tramos de muralla para las laderas
+
+Pedido del usuario (24 de diciembre de 2026, con dos capturas): en una ladera, cada tramo de muralla queda a la altura
+de su suelo y la muralla sube en escalones. El adarve se corta entre un tramo y el siguiente, y al pie quedan huecos o
+piezas enterradas. Las capitales y los fuertes van a lo más llano que haya cerca, pero en los fiordos y en el altiplano
+siempre queda desnivel: en la región de los fiordos, ningún lugar de 94 m tiene menos de 4 m. Estas piezas suben de un
+tramo llano a otro más alto sin cortar el adarve, y llegan hasta el suelo.
+
+Son para las tres familias de muro que hay: la empalizada (la estepa y el bosque), el muro de piedra (el altiplano y
+los fiordos) y el muro de adobe (el desierto y los fuertes de la estepa seca). De cada una, cuatro piezas:
+- **La pendiente:** sube un cuarto de su largo (14°). El adarve es una rampa pareja.
+- **La escalonada:** sube la mitad de su largo (27°). El adarve es una escalera, con un descanso en cada punta.
+- **El quiebre:** un machón corto, donde un tramo llano se junta con uno en pendiente, o dos pendientes distintas. Tapa
+  la junta y deja un descanso a la altura del adarve.
+- **El zócalo:** un bloque de cimiento con la cara de afuera en talud. Va debajo del muro donde el suelo baja, y se
+  apila hacia abajo, como los cimientos de las pilas de los puentes.
+
+Además de lo de arriba («Cómo pedirlos»):
+- **Con la imagen del tramo llano adjunta en Gemini,** como referencia: `arte/fuentes/murallas/imagenes/empalizada.jpg`,
+  `muro_piedra.jpg` o `puerta_adobe.jpg`, según la familia. El prompt la nombra («the attached level wall section»), y
+  así salen con las mismas piedras, maderas, colores y proporciones.
+- **Vistas desde adentro,** del lado del adarve, de tres cuartos y un poco desde arriba, con el muro subiendo de
+  izquierda a derecha: se ve el adarve entero, que es lo que el juego mide para caminar arriba. Basta una mano: el juego
+  la refleja para los tramos que bajan.
+- **Las dos puntas, cortadas a plomo** y con el mismo corte que el tramo llano: así se juntan con él sin costura.
+- **El pie sigue la pendiente,** sin plataforma ni suelo debajo.
+
+### Empalizada en pendiente (la estepa y el bosque)
+`estructura.muralla.empalizada_pendiente` · 8.4 × 6.8 × 3.7 m · 1000 triángulos · sube 2,1 m en sus 8,4.
+```
+A single sloped section of an Iron Age earth-and-timber rampart wall built up a hillside, in exactly the same style, materials and proportions as the attached level wall section: 8.4 meters long and 3.7 meters deep, the whole section rising evenly by 2.1 meters from its lower left end to its upper right end; an earthen bank faced with fitted fieldstones on the outer side, a continuous wooden plank walkway along the top that ramps up smoothly with the slope (no steps), a palisade of sharpened vertical logs along the outer edge whose pointed tops follow the slope, a simple wooden handrail along the inner edge, timber posts and braces under the inner side of the walkway, the bottom of the bank following the same slope; both ends cut clean and vertical with exactly the same cross-section as the level section, so it joins a level section at each end; three-quarter view from the inner walkway side and slightly above, the whole section visible, isolated, centered, plain light gray background, no ground, no hillside, no other objects, no people, no text, soft even daylight, clean readable shapes, matte materials
+```
+
+### Empalizada escalonada (la estepa y el bosque)
+`estructura.muralla.empalizada_escalonada` · 8.4 × 8.9 × 3.7 m · 1200 triángulos · sube 4,2 m en sus 8,4.
+```
+A single steep section of an Iron Age earth-and-timber rampart wall climbing a hillside, in exactly the same style, materials and proportions as the attached level wall section: 8.4 meters long and 3.7 meters deep, the whole section rising by 4.2 meters from its lower left end to its upper right end; an earthen bank faced with fitted fieldstones on the outer side, the walkway along the top built as a broad wooden staircase of plank steps with a short level landing at each end, a palisade of sharpened vertical logs along the outer edge whose tops step up in groups with the stairs, a wooden handrail along the inner edge, timber posts and braces under the inner side, the bottom of the bank following the slope in steps; both ends cut clean and vertical with exactly the same cross-section as the level section, so it joins a level section at each end; three-quarter view from the inner walkway side and slightly above, the whole section visible, isolated, centered, plain light gray background, no ground, no hillside, no other objects, no people, no text, soft even daylight, clean readable shapes, matte materials
+```
+
+### Descanso de la empalizada (la estepa y el bosque)
+`estructura.muralla.empalizada_quiebre` · 2.5 × 5.7 × 4.2 m · 500 triángulos · el quiebre: entre un tramo llano y uno en
+pendiente.
+```
+A single joint platform for an Iron Age earth-and-timber rampart wall, in exactly the same style and materials as the attached level wall section: a square block 2.5 meters wide and 4.2 meters deep, a stone-faced earthen base with a flat plank landing on top at the height of the walkway, four thick corner posts rising one meter above the palisade, the palisade of sharpened logs wrapping its outer side, open on the left and right where the wall sections join it, meant to sit where a level wall section meets a sloped one; three-quarter view from the inner side and slightly above, the whole block visible, isolated, centered, plain light gray background, no ground, no other objects, no people, no text, soft even daylight, clean readable shapes, matte materials
+```
+
+### Zócalo de la empalizada (la estepa y el bosque)
+`estructura.muralla.empalizada_zocalo` · 8.4 × 2.5 × 4 m · 400 triángulos · debajo de la empalizada donde el suelo baja.
+```
+A single footing block for an Iron Age earth-and-timber rampart wall, in exactly the same style and materials as the stone-faced bank of the attached level wall section: 8.4 meters long, 2.5 meters high and 4 meters deep, a solid bank of packed earth faced with fitted fieldstones on its battered outer face, a flat top on which the wall stands, vertical ends, meant to be placed under the wall where the hillside drops away and stacked downward when needed; three-quarter front view of its outer face, the whole block visible, isolated, centered, plain light gray background, no ground, no other objects, no people, no text, soft even daylight, clean readable shapes, matte materials
+```
+
+### Muro de piedra en pendiente (el altiplano y los fiordos)
+`estructura.muralla.muro_piedra_pendiente` · 8.4 × 7.8 × 2.6 m · 900 triángulos · sube 2,1 m en sus 8,4.
+```
+A single sloped section of an Iron Age dry-stone fortress wall built up a hillside, in exactly the same style, materials and proportions as the attached level wall section: 8.4 meters long and 2.6 meters thick, the whole section rising evenly by 2.1 meters from its lower left end to its upper right end; grey stone masonry with rows of protruding square timber beam ends, a walkway on top between two low stone parapets capped with timber beams, the walkway, both parapets and their timber caps all ramping up smoothly with the slope (no steps), the stone courses level with small steps where they meet the sloped top, the bottom resting on a stepped stone footing that follows the slope; both ends cut clean and vertical with exactly the same cross-section as the level section, so it joins a level section at each end; three-quarter view from the inner walkway side and slightly above, the whole section visible, isolated, centered, plain light gray background, no ground, no hillside, no other objects, no people, no text, soft even daylight, clean readable shapes, matte materials
+```
+
+### Muro de piedra escalonado (el altiplano y los fiordos)
+`estructura.muralla.muro_piedra_escalonado` · 8.4 × 9.9 × 2.6 m · 1200 triángulos · sube 4,2 m en sus 8,4.
+```
+A single steep section of an Iron Age dry-stone fortress wall climbing a hillside, in exactly the same style, materials and proportions as the attached level wall section: 8.4 meters long and 2.6 meters thick, the whole section rising by 4.2 meters from its lower left end to its upper right end; grey stone masonry with rows of protruding square timber beam ends, the walkway on top built as a stone staircase of broad steps with a short level landing at each end, the two low stone parapets and their timber caps stepping up in short level runs beside the stairs, the bottom resting on a stepped stone footing that follows the slope; both ends cut clean and vertical with exactly the same cross-section as the level section, so it joins a level section at each end; three-quarter view from the inner walkway side and slightly above, the whole section visible, isolated, centered, plain light gray background, no ground, no hillside, no other objects, no people, no text, soft even daylight, clean readable shapes, matte materials
+```
+
+### Machón del muro de piedra (el altiplano y los fiordos)
+`estructura.muralla.muro_piedra_quiebre` · 2.6 × 6.7 × 3.6 m · 500 triángulos · el quiebre: entre un tramo llano y uno en
+pendiente.
+```
+A single square stone buttress pier for an Iron Age dry-stone fortress wall, in exactly the same style and materials as the attached level wall section: 2.6 meters wide along the wall and 3.6 meters deep, projecting half a meter beyond both faces of the wall, rising one meter above the parapets, with a small flat landing through its top at the height of the walkway, open on the left and right where the wall sections join it, timber beam ends and a timber cap like the wall, meant to sit where a level wall section meets a sloped one; three-quarter view from the inner side and slightly above, the whole block visible, isolated, centered, plain light gray background, no ground, no other objects, no people, no text, soft even daylight, clean readable shapes, matte materials
+```
+
+### Zócalo del muro de piedra (el altiplano y los fiordos)
+`estructura.muralla.muro_piedra_zocalo` · 8.4 × 2.5 × 3.2 m · 400 triángulos · debajo del muro donde el suelo baja.
+```
+A single footing block for an Iron Age dry-stone fortress wall, in exactly the same style and materials as the attached level wall section: 8.4 meters long, 2.5 meters high, 3.2 meters deep at the bottom narrowing to 2.8 meters at the top, large rough grey stones in level courses with a battered outer face, a flat top on which the wall stands, vertical ends, meant to be placed under the wall where the hillside drops away and stacked downward when needed; three-quarter front view of its outer face, the whole block visible, isolated, centered, plain light gray background, no ground, no other objects, no people, no text, soft even daylight, clean readable shapes, matte materials
+```
+
+### Muro de adobe en pendiente (el desierto y los fuertes de la estepa seca)
+`estructura.muralla.muro_adobe_pendiente` · 4.8 × 6.4 × 2.6 m · 700 triángulos · sube 1,2 m en sus 4,8.
+```
+A single sloped section of an Iron Age mud-brick (adobe) fortress wall built up a hillside, in exactly the same style, materials and proportions as the attached wall section, without its gate: 4.8 meters long and 2.6 meters thick, the whole section rising evenly by 1.2 meters from its lower left end to its upper right end; ochre plastered mud brick with shallow vertical pilasters, a crest of upright stepped merlons that step up one by one following the slope, a walkway behind them that ramps up smoothly (no steps), a grey stone socle at the base that steps up along the slope; both ends cut clean and vertical with exactly the same cross-section as the level section, so it joins a level section at each end; three-quarter view from the inner walkway side and slightly above, the whole section visible, isolated, centered, plain light gray background, no ground, no hillside, no other objects, no people, no text, soft even daylight, clean readable shapes, matte materials
+```
+
+### Muro de adobe escalonado (el desierto y los fuertes de la estepa seca)
+`estructura.muralla.muro_adobe_escalonado` · 4.8 × 7.6 × 2.6 m · 900 triángulos · sube 2,4 m en sus 4,8.
+```
+A single steep section of an Iron Age mud-brick (adobe) fortress wall climbing a hillside, in exactly the same style, materials and proportions as the attached wall section, without its gate: 4.8 meters long and 2.6 meters thick, the whole section rising by 2.4 meters from its lower left end to its upper right end; ochre plastered mud brick with shallow vertical pilasters, the walkway behind the parapet built as a staircase of mud-brick steps with a short level landing at each end, the crest of upright stepped merlons stepping up with the stairs, a grey stone socle at the base stepping up along the slope; both ends cut clean and vertical with exactly the same cross-section as the level section, so it joins a level section at each end; three-quarter view from the inner walkway side and slightly above, the whole section visible, isolated, centered, plain light gray background, no ground, no hillside, no other objects, no people, no text, soft even daylight, clean readable shapes, matte materials
+```
+
+### Machón del muro de adobe (el desierto y los fuertes de la estepa seca)
+`estructura.muralla.muro_adobe_quiebre` · 2.4 × 6.2 × 3.4 m · 500 triángulos · el quiebre: entre un tramo llano y uno en
+pendiente.
+```
+A single square buttress pier for an Iron Age mud-brick (adobe) fortress wall, in exactly the same style and materials as the attached wall section, without its gate: 2.4 meters wide along the wall and 3.4 meters deep, projecting 0.4 meters beyond both faces of the wall, rising one meter above the merlons with its own crown of stepped merlons, a small flat landing through its top at the height of the walkway, open on the left and right where the wall sections join it, a grey stone socle at its base, meant to sit where a level wall section meets a sloped one; three-quarter view from the inner side and slightly above, the whole block visible, isolated, centered, plain light gray background, no ground, no other objects, no people, no text, soft even daylight, clean readable shapes, matte materials
+```
+
+### Zócalo del muro de adobe (el desierto y los fuertes de la estepa seca)
+`estructura.muralla.muro_adobe_zocalo` · 4.8 × 2 × 3 m · 300 triángulos · debajo del muro de adobe donde el suelo baja.
+```
+A single footing block of grey fieldstone for an Iron Age mud-brick (adobe) fortress wall, in exactly the same style and materials as the stone socle of the attached wall section: 4.8 meters long, 2 meters high and 3 meters deep, rough grey stones in level courses with a battered outer face, a flat top on which the adobe wall stands, vertical ends, meant to be placed under the wall where the hillside drops away and stacked downward when needed; three-quarter front view of its outer face, the whole block visible, isolated, centered, plain light gray background, no ground, no other objects, no people, no text, soft even daylight, clean readable shapes, matte materials
+```
+
+---
+
 ## Qué falta en el juego cuando lleguen
 
 Los modelos entran por su id, sin código para registrarlos (`src/world/props.c`). Para que la ciudad los use en lugar de
@@ -325,3 +429,8 @@ los kits, alcanza con poner su id en `CITY_MODELS` (`src/game/city_game.c`), en 
 el palacio y los talleres de cada cultura, el granero y el templo. Las piezas de las murallas nuevas van en
 `src/sim/murallas.c` (su módulo al final de `MurallaModulo`, su corte en `tools/modelos/murallas.py` y su
 `MurallaForma`, generada, como las demás).
+
+Los tramos para las laderas (arriba, 6) piden además armar cada tramo entre dos torres por el perfil de su suelo, en
+`muralla_sitio` (`src/sim/murallas.c`): tramos llanos a una altura y, entre dos alturas, la pendiente o la escalonada
+(o la misma, reflejada, si baja), con su quiebre en cada cambio y su zócalo donde el suelo queda debajo del pie. El
+adarve sigue de punta a punta (`muralla_adarve`, con la rampa o los escalones de cada pieza, medidos de su GLB).
