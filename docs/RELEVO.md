@@ -10,7 +10,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 - **La versión:** v0.20.1, las ciudades por dentro y por fuera: su PR (#215, desde `claude/scavenger-meal-prep-3f4kri`)
   y su release, que pidió el usuario. Antes, la v0.20.0 (las ciudadelas del mundo, PR #214), publicada el 23/12 con el
   APK y el ZIP de Windows.
-- **Lo nuevo, en la rama `claude/scavenger-meal-prep-3f4kri`, con su PR a `main` (sin fusionar) y sin versión
+- **Lo nuevo, en la rama `claude/scavenger-meal-prep-3f4kri`, con su PR a `main` (#216, sin fusionar) y sin versión
   todavía:** los trece modelos de las ciudades que subió el usuario el 24/12 (imágenes de Gemini y sus mallas de Hunyuan3D, sin color; ver
   [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md), «Lo que ya llegó»). Cada malla, pintada desde su imagen con Hunyuan3D-2
   Paint (`hunyuan_pintar.py --murallas` y `--ciudades`, nuevo) e importada con su textura de 256 px (los edificios,
