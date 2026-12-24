@@ -17,6 +17,12 @@ convertir(fuente, medidas, tris_max, ...) devuelve el GLB low-poly (bytes) y un 
      estilo pixelado) horneada de la superficie original sobre el modelo bajo: su atlas UV sale de
      xatlas y cada texel toma el color de lo que tiene debajo (una nube densa de la superficie). La
      luz del sol va en el color de los vertices, por cara, y raylib la multiplica por la textura.
+     alisar=R (la arquitectura: murallas, casas, palacios): antes de diezmar, la malla se alisa conservando
+     las aristas (alisar_aristas): lo rugoso de menos de R m (las piedras de un muro, los bultos de una
+     malla de Hunyuan) se aplana y quedan las esquinas, las almenas, las puertas y los aleros. Con la
+     textura, ademas, la luz va por esquina, suave en lo curvo y cortada en las aristas
+     (ARQ_ARISTAS), y el relieve que se aplano queda en la textura: el color de la nube, con la luz de la
+     malla original sobre la de la alisada (ARQ_RELIEVE).
 Dependencias (no las necesita el juego ni el chequeo del CI): tools/modelos/requirements.txt.
 """
 import io
@@ -31,6 +37,12 @@ from scipy.spatial import cKDTree
 TEXTURA_MAX = 256           # px: la textura horneada, como mucho (el estilo pixelado: modelos.py check)
 TEXTURA_PUNTOS = 2000000    # muestras de la superficie original para hornearla (en un muro de 8 m, una cada ~1 cm)
 TEXTURA_BORDE = 3           # px que se estira cada isla del atlas hacia afuera (que no se vean las costuras)
+# La arquitectura (alisar): lo que dobla mas que ARQ_ARISTAS grados es una arista (no se alisa, y la luz se corta ahi);
+# el relieve que se aplana pasa a la textura con esta fuerza (0: nada; 1: toda la luz de la malla original), y la luz
+# de la original sobre la de la alisada, entre ARQ_RELIEVE_MIN y su inversa.
+ARQ_ARISTAS = 35.0
+ARQ_RELIEVE = 0.7
+ARQ_RELIEVE_MIN = 0.65
 
 # La luz horneada del terreno (src/world/terrain.c: push_tri).
 SUN = np.array([-0.45, 1.0, -0.3]) / np.linalg.norm([-0.45, 1.0, -0.3])
@@ -444,8 +456,68 @@ def _suave(v, f, cloud_p, cloud_c, colores, luz):
     return v, f, vn, cols, palette
 
 
+def alisar_aristas(v, f, radio, angulo=ARQ_ARISTAS, vueltas_n=10, vueltas_v=25):
+    """Alisa la malla (v, f) conservando sus aristas: el filtro bilateral de normales (Zheng y otros, «Bilateral Normal
+    Filtering for Mesh Denoising», 2011). La normal de cada cara se promedia con las de las caras a menos de 2 radio,
+    pesadas por su area, su distancia (radio) y lo que se parecen (las que doblan mas de angulo grados casi no cuentan);
+    despues, los vertices se mueven hasta que sus caras tengan esas normales. Aplana lo rugoso de menos de radio y deja
+    las esquinas, las almenas y los aleros. Devuelve (vertices nuevos, normal filtrada de cada cara): las caras no
+    cambian."""
+    v = np.asarray(v, dtype=np.float64).copy()
+    f = np.asarray(f, dtype=np.int64)
+    tri = v[f]
+    c = tri.mean(axis=1)
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    area = np.linalg.norm(n, axis=1)
+    n = n / np.maximum(area[:, None], 1e-12)
+    pares = cKDTree(c).query_pairs(2.0 * radio, output_type="ndarray")
+    todas = np.arange(len(f))
+    i = np.concatenate([pares[:, 0], pares[:, 1], todas]) if len(pares) else todas
+    j = np.concatenate([pares[:, 1], pares[:, 0], todas]) if len(pares) else todas
+    cerca = np.exp(-np.sum((c[i] - c[j]) ** 2, axis=1) / (2.0 * radio * radio)) * area[j]
+    sr = np.sin(np.radians(angulo) * 0.5)  # la mitad de lo que se separan dos normales a angulo grados
+    for _ in range(vueltas_n):
+        w = cerca * np.exp(-np.sum((n[i] - n[j]) ** 2, axis=1) / (2.0 * sr * sr))
+        m = np.zeros_like(n)
+        np.add.at(m, i, w[:, None] * n[j])
+        n = m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-12)
+    cuantas = np.bincount(f.ravel(), minlength=len(v)).astype(np.float64)
+    for _ in range(vueltas_v):  # cada vertice, hacia el plano de cada una de sus caras (con su normal filtrada)
+        c = v[f].mean(axis=1)
+        d = np.zeros_like(v)
+        for k in range(3):
+            np.add.at(d, f[:, k], n * np.sum(n * (c - v[f[:, k]]), axis=1)[:, None])
+        v += d / np.maximum(cuantas[:, None], 1.0)
+    return v, n
+
+
+def _escala_previa(v, medidas, escala):
+    """La escala con que el modelo quedara a sus medidas (como _a_medidas): para llevar alisar, en m, a las unidades de la
+    fuente."""
+    if escala is not None:
+        return float(escala)
+    lo, hi = v.min(axis=0), v.max(axis=0)
+    ancho, alto, largo = medidas
+    target = np.array([largo, alto, ancho], dtype=np.float64)
+    axis = int(np.argmax(target))
+    return float(target[axis] / max(hi[axis] - lo[axis], 1e-12))
+
+
+def _relieve(cloud_p, cloud_c, v, f, n_alisada):
+    """El color de la nube con el relieve que el alisado aplano: en cada punto, la luz del sol con la normal de su cara
+    original sobre la luz con la de su cara alisada (entre ARQ_RELIEVE_MIN y su inversa), a la fuerza ARQ_RELIEVE. La
+    malla alisada la ilumina el color de sus vertices; la textura pone lo que se le saco."""
+    tri = v[f]
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    _, cara = cKDTree(tri.mean(axis=1)).query(cloud_p, k=1)
+    luz = lambda nn: AMBIENT + DIFFUSE * np.clip(nn @ SUN, 0.0, 1.0)  # noqa: E731
+    k = np.clip(luz(n[cara]) / luz(n_alisada[cara]), ARQ_RELIEVE_MIN, 1.0 / ARQ_RELIEVE_MIN) ** ARQ_RELIEVE
+    return np.clip(cloud_c * k[:, None], 0.0, 255.0)
+
+
 def convertir(fuente, medidas, tris_max, girar=0.0, rotar=None, escala=None, origen=None, colores=24, luz=True, limpiar=0.01,
-              nombre="modelo", suave=False, textura=0):
+              nombre="modelo", suave=False, textura=0, alisar=0.0):
     """fuente: ruta a un GLB (o glTF/OBJ). medidas: (ancho, alto, largo) en m, las del inventario.
     rotar: giros previos [(eje, grados), ...] (una espada acostada: [('z', 90)]); girar: el giro
     final alrededor de +Y, para el frente. escala: el factor a mano (si no, el lado mas largo del
@@ -463,9 +535,16 @@ def convertir(fuente, medidas, tris_max, girar=0.0, rotar=None, escala=None, ori
     rot = _rotation("y", girar) @ rot
     mesh = trimesh.Trimesh(np.asarray(mesh.vertices) @ rot.T, np.asarray(mesh.faces), process=False)
     cloud_p = cloud_p @ rot.T
+    if alisar > 0.0:  # la arquitectura: lo rugoso, aplanado antes de diezmar (y, con textura, a la textura)
+        vs, fs = np.asarray(mesh.vertices, dtype=np.float64), np.asarray(mesh.faces, dtype=np.int64)
+        va, na = alisar_aristas(vs, fs, alisar / _escala_previa(vs, medidas, escala))
+        if textura:
+            cloud_c = _relieve(cloud_p, cloud_c, vs, fs, na)
+        mesh = trimesh.Trimesh(va, fs, process=False)
     v, f = _decimate(mesh, tris_max)
     if textura:
-        return _convertir_textura(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, escala, origen, luz, nombre, int(textura))
+        return _convertir_textura(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, escala, origen, luz, nombre, int(textura),
+                                  ARQ_ARISTAS if alisar > 0.0 else 0.0)
     if suave:
         return _convertir_suave(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, escala, origen, colores, luz, nombre)
     tri = v[f]  # (caras, 3, 3), todavia en las unidades de la fuente
@@ -622,10 +701,11 @@ def _glb_bytes_textura(positions, normals, uvs, colors, image, name):
     return out.getvalue()
 
 
-def _convertir_textura(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, escala, origen, luz, nombre, tam):
+def _convertir_textura(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, escala, origen, luz, nombre, tam, aristas=0.0):
     """El modelo bajo (v, f) con su textura horneada (_hornear) de la nube de la superficie original: primero a las
     medidas del inventario (y la nube con el mismo cambio), despues su atlas (xatlas, con TEXTURA_BORDE px entre las
-    islas) y la textura; la luz del sol, por cara en el color de los vertices."""
+    islas) y la textura; la luz del sol, por cara en el color de los vertices o, con aristas (grados), por esquina: suave
+    en lo curvo y cortada donde las caras doblan mas que eso (normales_aristas)."""
     import xatlas
     tri = v[f]
     nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
@@ -657,10 +737,14 @@ def _convertir_textura(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, e
     tri = pv[fi]
     normals = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
-    shade = AMBIENT + DIFFUSE * np.clip(normals @ SUN, 0.0, 1.0) if luz else np.ones(len(tri))
+    esquinas = np.repeat(normals, 3, axis=0)
+    # Por esquina, de la malla con sus vertices compartidos (xatlas deja las caras en su orden; si no, por cara).
+    if aristas > 0.0 and len(fi) == len(f) and np.allclose(pv[fi], vm[f]):
+        esquinas = normales_aristas(vm, f, aristas).reshape(-1, 3)
+    shade = AMBIENT + DIFFUSE * np.clip(esquinas @ SUN, 0.0, 1.0) if luz else np.ones(len(esquinas))
     positions = tri.reshape(-1, 3)
-    vcolors = np.repeat(np.tile(np.clip(np.rint(shade * 255.0), 0, 255)[:, None], (1, 3)), 3, axis=0)
-    data = _glb_bytes_textura(positions, np.repeat(normals, 3, axis=0), uv[fi].reshape(-1, 2), vcolors, image, nombre)
+    vcolors = np.tile(np.clip(np.rint(shade * 255.0), 0, 255)[:, None], (1, 3))
+    data = _glb_bytes_textura(positions, esquinas, uv[fi].reshape(-1, 2), vcolors, image, nombre)
     lo, hi = positions.min(axis=0), positions.max(axis=0)
     informe = {
         "tris_fuente": int(tris_in),

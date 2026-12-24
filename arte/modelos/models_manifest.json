@@ -1184,7 +1184,7 @@
       "params": {
         "girar": 90.0,
         "rotar": [],
-        "escala": 2.1217103309090737,
+        "escala": 2.1073132541351463,
         "origen": [
           0.0,
           0.0,
@@ -1193,10 +1193,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 398,
-      "updated_at": "2026-12-24T15:31:54+00:00"
+      "updated_at": "2026-12-24T18:36:29+00:00"
     },
     "estructura.muralla.empalizada": {
       "file": "assets/models/estructura/muralla/empalizada.glb",
@@ -1221,10 +1222,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
-      "tris": 998,
-      "updated_at": "2026-12-23T00:44:16+00:00"
+      "tris": 996,
+      "updated_at": "2026-12-24T18:34:49+00:00"
     },
     "estructura.muralla.empalizada_corta": {
       "file": "assets/models/estructura/muralla/empalizada_corta.glb",
@@ -1249,10 +1251,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
-      "tris": 549,
-      "updated_at": "2026-12-23T00:44:19+00:00"
+      "tris": 550,
+      "updated_at": "2026-12-24T18:34:54+00:00"
     },
     "estructura.muralla.escalera_madera": {
       "file": "assets/models/estructura/muralla/escalera_madera.glb",
@@ -1280,7 +1283,7 @@
         "textura": 256
       },
       "tris": 998,
-      "updated_at": "2026-12-23T00:45:07+00:00"
+      "updated_at": "2026-12-24T18:41:03+00:00"
     },
     "estructura.muralla.hoja_adobe_der": {
       "file": "assets/models/estructura/muralla/hoja_adobe_der.glb",
@@ -1417,10 +1420,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 700,
-      "updated_at": "2026-12-23T00:44:31+00:00"
+      "updated_at": "2026-12-24T18:35:02+00:00"
     },
     "estructura.muralla.muro_adobe_corto": {
       "file": "assets/models/estructura/muralla/muro_adobe_corto.glb",
@@ -1445,10 +1449,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
-      "tris": 399,
-      "updated_at": "2026-12-23T00:44:35+00:00"
+      "tris": 400,
+      "updated_at": "2026-12-24T18:35:06+00:00"
     },
     "estructura.muralla.muro_piedra": {
       "file": "assets/models/estructura/muralla/muro_piedra.glb",
@@ -1473,10 +1478,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 900,
-      "updated_at": "2026-12-23T00:44:24+00:00"
+      "updated_at": "2026-12-24T18:35:10+00:00"
     },
     "estructura.muralla.muro_piedra_corto": {
       "file": "assets/models/estructura/muralla/muro_piedra_corto.glb",
@@ -1501,10 +1507,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 499,
-      "updated_at": "2026-12-23T00:44:27+00:00"
+      "updated_at": "2026-12-24T18:35:14+00:00"
     },
     "estructura.muralla.puerta_adobe": {
       "file": "assets/models/estructura/muralla/puerta_adobe.glb",
@@ -1529,10 +1536,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
-      "tris": 1199,
-      "updated_at": "2026-12-23T00:44:43+00:00"
+      "tris": 1200,
+      "updated_at": "2026-12-24T18:35:19+00:00"
     },
     "estructura.muralla.puerta_madera": {
       "file": "assets/models/estructura/muralla/puerta_madera.glb",
@@ -1557,10 +1565,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 1199,
-      "updated_at": "2026-12-23T00:44:39+00:00"
+      "updated_at": "2026-12-24T18:35:23+00:00"
     },
     "estructura.muralla.terraza_adobe": {
       "file": "assets/models/estructura/muralla/terraza_adobe.glb",
@@ -1588,7 +1597,7 @@
         "textura": 256
       },
       "tris": 600,
-      "updated_at": "2026-12-24T15:03:27+00:00"
+      "updated_at": "2026-12-24T18:40:48+00:00"
     },
     "estructura.muralla.torre_adobe": {
       "file": "assets/models/estructura/muralla/torre_adobe.glb",
@@ -1613,10 +1622,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 1200,
-      "updated_at": "2026-12-23T00:45:02+00:00"
+      "updated_at": "2026-12-24T18:35:32+00:00"
     },
     "estructura.muralla.torre_madera": {
       "file": "assets/models/estructura/muralla/torre_madera.glb",
@@ -1641,10 +1651,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 1200,
-      "updated_at": "2026-12-23T00:45:11+00:00"
+      "updated_at": "2026-12-24T18:35:37+00:00"
     },
     "estructura.muralla.torre_piedra": {
       "file": "assets/models/estructura/muralla/torre_piedra.glb",
@@ -1669,10 +1680,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 1200,
-      "updated_at": "2026-12-23T00:45:15+00:00"
+      "updated_at": "2026-12-24T18:35:41+00:00"
     },
     "estructura.muralla.torre_puerta": {
       "file": "assets/models/estructura/muralla/torre_puerta.glb",
@@ -1697,10 +1709,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
-      "tris": 1499,
-      "updated_at": "2026-12-24T15:03:23+00:00"
+      "tris": 1498,
+      "updated_at": "2026-12-24T18:35:45+00:00"
     },
     "estructura.muralla.torre_redonda": {
       "file": "assets/models/estructura/muralla/torre_redonda.glb",
@@ -1725,10 +1738,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 1200,
-      "updated_at": "2026-12-24T15:03:15+00:00"
+      "updated_at": "2026-12-24T18:35:49+00:00"
     },
     "estructura.muralla.torreon_redondo": {
       "file": "assets/models/estructura/muralla/torreon_redondo.glb",
@@ -1753,10 +1767,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
-      "tris": 1998,
-      "updated_at": "2026-12-24T15:03:19+00:00"
+      "tris": 2000,
+      "updated_at": "2026-12-24T18:35:54+00:00"
     },
     "estructura.palacio.palacio_adobe": {
       "file": "assets/models/estructura/palacio/palacio_adobe.glb",
@@ -1772,7 +1787,7 @@
       "params": {
         "girar": 90.0,
         "rotar": [],
-        "escala": 7.367822032960855,
+        "escala": 7.402835621712612,
         "origen": [
           0.0,
           0.0,
@@ -1781,10 +1796,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
-      "tris": 1798,
-      "updated_at": "2026-12-24T15:35:48+00:00"
+      "tris": 1800,
+      "updated_at": "2026-12-24T18:36:24+00:00"
     },
     "estructura.palacio.salon_jarl": {
       "file": "assets/models/estructura/palacio/salon_jarl.glb",
@@ -1800,7 +1816,7 @@
       "params": {
         "girar": 90.0,
         "rotar": [],
-        "escala": 8.340850644468123,
+        "escala": 8.368545768430764,
         "origen": [
           0.0,
           0.0,
@@ -1809,10 +1825,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 1500,
-      "updated_at": "2026-12-24T15:41:39+00:00"
+      "updated_at": "2026-12-24T18:36:20+00:00"
     },
     "estructura.puente.arco": {
       "file": "assets/models/estructura/puente/arco.glb",
@@ -2017,7 +2034,7 @@
       "params": {
         "girar": 90.0,
         "rotar": [],
-        "escala": 5.172509668910757,
+        "escala": 5.083426813919035,
         "origen": [
           0.0,
           0.0,
@@ -2026,10 +2043,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 898,
-      "updated_at": "2026-12-24T15:24:21+00:00"
+      "updated_at": "2026-12-24T18:36:39+00:00"
     },
     "estructura.templo.fuego_piedra": {
       "file": "assets/models/estructura/templo/fuego_piedra.glb",
@@ -2045,7 +2063,7 @@
       "params": {
         "girar": 90.0,
         "rotar": [],
-        "escala": 4.452249246632116,
+        "escala": 4.544442602448634,
         "origen": [
           0.0,
           0.0,
@@ -2054,10 +2072,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 1200,
-      "updated_at": "2026-12-24T15:28:10+00:00"
+      "updated_at": "2026-12-24T18:36:34+00:00"
     },
     "estructura.vivienda.cabana_troncos": {
       "file": "assets/models/estructura/vivienda/cabana_troncos.glb",
@@ -2073,7 +2092,7 @@
       "params": {
         "girar": 90.0,
         "rotar": [],
-        "escala": 3.160241696501552,
+        "escala": 3.1775873536241517,
         "origen": [
           0.0,
           0.0,
@@ -2082,10 +2101,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 300,
-      "updated_at": "2026-12-24T15:22:27+00:00"
+      "updated_at": "2026-12-24T18:35:59+00:00"
     },
     "estructura.vivienda.carro_yurta": {
       "file": "assets/models/estructura/vivienda/carro_yurta.glb",
@@ -2101,7 +2121,7 @@
       "params": {
         "girar": 180.0,
         "rotar": [],
-        "escala": 3.468239527474995,
+        "escala": 3.4781890524369747,
         "origen": [
           0.0,
           0.0,
@@ -2110,10 +2130,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
-      "tris": 698,
-      "updated_at": "2026-12-24T15:22:31+00:00"
+      "tris": 700,
+      "updated_at": "2026-12-24T18:36:15+00:00"
     },
     "estructura.vivienda.casa_larga_piedra": {
       "file": "assets/models/estructura/vivienda/casa_larga_piedra.glb",
@@ -2129,7 +2150,7 @@
       "params": {
         "girar": 90.0,
         "rotar": [],
-        "escala": 5.623348054756189,
+        "escala": 5.618559086279907,
         "origen": [
           0.0,
           0.0,
@@ -2138,10 +2159,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 498,
-      "updated_at": "2026-12-24T15:22:36+00:00"
+      "updated_at": "2026-12-24T18:36:10+00:00"
     },
     "estructura.vivienda.casa_piedra_lajas": {
       "file": "assets/models/estructura/vivienda/casa_piedra_lajas.glb",
@@ -2157,7 +2179,7 @@
       "params": {
         "girar": 90.0,
         "rotar": [],
-        "escala": 4.079664058678884,
+        "escala": 4.119859851042602,
         "origen": [
           0.0,
           0.0,
@@ -2166,10 +2188,11 @@
         "colores": 24,
         "luz": true,
         "limpiar": 0.01,
-        "textura": 256
+        "textura": 256,
+        "alisar": 0.25
       },
       "tris": 398,
-      "updated_at": "2026-12-24T15:22:40+00:00"
+      "updated_at": "2026-12-24T18:36:05+00:00"
     },
     "estructura.vivienda.yurta_comun": {
       "file": "assets/models/estructura/vivienda/yurta_comun.glb",

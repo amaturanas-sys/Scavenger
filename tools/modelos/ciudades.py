@@ -9,7 +9,8 @@ las deja de 5 a 13 puntos de L mas oscuras que su imagen.
   python3 tools/modelos/ciudades.py --traer             # y cada una, al juego: modelos.py traer (--reemplazar)
 
 El id de cada una y cuanto se gira para que su frente quede hacia +X, en EDIFICIOS: el frente de las mallas de Hunyuan3D
-mira a +z (--girar 90); el carro, con la lanza hacia -x (--girar 180). Entran con su textura horneada de 256 px. Necesita
+mira a +z (--girar 90); el carro, con la lanza hacia -x (--girar 180). Entran con su textura horneada de 256 px,
+alisados (ALISAR: lo rugoso, aplanado conservando las aristas, con el relieve en la textura). Necesita
 numpy, pillow y trimesh (tools/modelos/requirements.txt).
 """
 import argparse
@@ -23,6 +24,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 FUENTE = os.path.join(ROOT, "arte", "fuentes", "ciudades")
 LISTOS = os.path.join(ROOT, "arte", "modelos", "fuentes", "ciudades")  # fuera de git, como las otras fuentes
 TEXTURA = 256
+ALISAR = 0.25  # m: lo rugoso que se aplana al traerlos, conservando las aristas (lowres.alisar_aristas)
 EDIFICIOS = {  # nombre: (id del inventario, --girar)
     "cabana_troncos": ("estructura.vivienda.cabana_troncos", 90.0),
     "casa_piedra_lajas": ("estructura.vivienda.casa_piedra_lajas", 90.0),
@@ -79,7 +81,7 @@ def main():
         if a.traer:
             import modelos
             mid, girar = EDIFICIOS[nombre]
-            modelos.traer(mid, archivo=ruta, girar=girar, fuente="otro", reemplazar=True, textura=TEXTURA)
+            modelos.traer(mid, archivo=ruta, girar=girar, fuente="otro", reemplazar=True, textura=TEXTURA, alisar=ALISAR)
     return 0
 
 

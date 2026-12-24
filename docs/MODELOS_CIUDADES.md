@@ -19,8 +19,9 @@ Todos tienen su fila en `assets/inventario.tsv` (estado `pendiente`), con sus me
 - **La época:** la Edad del Hierro de Eurasia, cada cultura con lo suyo (la estepa escita y xiongnu, la taiga del
   bosque, el altiplano de piedra, los fiordos, los oasis de adobe). Nada que imite a gente, marcas o juegos reales.
 - **Traerlo,** con el enlace del GLB de Hunyuan (o el archivo), después de pintarlo desde su imagen (abajo, «Lo que ya
-  llegó»): `python3 tools/modelos/modelos.py traer <id> --url "<enlace>" --fuente otro --girar 90 --textura 256` (los
-  edificios, con su color igualado: `tools/modelos/ciudades.py`). El frente queda hacia **+X** (si la imagen era de
+  llegó»): `python3 tools/modelos/modelos.py traer <id> --url "<enlace>" --fuente otro --girar 90 --textura 256
+  --alisar 0.25` (los edificios, con su color igualado: `tools/modelos/ciudades.py`). `--alisar` es para la arquitectura:
+  aplana lo rugoso de menos de 25 cm conservando las aristas, y el relieve que se aplana queda en la textura. El frente queda hacia **+X** (si la imagen era de
   frente, suele ser `--girar 90`); mirarlo con `./estepa --ver <id>`.
 - **Las medidas** van como en el inventario: ancho (de lado a lado, visto de frente) × alto × largo (de frente a
   fondo), en metros. Son las de los kits que reemplazan, y el trazado no se mueve: si un modelo queda más grande que su

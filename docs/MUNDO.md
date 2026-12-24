@@ -303,6 +303,14 @@ su cultura (`src/sim/army.h`, `city_line_plan`: sus torres, sus tramos, sus puer
 - **Las texturas:** cada pieza lleva su textura horneada (`lowres.py --textura`: 256 px, y 128 en las hojas de las
   puertas), sacada de su malla pintada con su atlas (xatlas): se ven las hiladas de la piedra, las vetas de la madera y
   el revoque del adobe. La luz del sol va horneada en el color de sus vértices, como en las demás estructuras.
+- **Alisadas** (`lowres.py --alisar 0.25`, el pedido del usuario del 24 de diciembre de 2026), como los edificios de las
+  ciudades: antes de bajarla, la malla se alisa conservando sus aristas (`alisar_aristas`: el filtro bilateral de
+  normales). Lo rugoso de menos de 25 cm, como las piedras de un muro o los bultos de las mallas de Hunyuan, se aplana, y
+  quedan las esquinas, las almenas, las puertas y los aleros. El relieve que se aplanó queda en la textura: la luz de la
+  malla original sobre la de la alisada. La luz de los vértices va por esquina, suave en lo curvo (una torre redonda, un
+  techo de pasto) y cortada en las aristas de más de 35°. Siguen sin alisar las hojas de los portones, que son tablas
+  finas, y la escalera de madera y la terraza: sus escalones son lo que se camina, y alisada, el primer escalón medido
+  de la terraza subía de 0,47 a 0,77 m (más que un paso, `MURALLA_ESCALON`).
 - **Cada tramo** entre dos torres se llena con los muros (enteros o cortos) que menos se estiran; cada pieza, al suelo
   más bajo de su huella: en una ladera se entierra del lado alto.
 - **El hueco de las puertas** es el del portón: 3 m (`CITY_GATE_HALF`, 1,5). Las hojas van aparte: abiertas hacia

@@ -9,8 +9,10 @@ las mallas del usuario (arte/fuentes/murallas: Hunyuan3D, pintadas desde sus ima
   python3 tools/modelos/murallas.py --verificar  # falla si src/sim/murallas.inc no es el que sale de los GLB
 
 Cada modulo sale en m y en el marco del juego: X hacia afuera de la muralla, Z a lo largo de ella, +Y arriba y el
-origen en el centro de su base; entra con modelos.py traer --escala 1 --textura 256 (las hojas, --textura 128): su
-textura horneada, baja pero con lo que se ve de la piedra, el adobe y la madera.
+origen en el centro de su base; entra con modelos.py traer --escala 1 --textura 256 --alisar 0.25 (las hojas,
+--textura 128): su textura horneada, baja pero con lo que se ve de la piedra, el adobe y la madera, y lo rugoso aplanado
+conservando las aristas (con el relieve en la textura: lowres.alisar_aristas). Sin alisar van las hojas, que son tablas
+finas, y la escalera de madera y la terraza: sus escalones son lo que se camina (su perfil), y el alisado los corre.
 Las escalas salen del adarve: el de los muros de piedra y de adobe y el de los portones, a ADARVE (CITY_WALL_HEIGHT,
 src/sim/army.h); en la empalizada, ADARVE es el tope de las estacas (lo que se trepa) y el tablero queda mas abajo.
 
