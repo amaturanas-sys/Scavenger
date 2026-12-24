@@ -252,6 +252,7 @@ shot murallas_adarve 90 --dia 11 --minuto 7 --ir adarve-bosque --dron 6 --camara
 shot murallas_torre 90 --dia 11 --minuto 7 --ir torre-desierto --dron 9 --camara 0.25
 shot murallas_torre_madera 90 --dia 11 --minuto 7 --ir torre-estepa --dron 9 --camara 0.25
 shot murallas_torre_piedra 90 --dia 11 --minuto 7 --ir torre-altiplano --dron 9 --camara 0.25
+shot murallas_torre_redonda 90 --dia 11 --minuto 7 --ir torre-fiordos --dron 16 --camara 0.7
 shot murallas_fuerte 90 --dia 11 --minuto 7 --ir fuerte --dron 26 --camara 0.5
 shot murallas_ruina 90 --dia 11 --minuto 7 --ir fortaleza --dron 42 --camara 0.85
 # Las ciudadelas (docs/PLAN_CIUDADELAS.md): cada capital desde arriba, para compararla con su vista
@@ -264,6 +265,18 @@ shot ciudadela_escaleras_bosque 120 --dia 11 --minuto 7 --ir fuerte-bosque --dro
 # La capital de los fiordos en su promontorio de la costa, desde afuera, y su calzada de piedra desde arriba.
 shot ciudadela_fiordos_costa 120 --dia 11 --minuto 7 --ir capital-fiordos
 shot ciudadela_fiordos_calzada 150 --dia 11 --minuto 7 --ir muralla-fiordos --dron 30 --camara 1.1
+# Los edificios de las ciudades, modelos (docs/MODELOS_CIUDADES.md, «Lo que ya llegó»): la plaza de cada capital con su
+# palacio y sus casas, una aldea de cada región, el torreón de los fiordos y las terrazas de un fuerte de la estepa seca.
+for r in estepa bosque altiplano fiordos desierto; do
+    shot "aldea_$r" 120 --dia 11 --minuto 7 --ir "casas-$r" --dron 14 --camara 0.5
+done
+for r in estepa bosque altiplano desierto; do
+    shot "ciudad_$r" 120 --dia 11 --minuto 7 --ir "palacio-$r" --dron 14 --camara 0.5
+done
+# El salón del jarl es largo y alto: de más lejos, para que entren las casas largas y las torres.
+shot ciudad_fiordos 120 --dia 11 --minuto 7 --ir palacio-fiordos --dron 24 --camara 0.55
+shot ciudadela_fiordos_torreon 90 --dia 11 --minuto 7 --ir torreon-fiordos --dron 14 --camara 0.55
+shot ciudadela_fuerte_terrazas 90 --dia 11 --minuto 7 --ir terrazas-estepa --dron 14 --camara 0.8
 # La gente de las ciudades con los modelos de personajes (docs/MUNDO.md, «Las ciudadelas»): la plaza del kanato y la
 # guardia de una puerta del bosque.
 shot gente_plaza 120 --dia 11 --minuto 7 --ir kanato --dron 4 --camara 0.25

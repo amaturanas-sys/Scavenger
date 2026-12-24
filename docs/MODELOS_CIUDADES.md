@@ -1,10 +1,11 @@
 # Los modelos que faltan para las ciudades
 
 Pedido del usuario (24 de diciembre de 2026): la lista de los modelos que faltan para las ciudades, para generar sus
-imágenes en **Gemini** y, a partir de ellas, los modelos 3D en **Hunyuan**. Hoy las capitales y las aldeas se arman con
+imágenes en **Gemini** y, a partir de ellas, los modelos 3D en **Hunyuan**. Las capitales y las aldeas se armaban con
 los kits de vóxeles (`src/sim/buildkit.c`), salvo las piezas de las murallas (los modelos del usuario, v0.19.0) y las
 yurtas de la capital de la estepa (v0.20.0). Cada modelo de esta lista reemplaza un kit, o completa lo que su vista pide
-(`arte/fuentes/mundo/ciudadelas/`, `docs/PLAN_CIUDADELAS.md`).
+(`arte/fuentes/mundo/ciudadelas/`, `docs/PLAN_CIUDADELAS.md`); los trece que ya llegaron están en «Lo que ya llegó»,
+abajo, y los demás siguen con el kit.
 
 Todos tienen su fila en `assets/inventario.tsv` (estado `pendiente`), con sus medidas y su presupuesto de triángulos:
 `python3 tools/modelos/modelos.py estado <id>` los muestra.
@@ -17,13 +18,48 @@ Todos tienen su fila en `assets/inventario.tsv` (estado `pendiente`), con sus me
   mates: la tubería lo baja a low-poly con colores planos.
 - **La época:** la Edad del Hierro de Eurasia, cada cultura con lo suyo (la estepa escita y xiongnu, la taiga del
   bosque, el altiplano de piedra, los fiordos, los oasis de adobe). Nada que imite a gente, marcas o juegos reales.
-- **Traerlo,** con el enlace del GLB de Hunyuan (o el archivo):
-  `python3 tools/modelos/modelos.py traer <id> --url "<enlace>" --fuente hunyuan --girar 90`. El frente queda hacia
-  **+X** (si la imagen era de frente, suele ser `--girar 90`); mirarlo con `./estepa --ver <id>`.
+- **Traerlo,** con el enlace del GLB de Hunyuan (o el archivo), después de pintarlo desde su imagen (abajo, «Lo que ya
+  llegó»): `python3 tools/modelos/modelos.py traer <id> --url "<enlace>" --fuente otro --girar 90 --textura 256` (los
+  edificios, con su color igualado: `tools/modelos/ciudades.py`). El frente queda hacia **+X** (si la imagen era de
+  frente, suele ser `--girar 90`); mirarlo con `./estepa --ver <id>`.
 - **Las medidas** van como en el inventario: ancho (de lado a lado, visto de frente) × alto × largo (de frente a
-  fondo), en metros. Son las de los kits que reemplazan: entran en su lote sin mover el trazado.
+  fondo), en metros. Son las de los kits que reemplazan, y el trazado no se mueve: si un modelo queda más grande que su
+  lugar, el juego lo achica lo justo para que no pise a sus vecinas (`city_fit_houses`; [MUNDO.md](MUNDO.md), «Los
+  edificios, modelos»).
 
 Los prompts terminan todos igual; acá va entero cada uno, para copiar y pegar.
+
+## Lo que ya llegó
+
+El 24 de diciembre de 2026 el usuario subió trece imágenes de Gemini y sus mallas de Hunyuan3D, sin color
+(hy3d-model_15 a 27). Cada malla se pintó desde su imagen con Hunyuan3D-2 Paint, en la CPU de este entorno
+(`tools/modelos/hunyuan_pintar.py --murallas` y `--ciudades`), y entró al juego con su textura horneada de 256 px. Sus
+fuentes, con su procedencia: `arte/fuentes/murallas` (`murallas.json`) y `arte/fuentes/ciudades` (`ciudades.json`).
+
+| Modelo | Malla | Dónde va |
+|---|---|---|
+| `estructura.muralla.torre_redonda` | 15 | las torres de la capital y de los fuertes de los fiordos (`src/sim/murallas.c`) |
+| `estructura.muralla.torreon_redondo` | 16 | en la torre de la línea de la capital de los fiordos opuesta a su puerta |
+| `estructura.muralla.torre_puerta` | 17 | la puerta de la capital y de los fuertes de los fiordos: se pasa por su medio |
+| `estructura.muralla.terraza_adobe` | 18 | dos en cada fuerte de la estepa seca, atrás, con su escalera hacia la puerta |
+| `estructura.vivienda.cabana_troncos` | 19 | las casas del bosque |
+| `estructura.vivienda.casa_piedra_lajas` | 20 | las casas del altiplano |
+| `estructura.vivienda.casa_larga_piedra` | 21 | las casas de los fiordos |
+| `estructura.vivienda.carro_yurta` | 22 | las carretas-casa de la estepa |
+| `estructura.palacio.salon_jarl` | 23 | el palacio de la capital de los fiordos |
+| `estructura.palacio.palacio_adobe` | 24 | el palacio de la capital del desierto |
+| `estructura.almacen.granero_postes` | 25 | los graneros, salvo en el desierto |
+| `estructura.templo.fuego_piedra` | 26 | el templo del fuego de las aldeas del altiplano |
+| `estructura.taller.cuartel_adobe` | 27 | el cuartel de la capital del desierto |
+
+Las piezas de las murallas se cortan y se miden con `tools/modelos/murallas.py` (`cortar`, `medidas` y, para
+`src/sim/murallas.inc`, sin argumentos), como las demás. Los edificios, con `tools/modelos/ciudades.py --traer`: lleva el
+color de cada pintada al de su imagen (en Lab, sin el fondo gris: Hunyuan3D-2 Paint las deja de 5 a 13 puntos de L más
+oscuras), la gira con su frente a +X y la trae; en el juego entran por su id en `CITY_MODELS` (`src/game/city_game.c`).
+La yurta común (que ya estaba) va ahora también en las aldeas de la estepa. La casa larga de piedra mide 11 m y la de
+lajas, 8, y los lotes se trazaron para las del kit: cada casa se achica lo justo para dejar 1 m hasta sus vecinas
+(`city_fit_houses`, `src/sim/city.c`), y en las aldeas quedan de 7,7 y 7,1 m; en una capital, la que tendría que quedar
+a menos de 0,65 no va (una de cada seis en los fiordos).
 
 ---
 
@@ -284,7 +320,8 @@ A single field scarecrow, a wooden pole with a crossbar for arms, an old patched
 
 ## Qué falta en el juego cuando lleguen
 
-Los modelos entran por su id, sin código para registrarlos (`src/world/props.c`), pero hay que decirle a la ciudad que los
-use en lugar de los kits, como ya hace con las yurtas (`draw_city`, `src/game/city_game.c`): la casa, el palacio y los
-tres talleres de cada cultura, el granero y el templo. Las piezas de las murallas nuevas van en `src/sim/murallas.c`
-(su `MurallaForma`, como las demás). Eso se hace a medida que lleguen.
+Los modelos entran por su id, sin código para registrarlos (`src/world/props.c`). Para que la ciudad los use en lugar de
+los kits, alcanza con poner su id en `CITY_MODELS` (`src/game/city_game.c`), en su tipo del kit y su región: la casa,
+el palacio y los talleres de cada cultura, el granero y el templo. Las piezas de las murallas nuevas van en
+`src/sim/murallas.c` (su módulo al final de `MurallaModulo`, su corte en `tools/modelos/murallas.py` y su
+`MurallaForma`, generada, como las demás).

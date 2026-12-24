@@ -7,9 +7,31 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.20.1, las ciudades por dentro y por fuera: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su
-  release, que pidió el usuario. Antes, la v0.20.0 (las ciudadelas del mundo, PR #214), publicada el 23/12 con el APK y
-  el ZIP de Windows.
+- **La versión:** v0.20.1, las ciudades por dentro y por fuera: su PR (#215, desde `claude/scavenger-meal-prep-3f4kri`)
+  y su release, que pidió el usuario. Antes, la v0.20.0 (las ciudadelas del mundo, PR #214), publicada el 23/12 con el
+  APK y el ZIP de Windows.
+- **Lo nuevo, en la rama `claude/scavenger-meal-prep-3f4kri`, sin PR ni versión todavía:** los trece modelos de las
+  ciudades que subió el usuario el 24/12 (imágenes de Gemini y sus mallas de Hunyuan3D, sin color; ver
+  [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md), «Lo que ya llegó»). Cada malla, pintada desde su imagen con Hunyuan3D-2
+  Paint (`hunyuan_pintar.py --murallas` y `--ciudades`, nuevo) e importada con su textura de 256 px (los edificios,
+  con su color igualado al de su imagen: `tools/modelos/ciudades.py --traer`, nuevo):
+  - **las piezas de muralla** (`tools/modelos/murallas.py`, que ahora descarta el fondo gris de las imágenes de Gemini
+    al igualar el color; `src/sim/murallas.inc`, regenerado): en los fiordos, la torre redonda, la torre de la puerta
+    (hueca: se pasa por su medio, con las hojas del portón de adobe; la guardia, delante) y, en la capital, el torreón
+    en una torre de su línea (`CityLine.keep`, en `src/sim/army.c`; sin casas encima, `house_free`); en los fuertes de
+    la estepa seca, dos terrazas de adobe que se suben por su escalera. Ver [MUNDO.md](MUNDO.md), «Las murallas»;
+  - **los edificios** (`CITY_MODELS` y `draw_building`, en `src/game/city_game.c`): las casas del bosque, del altiplano
+    y de los fiordos, la yurta (ahora también en las aldeas de la estepa), la carreta-casa, el granero sobre postes,
+    el templo del fuego de piedra, el salón del jarl, el palacio de adobe y el cuartel de adobe, en lugar del kit. Cada
+    casa de un modelo se achica lo justo para no pisar a sus vecinas, con 1 m entre ellas (`city_fit_houses`, en
+    `src/sim/city.c`, con la caja de cada modelo: `props_model_box`): la casa larga de los fiordos, de 11 m, en el anillo
+    de una aldea (una casa cada 9,8 m) se tocaba con las de al lado. Ver [MUNDO.md](MUNDO.md), «Las ciudadelas»;
+  - **las pruebas:** `test_murallas_fiordos_terrazas` y `test_ciudades_casas_caben`, nuevas; `test_murallas` y
+    `test_murallas_fuertes` cuentan las torres y las puertas con `muralla_es_torre` y `muralla_es_puerta`, con la pieza
+    de cada región (las mismas comprobaciones). `--ir torreon-fiordos`, `terrazas-estepa`, `casas-<región>` y
+    `palacio-<región>`; las capturas `ciudad_*`, `aldea_*`, `murallas_torre_redonda`, `ciudadela_fiordos_torreon` y
+    `ciudadela_fuerte_terrazas`, nuevas;
+  - **Falta:** los modelos que siguen en la lista; el PR, la versión y la release, con el OK del usuario.
 - **Lo de la v0.20.1** (lo pidió el usuario el 24/12; ver [MUNDO.md](MUNDO.md), «Las ciudadelas» y «Los campos»):
   - **la gente de las ciudades y de los fuertes, con los modelos de personajes** (`src/game/city_game.c`: `folk`,
     `guard`): la persona y los colores de cada uno salen de su id y su papel (`ga_person`, como la tropa), con su clip
@@ -131,6 +153,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 ## Registro
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
+
+- **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los trece modelos de las ciudades del usuario (Gemini y Hunyuan3D), pintados e importados: la torre redonda, el torreón y la torre de la puerta de los fiordos, las terrazas de los fuertes de la estepa seca, y las casas, la carreta, el granero, el templo, dos palacios y el cuartel en lugar del kit, cada casa achicada para caber en su lote, sin PR. Falta: el PR y la versión, con el OK del usuario; los demás modelos de la lista.
 
 - **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.20.1, las ciudades por dentro y por fuera, con el PR y la release que pidió el usuario. Sigue: los modelos de la lista (`docs/MODELOS_CIUDADES.md`), cuando lleguen.
 - **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la gente de las ciudades con los modelos de personajes, los campos rehechos (surcos, cultivos por región y estación, lindes), la capital de los fiordos en la costa con su calzada y la lista de los modelos que faltan (`docs/MODELOS_CIUDADES.md`), sin PR. Falta: el PR y la versión, con el OK del usuario; los modelos de la lista.
