@@ -35,8 +35,10 @@ Antes (v0.19.1) todas las capitales eran el mismo polígono de 12 torres a 42 m,
 `test_murallas_fuertes` con los valores nuevos). Lo
 que falta espera los modelos del usuario (abajo) o una decisión suya:
 - el paso elevado de los fiordos: hecho después de la v0.20.0. El usuario pidió llevar la capital de los fiordos a la
-  costa (24 de diciembre): va en un promontorio de la costa (`fjord_cape`, `src/sim/world.c`, con su prueba
-  `test_capital_fiordos_costa`) y se llega por una calzada de losas, por lo alto de la lengua de tierra (abajo, fase 3);
+  costa (24 de diciembre): va en la costa (`fjord_cape`, `src/sim/world.c`, con su prueba `test_capital_fiordos_costa`)
+  y se llega por una calzada de losas (abajo, fase 3). Primero fue en un promontorio, como su vista; el mismo día el
+  usuario pidió las ciudadelas y los fuertes en llano, y la eligió en lo más llano de la costa, sin promontorio
+  (`flat_settle`, `test_ciudadelas_en_llano`; [MUNDO.md](MUNDO.md), «Las capitales y los fuertes, en llano»);
 - las terrazas de los fuertes de la estepa seca, la torre redonda, el torreón y la torre de la puerta de los fiordos:
   hechos con sus modelos (24 de diciembre de 2026; `test_murallas_fiordos_terrazas`). Las tinajas, con el suyo.
 - «La estepa seca» son los fuertes de la estepa (los dos de cada mundo).
@@ -89,10 +91,10 @@ que falta espera los modelos del usuario (abajo) o una decisión suya:
   - El desierto: el palacio y los graneros en el recinto de adentro; las casas, entre los dos muros.
 - **El foso** de la estepa y del bosque: una franja de tierra oscura afuera del muro, con su hueco frente a cada
   puerta (en el color del suelo, sin cavar el relieve).
-- **El paso elevado** de los fiordos: la capital, en su promontorio de la costa (de toda la costa de su región, el lugar
-  con la huella en seco y el mar a 90 m en al menos el 40 % de las direcciones), y su calzada de piedra: 50 m de losas
-  con su cordón, de la puerta hacia la tierra por lo alto de la lengua de tierra. El promontorio sigue en tierra, así
-  que no hizo falta el puente: va pegada al suelo (`draw_causeway`, `src/game/city_game.c`).
+- **El paso elevado** de los fiordos: la capital, en la costa (de toda la costa de su región, el lugar más llano con la
+  huella en seco y el mar a 120 m en al menos un cuarto de las direcciones), y su calzada de piedra: 50 m de losas con
+  su cordón, de la puerta hacia la tierra alta. La capital sigue en tierra, así que no hizo falta el puente: la calzada
+  va pegada al suelo (`draw_causeway`, `src/game/city_game.c`).
 - **El templo del fuego** queda en las aldeas: en las ciudadelas, entre las casas sueltas, no cabe (vuelve con su
   modelo).
 - **Las formaciones de roca** (las del desierto, del altiplano y de la costa) ya no caen en los pueblos ni en sus

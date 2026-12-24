@@ -7119,9 +7119,11 @@ static void test_ciudadelas(void) {
     CHECK(fabsf(city_line_gate_angle(ring, 1) - city_gate_angle(1)) < 1e-4f && city_line_stair(ring, 1) == 1 && city_line_stair(ring, 3) == 0);
 }
 
-// La capital de los fiordos, en su promontorio de la costa (src/sim/world.c, fjord_cape; docs/PLAN_CIUDADELAS.md): el mar
-// alrededor (a 90 m, en al menos 10 de 24 direcciones), la huella y su muralla en seco, cerca del borde (la costa) y no
-// tierra adentro, y su unica puerta hacia la tierra; siempre el mismo lugar para la misma semilla.
+// La capital de los fiordos, en la costa (src/sim/world.c, fjord_cape; docs/PLAN_CIUDADELAS.md): el mar cerca (a 120 m,
+// en al menos 6 de 24 direcciones), la huella y su muralla en seco, cerca del borde (la costa) y no tierra adentro, y su
+// unica puerta hacia la tierra; siempre el mismo lugar para la misma semilla. Hasta el 24/12/2026 iba sobre un
+// promontorio (el mar a 90 m en 10 de 24 direcciones), con hasta 34 m de desnivel bajo su muralla: el usuario la eligio en
+// la costa, en lo mas llano (test_ciudadelas_en_llano).
 static void test_capital_fiordos_costa(void) {
     static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
     int halladas = 0;
@@ -7135,11 +7137,11 @@ static void test_capital_fiordos_costa(void) {
         const Settlement *s = &w->settlements[ci];
         int sea = 0;
         for (int k = 0; k < 24; k++) {
-            float a = (float)k * 2.0f * PI_T / 24.0f, px = s->x + cosf(a) * 90.0f, pz = s->z + sinf(a) * 90.0f;
+            float a = (float)k * 2.0f * PI_T / 24.0f, px = s->x + cosf(a) * 120.0f, pz = s->z + sinf(a) * 120.0f;
             WaterKind wk;
             sea += world_water(w, px, pz, 0.0f, &wk) > world_height(w, px, pz) - 0.05f && wk == WATER_SEA;
         }
-        CHECK(sea >= 10);
+        CHECK(sea >= 6);
         CHECK(world_region(w, s->x, s->z) == REGION_FJORD && world_footprint_dry(w, s->x, s->z, WORLD_FOOT_CAPITAL, false));
         CHECK(world_edge_distance(w, s->x, s->z) < 600.0f);
         CityLine l;
@@ -7360,6 +7362,49 @@ static void test_ciudades_casas_caben(void) {
     CityLotSize tres[3] = { { 2.84f, 5.5f, 1.0f, true }, { 2.84f, 5.5f, 1.0f, true }, { 2.84f, 5.5f, 1.0f, true } };
     city_fit_houses(fila, 3, tres);
     CHECK(tres[2].esc == 0.0f && tres[2].hx == 0.0f && tres[0].esc == 1.0f && tres[1].esc == 1.0f);
+}
+
+// Las capitales y los fuertes, en llano (src/sim/world.c: flat_settle y fjord_cape; el pedido del usuario del 24/12/2026:
+// sus murallas no suben en escalones). En ocho mundos, el desnivel bajo la huella (world_relief): las capitales, de 3,5 m
+// como mucho (antes, hasta 17,6); la de los fiordos, en la costa, de 8 (antes, de 23 a 34 en su promontorio); los
+// fuertes con guarnicion y las fortalezas derruidas, de 5 como mucho y 2 de media (antes, hasta 27). Siempre en el mismo
+// lugar para la misma semilla, en seco y en su region. world_relief, de lo mas bajo a lo mas alto: 0 en lo llano.
+static void test_ciudadelas_en_llano(void) {
+    static const uint32_t SEEDS[] = { 1206u, 77u, 555u, 7u, 42u, 1984u, 2024u, 31337u };
+    static World again;
+    int capitales = 0, fiordos = 0, fuertes = 0, malas = 0, distintas = 0;
+    float max_cap = 0.0f, max_fj = 0.0f, max_fuerte = 0.0f, suma = 0.0f;
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        world_generate(&again, SEEDS[i]);
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int k = 0; k < w->settlement_count; k++) {
+            const Settlement *s = &w->settlements[k];
+            if (s->kind != SETTLE_CAPITAL) continue;
+            float r = world_relief(w, s->x, s->z, WORLD_FOOT_CAPITAL);
+            if (s->region == REGION_FJORD) fiordos++, max_fj = fmaxf(max_fj, r);
+            else capitales++, max_cap = fmaxf(max_cap, r);
+            malas += world_region(w, s->x, s->z) != s->region || !world_footprint_dry(w, s->x, s->z, WORLD_FOOT_CAPITAL, false);
+            distintas += again.settlements[k].x != s->x || again.settlements[k].z != s->z;
+        }
+        for (int k = 0; k < w->site_count; k++) {
+            const WorldSite *st = &w->sites[k];
+            if (st->kind != SITE_FORT && st->kind != SITE_RUINED_FORT) continue;
+            float r = world_relief(w, st->x, st->z, WORLD_FOOT_FORT);
+            fuertes++, suma += r, max_fuerte = fmaxf(max_fuerte, r);
+            malas += world_region(w, st->x, st->z) != st->region || !world_footprint_dry(w, st->x, st->z, WORLD_FOOT_SITE, false);
+            distintas += again.sites[k].x != st->x || again.sites[k].z != st->z;
+        }
+    }
+    CHECK(capitales == 32 && fiordos == 8 && fuertes >= 200);
+    CHECK(max_cap < 3.5f && max_fj < 8.0f && max_fuerte < 5.0f && suma < 2.0f * (float)fuertes);
+    CHECK(malas == 0 && distintas == 0);
+    // La medida: en un llano, poco; en una ladera, lo que sube en el ancho de la huella.
+    const World *w = world_for_seed(1206u);
+    const Settlement *s = NULL;
+    for (int k = 0; k < w->settlement_count && !s; k++)
+        if (w->settlements[k].kind == SETTLE_CAPITAL && w->settlements[k].region == REGION_HIGHLAND) s = &w->settlements[k];
+    CHECK(s && world_relief(w, s->x, s->z, 1.0f) < world_relief(w, s->x, s->z, WORLD_FOOT_CAPITAL) + 1e-4f);
+    CHECK(s && world_relief(w, s->x, s->z, 0.0f) == 0.0f);
 }
 
 static void test_puentes_pilas(void) {
@@ -9588,6 +9633,7 @@ int main(void) {
     RUN(test_capital_fiordos_costa);
     RUN(test_murallas_fiordos_terrazas);
     RUN(test_ciudades_casas_caben);
+    RUN(test_ciudadelas_en_llano);
     RUN(test_ancient);
     RUN(test_buildkit);
     RUN(test_ancient_towns_in_world);

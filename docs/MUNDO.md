@@ -341,7 +341,7 @@ mueven. Es convexa: de adentro a adentro se va derecho.
 | La estepa | el anillo de madera con su foso, las yurtas y el fogón (`estepa_anillo.jpg`) | el anillo de siempre: 12 torres a 42 m, cuatro puertas acodadas a 15, 105, 195 y 285 grados |
 | El bosque | la empalizada ovalada de troncos (`bosque_empalizada.jpg`) | un óvalo de 10 torres, de 45 × 32 m, con el eje largo a lo largo de la ladera; dos puertas en las puntas del eje corto, sin antemuro |
 | El altiplano | la fortaleza de piedra sobre la cresta (`altiplano_cresta.jpg`) | 12 torres que siguen lo alto (el muro va donde el suelo no cae más de 5 m desde el centro), alargada a lo largo del eje alto; una puerta en cada punta, con su antemuro |
-| Los fiordos | la fortaleza de piedra en el promontorio (`fiordos_promontorio.jpg`) | 10 torres sobre lo alto, más redonda; una puerta, hacia donde sigue la tierra alta, y el torreón en una de las dos torres del tramo opuesto; en la costa (abajo) |
+| Los fiordos | la fortaleza de piedra en el promontorio (`fiordos_promontorio.jpg`) | 10 torres sobre lo alto, más redonda; una puerta, hacia donde sigue la tierra alta, y el torreón en una de las dos torres del tramo opuesto; en lo más llano de la costa (abajo) |
 | El desierto | el doble recinto de adobe junto al oasis (`desierto_doble_recinto.jpg`) | el cuadrado de afuera, de 66 m, con 12 torres (las esquinas y dos junto a cada puerta), dos puertas en lados opuestos y el lado sin puerta hacia el agua más cercana; adentro, otro de 32 m con sus cuatro torres y dos puertas frente a las de afuera |
 
 - **El asedio, con la línea de cada ciudad:** cruzar la muralla, las puertas (abiertas en paz, cerradas en guerra, que
@@ -383,17 +383,30 @@ mueven. Es convexa: de adentro a adentro se va derecho.
   torres con la puerta entre dos de ellas (`estepa_seca_terrazas.jpg`); en el bosque, el óvalo de empalizada de seis,
   con dos escaleras derechas; en el altiplano y en los fiordos, seis torres de piedra que se quiebran un poco; en el
   desierto, el cuadrado de adobe de siempre. Las fortalezas derruidas, lo mismo, roto.
-- **La capital de los fiordos, en la costa** (`fjord_cape`, en `src/sim/world.c`): va en un promontorio, en una de las
-  lenguas de tierra entre los fiordos, como su vista, y no tierra adentro (las demás capitales siguen a más de 500 m
-  del borde). De toda la costa de su región (de 200 a 530 m del borde del mundo: una pasada cada ~40 m y otra fina
-  alrededor del mejor), el lugar con la huella en seco (`WORLD_FOOT_CAPITAL`) y las demás reglas de los pueblos, y el
-  mar a 90 m del centro en al menos el 40 % de las direcciones (de 24); de esos, el más rodeado de mar y, a la par, el
-  más cerca de donde cayó. Si no hubiera ninguno, queda tierra adentro, como antes. Lo que se siembra después (tribus,
-  sitios, guaridas) se aparta de ella con las reglas de siempre. En las semillas de las pruebas queda con el mar en 12 a
-  18 de 24 direcciones.
+- **Las capitales y los fuertes, en llano** (`flat_settle`, en `src/sim/world.c`; el pedido del usuario del 24 de
+  diciembre de 2026): en una ladera, cada tramo de muralla queda a la altura de su suelo y la muralla sube en escalones,
+  con el adarve cortado y huecos al pie. Cada capital va al lugar de menos desnivel bajo su huella (`world_relief`: de
+  lo más bajo a lo más alto del suelo, en su centro y en tres anillos de 16 puntos) a menos de 600 m de donde cae
+  (`WORLD_FLAT_CAPITAL`), con las demás reglas de los pueblos (`place_ok`) y, a la par, el más cerca (1 m de desnivel
+  vale 500 m). Los fuertes con guarnición y las fortalezas derruidas, igual, a menos de 300 m (`WORLD_FLAT_FORT`, con
+  su huella de 26 m). Se busca primero cada 40 m (los fuertes, cada 30) con el desnivel a grandes rasgos, y después
+  cerca de los cuatro mejores. En ocho mundos de prueba (`test_ciudadelas_en_llano`), las capitales quedan con 2,8 m
+  de desnivel como mucho bajo sus 100 m (antes, hasta 17,6) y los fuertes con 1,3 de media y 4,2 como mucho (antes,
+  hasta 27). Lo que se siembra después se aparta de ellas con las reglas de siempre. Generar el mundo tarda unos
+  0,3 s más. Donde igual queda desnivel, van a ir los tramos para las laderas ([MODELOS_CIUDADES.md](MODELOS_CIUDADES.md),
+  sección 6), cuando lleguen sus modelos.
+- **La capital de los fiordos, en la costa** (`fjord_cape`, en `src/sim/world.c`): no tierra adentro (las demás
+  capitales siguen a más de 500 m del borde). De toda la costa de su región (de 200 a 530 m del borde del mundo: una
+  pasada cada ~40 m y otra fina alrededor del mejor), el lugar con la huella en seco (`WORLD_FOOT_CAPITAL`), las demás
+  reglas de los pueblos y el mar a 120 m del centro en al menos un cuarto de las direcciones (de 24); de esos, el más
+  llano y, a la par, el más cerca de donde cayó. Hasta el 24 de diciembre de 2026 iba sobre un promontorio, como su
+  vista (el mar a 90 m en el 40 % de las direcciones), pero la costa de los fiordos es abrupta: tenía de 23 a 34 m de
+  desnivel bajo la muralla, y el promontorio más llano, de 11 a 27. El usuario la eligió en la costa y en llano: queda
+  con 4 a 8 m (en toda la región, ningún lugar de 100 m tiene menos de 4). Si no hubiera ninguno, queda tierra adentro,
+  en lo más llano cerca, como las demás.
 - **La calzada de los fiordos:** de su única puerta hacia la tierra, 50 m de losas de piedra con su cordón a cada lado,
-  por lo alto de la lengua de tierra (cada 3,5 m, hacia donde el suelo queda más alto, sin entrar al agua). Va pegada
-  al suelo como se dibuja: el promontorio sigue en tierra, así que no hace falta el puente de su vista.
+  hacia donde el suelo queda más alto (cada 3,5 m, sin entrar al agua). Va pegada al suelo como se dibuja: la capital
+  sigue en tierra, así que no hace falta el puente de su vista.
 - **La gente de las ciudades y de los fuertes** son los modelos de personajes, como la tropa
   (`src/sim/gente.h`): la gente de la ciudad en la plaza (tres que charlan en ronda y tres que van y vienen), el escriba
   del palacio, los labradores en los campos, la guardia del palacio, de las puertas y del adarve, y la de los fuertes,

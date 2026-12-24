@@ -331,10 +331,13 @@ bool decor_bridge(const World *w, float px, float pz, DecorBridge *out) {
 const PuenteForma *puente_forma(PuenteModulo m) { return (unsigned)m < PUENTE_MODULOS ? &PUENTE_FORMAS[m] : NULL; }
 
 // Las muestras van del 2 % al 98 % del largo (puentes.py); mas alla, las de las puntas.
+// En cada punta, PUENTE_JUNTA m de mas: en la junta de dos piezas (la punta de una es la de la otra) el tablero sigue, sin
+// un hueco de redondeo justo en la junta.
+#define PUENTE_JUNTA 0.02f
 float puente_modulo_tablero(PuenteModulo m, float stretch, float lx) {
     const PuenteForma *f = &PUENTE_FORMAS[m];
     float half = 0.5f * f->largo * stretch;
-    if (fabsf(lx) > half) return -1.0f;
+    if (fabsf(lx) > half + PUENTE_JUNTA) return -1.0f;
     float u = ((lx + half) / (2.0f * half) - 0.02f) / 0.96f * (float)(PUENTE_MUESTRAS - 1);
     if (u <= 0.0f) return f->tablero[0];
     if (u >= (float)(PUENTE_MUESTRAS - 1)) return f->tablero[PUENTE_MUESTRAS - 1];
