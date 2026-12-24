@@ -895,6 +895,29 @@ bool world_footprint_dry(const World *w, float x, float z, float r, bool sea_ok)
     return true;
 }
 
+float world_relief(const World *w, float x, float z, float r) {
+    float lo = world_height(w, x, z), hi = lo;
+    for (int ring = 1; ring <= 3; ring++)
+        for (int k = 0; k < 16; k++) {
+            float a = (float)k * (PI_F / 8.0f) + 0.2f * (float)ring, rr = r * (float)ring / 3.0f;
+            float h = world_height(w, x + cosf(a) * rr, z + sinf(a) * rr);
+            lo = fminf(lo, h), hi = fmaxf(hi, h);
+        }
+    return hi - lo;
+}
+
+// El mismo desnivel, a grandes rasgos (para buscar): el centro y dos anillos de 8 puntos.
+static float relief_quick(const World *w, float x, float z, float r) {
+    float lo = world_height(w, x, z), hi = lo;
+    for (int ring = 1; ring <= 2; ring++)
+        for (int k = 0; k < 8; k++) {
+            float a = (float)k * (PI_F / 4.0f) + 0.39f * (float)ring, rr = r * 0.5f * (float)ring;
+            float h = world_height(w, x + cosf(a) * rr, z + sinf(a) * rr);
+            lo = fminf(lo, h), hi = fmaxf(hi, h);
+        }
+    return hi - lo;
+}
+
 static bool dry_spot(const World *w, float x, float z) {
     float h = world_height(w, x, z);
     if (world_water(w, x, z, 3.0f, NULL) > h - 0.5f) return false;
@@ -1426,16 +1449,19 @@ static bool town_flat(const World *w, float x, float z) {
     return hi - lo < 1.2f;
 }
 
-// La capital de los fiordos va en la costa (docs/PLAN_CIUDADELAS.md, el pedido del usuario del 24/12/2026): sobre un
-// promontorio, en la punta de una de las lenguas de tierra entre los fiordos, como su vista
-// (arte/fuentes/mundo/ciudadelas/fiordos_promontorio.jpg): la huella en seco (place_ok) y el mar alrededor, a CAPE_R m
-// del centro en al menos CAPE_SEA de las direcciones. Se busca en toda la costa de la region, de CAPE_IN0 a CAPE_IN1 m del
-// borde del mundo (la costa esta a SHORE_E y los fiordos entran mas).
-#define CAPE_R 90.0f
-#define CAPE_SEA 0.4f
+// La capital de los fiordos va en la costa (docs/PLAN_CIUDADELAS.md, el pedido del usuario del 24/12/2026), en lo mas
+// llano de ella (su otro pedido del mismo dia: las murallas, en llano). Antes iba sobre un promontorio, como su vista
+// (arte/fuentes/mundo/ciudadelas/fiordos_promontorio.jpg), pero en la costa abrupta de los fiordos los promontorios
+// tienen de 11 a 27 m de desnivel bajo la muralla; con el mar a CAPE_R m en CAPE_SEA de las direcciones, de 4 a 8. La
+// huella, en seco (place_ok). Se busca en toda la costa de la region, de CAPE_IN0 a CAPE_IN1 m del borde del mundo (la
+// costa esta a SHORE_E y los fiordos entran mas): el lugar de menos desnivel (world_relief) y, a la par, el mas cerca de
+// donde cayo (CAPE_NEAR m de desnivel por m).
+#define CAPE_R 120.0f
+#define CAPE_SEA 0.25f
 #define CAPE_DIRS 24
 #define CAPE_IN0 200.0f
 #define CAPE_IN1 530.0f
+#define CAPE_NEAR 0.0005f
 
 static bool is_cape(const World *w, PlaceKind kind, int idx) {
     return kind == PLACE_SETTLEMENT && w->settlements[idx].kind == SETTLE_CAPITAL && w->settlements[idx].region == REGION_FJORD;
@@ -1522,30 +1548,31 @@ static bool place_ok_at(const World *w, PlaceKind kind, int idx, float x, float 
 
 static bool place_ok(const World *w, PlaceKind kind, int idx, float x, float z) { return place_ok_at(w, kind, idx, x, z, false); }
 
-// Lo que vale (x, z) para la capital idx de los fiordos: lo rodeada de mar que esta y, a la par, lo cerca de (ox, oz); o
-// -1e9 si no sirve. Antes de lo caro, ocho direcciones: el mar de un promontorio (mas de 144 grados seguidos) toca tres
-// al menos.
-static float cape_score(const World *w, int idx, float x, float z, float ox, float oz) {
+// Lo que vale (x, z) para la capital idx de los fiordos: menos su desnivel y, a la par, lo lejos de (ox, oz); o -1e9 si
+// no sirve o si no le gana a best. Antes de lo caro, el agua, el mar en alguna de ocho direcciones y el desnivel a grandes
+// rasgos.
+static float cape_score(const World *w, int idx, float x, float z, float ox, float oz, float best) {
     if (world_water(w, x, z, 0.0f, NULL) > world_height(w, x, z) - 0.5f) return -1e9f; // en el agua
     int quick = 0;
-    for (int k = 0; k < 8 && quick + (8 - k) >= 3; k++) quick += sea_at(w, x + cosf((float)k * 0.25f * PI_F) * CAPE_R, z + sinf((float)k * 0.25f * PI_F) * CAPE_R);
-    if (quick < 3) return -1e9f;
-    float sea = cape_sea(w, x, z, CAPE_SEA);
-    if (sea < CAPE_SEA || !place_ok_at(w, PLACE_SETTLEMENT, idx, x, z, true)) return -1e9f;
-    return sea - sqrtf((x - ox) * (x - ox) + (z - oz) * (z - oz)) / 20000.0f;
+    for (int k = 0; k < 8 && !quick; k++) quick += sea_at(w, x + cosf((float)k * 0.25f * PI_F) * CAPE_R, z + sinf((float)k * 0.25f * PI_F) * CAPE_R);
+    if (!quick) return -1e9f;
+    float near = sqrtf((x - ox) * (x - ox) + (z - oz) * (z - oz)) * CAPE_NEAR;
+    if (-(relief_quick(w, x, z, WORLD_FOOT_CAPITAL) + near) <= best) return -1e9f; // ni a grandes rasgos le gana
+    if (cape_sea(w, x, z, CAPE_SEA) < CAPE_SEA || !place_ok_at(w, PLACE_SETTLEMENT, idx, x, z, true)) return -1e9f;
+    return -(world_relief(w, x, z, WORLD_FOOT_CAPITAL) + near);
 }
 
-// El promontorio de la capital idx de los fiordos: de los lugares de la costa que cumplen todo (place_ok_at con la regla
-// de la costa), el mas rodeado de mar; a la par, el mas cerca de donde cayo. Primero una pasada gruesa por toda la costa
-// de la region (cada ~40 m a lo largo y 30 m hacia adentro) y despues una fina alrededor del mejor (cada 15 m). false si no hay ninguno: queda tierra adentro, como
-// antes (settle). Sin azar: sale del mundo.
+// El lugar de la capital idx de los fiordos en la costa: de los que cumplen todo (place_ok_at con la regla de la costa),
+// el mas llano; a la par, el mas cerca de donde cayo. Primero una pasada gruesa por toda la costa de la region (cada ~40 m
+// a lo largo y 30 m hacia adentro) y despues una fina alrededor del mejor (cada 15 m). false si no hay ninguno: queda
+// tierra adentro, como antes (settle). Sin azar: sale del mundo.
 static bool fjord_cape(const World *w, int idx, float *x, float *z) {
     float best = -1e8f, bx = 0.0f, bz = 0.0f, ox = *x, oz = *z;
     for (float th = -PI_F; th < PI_F; th += 0.008f) {
         float re = world_edge_radius(w, th), ca = cosf(th), sa = sinf(th), mid = re - 0.5f * (CAPE_IN0 + CAPE_IN1);
         if (world_region_weight(w, REGION_FJORD, ca * mid, sa * mid) < 0.5f) continue;
         for (float e = CAPE_IN0; e <= CAPE_IN1; e += 30.0f) {
-            float px = ca * (re - e), pz = sa * (re - e), sc = cape_score(w, idx, px, pz, ox, oz);
+            float px = ca * (re - e), pz = sa * (re - e), sc = cape_score(w, idx, px, pz, ox, oz, best);
             if (sc > best) best = sc, bx = px, bz = pz;
         }
     }
@@ -1553,7 +1580,7 @@ static bool fjord_cape(const World *w, int idx, float *x, float *z) {
     float cx = bx, cz = bz;
     for (int i = -4; i <= 4; i++)
         for (int j = -4; j <= 4; j++) {
-            float px = cx + (float)i * 15.0f, pz = cz + (float)j * 15.0f, sc = (i || j) ? cape_score(w, idx, px, pz, ox, oz) : -1e9f;
+            float px = cx + (float)i * 15.0f, pz = cz + (float)j * 15.0f, sc = (i || j) ? cape_score(w, idx, px, pz, ox, oz, best) : -1e9f;
             if (sc > best) best = sc, bx = px, bz = pz;
         }
     *x = bx, *z = bz;
@@ -1577,19 +1604,61 @@ static bool settle(const World *w, PlaceKind kind, int idx, float *x, float *z) 
     return false;
 }
 
+// Lo mas llano cerca (el pedido del usuario del 24/12/2026: las murallas de las capitales y de los fuertes, sin subir en
+// escalones): de los lugares a menos de reach m de donde cayo la cosa idx que cumplen todo (place_ok), el de menos
+// desnivel bajo su huella de radio foot (world_relief) y, a la par, el mas cerca (FLAT_NEAR m de desnivel por m). Primero
+// una pasada gruesa con el desnivel a grandes rasgos (cada FLAT_STEP m; en lo de los fuertes, que es menos, cada 3/4)
+// que guarda los FLAT_KEEP mejores; despues, una fina alrededor de cada uno (a un tercio del paso). false si no hay
+// ninguno: queda donde estaba. Sin azar.
+#define FLAT_STEP 40.0f
+#define FLAT_KEEP 4
+#define FLAT_NEAR 0.002f
+static bool flat_settle(const World *w, PlaceKind kind, int idx, float *x, float *z, float reach, float foot) {
+    float ox = *x, oz = *z, kx[FLAT_KEEP], kz[FLAT_KEEP], ks[FLAT_KEEP], step = reach > 400.0f ? FLAT_STEP : 0.75f * FLAT_STEP;
+    int nk = 0;
+    for (float dx = -reach; dx <= reach + 0.01f; dx += step)
+        for (float dz = -reach; dz <= reach + 0.01f; dz += step) {
+            float d2 = dx * dx + dz * dz;
+            if (d2 > reach * reach) continue;
+            float px = ox + dx, pz = oz + dz, sc = relief_quick(w, px, pz, foot) + sqrtf(d2) * FLAT_NEAR;
+            if ((nk == FLAT_KEEP && sc >= ks[nk - 1]) || !place_ok(w, kind, idx, px, pz)) continue;
+            int k = nk < FLAT_KEEP ? nk++ : nk - 1;
+            for (; k > 0 && ks[k - 1] > sc; k--) kx[k] = kx[k - 1], kz[k] = kz[k - 1], ks[k] = ks[k - 1];
+            kx[k] = px, kz[k] = pz, ks[k] = sc;
+        }
+    if (!nk) return false;
+    float best = 1e9f, bx = ox, bz = oz;
+    for (int k = 0; k < nk; k++)
+        for (int i = -1; i <= 1; i++)
+            for (int j = -1; j <= 1; j++) {
+                float px = kx[k] + (float)i * step / 3.0f, pz = kz[k] + (float)j * step / 3.0f;
+                float sc = world_relief(w, px, pz, foot) + sqrtf((px - ox) * (px - ox) + (pz - oz) * (pz - oz)) * FLAT_NEAR;
+                if (sc >= best || ((i || j) && !place_ok(w, kind, idx, px, pz))) continue;
+                best = sc, bx = px, bz = pz;
+            }
+    *x = bx, *z = bz;
+    return true;
+}
+
+// Los fuertes con guarnicion y las fortalezas derruidas, en llano (flat_settle).
+static bool is_fort(SiteKind k) { return k == SITE_FORT || k == SITE_RUINED_FORT; }
+
 // Nada sobre el agua ni dentro de ella: lo que cayo sobre un lago (o un rio, el canal o el mar)
 // o, los pueblos y las tribus, sobre la nieve de todo el año, se corre al lugar valido mas cercano.
 // Va al final y sin tocar el azar: lo demas del mundo (sus nombres, lo que esta en seco) queda igual.
-// La capital de los fiordos, a su promontorio de la costa (fjord_cape); lo que se sembro despues se aparta de ella.
+// La capital de los fiordos, a lo mas llano de la costa (fjord_cape); las demas capitales y las fortalezas derruidas, a lo
+// mas llano cerca (flat_settle); lo que se sembro despues se aparta de ellas.
 static void settle_all(World *w) {
     for (int i = 0; i < w->settlement_count; i++) {
         Settlement *s = &w->settlements[i];
         if (is_cape(w, PLACE_SETTLEMENT, i) && fjord_cape(w, i, &s->x, &s->z)) continue; // la de los fiordos, en la costa
+        if (s->kind == SETTLE_CAPITAL && flat_settle(w, PLACE_SETTLEMENT, i, &s->x, &s->z, WORLD_FLAT_CAPITAL, WORLD_FOOT_CAPITAL)) continue;
         settle(w, PLACE_SETTLEMENT, i, &s->x, &s->z);
     }
     for (int i = 0; i < w->tribe_count; i++) settle(w, PLACE_TRIBE, i, &w->tribes[i].x, &w->tribes[i].z);
     for (int i = 0; i < w->site_count; i++) {
         WorldSite *st = &w->sites[i];
+        if (is_fort(st->kind) && flat_settle(w, PLACE_SITE, i, &st->x, &st->z, WORLD_FLAT_FORT, WORLD_FOOT_FORT)) continue;
         if (settle(w, PLACE_SITE, i, &st->x, &st->z) && st->kind == SITE_HARBOR) st->yaw = atan2f(st->x, st->z); // mirando al mar
     }
     for (int i = 0; i < w->den_count; i++) settle(w, PLACE_DEN, i, &w->dens[i].x, &w->dens[i].z);
@@ -1639,6 +1708,7 @@ static void place_more_forts(World *w) {
             st->x = x, st->z = z, st->region = RULES[r].rg, st->kind = SITE_RUINED_FORT;
             st->yaw = rng_float(&rng) * 2.0f * PI_F;
             if (!place_ok(w, PLACE_SITE, w->site_count, x, z)) continue;
+            flat_settle(w, PLACE_SITE, w->site_count, &st->x, &st->z, WORLD_FLAT_FORT, WORLD_FOOT_FORT);
             w->site_count++, made++;
         }
 }
@@ -1661,6 +1731,7 @@ static void place_more_ruins(World *w) {
             st->x = x, st->z = z, st->region = RULES[r].rg, st->kind = RULES[r].kind;
             st->yaw = rng_float(&rng) * 2.0f * PI_F;
             if (!place_ok(w, PLACE_SITE, w->site_count, x, z)) continue;
+            if (is_fort(st->kind)) flat_settle(w, PLACE_SITE, w->site_count, &st->x, &st->z, WORLD_FLAT_FORT, WORLD_FOOT_FORT);
             w->site_count++, made++;
         }
 }
@@ -1682,6 +1753,7 @@ static void place_garrison_forts(World *w) {
             st->x = x, st->z = z, st->region = RULES[r].rg, st->kind = SITE_FORT;
             st->yaw = rng_float(&rng) * 2.0f * PI_F;
             if (!place_ok(w, PLACE_SITE, w->site_count, x, z)) continue;
+            flat_settle(w, PLACE_SITE, w->site_count, &st->x, &st->z, WORLD_FLAT_FORT, WORLD_FOOT_FORT);
             w->site_count++, made++;
         }
 }

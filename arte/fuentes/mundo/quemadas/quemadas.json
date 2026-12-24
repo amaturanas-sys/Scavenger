@@ -1,0 +1,51 @@
+{
+ "_origen": "Las subio el usuario el 24 de diciembre de 2026 (despues de los tramos de las laderas), con este pedido: «This is a new biome for the Game. A place where perpetual fire rages, ruines burn for eternity, carcasses of armored Warriors lay on the ground and Spears stuck on the earth shoot up aiming at the sky in different angles. Most Animals Will avoid these places, except for those who feed on the dead. Great brutes (Giant Warriors but undead and posessed by some demonic rage) inhabit these lands, they roam the landscape in search for new victims.» Ocho imagenes de 2000 x 1125: cuatro a ras del suelo y cuatro desde arriba (la mancha en el cruce de las regiones, en la nieve, en el bosque y en el desierto), aca tal cual. Lo que eligio el usuario: manchas por region, cada una sobre la suya; los brutos, con su modelo (los prompts de Gemini primero); el fuego quema.",
+ "grieta": {
+  "que": "a ras del suelo: torres y murallas de piedra almenadas ardiendo sobre las lomas, una grieta de lava que corre por el medio, arboles secos y negros, lanzas clavadas en el suelo en todos los angulos, muertos con armadura de escamas y yelmo, escudos redondos y espadas tirados en la tierra chamuscada, humo negro y brasas en el aire",
+  "imagen": "grieta.jpg",
+  "sha256_imagen": "066356424ce6d31b9907f0162288afc78b843eb995a81c79295fd1d32d7eb723",
+  "original": "2576 x 1449, tal cual"
+ },
+ "ladera": {
+  "que": "a ras del suelo, en una ladera: el muro de piedra derrumbado y la empalizada ardiendo, una torre de piedra con su atalaya de madera en llamas, un arbol seco quemandose, carretas rotas, un estandarte, muertos con armadura y escudos de madera, lanzas y espadas clavadas",
+  "imagen": "ladera.jpg",
+  "sha256_imagen": "28ecb41c46db4aef0e3aa77fa619fb63ce760a67be97095727910a5f710558b2",
+  "original": "2576 x 1449, tal cual"
+ },
+ "porton": {
+  "que": "a ras del suelo: el porton de una empalizada sobre su base de piedra, roto y ardiendo; carretas, arboles secos, escudos de bronce con figuras de animales, espadas y lanzas clavadas con sangre, muertos con armadura de escamas y yelmo de punta, charcos de sangre en el barro",
+  "imagen": "porton.jpg",
+  "sha256_imagen": "24cddad88db0a55290eabd467fc0c25d35bc5b390a2b2dd81c650001301e0738",
+  "original": "2576 x 1449, tal cual"
+ },
+ "ruinas": {
+  "que": "a ras del suelo: murallas y torres de adobe y piedra derrumbadas y ardiendo bajo un cielo rojo, carretas, arboles secos, un hoyo con brasas, espadas clavadas, muertos con armadura y escudos tirados",
+  "imagen": "ruinas.jpg",
+  "sha256_imagen": "98dc9bbfa110b16c4420dde3205b1c0da2c1035041ed6e6b9c3ef8fa8a819863",
+  "original": "2576 x 1449, tal cual"
+ },
+ "cruce": {
+  "que": "desde arriba: una mancha de tierra quemada donde se juntan la nieve de la montana, el bosque de pinos, el desierto y la pradera; adentro, ruinas de muros, grietas de lava en abanico, arboles secos y focos de fuego que avanzan por el bosque",
+  "imagen": "cruce.jpg",
+  "sha256_imagen": "12d330a7173fe4168742a60814bd09915d79a1b314d18e25169b3f05002bc686",
+  "original": "2576 x 1449, tal cual"
+ },
+ "nieve": {
+  "que": "desde arriba: la mancha en el glaciar: la nieve derretida alrededor, grietas de lava que se abren hacia el hielo, ruinas de muros de piedra con focos de fuego, troncos secos y humo",
+  "imagen": "nieve.jpg",
+  "sha256_imagen": "ddeb9a479ee28f031e1369627ca2a6fb88851ae1fca9e74a14b07370e350f463",
+  "original": "2576 x 1449, tal cual"
+ },
+ "bosque": {
+  "que": "desde arriba: la mancha en el bosque de pinos: los pinos de alrededor ardiendo, troncos quemados en pie, la tierra negra con zanjas de lava, ruinas de piedra y atalayas de madera rotas, carretas y muertos",
+  "imagen": "bosque.jpg",
+  "sha256_imagen": "63aedd9d57be3fe5849a845f03598ecda7b9f53ae4ae10ee66037d789c124a40",
+  "original": "2576 x 1449, tal cual"
+ },
+ "desierto": {
+  "que": "desde arriba: la mancha en el desierto: muros y torres de adobe en ruinas con fuego adentro, grietas de lava en la tierra negra que se abre sobre la arena, lanzas clavadas, carretas, muertos y arboles secos; un camino que la cruza",
+  "imagen": "desierto.jpg",
+  "sha256_imagen": "7da8f99e7ea13857c304a6170e4bd36a8acec243db837b29148eb1c339b93057",
+  "original": "2576 x 1449, tal cual"
+ }
+}

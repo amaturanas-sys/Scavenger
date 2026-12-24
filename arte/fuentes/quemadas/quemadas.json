@@ -1,0 +1,65 @@
+{
+ "_origen": "Las subio el usuario el 24 de diciembre de 2026, despues de las vistas de las tierras quemadas (arte/fuentes/mundo/quemadas), con este pedido: «Here, i provide 3d models and reference images for the brute Warriors and carcasses that litter the ground. Some models Will have to be refined to erase artifacts. Texture images must increase variety for the corpses to avoid repetitive appearance.» Siete mallas de Hunyuan3D sin color (hy3d-model_37 a 43, de 5000 triangulos y unos 2 m, de una pieza) y siete imagenes de Gemini, aca tal cual (como llegaron: 1728 x 2304 las de los brutos, 2304 x 1728 las de los muertos y 2576 x 1449 la hoja). De que imagen salio cada malla, por lo que se ve (la cabeza y el yelmo): la imagen del muerto boca abajo no trae malla y hy3d-model_39 y 40 parecen de la misma (la hiena). Lo que hay que limpiar: el humo y las llamas de los hombros de la imagen salieron como bultos en la malla (hy3d-model_41 y 42, sobre todo). Van al bioma de las tierras quemadas, en su propio PR: los brutos con su esqueleto y sus clips; los muertos, con variantes de color para que no se repitan.",
+ "caido_espaldas": {
+  "que": "un muerto de espaldas, con armadura de escamas de bronce sobre la tunica, yelmo de punta y botas; una rodilla doblada, la mano en el pecho y el escudo redondo de madera y bronce roto bajo el brazo; sangre en la ropa",
+  "malla": "hy3d-model_38.glb",
+  "sha256_malla": "d860b6310243c0a0d08190e46ad690818ae07ad24b4365977d0f01afce6d87de",
+  "imagen": "caido_espaldas.jpg",
+  "original": "Gemini_Generated_Image_126524727c8b6667_3.jpeg",
+  "sha256_imagen": "c5e1c025ad44e3acbc0ec5c8f18363d1c118403734314af934b2fe9699223522"
+ },
+ "caido_boca_abajo": {
+  "que": "un muerto boca abajo, quemado: la armadura de escamas ennegrecida con brasas entre las placas, la ropa carbonizada y rota, las manos adelante; sin malla todavia",
+  "imagen": "caido_boca_abajo.jpg",
+  "original": "Gemini_Generated_Image_126524727c8b6667_4.jpeg",
+  "sha256_imagen": "d2fc947790b4a17d2df1df272148c0be9bcd89ff5ccd309a0b4ac78129347682"
+ },
+ "bruto_hoja": {
+  "que": "el bruto en su hoja de tres vistas (de frente, de lado y de espaldas): un gigante muerto con la piel gris agrietada de brasas y los ojos encendidos, yelmo de punta con carrilleras, coraza y faldones de escamas de bronce, tunica roja rota, brazales y grebas",
+  "malla": "hy3d-model_37.glb",
+  "sha256_malla": "5bafd32c45b535c9a5047899e6e661b2592c5c72be9822889460815e217a9778",
+  "imagen": "bruto_hoja.jpg",
+  "original": "Gemini_Generated_Image_126524727c8b6667_1.jpeg",
+  "sha256_imagen": "3eae5e9a341e34e9f3b1eb405dbe76be594bc65a386d3e59f11678fbfcb7eab8"
+ },
+ "bruto_hiena": {
+  "que": "el bruto de la piel de hiena: la cabeza de la hiena por yelmo, con las fauces abiertas, y su piel por capa; el pecho desnudo y agrietado de brasas, colmillos colgados, faldon de escamas, brazales y grebas con puas, descalzo",
+  "malla": "hy3d-model_39.glb",
+  "sha256_malla": "937ce9b2050191b143fd848189a3c89c8e9383f54b6d488783da9c3a6f5e5e66",
+  "imagen": "bruto_hiena.jpg",
+  "original": "Gemini_Generated_Image_b95d0bcae9e5a2cd_1.jpeg",
+  "sha256_imagen": "2881e19cabeaff718f8140e1a86498e1afbe10cec26fb1242e8128ef0a67a704"
+ },
+ "bruto_hiena_2": {
+  "que": "otra malla de la misma imagen, al parecer (la cabeza de orejas redondas y la capa de piel, como la de hy3d-model_39)",
+  "malla": "hy3d-model_40.glb",
+  "sha256_malla": "df4e0bbfd591062b8e33ea1244e42e3dcc42602dacb6e3c5f045a1671d7fc8a8",
+  "imagen": "bruto_hiena.jpg",
+  "original": "Gemini_Generated_Image_b95d0bcae9e5a2cd_1.jpeg",
+  "sha256_imagen": "2881e19cabeaff718f8140e1a86498e1afbe10cec26fb1242e8128ef0a67a704"
+ },
+ "bruto_jabali": {
+  "que": "el bruto de la piel de jabali: la cabeza del jabali con sus colmillos por yelmo, una mascara de bronce, coraza de escamas con correas cruzadas y dos colmillos colgados, cinturon con puas, rodilleras y grebas, descalzo",
+  "malla": "hy3d-model_43.glb",
+  "sha256_malla": "a6e542326dbf49706ab7438690ab68a332e6cef9b91a2bd1fff00b56000d901a",
+  "imagen": "bruto_jabali.jpg",
+  "original": "Gemini_Generated_Image_7f352a84c23911e7_1.jpeg",
+  "sha256_imagen": "e0fdfe4d177e728d7e6d99ec25a9386c122523f2ebfc8111548fa6e02c61db1b"
+ },
+ "bruto_puas": {
+  "que": "el bruto de las puas: yelmo conico con una pua alta y mascara, barba trenzada, coraza laminar oscura llena de puas, hombreras, brazales, rodilleras y grebas con puas, descalzo",
+  "malla": "hy3d-model_42.glb",
+  "sha256_malla": "c955065263e42572642b98dc3b9d93a586cf21a03ab1d08438d21ae9f3907bfb",
+  "imagen": "bruto_puas.jpg",
+  "original": "Gemini_Generated_Image_e8d07701d121e0c0_2.jpeg",
+  "sha256_imagen": "8afeee493c2718dabc0a7e2ecb3391010665e89a2f9484ffcbe098c203e7a51e"
+ },
+ "bruto_bronce": {
+  "que": "el bruto de bronce: yelmo conico acanalado con su cota de malla, barba, coraza laminar de bronce con rosetas, hombreras, cinturon labrado, faldones con flecos, las canillas vendadas, descalzo",
+  "malla": "hy3d-model_41.glb",
+  "sha256_malla": "312a7e07c8cd4e322ccd5ab4f5f7f68078e5029a6929a5adb3d795c4222d66af",
+  "imagen": "bruto_bronce.jpg",
+  "original": "Gemini_Generated_Image_2e64fe2502b82216_2.jpeg",
+  "sha256_imagen": "e37ebcf64080c8f1273a39c4af83bb6834170d592b27db01d60ba47c0f7c456c"
+ }
+}

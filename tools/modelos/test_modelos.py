@@ -1359,6 +1359,38 @@ def test_murallas_vano(tmp):
     assert abs(t[np.abs(c[:, 2]) > 0.31][:, :, 0].min() + 1.4) < 1e-9, "el zocalo, afuera del vano, sale como antes"
 
 
+def test_alisar_aristas(tmp):
+    """lowres.alisar_aristas (la arquitectura): una caja de 2 x 1 x 1 m con su superficie rugosa (bultos de 3 cm, como las
+    piedras de un muro) queda con sus caras planas (las normales de cada lado, todas juntas) y sus esquinas en su lugar
+    (la caja, igual a 1 cm): lo rugoso se aplana, las aristas de 90 grados no se redondean. Con alisar, convertir aplana
+    la malla antes de diezmarla y lleva la luz por esquina."""
+    box = trimesh.creation.box(extents=(2.0, 1.0, 1.0))
+    for _ in range(4):
+        box = box.subdivide()
+    v, f = np.asarray(box.vertices, dtype=np.float64), np.asarray(box.faces)
+    rng = np.random.default_rng(3)
+    en_borde = np.abs(v) > np.array([0.999, 0.499, 0.499])  # que coordenadas estan en su cara
+    cara = en_borde.sum(axis=1) == 1  # en el medio de una cara (no en una arista): se mueve hacia afuera o hacia adentro
+    rugosa = v + (rng.normal(0.0, 0.03, len(v)) * cara)[:, None] * en_borde * np.sign(v)
+    def desvio(vv):  # cuanto se apartan las normales de cada lado de la de su lado
+        t = vv[f]
+        n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+        lado = np.argmax(np.abs(box.face_normals), axis=1)
+        return float(np.mean([1.0 - np.abs(n[lado == k][:, k]).mean() for k in range(3)]))
+    va, na = lowres.alisar_aristas(rugosa, f, 0.12)
+    assert desvio(va) < 0.25 * desvio(rugosa), (desvio(rugosa), desvio(va))
+    assert np.allclose(va.max(axis=0) - va.min(axis=0), (2.0, 1.0, 1.0), atol=0.06), va.max(axis=0) - va.min(axis=0)
+    assert na.shape == (len(f), 3) and np.allclose(np.linalg.norm(na, axis=1), 1.0, atol=1e-6)
+    src = os.path.join(tmp, "caja_rugosa.glb")
+    trimesh.Trimesh(rugosa, f, process=False).export(src)
+    data, inf = lowres.convertir(src, (1.0, 1.0, 2.0), 200, nombre="caja", alisar=0.12)
+    g, pos, col = faces_of(data)
+    assert inf["tris"] <= 200 and g.triangulos() == inf["tris"], inf
+    lo, hi = pos.reshape(-1, 3).min(axis=0), pos.reshape(-1, 3).max(axis=0)
+    assert np.allclose(hi - lo, (2.0, 1.0, 1.0), atol=0.08), hi - lo
+
+
 def main():
     tests = [test_convertir, test_convertir_textura, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -1369,7 +1401,8 @@ def main():
              test_personajes_espaldas, test_personajes_pintada, test_personajes_visto_pintada,
              test_personajes_colores_pintados, test_personajes_calibrar_pintada, test_hunyuan_sin_verde,
              test_hunyuan_lado_de, test_hunyuan_imagen_propia, test_animales_calibrar, test_hunyuan_rasterizar,
-             test_remar_remo_de_pie, test_puentes, test_puentes_cimiento, test_murallas, test_murallas_vano]
+             test_remar_remo_de_pie, test_puentes, test_puentes_cimiento, test_murallas, test_murallas_vano,
+             test_alisar_aristas]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

@@ -157,6 +157,7 @@ Daga	Dagger
 Daga de anillo frágil (mal templada)	Brittle ring-pommel dagger (badly tempered)
 Daga de anillo templada	Tempered ring-pommel dagger
 Deel (caftán cruzado)	Deel (wrap caftan)
+Descanso de la empalizada	Palisade landing
 Downroad 2X2 Seam 01A	Downroad 2X2 Seam 01A
 Downroad 2X2 Seam 01B	Downroad 2X2 Seam 01B
 Downroad 2X2 Seam 01C	Downroad 2X2 Seam 01C
@@ -245,6 +246,8 @@ El salón del jarl	The jarl's hall
 Elefante de guerra	War elephant
 Empalizada corta	Short palisade
 Empalizada de la muralla	City palisade
+Empalizada en pendiente	Sloped palisade
+Empalizada escalonada	Stepped palisade
 Empalizada modular	Modular palisade
 Env Bridge 01	Env Bridge 01
 Env Bridge 02	Env Bridge 02
@@ -413,6 +416,8 @@ Leche	Milk
 Leopardo de las nieves	Snow leopard
 Liquen y musgo de tundra	Tundra lichen and moss
 Lobo (variante 2)	Wolf (variant 2)
+Machón del muro de adobe	Adobe wall pier
+Machón del muro de piedra	Stone wall pier
 Mantelete	Mantlet
 Mata de hierbas curativas	Healing herb patch
 Maza	Mace
@@ -433,8 +438,12 @@ Mosquito (nube)	Mosquito (cloud)
 Muralla modular	Modular city wall
 Muro de adobe corto	Short adobe wall
 Muro de adobe de la muralla	Adobe city wall
+Muro de adobe en pendiente	Sloped adobe wall
+Muro de adobe escalonado	Stepped adobe wall
 Muro de piedra corto	Short stone wall
 Muro de piedra de la muralla	Stone city wall
+Muro de piedra en pendiente	Sloped stone wall
+Muro de piedra escalonado	Stepped stone wall
 Muro de piedra seca	Dry stone wall
 Muro en ruinas	Ruined wall
 Máscara ritual del culto	Cult ritual mask
@@ -678,6 +687,9 @@ Yurta del jefe	Chief's yurt
 Yurta enfermería	Infirmary yurt
 Yurta quemada	Burnt yurt
 Zorro	Fox
+Zócalo de la empalizada	Palisade footing
+Zócalo del muro de adobe	Adobe wall footing
+Zócalo del muro de piedra	Stone wall footing
 Águila (cetrería)	Eagle (falconry)
 Ámbar	Amber
 Íbice (variante 2)	Ibex (variant 2)

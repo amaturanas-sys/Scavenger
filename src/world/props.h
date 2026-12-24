@@ -32,6 +32,7 @@ typedef struct {
         ModelAnimation *anims; // clips del GLB (indice: assets/animaciones.tsv)
         int anim_count;
         int variant; // -1: modelo base; si no, la estacion de "<nombre>@<estacion>.glb" (o el cuerpo de una prenda)
+        BoundingBox box; // su caja (m, como esta en el archivo), medida al cargarlo
     } cache[MODEL_CACHE_MAX];
     int cached;
     int season; // estacion actual (Season): elige la variante estacional si existe
@@ -67,6 +68,8 @@ bool props_is_fire(const InvItem *item, float *scale);
 void props_draw(Props *p);
 // true si el id ya tiene modelo importado.
 bool props_has_model(Props *p, const InvItem *item);
+// La caja de su modelo (m, sin girar ni escalar: +X adelante, Y arriba y el origen en la base), o false si no tiene.
+bool props_model_box(Props *p, const InvItem *item, BoundingBox *out);
 // Dibuja con el clip de animacion pedido (por nombre); si el modelo no lo trae,
 // usa "idle"; si no hay modelo, el marcador. time: segundos (el clip se repite).
 void props_draw_item_anim(Props *p, const InvItem *item, Vector3 pos, float yaw, const char *clip, float time);

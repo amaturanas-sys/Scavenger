@@ -145,6 +145,10 @@ static void line_finish(CityLine *l) {
         in = fminf(in, sqrtf(seg_dist2(l->x[k], l->z[k], l->x[j], l->z[j], 0.0f, 0.0f)));
     }
     l->reach = far + (l->barbican ? CITY_BARBICAN_OUT + CITY_BARBICAN_HALF : 3.0f);
+    if (l->keep > 0 && l->keep <= l->n) { // el torreon sale de la linea su radio
+        float rk = sqrtf(l->x[l->keep - 1] * l->x[l->keep - 1] + l->z[l->keep - 1] * l->z[l->keep - 1]);
+        l->reach = fmaxf(l->reach, rk + CITY_KEEP_R + 1.0f);
+    }
     l->in = in;
 }
 
@@ -558,7 +562,7 @@ bool city_line_plan(const World *w, int idx, CityLine *out) {
         break;
     }
     case CITADEL_RIDGE:        // sobre lo alto de la cresta: alargada a lo largo de ella; una puerta en cada punta
-    case CITADEL_PROMONTORY: { // sobre lo alto del promontorio, redondeada; la puerta hacia donde sigue la tierra alta
+    case CITADEL_PROMONTORY: { // redondeada, sobre lo alto (su vista: un promontorio); la puerta hacia la tierra alta
         bool ridge = st == CITADEL_RIDGE;
         int n = ridge ? 12 : 10;
         float phi = 0.0f, best = -1e9f;
@@ -567,7 +571,7 @@ bool city_line_plan(const World *w, int idx, CityLine *out) {
             if (h > best) best = h, phi = a;
         }
         float a0 = ridge ? phi - PI_F / (float)n : phi, step = 2.0f * PI_F / (float)n;
-        // Las puertas, primero: en la cresta, una en cada punta; en el promontorio, en el tramo que mira a la tierra mas
+        // Las puertas, primero: en la cresta, una en cada punta; en los fiordos, en el tramo que mira a la tierra mas
         // alta a 70 m. Sus torres van sin desvio, para que el tramo alcance para el porton.
         if (ridge) {
             out->gates = 2, out->gate_seg[0] = 0, out->gate_seg[1] = (int8_t)(n / 2), out->barbican = true;
@@ -599,6 +603,10 @@ bool city_line_plan(const World *w, int idx, CityLine *out) {
             clamp_tower(out, a, 36.0f, out->barbican ? 41.0f : LINE_FAR), clamp_tower(out, b, 36.0f, out->barbican ? 41.0f : LINE_FAR);
         }
         convexify(out); // sale solo hasta la cuerda de sus vecinas: no pasa de LINE_FAR
+        if (!ridge) { // el torreon: en el tramo opuesto a la puerta, la torre de suelo mas alto
+            int k0 = (out->gate_seg[0] + n / 2) % n, k1 = (k0 + 1) % n;
+            out->keep = (uint8_t)(1 + (world_height(w, cx + out->x[k1], cz + out->z[k1]) > world_height(w, cx + out->x[k0], cz + out->z[k0]) ? k1 : k0));
+        }
         break;
     }
     case CITADEL_DOUBLE: { // el cuadrado de afuera: el lado sin puerta hacia el agua mas cercana (el oasis)

@@ -1,0 +1,67 @@
+{
+ "_origen": "Las subio el usuario en esta sesion (24 de diciembre de 2026), despues de la lista de los modelos que faltan para las ciudades (docs/MODELOS_CIUDADES.md): trece imagenes hechas con Gemini (2576 x 1449, de tres cuartos sobre fondo gris) y las trece mallas de Hunyuan3D que salieron de ellas, sin color (hy3d-model_15 a hy3d-model_27). Estas son las nueve de las ciudades; las cuatro piezas de las murallas (hy3d-model_15 a 18) estan en arte/fuentes/murallas. De modelos/ e imagenes/ salen pintadas/ (hunyuan_pintar.py --ciudades); de ahi, los modelos del juego con tools/modelos/ciudades.py --traer (el color de cada pintada, igualado al de su imagen; modelos.py traer --textura 256, a assets/models/estructura). Las imagenes, tal cual, salvo la del carro (la sombra del suelo, al color del fondo).",
+ "cabana_troncos": {
+  "que": "la cabaña de troncos redondos del bosque, con su techo de tablillas a dos aguas, la puerta de tablones en el hastial y un ventanuco",
+  "malla": "hy3d-model_19.glb",
+  "imagen": "cabana_troncos.jpg",
+  "sha256_malla": "f72fbe6768c3928d972994c01d482f30c7c9f3dc161827c8d05b1b0dcf6615bf",
+  "sha256_imagen": "2503932ca416b5a399038f475a51a458f2fe9d8ee32f3d13da9e967a61cbcbbb"
+ },
+ "casa_piedra_lajas": {
+  "que": "la casa de piedra del altiplano, con su techo de lajas y su chimenea, la puerta de madera y una ventana, y su anexo a un costado",
+  "malla": "hy3d-model_20.glb",
+  "imagen": "casa_piedra_lajas.jpg",
+  "sha256_malla": "ebc7e4426b1a42e587a4825895c9948a2169ea7371d6aed654a64a80d5e681e3",
+  "sha256_imagen": "bdaab7f51791fa42b188131ef8884a0b875012b2cacc96ccfa9e74ddc455e183"
+ },
+ "casa_larga_piedra": {
+  "que": "la casa larga de los fiordos, de piedra seca y turba, con su techo de pasto y la puerta en el lado largo",
+  "malla": "hy3d-model_21.glb",
+  "imagen": "casa_larga_piedra.jpg",
+  "sha256_malla": "cbe42997a51d4b9a014f0b5f6148d91ad06023f924a2d31575cc106e415c3407",
+  "sha256_imagen": "bf0ec6fb97c72891de2ae304c8731858d691e3cf274fa3a81f26be99aa4144c0"
+ },
+ "carro_yurta": {
+  "que": "la carreta-casa de la estepa: la casilla de fieltro blanco con sus fajas rojas y el cuero encima, sobre el carro de cuatro ruedas con su lanza",
+  "malla": "hy3d-model_22.glb",
+  "imagen": "carro_yurta.jpg",
+  "sha256_malla": "4c1d04599ac5847e606612d60dacc15e4a342a8ab1f022e77553b88e49584d12",
+  "sha256_imagen": "f8cabc359589698aa2d1ad5eb926eff76e59f46ddd37846bf6764029164eb695",
+  "imagen_original": "2576 x 1449, sha256 56355147ee41b3a15fdc70df150d5342bf486589c3b90314320d11a7adc06619; aca, sin la sombra del suelo (lo gris parejo bajo el carro, al color del fondo) y en JPEG 95"
+ },
+ "salon_jarl": {
+  "que": "el salón del jarl de los fiordos: los muros de piedra y madera, el techo curvo de pasto con las cabezas de dragón, el porche tallado y los escudos junto a la puerta",
+  "malla": "hy3d-model_23.glb",
+  "imagen": "salon_jarl.jpg",
+  "sha256_malla": "bd3bac26eb30addba2bd977eba0877b29ecc0528e74edbf27a1144029de7f33b",
+  "sha256_imagen": "6a8b21412df8b272d77e562d5e47d65a72bbabeb0d1578845daf18f962b456f2"
+ },
+ "palacio_adobe": {
+  "que": "el palacio de adobe del desierto: el bloque de salas de techo plano alrededor del patio, el portal en arco entre dos torrecitas y la cúpula de la sala del trono",
+  "malla": "hy3d-model_24.glb",
+  "imagen": "palacio_adobe.jpg",
+  "sha256_malla": "3b4bddf4173c5d48e39fa4f070120933f44dbff5e21d26acd3daee4077465e48",
+  "sha256_imagen": "9c6c42056d328e70b2d7053cd39d4bf97e066b60ce466df4b599af5641e0dfde"
+ },
+ "granero_postes": {
+  "que": "el granero de tablas sobre cuatro postes con sus piedras contra los ratones, el techo de paja y la escalera de tronco a su puerta",
+  "malla": "hy3d-model_25.glb",
+  "imagen": "granero_postes.jpg",
+  "sha256_malla": "118bf953309c865544b9229bd5790e2c7796ab82a74f4ed885041e0b0f8581ab",
+  "sha256_imagen": "a28e1209306d4614f83ec6c0852e2bba4bc16dc3cfc8c58abd423a2f3a0cfb2f"
+ },
+ "fuego_piedra": {
+  "que": "el templo del fuego de piedra del altiplano: la planta en cruz, la cámara del medio con su techo escalonado y el altar del fuego en su arco",
+  "malla": "hy3d-model_26.glb",
+  "imagen": "fuego_piedra.jpg",
+  "sha256_malla": "2d3a2c43a5ff5fcd1de5f432fa3f5f8203a1618656d085cd8f00e1d8e6f43c3a",
+  "sha256_imagen": "68ff22e07527a2fb43b6ce0d3c6ecc48995e2c00d8b473c94ac59623e93d8652"
+ },
+ "cuartel_adobe": {
+  "que": "el cuartel de adobe del desierto: el bloque largo de techo plano con su pretil, la puerta en arco en el medio y los armeros de lanzas a los lados",
+  "malla": "hy3d-model_27.glb",
+  "imagen": "cuartel_adobe.jpg",
+  "sha256_malla": "aedcf8873de0c0a8a9a363a5ac73c6eb2899ca9ef77755b69efa382fe1720f03",
+  "sha256_imagen": "a882ad48951a4942c08c043759a907ee4dd481cd3a4125d1e576715ead7753ab"
+ }
+}

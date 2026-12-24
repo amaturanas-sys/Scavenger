@@ -76,6 +76,10 @@ Lo que el juego necesita de un modelo está en `assets/inventario.tsv` (medidas,
    - `--rotar z:90`: giros previos (una espada que salió acostada y va de pie).
    - `--origen x,y,z`: el agarre de un arma o el anclaje de una pieza (m, del modelo ya escalado).
    - `--reemplazar`: pisa un modelo que ya estaba.
+   - `--textura N` y `--alisar R` (la arquitectura: murallas, casas, palacios): una textura horneada de N px y, antes de
+     diezmar, lo rugoso de menos de R m aplanado conservando las aristas, con el relieve en la textura. Las murallas y
+     los edificios de las ciudades van con `--textura 256 --alisar 0.25` (`tools/modelos/murallas.py`, `ciudades.py`),
+     salvo lo que se camina por sus escalones (la escalera y la terraza), que el alisado corre de su lugar.
    - `bajar <id> <fuente.glb>`: solo la conversión, en `build/modelos/`, para probar opciones.
    Cline conoce el mismo paso como `python3 tools/fetch_pipeline_asset.py --url ... --name <id o nombre> --category ...`.
 5. **Mirarlo en el juego**, a escala, con el jugador al lado:

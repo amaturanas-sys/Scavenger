@@ -402,6 +402,13 @@ bool site_is_ruin(SiteKind k);
 // ¿La huella de radio r alrededor de (x, z) esta en seco? Ni un lago (con su orilla), ni un rio,
 // ni el canal, ni el mar (sea_ok: el embarcadero, que da al mar), con la crecida de la primavera.
 bool world_footprint_dry(const World *w, float x, float z, float r, bool sea_ok);
+// El desnivel bajo la huella de radio r alrededor de (x, z): de lo mas bajo a lo mas alto del suelo, en su centro y en
+// tres anillos de 16 puntos (a un tercio, dos tercios y todo el radio). Las capitales y los fuertes van a lo mas llano
+// que haya cerca de donde caen (WORLD_FLAT_*): sus murallas no suben en escalones.
+float world_relief(const World *w, float x, float z, float r);
+#define WORLD_FLAT_CAPITAL 600.0f // m que se corre una capital, como mucho, para quedar en llano
+#define WORLD_FLAT_FORT 300.0f    // y un fuerte o una fortaleza derruida
+#define WORLD_FOOT_FORT 26.0f     // la huella de un fuerte: su recinto (MURALLA_RECINTO, src/sim/murallas.h) y sus torres
 // Asentamiento mas cercano (indice) o -1; dist (si no es NULL) en m.
 int world_nearest_settlement(const World *w, float x, float z, float *dist);
 int world_nearest_den(const World *w, float x, float z, float *dist);

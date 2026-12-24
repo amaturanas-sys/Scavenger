@@ -140,7 +140,8 @@ typedef struct {
     float tablero[PUENTE_MUESTRAS];
 } PuenteForma;
 const PuenteForma *puente_forma(PuenteModulo m);
-// El alto del tablero de un modulo sobre su base, a lx m de su centro por su X (estirado stretch); -1 fuera de su largo.
+// El alto del tablero de un modulo sobre su base, a lx m de su centro por su X (estirado stretch); -1 fuera de su largo
+// (con 2 cm de mas en cada punta: en la junta de dos piezas, el tablero sigue).
 float puente_modulo_tablero(PuenteModulo m, float stretch, float lx);
 
 // Un puente largo sobre un rio (no los arroyos), un trenzado o el canal del bosque, a menos de PUENTE_LEJOS m de (px, pz):

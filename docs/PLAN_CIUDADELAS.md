@@ -23,7 +23,10 @@ Lo que eligió el usuario:
   | Los fuertes de la estepa seca | el fuerte de adobe con terrazas y tinajas | `estepa_seca_terrazas.jpg` |
 
 - **El interior, con los modelos del usuario:** los manda como los de las murallas y entran a medida que llegan.
-  Mientras tanto quedan las casas de hoy (los kits de vóxeles) y las yurtas, que ya son modelo.
+  Mientras tanto quedan las casas de hoy (los kits de vóxeles) y las yurtas, que ya son modelo. Llegaron trece (24 de
+  diciembre de 2026, de imágenes de Gemini): las casas del bosque, del altiplano y de los fiordos, la carreta-casa, el
+  salón del jarl, el palacio de adobe, el granero sobre postes, el templo del fuego de piedra, el cuartel de adobe y las
+  cuatro piezas de abajo ([MODELOS_CIUDADES.md](MODELOS_CIUDADES.md), «Lo que ya llegó»).
 
 Antes (v0.19.1) todas las capitales eran el mismo polígono de 12 torres a 42 m, con cuatro puertas acodadas a 15, 105,
 195 y 285 grados y cuatro escaleras, y los fuertes, un cuadrado de cuatro torres.
@@ -32,9 +35,12 @@ Antes (v0.19.1) todas las capitales eran el mismo polígono de 12 torres a 42 m,
 `test_murallas_fuertes` con los valores nuevos). Lo
 que falta espera los modelos del usuario (abajo) o una decisión suya:
 - el paso elevado de los fiordos: hecho después de la v0.20.0. El usuario pidió llevar la capital de los fiordos a la
-  costa (24 de diciembre): va en un promontorio de la costa (`fjord_cape`, `src/sim/world.c`, con su prueba
-  `test_capital_fiordos_costa`) y se llega por una calzada de losas, por lo alto de la lengua de tierra (abajo, fase 3);
-- las terrazas y las tinajas de los fuertes de la estepa seca, y la torre redonda de los fiordos: con sus modelos.
+  costa (24 de diciembre): va en la costa (`fjord_cape`, `src/sim/world.c`, con su prueba `test_capital_fiordos_costa`)
+  y se llega por una calzada de losas (abajo, fase 3). Primero fue en un promontorio, como su vista; el mismo día el
+  usuario pidió las ciudadelas y los fuertes en llano, y la eligió en lo más llano de la costa, sin promontorio
+  (`flat_settle`, `test_ciudadelas_en_llano`; [MUNDO.md](MUNDO.md), «Las capitales y los fuertes, en llano»);
+- las terrazas de los fuertes de la estepa seca, la torre redonda, el torreón y la torre de la puerta de los fiordos:
+  hechos con sus modelos (24 de diciembre de 2026; `test_murallas_fiordos_terrazas`). Las tinajas, con el suyo.
 - «La estepa seca» son los fuertes de la estepa (los dos de cada mundo).
 
 ---
@@ -85,19 +91,20 @@ que falta espera los modelos del usuario (abajo) o una decisión suya:
   - El desierto: el palacio y los graneros en el recinto de adentro; las casas, entre los dos muros.
 - **El foso** de la estepa y del bosque: una franja de tierra oscura afuera del muro, con su hueco frente a cada
   puerta (en el color del suelo, sin cavar el relieve).
-- **El paso elevado** de los fiordos: la capital, en su promontorio de la costa (de toda la costa de su región, el lugar
-  con la huella en seco y el mar a 90 m en al menos el 40 % de las direcciones), y su calzada de piedra: 50 m de losas
-  con su cordón, de la puerta hacia la tierra por lo alto de la lengua de tierra. El promontorio sigue en tierra, así
-  que no hizo falta el puente: va pegada al suelo (`draw_causeway`, `src/game/city_game.c`).
+- **El paso elevado** de los fiordos: la capital, en la costa (de toda la costa de su región, el lugar más llano con la
+  huella en seco y el mar a 120 m en al menos un cuarto de las direcciones), y su calzada de piedra: 50 m de losas con
+  su cordón, de la puerta hacia la tierra alta. La capital sigue en tierra, así que no hizo falta el puente: la calzada
+  va pegada al suelo (`draw_causeway`, `src/game/city_game.c`).
 - **El templo del fuego** queda en las aldeas: en las ciudadelas, entre las casas sueltas, no cabe (vuelve con su
   modelo).
 - **Las formaciones de roca** (las del desierto, del altiplano y de la costa) ya no caen en los pueblos ni en sus
   campos, como los árboles.
 
-## Fase 4. Los fuertes: hecha, menos las terrazas
+## Fase 4. Los fuertes: hecha, con las terrazas
 
 - **Los de la estepa seca** (los de la estepa): de adobe, un polígono de 8 a 10 torres sobre su loma, la puerta entre
-  dos torres; las terrazas y las tinajas, cuando lleguen sus modelos.
+  dos torres, y dos terrazas atrás con su escalera hacia la puerta (su modelo llegó el 24 de diciembre de 2026); las
+  tinajas, cuando llegue el suyo.
 - **Los de las demás regiones:** su recinto, al estilo de su capital y más chico. Las fortalezas derruidas, lo mismo,
   roto.
 
@@ -114,12 +121,12 @@ Para que cada ciudadela quede como su vista. La lista entera, con sus ids del in
 cada imagen (Gemini) antes del 3D (Hunyuan), está en [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md). Hasta que lleguen,
 queda lo de hoy:
 
-- la torre redonda de piedra (los fiordos) y el torreón redondo;
+- ~~la torre redonda de piedra (los fiordos) y el torreón redondo~~: llegaron, con la torre de la puerta;
 - las escaleras de piedra y de adobe;
-- las casas: de troncos (el bosque), la casa larga de piedra con techo de pasto (los fiordos), de piedra con techo de
-  lajas (el altiplano) y de adobe de techo plano (el desierto y los fuertes);
-- el salón o palacio de cada cultura;
-- el granero abovedado y el depósito con tinajas;
+- las casas: ~~de troncos (el bosque), la casa larga de piedra con techo de pasto (los fiordos), de piedra con techo de
+  lajas (el altiplano)~~ (llegaron) y de adobe de techo plano (el desierto y los fuertes);
+- el salón o palacio de cada cultura (llegaron el del jarl y el de adobe);
+- el granero abovedado y el depósito con tinajas (llegó el granero sobre postes);
 - el pozo o la cisterna redonda;
-- la terraza con su muro de contención y su escalera ancha;
+- ~~la terraza con su muro de contención y su escalera ancha~~: llegó;
 - la rampa de tablas sobre el foso.
