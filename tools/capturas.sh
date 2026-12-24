@@ -261,6 +261,21 @@ for r in estepa bosque altiplano fiordos desierto; do
 done
 shot ciudadela_fuerte_estepa 120 --dia 11 --minuto 7 --ir fuerte-estepa --dron 45 --camara 1.25
 shot ciudadela_escaleras_bosque 120 --dia 11 --minuto 7 --ir fuerte-bosque --dron 24 --camara 0.7
+# La capital de los fiordos en su promontorio de la costa, desde afuera, y su calzada de piedra desde arriba.
+shot ciudadela_fiordos_costa 120 --dia 11 --minuto 7 --ir capital-fiordos
+shot ciudadela_fiordos_calzada 150 --dia 11 --minuto 7 --ir muralla-fiordos --dron 30 --camara 1.1
+# La gente de las ciudades con los modelos de personajes (docs/MUNDO.md, «Las ciudadelas»): la plaza del kanato y la
+# guardia de una puerta del bosque.
+shot gente_plaza 120 --dia 11 --minuto 7 --ir kanato --dron 4 --camara 0.25
+shot gente_puerta 120 --dia 11 --minuto 7 --ir muralla-bosque --dron 3 --camara 0.2
+# Los campos (docs/MUNDO.md, «Los campos»): el de cada region en verano, con su linde; el trigo maduro, el rastrojo con
+# sus tresnales y uno arrasado.
+for r in estepa bosque altiplano fiordos desierto; do
+    shot "campos_$r" 120 --dia 12 --minuto 7 --ir "campos-$r" --dron 9 --camara 0.45
+done
+shot campos_maduro 120 --dia 16 --minuto 7 --ir campos --dron 3 --camara 0.3
+shot campos_rastrojo 120 --dia 19 --minuto 7 --ir campos --dron 4 --camara 0.35
+shot campos_arrasado 150 --dia 12 --minuto 7 --ir campos --comerciar campos --dron 9 --camara 0.45
 # El bosque desde arriba (docs/MUNDO.md): los rodales y los claros, un sendero, el lago del bosque en verano y en
 # invierno y la playa de cantos de una curva.
 shot bosque_arriba 150 --dia 11 --minuto 7 --ir bosque --dron 300 --camara 1.3

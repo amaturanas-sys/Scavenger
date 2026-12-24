@@ -310,10 +310,30 @@ vóxeles hasta que lleguen los modelos del usuario, menos las yurtas.
 | ![La estepa](capturas/ciudadela_estepa.png) | **La estepa** (`--ir ciudadela-estepa --dron 95 --camara 1.4`): el anillo de empalizada de doce torres, con sus cuatro puertas acodadas y su foso; adentro, las yurtas en anillos alrededor del palacio y el fogón de la plaza. Como en [la vista del anillo](../arte/fuentes/mundo/ciudadelas/estepa_anillo.jpg). |
 | ![El bosque](capturas/ciudadela_bosque.png) | **El bosque** (`--ir ciudadela-bosque`): la empalizada ovalada de diez torres a lo largo de la ladera, con su foso y sus dos puertas; las casas sueltas alrededor del salón. Como en [la de troncos](../arte/fuentes/mundo/ciudadelas/bosque_empalizada.jpg). |
 | ![El altiplano](capturas/ciudadela_altiplano.png) | **El altiplano** (`--ir ciudadela-altiplano`): la fortaleza de piedra alargada sobre lo alto, con un antemuro en cada punta y las casas de piedra a lo largo. Como en [la de la cresta](../arte/fuentes/mundo/ciudadelas/altiplano_cresta.jpg). |
-| ![Los fiordos](capturas/ciudadela_fiordos.png) | **Los fiordos** (`--ir ciudadela-fiordos`): el recinto de piedra de diez torres sobre lo alto, con su puerta hacia la tierra alta y las casas de techo de pasto. Las torres redondas y el paso elevado esperan sus modelos. Como en [la del promontorio](../arte/fuentes/mundo/ciudadelas/fiordos_promontorio.jpg). |
+| ![Los fiordos](capturas/ciudadela_fiordos.png) | **Los fiordos** (`--ir ciudadela-fiordos`): el recinto de piedra de diez torres en su promontorio de la costa, en una lengua de tierra entre dos fiordos, con su puerta hacia la tierra y las casas de techo de pasto. Las torres redondas esperan su modelo. Como en [la del promontorio](../arte/fuentes/mundo/ciudadelas/fiordos_promontorio.jpg). |
+| ![La capital de los fiordos, en la costa](capturas/ciudadela_fiordos_costa.png) | **La capital de los fiordos, desde afuera** (`--ir capital-fiordos`): la muralla de piedra con el mar detrás. |
+| ![La calzada de los fiordos](capturas/ciudadela_fiordos_calzada.png) | **La calzada** (`--ir muralla-fiordos --dron 30 --camara 1.1`): las losas de piedra con su cordón, de la puerta hacia la tierra por lo alto de la lengua de tierra, y un campo con su pirca. |
 | ![El desierto](capturas/ciudadela_desierto.png) | **El desierto** (`--ir ciudadela-desierto`): el doble recinto de adobe: el cuadrado de afuera con sus dos puertas entre torres, el de adentro con el palacio, y entre los dos, en fila, las casas, los barrios y los graneros. Como en [el del oasis](../arte/fuentes/mundo/ciudadelas/desierto_doble_recinto.jpg). |
 | ![Un fuerte de la estepa seca](capturas/ciudadela_fuerte_estepa.png) | **Un fuerte de la estepa seca** (`--ir fuerte-estepa --dron 45 --camara 1.25`): el polígono de adobe de ocho torres, con la puerta entre dos de ellas y dos escaleras. Las terrazas y las tinajas esperan sus modelos. Como en [el de terrazas](../arte/fuentes/mundo/ciudadelas/estepa_seca_terrazas.jpg). |
 | ![Las escaleras del bosque](capturas/ciudadela_escaleras_bosque.png) | **Las escaleras del bosque** (`--ir fuerte-bosque --dron 24 --camara 0.7`): en el fuerte de empalizada, las escaleras que bajan derecho del adarve hacia adentro, con sus dos barandas. |
+
+### La gente de las ciudades y los campos
+
+La gente de las ciudades y de los fuertes, con los modelos de personajes, y los campos de afuera
+([MUNDO.md](MUNDO.md), «Las ciudadelas» y «Los campos»), mundo 1206:
+
+| | |
+|---|---|
+| ![La plaza del kanato](capturas/gente_plaza.png) | **La plaza** (`--ir kanato --dron 4 --camara 0.25`, verano): la gente de la ciudad, cada uno con su persona y sus colores (tres charlan en ronda y tres van y vienen), y la guardia en la puerta del palacio. |
+| ![La guardia de una puerta](capturas/gente_puerta.png) | **La guardia de una puerta** (`--ir muralla-bosque --dron 3 --camara 0.2`): dos soldados con la lanza en la derecha, a los lados del portón. |
+| ![Los campos de la estepa](capturas/campos_estepa.png) | **La estepa** (`--ir campos-estepa`, verano): el campo abierto, en lomos y surcos, con los labradores carpiendo. |
+| ![Los campos del bosque](capturas/campos_bosque.png) | **El bosque** (`--ir campos-bosque`): con su cerca de varas. |
+| ![Los campos del altiplano](capturas/campos_altiplano.png) | **El altiplano** (`--ir campos-altiplano`): la cebada, con su pirca y un espantapájaros. |
+| ![Los campos de los fiordos](capturas/campos_fiordos.png) | **Los fiordos** (`--ir campos-fiordos`): el lino en flor, azul, con su pirca. |
+| ![Los campos del desierto](capturas/campos_desierto.png) | **El desierto** (`--ir campos-desierto`): el trigo del oasis, con su acequia y su bordo de barro. |
+| ![El trigo maduro](capturas/campos_maduro.png) | **Maduro** (`--ir campos --dia 16`): el otoño, el sembrado dorado con sus espigas. |
+| ![El rastrojo](capturas/campos_rastrojo.png) | **Segado** (`--ir campos --dia 19`): el rastrojo y las gavillas paradas en tresnales. |
+| ![Arrasado](capturas/campos_arrasado.png) | **Arrasado** (`--ir campos --comerciar campos`): la tierra negra con ceniza y los tallos quemados, y la guardia que sale a defenderlos. |
 
 ### El bosque desde arriba
 

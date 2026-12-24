@@ -371,7 +371,7 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | Para ver | Comando |
 |---|---|
 | El arranque | `./estepa --frames 60 --screenshot shot.png` |
-| Un lugar del mundo | `--ir estepa`, `bosque`, `altiplano`, `desierto`, `mar`, `capital`, `aldea`, `fortaleza`, `ciudad`, `plaza-<región>`… (con `--dia 11 --minuto 7` es verano al mediodía; `--camara`, `--dron 40` desde arriba; `--vista cerca\|media\|lejos`) |
+| Un lugar del mundo | `--ir estepa`, `bosque`, `altiplano`, `desierto`, `mar`, `capital`, `aldea`, `fortaleza`, `ciudad`, `plaza-<región>`, `campos-<región>`… (con `--dia 11 --minuto 7` es verano al mediodía; `--camara`, `--dron 40` desde arriba; `--vista cerca\|media\|lejos`) |
 | El agua | `--ir lago`, `desborde`, `cascada`, `meandro`, `trenzado`, `arroyo`, `rapidos` |
 | El decorado de OpenGameArt | `--ir muelle` (el primero, de pueblo en pueblo; `--ir puente`, el puente de un arroyo, que desde la v0.18.10 es el del usuario); `--sin-decorado`, para comparar antes y después; `--censo-decorado`: cuántos hay de cada modelo en el mundo entero y por qué se descarta cada candidato (`docs/MUNDO.md`) |
 | Las naves y sus remeros | `--ir bote` (la nave del primer puerto, de atrás) o `--ir bote-lado` (de costado, desde el agua), donde esté a esa hora: con `--minuto 0.8`, sale a remo; con `--minuto 1.6`, va de camino; con `--minuto 6`, pesca (los remos quietos y la caña); con `--minuto 20`, amarrada y sin gente; con `--dia 26`, varada en el mar helado, ladeada y sin nadie. Con `--vista media`. La nave de un muelle, con `--ir muelle` (`docs/AGUA.md`, «Las naves») |

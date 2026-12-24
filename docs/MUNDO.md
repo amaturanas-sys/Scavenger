@@ -328,7 +328,7 @@ mueven. Es convexa: de adentro a adentro se va derecho.
 | La estepa | el anillo de madera con su foso, las yurtas y el fogón (`estepa_anillo.jpg`) | el anillo de siempre: 12 torres a 42 m, cuatro puertas acodadas a 15, 105, 195 y 285 grados |
 | El bosque | la empalizada ovalada de troncos (`bosque_empalizada.jpg`) | un óvalo de 10 torres, de 45 × 32 m, con el eje largo a lo largo de la ladera; dos puertas en las puntas del eje corto, sin antemuro |
 | El altiplano | la fortaleza de piedra sobre la cresta (`altiplano_cresta.jpg`) | 12 torres que siguen lo alto (el muro va donde el suelo no cae más de 5 m desde el centro), alargada a lo largo del eje alto; una puerta en cada punta, con su antemuro |
-| Los fiordos | la fortaleza de piedra en el promontorio (`fiordos_promontorio.jpg`) | 10 torres sobre lo alto, más redonda; una puerta, hacia donde sigue la tierra alta |
+| Los fiordos | la fortaleza de piedra en el promontorio (`fiordos_promontorio.jpg`) | 10 torres sobre lo alto, más redonda; una puerta, hacia donde sigue la tierra alta; en la costa (abajo) |
 | El desierto | el doble recinto de adobe junto al oasis (`desierto_doble_recinto.jpg`) | el cuadrado de afuera, de 66 m, con 12 torres (las esquinas y dos junto a cada puerta), dos puertas en lados opuestos y el lado sin puerta hacia el agua más cercana; adentro, otro de 32 m con sus cuatro torres y dos puertas frente a las de afuera |
 
 - **El asedio, con la línea de cada ciudad:** cruzar la muralla, las puertas (abiertas en paz, cerradas en guerra, que
@@ -354,9 +354,49 @@ mueven. Es convexa: de adentro a adentro se va derecho.
   torres con la puerta entre dos de ellas (`estepa_seca_terrazas.jpg`); en el bosque, el óvalo de empalizada de seis,
   con dos escaleras derechas; en el altiplano y en los fiordos, seis torres de piedra que se quiebran un poco; en el
   desierto, el cuadrado de adobe de siempre. Las fortalezas derruidas, lo mismo, roto.
-- **Lo que falta** espera los modelos del usuario (la lista, en `docs/PLAN_CIUDADELAS.md`): la torre redonda de los
-  fiordos, las escaleras de piedra y de adobe, las casas y los salones de cada cultura, el granero y las tinajas, el
-  pozo, la terraza de los fuertes de la estepa seca y el paso elevado de los fiordos.
+- **La capital de los fiordos, en la costa** (`fjord_cape`, en `src/sim/world.c`): va en un promontorio, en una de las
+  lenguas de tierra entre los fiordos, como su vista, y no tierra adentro (las demás capitales siguen a más de 500 m
+  del borde). De toda la costa de su región (de 200 a 530 m del borde del mundo: una pasada cada ~40 m y otra fina
+  alrededor del mejor), el lugar con la huella en seco (`WORLD_FOOT_CAPITAL`) y las demás reglas de los pueblos, y el
+  mar a 90 m del centro en al menos el 40 % de las direcciones (de 24); de esos, el más rodeado de mar y, a la par, el
+  más cerca de donde cayó. Si no hubiera ninguno, queda tierra adentro, como antes. Lo que se siembra después (tribus,
+  sitios, guaridas) se aparta de ella con las reglas de siempre. En las semillas de las pruebas queda con el mar en 12 a
+  18 de 24 direcciones.
+- **La calzada de los fiordos:** de su única puerta hacia la tierra, 50 m de losas de piedra con su cordón a cada lado,
+  por lo alto de la lengua de tierra (cada 3,5 m, hacia donde el suelo queda más alto, sin entrar al agua). Va pegada
+  al suelo como se dibuja: el promontorio sigue en tierra, así que no hace falta el puente de su vista.
+- **La gente de las ciudades y de los fuertes** son los modelos de personajes, como la tropa
+  (`src/sim/gente.h`): la gente de la ciudad en la plaza (tres que charlan en ronda y tres que van y vienen), el escriba
+  del palacio, los labradores en los campos, la guardia del palacio, de las puertas y del adarve, y la de los fuertes,
+  cada uno con la persona y los colores que le tocan por su id y su papel, de la región del lugar, y su clip (quieto,
+  caminando al paso, charlando o carpiendo con la azada). La guardia lleva la lanza en la derecha. A más de 75 m (45 en
+  Android), unos pocos píxeles, el cuerpo articulado de antes.
+- **Lo que falta** espera los modelos del usuario: la lista, con un prompt para cada imagen, en
+  [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md) (la torre redonda y el torreón de los fiordos, las escaleras de piedra y
+  de adobe, las casas, los palacios y los talleres de cada cultura, los graneros, el templo del fuego, las tinajas, el
+  pozo, el aljibe y la terraza de los fuertes de la estepa seca).
+
+## Los campos
+
+Los campos de afuera de las capitales y las aldeas (`draw_field`, en `src/game/city_game.c`) son la tierra
+arada en lomos y surcos que siguen el suelo como se dibuja (la altura de las celdas de 2 m del terreno, guardada una
+vez por campo) y lo sembrado en hileras sobre cada lomo, de un cultivo de su región: mijo y trigo en la estepa, trigo y
+lino en el bosque, cebada en el altiplano, cebada y lino en los fiordos, trigo y cebada en los oasis del desierto.
+
+- **Con la estación:** brota en la primavera, crece y espiga en el verano (el lino, en flor azul), madura dorado en el
+  otoño y desde el quinto día del otoño está segado: el rastrojo y las gavillas paradas en tresnales. En el invierno, la
+  tierra desnuda con escarcha. La nieve cae en manchas, como la del pasto.
+- **Arrasado:** tierra negra con ceniza y tallos quemados, hasta que se vuelve a sembrar.
+- **De cerca y de lejos:** a menos de 30 m (18 en Android), cada mata (tres hojas anchas, más claras en la punta, y
+  su espiga, que en la cebada y el mijo cuelga, dobladas por el viento); de lejos, el sembrado como un manto redondo
+  sobre cada lomo, con manchas de color.
+- **La linde, por región:** la pirca de piedra seca en el altiplano y los fiordos, la cerca de varas en el bosque y la
+  acequia con su bordo de barro a lo largo de un costado en el desierto; en la estepa, el campo abierto. En uno de cada
+  tres, mientras crece, un espantapájaros.
+- **El pasto silvestre** no crece en la tierra arada: cada campo es un claro de la vegetación (un rectángulo,
+  `VegClearing`).
+
+Para verlos, `--ir campos` (el primero de la capital de la estepa) o `--ir campos-<región>`.
 
 Para verlas desde arriba, `--ir ciudadela-<región>` (en el camino del centro a la primera puerta) y
 `--ir fuerte-<región>` (en el medio del primer fuerte de esa región), con `--dron` y `--camara`.
@@ -468,7 +508,7 @@ Están todos en `src/sim/world.c`, salvo donde se indica otro archivo.
 Sitios de `--ir`:
 - **Regiones y paisaje:** estepa, meandro, arroyo, rapidos, bosque, canal, altiplano, trenzado, hielo, cumbre, fiordos, mar, desierto y muro; panorama-hielo y panorama-muro (los muros enteros, a 520 m del borde); arrecife, linde-bosque, linde-desierto y bosque-seco (v0.17.0: el arrecife y el mar hondo, la mitad de la transición de la estepa al bosque y al desierto, y la frontera seca del bosque con el desierto). Del bosque desde arriba: claro, sendero, lago-bosque y curva.
 - **El agua:** lago (el más grande fuera del bosque), desborde (por donde sale su río) y cascada (la más grande tierra adentro).
-- **Pueblos y fieras:** capital, aldea y guarida; `capital-<región>`, `aldea-<región>` y `plaza-<región>` (en la plaza, frente al palacio) para las de cada región (estepa, bosque, altiplano, fiordos o desierto); kanato (la plaza de la capital de la estepa) y campos.
+- **Pueblos y fieras:** capital, aldea y guarida; `capital-<región>`, `aldea-<región>` y `plaza-<región>` (en la plaza, frente al palacio) para las de cada región (estepa, bosque, altiplano, fiordos o desierto); kanato (la plaza de la capital de la estepa), campos y `campos-<región>` (el primer campo de esa capital).
 - **Tribus:** tribu (amiga), rival y neutral.
 - **Estructuras:** kurgan, balbales, piedra, fortaleza, ciudad, petroglifos, caravasar, torre, ovoo, pozo y embarcadero.
 - **Las ciudadelas:** `ciudadela-<región>` (en el camino del centro de la capital a su primera puerta: con `--dron`, desde
