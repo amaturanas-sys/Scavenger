@@ -996,13 +996,14 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
     for (int i = 0; i < w->settlement_count && !ok; i++) { // el kanato (la capital de la estepa) y sus campos (src/sim/city.h)
         const Settlement *s = &w->settlements[i];
         bool plaza = !strncmp(what, "plaza-", 6) && (unsigned)s->region < REGION_COUNT && !strcmp(what + 6, REG[s->region]); // plaza-region
-        if (s->kind != SETTLE_CAPITAL || (s->region != REGION_STEPPE && !plaza)) continue;
+        bool fields = !strncmp(what, "campos-", 7) && (unsigned)s->region < REGION_COUNT && !strcmp(what + 7, REG[s->region]); // campos-region
+        if (s->kind != SETTLE_CAPITAL || (s->region != REGION_STEPPE && !plaza && !fields)) continue;
         CityLot lots[CITY_LOTS_MAX];
         int n = city_layout(w, i, NULL, lots, CITY_LOTS_MAX), f = 0;
         if ((!strcmp(what, "kanato") || plaza) && n > 0) { // en la plaza, mirando al palacio (lots[0]: su puerta mira a la puerta principal)
             x = s->x + cosf(lots[0].yaw) * 24.0f, z = s->z + sinf(lots[0].yaw) * 24.0f, lx = s->x, lz = s->z, ok = true;
         }
-        if (!strcmp(what, "campos")) { // en el primer campo, mirando a la ciudad
+        if (!strcmp(what, "campos") || fields) { // en el primer campo, mirando a la ciudad
             while (f < n && lots[f].kind != LOT_FIELD) f++;
             if (f < n) x = lots[f].x + cosf(lots[f].yaw) * 3.0f, z = lots[f].z + sinf(lots[f].yaw) * 3.0f, lx = s->x, lz = s->z, ok = true;
         }
@@ -2314,18 +2315,19 @@ int main(int argc, char **argv) {
                   g_dz.tree_burn); // migrado, su fogata queda apagada
         perf_end(PERF_DECOR);
         if (!gallery_mode) { // el pasto, la stipa, las flores, los helechos y los juncos cercanos
-            VegClearing clear[CAMPS_MAX + 8];
+            VegClearing clear[CAMPS_MAX + 8 + CT_FIELD_CLEARINGS];
             int nclear = 0;
             for (int i = 0; i < CAMPS_MAX; i++) // los campamentos de la tribu: el pasto pisoteado
                 if (g_actions.camps[i].used && !g_actions.camps[i].migrating)
-                    clear[nclear++] = (VegClearing){ g_actions.camps[i].x, g_actions.camps[i].z, 16.0f };
+                    clear[nclear++] = (VegClearing){ .x = g_actions.camps[i].x, .z = g_actions.camps[i].z, .r = 16.0f };
             for (int i = 0; i < TERRAIN_PUENTES && nclear + 2 <= CAMPS_MAX + 8; i++) { // las rampas de los puentes largos cercanos
                 const PuenteLargo *pl = &terrain.puente[i];
                 float dx = pl->x - cam.position.x, dz = pl->z - cam.position.z, h = 0.5f * pl->luz + 0.5f * puente_forma(PUENTE_RAMPA)->largo;
                 if (!terrain.has_puente[i] || dx * dx + dz * dz > (h + 60.0f) * (h + 60.0f)) continue;
                 for (int e = -1; e <= 1; e += 2)
-                    clear[nclear++] = (VegClearing){ pl->x + pl->ux * h * (float)e, pl->z + pl->uz * h * (float)e, 2.2f };
+                    clear[nclear++] = (VegClearing){ .x = pl->x + pl->ux * h * (float)e, .z = pl->z + pl->uz * h * (float)e, .r = 2.2f };
             }
+            nclear += ct_field_clearings(&g_actions, &terrain, player.pos, 52.0f, clear + nclear, CT_FIELD_CLEARINGS); // la tierra arada
             perf_begin(PERF_GRASS);
             vegetation_draw(&terrain, cam, &climate, (float)GetTime(), &g_dz.fire, clear, nclear, &player.pos, 1);
             perf_end(PERF_GRASS);

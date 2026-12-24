@@ -371,7 +371,7 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | Para ver | Comando |
 |---|---|
 | El arranque | `./estepa --frames 60 --screenshot shot.png` |
-| Un lugar del mundo | `--ir estepa`, `bosque`, `altiplano`, `desierto`, `mar`, `capital`, `aldea`, `fortaleza`, `ciudad`, `plaza-<región>`… (con `--dia 11 --minuto 7` es verano al mediodía; `--camara`, `--dron 40` desde arriba; `--vista cerca\|media\|lejos`) |
+| Un lugar del mundo | `--ir estepa`, `bosque`, `altiplano`, `desierto`, `mar`, `capital`, `aldea`, `fortaleza`, `ciudad`, `plaza-<región>`, `campos-<región>`… (con `--dia 11 --minuto 7` es verano al mediodía; `--camara`, `--dron 40` desde arriba; `--vista cerca\|media\|lejos`) |
 | El agua | `--ir lago`, `desborde`, `cascada`, `meandro`, `trenzado`, `arroyo`, `rapidos` |
 | El decorado de OpenGameArt | `--ir muelle` (el primero, de pueblo en pueblo; `--ir puente`, el puente de un arroyo, que desde la v0.18.10 es el del usuario); `--sin-decorado`, para comparar antes y después; `--censo-decorado`: cuántos hay de cada modelo en el mundo entero y por qué se descarta cada candidato (`docs/MUNDO.md`) |
 | Las naves y sus remeros | `--ir bote` (la nave del primer puerto, de atrás) o `--ir bote-lado` (de costado, desde el agua), donde esté a esa hora: con `--minuto 0.8`, sale a remo; con `--minuto 1.6`, va de camino; con `--minuto 6`, pesca (los remos quietos y la caña); con `--minuto 20`, amarrada y sin gente; con `--dia 26`, varada en el mar helado, ladeada y sin nadie. Con `--vista media`. La nave de un muelle, con `--ir muelle` (`docs/AGUA.md`, «Las naves») |
@@ -646,7 +646,11 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     (`world_forest_open`, `world_trail`, `world_river_bank`; [MUNDO.md](MUNDO.md), «El bosque desde arriba»);
   - las ciudadelas del mundo (v0.20.0): la línea de cada capital por cultura y región, con el asedio por ciudad, las
     escaleras y el interior de cada cultura, el foso y los fuertes de cada región (`CityLine` en `src/sim/army.c`,
-    `muralla_capital` y `muralla_sitio`; [MUNDO.md](MUNDO.md), «Las ciudadelas»; [PLAN_CIUDADELAS.md](PLAN_CIUDADELAS.md)).
+    `muralla_capital` y `muralla_sitio`; [MUNDO.md](MUNDO.md), «Las ciudadelas»; [PLAN_CIUDADELAS.md](PLAN_CIUDADELAS.md));
+  - las ciudades por dentro y por fuera (v0.20.1): la gente con los modelos de personajes, los campos rehechos y la
+    capital de los fiordos en la costa, con su calzada (`folk`, `guard` y `draw_field` en `src/game/city_game.c`,
+    `fjord_cape` en `src/sim/world.c`; [MUNDO.md](MUNDO.md), «Las ciudadelas» y «Los campos»; la lista de los modelos
+    que faltan, en [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md)).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -687,7 +691,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     del BlendingJob de ozz-animation (`pose_layer`), con las que se golpea a caballo (v0.18.7). Después, los botes y la
     gente que navega (v0.18.8), las naves con sus remeros (v0.18.9), los puentes del usuario con las naves en el hielo
     (v0.18.10), los puertos con las naves mercantes (v0.18.11), la pila alta con sus cimientos (v0.18.12), las
-    murallas de piezas (v0.19.0), el bosque desde arriba (v0.19.1) y las ciudadelas del mundo (v0.20.0).
+    murallas de piezas (v0.19.0), el bosque desde arriba (v0.19.1), las ciudadelas del mundo (v0.20.0) y las ciudades
+    por dentro y por fuera (v0.20.1).
 
 ## 10. Cómo informar al usuario
 

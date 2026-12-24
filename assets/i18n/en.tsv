@@ -13,6 +13,7 @@ Agua hervida	Boiled water
 Akinakes	Akinakes
 Alabarda	Halberd
 Alerce	Larch
+Aljibe	Cistern
 Altar del culto	Cult altar
 Amuleto del caballo	Horse amulet
 Amuleto del ciervo	Deer amulet
@@ -89,11 +90,18 @@ Canoa de pieles	Hide canoe
 Carbón vegetal	Charcoal
 Carne fresca	Fresh meat
 Carne seca	Dried meat
+Carpintería de adobe	Adobe carpentry
+Carpintería de madera	Timber carpentry
+Carpintería de piedra	Stone carpentry
 Carreta de mercancías	Goods wagon
+Carreta-casa de fieltro	Felt house-wagon
 Carro con yurta montada (kibitka)	Yurt wagon (kibitka)
 Carruaje imperial	Imperial carriage
 Casa campesina	Peasant house
+Casa de adobe con patio	Adobe courtyard house
+Casa de piedra con techo de lajas	Stone house with slate roof
 Casa larga de los fiordos	Fjord longhouse
+Casa larga de piedra con techo de pasto	Stone longhouse with turf roof
 Casa urbana de dos plantas	Two-storey town house
 Casco de escamas de hierro	Iron scale helmet
 Casco de fieltro acolchado	Padded felt helmet
@@ -126,6 +134,9 @@ Coraza / peto ritual del culto	Cult ritual cuirass
 Cornalina	Carnelian
 Corral de cuerdas y estacas	Rope and stake corral
 Cuartel	Barracks
+Cuartel de adobe	Adobe barracks
+Cuartel de madera	Timber barracks
+Cuartel de piedra	Stone barracks
 Cuchillo de hueso y hierro	Bone and iron knife
 Cuero	Leather
 Cuerpo base: adulto común	Base body: common adult
@@ -227,7 +238,10 @@ Ea01 Env Treeroot 01I	Ea01 Env Treeroot 01I
 Ea01 Env Treeroot 01J	Ea01 Env Treeroot 01J
 El medio-hermano	The half-brother
 El padre (jefe de la confederación)	The father (confederation chief)
+El palacio de adobe con patio	The adobe courtyard palace
 El rey (anciano)	The king (elder)
+El salón de troncos	The log hall
+El salón del jarl	The jarl's hall
 Elefante de guerra	War elephant
 Empalizada corta	Short palisade
 Empalizada de la muralla	City palisade
@@ -294,7 +308,9 @@ Env Rock Sand 01E	Env Rock Sand 01E
 Env Rock Sand 01E 1	Env Rock Sand 01E 1
 Env Rock Sand 01G	Env Rock Sand 01G
 Env Rock Sand 01I	Env Rock Sand 01I
+Escalera de adobe de la muralla	Adobe wall stairs
 Escalera de la muralla	Wall stairs
+Escalera de piedra de la muralla	Stone wall stairs
 Escombros	Rubble
 Escudo ceremonial del culto	Cult ceremonial shield
 Escudo de cuero endurecido	Hardened leather shield
@@ -302,6 +318,7 @@ Escudo de madera con umbo	Bossed wooden shield
 Escudo redondo de mimbre	Round wicker shield
 Espada ceremonial del padre	Father's ceremonial sword
 Espada larga	Longsword
+Espantapájaros	Scarecrow
 Especias	Spices
 Estandarte con la tamga del padre	Banner with father's tamga
 Estribos (par)	Stirrups (pair)
@@ -318,6 +335,9 @@ Forja portátil	Portable forge
 Forraje	Fodder
 Frostp Portal	Frostp Portal
 Fundición / taller industrial	Foundry / workshop
+Fundición de adobe	Adobe foundry
+Fundición de madera	Timber foundry
+Fundición de piedra	Stone foundry
 Gorjal / cofia de escamas de hierro	Iron scale gorget
 Gorjal / cofia de fieltro acolchado	Padded felt gorget
 Gorjal / cofia de malla	Mail coif
@@ -325,6 +345,8 @@ Gorjal / cofia laminar de cuero	Leather lamellar gorget
 Gorjal / cofia ritual del culto	Cult ritual gorget
 Granate	Garnet
 Granero	Granary
+Granero de silos abovedados	Domed silo granary
+Granero sobre postes	Granary on posts
 Grasa animal	Animal fat
 Grebas (par) de escamas de hierro	Iron scale greaves (pair)
 Grebas (par) de malla	Mail greaves (pair)
@@ -378,6 +400,8 @@ Jaula de prisioneros	Prisoner cage
 Jinete arquero	Horse archer
 Kurgán (túmulo funerario)	Kurgan (burial mound)
 La madre	The mother
+La orda del kan	The khan's horde palace
+La sala de columnas	The pillared hall
 Ladrillos de adobe	Adobe bricks
 Lana	Wool
 Lanza de caballería de doble punta	Double-tipped cavalry lance
@@ -536,6 +560,7 @@ Portón de adobe	Adobe gatehouse
 Portón de madera y piedra	Timber and stone gatehouse
 Poste de castigo	Punishment post
 Poste tótem del clan	Clan totem pole
+Pozo	Well
 Pradera libre (30 modelos)	Free meadow (30 models)
 Prisionero	Prisoner
 Protagonista ({NOMBRE})	Protagonist ({NOMBRE})
@@ -544,6 +569,7 @@ Puerta de la ciudad	City gate
 Puntas de flecha de hierro	Iron arrowheads
 Puntas de hueso	Bone points
 Rampa de piedra	Stone ramp
+Rampa de tablas sobre el foso	Plank ramp over the ditch
 Refugiado	Refugee
 Refugio de ramas y pieles	Branch and hide shelter
 Refugio excavado en la nieve	Snow dugout shelter
@@ -602,12 +628,19 @@ Tatuaje del grifo	Griffin tattoo
 Tatuaje del lobo	Wolf tattoo
 Telar de fieltro	Felt loom
 Templo del culto	Cult temple
+Templo del fuego de adobe	Adobe fire temple
+Templo del fuego de piedra	Stone fire temple
 Tendones	Sinew
+Terraza de adobe con su escalera	Adobe terrace with stairs
 Tienda ligera de viaje	Light travel tent
+Tinajas	Storage jars
 Torre de adobe	Adobe tower
 Torre de asedio	Siege tower
+Torre de la puerta	Gatehouse tower
 Torre de madera	Wooden tower
 Torre de piedra	Stone tower
+Torre redonda de piedra	Round stone tower
+Torreón redondo	Round keep
 Tramo de puente	Bridge span
 Tramo de río modular	Modular river section
 Trebuchet	Trebuchet

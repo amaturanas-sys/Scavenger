@@ -452,8 +452,13 @@ void vegetation_draw(const Terrain *t, Camera3D cam, const Climate *c, float tim
             }
             bool gone = false;
             for (int k = 0; k < nclear && !gone; k++) {
-                float ex = tf->x - clear[k].x, ez = tf->z - clear[k].z;
-                gone = ex * ex + ez * ez < clear[k].r * clear[k].r;
+                const VegClearing *cl = &clear[k];
+                float ex = tf->x - cl->x, ez = tf->z - cl->z;
+                gone = ex * ex + ez * ez < cl->r * cl->r;
+                if (gone && cl->hl > 0.0f) { // el rectangulo, dentro de su circulo
+                    float ca = cosf(cl->yaw), sa = sinf(cl->yaw);
+                    gone = fabsf(ex * ca + ez * sa) < cl->hl && fabsf(-ex * sa + ez * ca) < cl->hw;
+                }
             }
             for (int k = 0; k < nb && !gone; k++) {
                 float ex = tf->x - burnt[k].x, ez = tf->z - burnt[k].z;

@@ -27,6 +27,7 @@
 #include "sim/city.h"
 #include "sim/troop.h"
 #include "world/terrain.h"
+#include "world/vegetation.h"
 
 #define LADDER_ID "utileria.herramienta.escala_asedio"
 
@@ -44,6 +45,10 @@ const CityLot *ct_lots(const GameActions *ga, const Terrain *t, int idx, int *n)
 // El asentamiento cuyo campo pisa (x, z), o -1; field (si no es NULL): que campo (su numero entre los
 // campos del trazado).
 int ct_field_at(const GameActions *ga, const Terrain *t, float x, float z, int *field);
+// Los campos arados a menos de reach m de at, como claros de la vegetacion (src/world/vegetation.h: el pasto silvestre
+// no crece en la tierra arada): a lo sumo max, en out. Devuelve cuantos.
+#define CT_FIELD_CLEARINGS 16
+int ct_field_clearings(const GameActions *ga, const Terrain *t, Vector3 at, float reach, VegClearing *out, int max);
 // Donde sale la guardia de la ciudad idx para ir hacia (x, z): la puerta mas cercana (la aldea, su
 // centro).
 Vector3 ct_gate_toward(const Terrain *t, int idx, float x, float z);

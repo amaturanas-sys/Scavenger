@@ -31,8 +31,9 @@ Antes (v0.19.1) todas las capitales eran el mismo polígono de 12 torres a 42 m,
 **Dónde va (v0.20.0):** las cinco fases están hechas, con sus pruebas (`test_ciudadelas`, y `test_murallas` y
 `test_murallas_fuertes` con los valores nuevos). Lo
 que falta espera los modelos del usuario (abajo) o una decisión suya:
-- el paso elevado de los fiordos: la capital de los fiordos va tierra adentro (a más de 500 m del borde, como todas las
-  de fuera de la estepa), así que no hay promontorio sobre el mar. ¿Se la lleva a la costa? Cambiaría su lugar;
+- el paso elevado de los fiordos: hecho después de la v0.20.0. El usuario pidió llevar la capital de los fiordos a la
+  costa (24 de diciembre): va en un promontorio de la costa (`fjord_cape`, `src/sim/world.c`, con su prueba
+  `test_capital_fiordos_costa`) y se llega por una calzada de losas, por lo alto de la lengua de tierra (abajo, fase 3);
 - las terrazas y las tinajas de los fuertes de la estepa seca, y la torre redonda de los fiordos: con sus modelos.
 - «La estepa seca» son los fuertes de la estepa (los dos de cada mundo).
 
@@ -84,8 +85,10 @@ que falta espera los modelos del usuario (abajo) o una decisión suya:
   - El desierto: el palacio y los graneros en el recinto de adentro; las casas, entre los dos muros.
 - **El foso** de la estepa y del bosque: una franja de tierra oscura afuera del muro, con su hueco frente a cada
   puerta (en el color del suelo, sin cavar el relieve).
-- **El paso elevado** de los fiordos: con las piezas de los puentes, cuando el suelo cae delante de la puerta. Pendiente
-  (arriba).
+- **El paso elevado** de los fiordos: la capital, en su promontorio de la costa (de toda la costa de su región, el lugar
+  con la huella en seco y el mar a 90 m en al menos el 40 % de las direcciones), y su calzada de piedra: 50 m de losas
+  con su cordón, de la puerta hacia la tierra por lo alto de la lengua de tierra. El promontorio sigue en tierra, así
+  que no hizo falta el puente: va pegada al suelo (`draw_causeway`, `src/game/city_game.c`).
 - **El templo del fuego** queda en las aldeas: en las ciudadelas, entre las casas sueltas, no cabe (vuelve con su
   modelo).
 - **Las formaciones de roca** (las del desierto, del altiplano y de la costa) ya no caen en los pueblos ni en sus
@@ -107,7 +110,9 @@ que falta espera los modelos del usuario (abajo) o una decisión suya:
 
 ## Los modelos que faltan (los manda el usuario)
 
-Para que cada ciudadela quede como su vista. Hasta que lleguen, queda lo de hoy:
+Para que cada ciudadela quede como su vista. La lista entera, con sus ids del inventario, sus medidas y un prompt para
+cada imagen (Gemini) antes del 3D (Hunyuan), está en [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md). Hasta que lleguen,
+queda lo de hoy:
 
 - la torre redonda de piedra (los fiordos) y el torreón redondo;
 - las escaleras de piedra y de adobe;

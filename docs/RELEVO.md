@@ -7,9 +7,26 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.20.0, las ciudadelas del mundo: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su release,
-  que pidió el usuario. Antes, la v0.19.1 (el bosque desde arriba, PR #213), publicada el 23/12 con el APK y el ZIP de
-  Windows.
+- **La versión:** v0.20.1, las ciudades por dentro y por fuera: su PR (desde `claude/scavenger-meal-prep-3f4kri`) y su
+  release, que pidió el usuario. Antes, la v0.20.0 (las ciudadelas del mundo, PR #214), publicada el 23/12 con el APK y
+  el ZIP de Windows.
+- **Lo de la v0.20.1** (lo pidió el usuario el 24/12; ver [MUNDO.md](MUNDO.md), «Las ciudadelas» y «Los campos»):
+  - **la gente de las ciudades y de los fuertes, con los modelos de personajes** (`src/game/city_game.c`: `folk`,
+    `guard`): la persona y los colores de cada uno salen de su id y su papel (`ga_person`, como la tropa), con su clip
+    (quieto, caminando al paso de 0,9 m/s del clip, charlando, carpiendo con su azada) y la lanza de la guardia en la
+    mano. Cada uno guarda su clip en un lugar propio por su id (`FOLK_SLOTS`). A más de 75 m (45 en Android), el cuerpo
+    articulado. Costo medido con el GL por software del contenedor (`--perf`, la plaza del kanato): los lugares, de 20 a
+    28 ms por cuadro, y la piel, de 0,9 a 2,9 ms;
+  - **los campos, rehechos** (las «aras» que el usuario veía como figuras verdes): lomos y surcos que siguen el suelo
+    como se dibuja, un cultivo por región con su estación (brotes, espiga, maduro, rastrojo con tresnales, invierno),
+    arrasado, la linde de cada región (pirca, cerca, acequia), un espantapájaros en uno de cada tres; el pasto silvestre
+    no crece adentro (`VegClearing` admite un rectángulo; `ct_field_clearings`). `--ir campos-<región>`;
+  - **la capital de los fiordos, en la costa** (`fjord_cape`, `src/sim/world.c`): en un promontorio de la costa de su
+    región, con su calzada de losas (`draw_causeway`). Arma el mundo en ~0,2 s en vez de ~0,15 s. Prueba nueva:
+    `test_capital_fiordos_costa`;
+  - **la lista de los modelos que faltan** para las ciudades, con un prompt de Gemini para cada uno:
+    [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md), y sus 33 filas nuevas en `assets/inventario.tsv` (pendientes);
+  - **Falta:** los modelos de la lista, cuando lleguen (y decirle a la ciudad que los use en lugar de los kits).
 - **Lo de la v0.20.0: las ciudadelas del mundo,** por cultura y región ([PLAN_CIUDADELAS.md](PLAN_CIUDADELAS.md); ver
   [MUNDO.md](MUNDO.md), «Las ciudadelas»):
   - cada capital, su línea (`CityLine`, `city_line_plan` en `src/sim/army.c`): el anillo de la estepa (el de antes), el
@@ -26,9 +43,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   - las pruebas: `test_ciudadelas`, nueva; `test_murallas` y `test_murallas_fuertes`, con los valores de la regla
     nueva (las mismas comprobaciones). `--ir ciudadela-<región>` y `fuerte-<región>`; las capturas `ciudadela_*` y las
     de las murallas, rehechas.
-  - **Falta:** el paso elevado de los fiordos (su capital va tierra adentro: ¿llevarla a la costa?, pregunta abierta), y
-    los modelos del usuario (la torre redonda, las escaleras de piedra y de adobe, las casas, los salones, el granero y
-    las tinajas, el pozo, la terraza): entran a medida que lleguen.
+  - **Falta:** los modelos del usuario (la lista, en [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md)): entran a medida que
+    lleguen. El paso elevado de los fiordos salió en la v0.20.1 (arriba).
 - **Lo de la v0.19.0: las murallas modulares del usuario.** Subió 8 mallas de Hunyuan3D (sin color) y 9 imágenes (en
   `arte/fuentes/murallas`, con su procedencia en `murallas.json`). Siete son distintas (`hy3d-model_7` y
   `hy3d-model_8` son el mismo archivo; la `hy3d-model_11`, la torre de madera, llegó después); faltan las mallas de la
@@ -116,6 +132,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.20.1, las ciudades por dentro y por fuera, con el PR y la release que pidió el usuario. Sigue: los modelos de la lista (`docs/MODELOS_CIUDADES.md`), cuando lleguen.
+- **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la gente de las ciudades con los modelos de personajes, los campos rehechos (surcos, cultivos por región y estación, lindes), la capital de los fiordos en la costa con su calzada y la lista de los modelos que faltan (`docs/MODELOS_CIUDADES.md`), sin PR. Falta: el PR y la versión, con el OK del usuario; los modelos de la lista.
 - **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.20.0, las ciudadelas del mundo, con el PR y la release que pidió el usuario. Sigue: los modelos del usuario para el interior y la pregunta del paso elevado de los fiordos.
 - **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** las ciudadelas del mundo por cultura y región (las líneas, el asedio por ciudad, las piezas y las escaleras de cada cultura, el interior, el foso y los fuertes), sin PR. Falta: el paso elevado de los fiordos y los modelos del usuario; el PR y la v0.20.0, con su OK.
 - **2026-12-23 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.19.1, el bosque desde arriba, con el PR y la release que pidió el usuario. Sigue: las ciudadelas del mundo, por región (decidido con el usuario).

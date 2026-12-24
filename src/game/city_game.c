@@ -7,14 +7,17 @@
 
 #include "game/camp_game.h"
 #include "game/inventory_game.h"
+#include "platform.h"
 #include "raymath.h"
 #include "rlgl.h"
 #include "sim/clock.h"
+#include "sim/flora.h"
 #include "sim/lang.h"
 #include "sim/trade.h"
 #include "ui/theme.h"
 #include "world/body_draw.h"
 #include "world/hearth.h"
+#include "world/shapes.h"
 #include "world/voxstruct.h"
 
 #define CITY_DRAW 280.0f  // m: los asentamientos se dibujan hasta aca
@@ -53,6 +56,25 @@ const CityLot *ct_lots(const GameActions *ga, const Terrain *t, int idx, int *n)
     if (g_key[idx] != key) g_nlots[idx] = city_layout(w, idx, c, g_lots[idx], CITY_LOTS_MAX), g_key[idx] = key;
     *n = g_nlots[idx];
     return g_lots[idx];
+}
+
+int ct_field_clearings(const GameActions *ga, const Terrain *t, Vector3 at, float reach, VegClearing *out, int max) {
+    const World *w = t ? t->world : NULL;
+    int n = 0;
+    for (int i = 0; w && i < w->settlement_count && i < SETTLEMENTS_MAX && n < max; i++) {
+        const Settlement *s = &w->settlements[i];
+        if (dist_xz(s->x, s->z, at.x, at.z) > reach + CITY_FIELDS_R1 + 12.0f) continue;
+        int nl;
+        const CityLot *lots = ct_lots(ga, t, i, &nl);
+        for (int k = 0; k < nl && n < max; k++) {
+            const CityLot *l = &lots[k];
+            if (l->kind != LOT_FIELD) continue;
+            float hl = l->l * 0.5f + 0.2f, hw = l->w * 0.5f + 0.2f, r = sqrtf(hl * hl + hw * hw);
+            if (dist_xz(l->x, l->z, at.x, at.z) > reach + r) continue;
+            out[n++] = (VegClearing){ l->x, l->z, r, l->yaw, hl, hw };
+        }
+    }
+    return n;
 }
 
 int ct_field_at(const GameActions *ga, const Terrain *t, float x, float z, int *field) {
@@ -743,21 +765,176 @@ static Color folk_color(Region rg, int k) {
 
 static const Color SOLDIER_RED = { 150, 40, 36, 255 };
 
-static void person(Vector3 pos, float yaw, Color cloth, float walk_phase, float walk, float attack) {
-    BodyPose pose;
-    BodyPoseParams bp = { .walk_phase = walk_phase, .walk = walk, .attack = attack, .scale = 1.0f };
-    body_pose(&pose, &bp);
-    BodyColors bc = { { 200, 160, 120, 255 }, cloth, { 84, 64, 46, 255 } };
-    body_draw(&pose, pos, yaw, bc, NULL);
+// ------------------------------------------------------------------ la gente
+// La gente de las ciudades y de los fuertes, con los modelos de personajes (src/sim/gente.h), como la tropa: cada uno, la
+// persona que le toca por su id y su papel (la gente de la ciudad, los labradores, la guardia), de la region del lugar,
+// con sus colores y su clip (quieto, caminando, charlando o carpiendo); la guardia, con la lanza en la derecha. Sin
+// modelos (o sin lugar para su clip), el cuerpo articulado de antes. Su clip (AnimTrack) va en un lugar propio, buscado
+// por su id: el mismo de un cuadro a otro aunque otros entren o salgan de la vista (la piel de lo lejano, props_frame,
+// se guarda por track).
+#define FOLK_SLOTS 96
+#define FOLK_WALK 0.9f // m/s: el paso del clip caminar (lo que corre hacia atras el pie apoyado, medido en el cuerpo comun)
+#define FOLK_TOOLS 40.0f // m: hasta aca, la azada en las manos de los labradores
+#define FOLK_MODELS 75.0f // m: hasta aca, con su modelo; mas lejos (unos pocos pixeles), el cuerpo articulado
+#define FOLK_MODELS_TOUCH 45.0f // en Android
+#define FOLK_HAND_POSE 25.0f // m: hasta aca, la lanza del guardia quieto en la mano de su pose
+typedef struct {
+    uint32_t id;
+    unsigned used; // el cuadro en que se dibujo por ultima vez; 0: libre
+    AnimTrack track;
+} FolkSlot;
+static FolkSlot g_folk[FOLK_SLOTS];
+static unsigned g_folk_frame;
+static Props *g_folk_props; // con que se dibuja la gente en este cuadro (ct_draw_world), y desde donde se la mira
+static const Inventory *g_folk_inv;
+static Vector3 g_folk_eye;
+
+// El id de una persona del lugar: de que lugar (place), que hace (what) y cual de ellos (k). Siempre el mismo: la misma
+// persona, con los mismos colores.
+static uint32_t folk_id(uint32_t place, uint32_t what, uint32_t k) {
+    uint32_t h = place * 2654435761u ^ (what + 1u) * 0x85EBCA6Bu ^ (k + 1u) * 0xC2B2AE35u;
+    h ^= h >> 16, h *= 0x7FEB352Du, h ^= h >> 15, h *= 0x846CA68Bu;
+    return h ^ (h >> 16);
 }
 
-// Un guardia con su lanza en alto (yaw: hacia donde mira, como body_draw).
-static void guard(Vector3 pos, float yaw) {
-    person(pos, yaw, SOLDIER_RED, 0.0f, 0.0f, 0.0f);
-    Vector3 r = { cosf(yaw), 0.0f, -sinf(yaw) }; // su derecha
+// El lugar de su clip: el suyo, o uno libre, o el que hace mas que no se dibuja (no uno de este cuadro). NULL si todos se
+// dibujaron en este cuadro.
+static AnimTrack *folk_track(uint32_t id) {
+    int k = -1, oldest = -1;
+    for (int i = 0; i < FOLK_SLOTS; i++) {
+        FolkSlot *f = &g_folk[i];
+        if (f->used && f->id == id) {
+            f->used = g_folk_frame;
+            return &f->track;
+        }
+        if (!f->used) {
+            if (k < 0) k = i;
+        } else if (f->used != g_folk_frame && (oldest < 0 || f->used < g_folk[oldest].used)) {
+            oldest = i;
+        }
+    }
+    if (k < 0) k = oldest;
+    if (k < 0) return NULL;
+    memset(&g_folk[k], 0, sizeof g_folk[k]);
+    g_folk[k].id = id, g_folk[k].used = g_folk_frame;
+    return &g_folk[k].track;
+}
+
+// Lo dibujado con modelo: su cuerpo, su track, el tiempo de su clip y su giro (el del modelo), para lo que lleva en las
+// manos (props_bone_point).
+typedef struct {
+    const InvItem *body;
+    AnimTrack *track;
+    float time, yaw;
+} FolkDrawn;
+
+// Una persona del lugar en pos, mirando a yaw (como body_draw), con su clip a rate veces su ritmo. Sin modelo, el cuerpo
+// articulado con cloth y la marcha o el golpe de bp. Devuelve si fue con modelo (en out, lo dibujado).
+static bool folk(uint32_t id, GenteRol rol, Region rg, Vector3 pos, float yaw, const char *clip, float rate, float time, Color cloth,
+                 BodyPoseParams bp, FolkDrawn *out) {
+    unsigned capas[GENTE_CAPAS];
+    bool tinte = false, mujer = rol != GENTE_SOLDADO && (id >> 9) % 5u < 2u; // dos de cada cinco, mujeres; la guardia, hombres
+    float far = platform_touch_ui() ? FOLK_MODELS_TOUCH : FOLK_MODELS;
+    bool near = dist_xz(pos.x, pos.z, g_folk_eye.x, g_folk_eye.z) < far;
+    const InvItem *it = near && g_folk_props && g_folk_inv ? ga_person(g_folk_props, g_folk_inv, id, rol, rg, mujer, capas, &tinte) : NULL;
+    AnimTrack *tr = it ? folk_track(id) : NULL;
+    if (!tr) {
+        BodyPose pose;
+        bp.scale = 1.0f;
+        body_pose(&pose, &bp);
+        body_draw(&pose, pos, yaw, (BodyColors){ { 200, 160, 120, 255 }, cloth, { 84, 64, 46, 255 } }, NULL);
+        return false;
+    }
+    float tt = time + (float)(id & 1023u) * 0.0137f, my = yaw - PI * 0.5f; // cada uno a su tiempo; los modelos miran a +X
+    anim_track_rate(tr, clip, tt, rate);
+    props_set_colors(tinte ? capas : NULL);
+    props_draw_item_track(g_folk_props, it, pos, my, clip, tt, 0.0f, tr);
+    props_set_colors(NULL);
+    if (out) *out = (FolkDrawn){ it, tr, tt, my };
+    return true;
+}
+
+static float smooth01(float x) {
+    x = Clamp(x, 0.0f, 1.0f);
+    return x * x * (3.0f - 2.0f * x);
+}
+
+// De a hacia b (angulos), k de 0 a 1, por el lado corto.
+static float angle_lerp(float a, float b, float k) { return a + atan2f(sinf(b - a), cosf(b - a)) * k; }
+
+// Un ir y venir de len m al paso (FOLK_WALK), con un alto de rest s en cada punta: at, donde va (de -1 a 1); dir, hacia
+// donde anda (+1 o -1; en el alto, primero hacia donde llego y despues hacia donde vuelve); look, cuanto mira a otro lado
+// en el alto (se da vuelta en 0,6 s y antes de seguir se vuelve).
+typedef struct {
+    float at, dir, look;
+    bool walking;
+} FolkPace;
+
+static FolkPace folk_pace(float time, float len, float rest) {
+    FolkPace p = { -1.0f, 1.0f, 0.0f, false };
+    float go = fmaxf(len, 0.1f) / FOLK_WALK, period = 2.0f * (go + rest), ph = fmodf(time, period);
+    if (ph < 0.0f) ph += period;
+    for (int leg = 0; leg < 2; leg++) { // la ida (+1) y la vuelta (-1)
+        float d = leg ? -1.0f : 1.0f;
+        if (ph < go) {
+            p.walking = true, p.dir = d, p.at = d * (-1.0f + 2.0f * ph / go);
+            return p;
+        }
+        ph -= go;
+        if (ph < rest) {
+            p.at = d, p.dir = ph < 0.5f * rest ? d : -d;
+            p.look = ph < 0.5f * rest ? smooth01(ph / 0.6f) : smooth01((rest - ph) / 0.6f);
+            return p;
+        }
+        ph -= rest;
+    }
+    return p;
+}
+
+// Un guardia (yaw: hacia donde mira, como body_draw), quieto o andando, con su lanza en la derecha: el agarre en la mano,
+// el regaton cerca del suelo y la punta en alto.
+static void guard(uint32_t id, Region rg, Vector3 pos, float yaw, bool walking, float time) {
+    static const InvItem *lanza;
+    static const Inventory *de;
+    if (de != g_folk_inv) lanza = g_folk_inv ? inventory_find(g_folk_inv, "arma.larga.lanza") : NULL, de = g_folk_inv;
+    FolkDrawn d;
+    Vector3 hand, r = { cosf(yaw), 0.0f, -sinf(yaw) }; // su derecha
+    BodyPoseParams bp = { .walk_phase = time * 4.0f, .walk = walking ? 0.8f : 0.0f };
+    bool model = folk(id, GENTE_SOLDADO, rg, pos, yaw, walking ? "caminar" : "idle", 1.0f, time, SOLDIER_RED, bp, &d);
+    // La mano, la de su pose; quieto y lejos, donde la tiene en idle (la pose cuesta: no hace falta para unos pixeles).
+    if (model && !walking && dist_xz(pos.x, pos.z, g_folk_eye.x, g_folk_eye.z) > FOLK_HAND_POSE)
+        hand = (Vector3){ pos.x + r.x * 0.2f, pos.y + 0.86f, pos.z + r.z * 0.2f };
+    else if (model && !props_bone_point(g_folk_props, d.body, pos, d.yaw, d.track, d.time, "hand_r", &hand))
+        model = false;
+    if (model) {
+        if (lanza && props_draw_item_matrix(g_folk_props, lanza, MatrixTranslate(hand.x, hand.y, hand.z))) return;
+        DrawCylinderEx((Vector3){ hand.x, hand.y - 0.9f, hand.z }, (Vector3){ hand.x, hand.y + 1.5f, hand.z }, 0.03f, 0.03f, 4,
+                       (Color){ 104, 78, 52, 255 });
+        return;
+    }
     Vector3 a = { pos.x + r.x * 0.38f, pos.y + 0.15f, pos.z + r.z * 0.38f }, b = { a.x, a.y + 2.6f, a.z };
     DrawCylinderEx(a, b, 0.03f, 0.03f, 4, (Color){ 104, 78, 52, 255 });
     DrawCylinderEx(b, (Vector3){ b.x, b.y + 0.3f, b.z }, 0.06f, 0.0f, 4, (Color){ 170, 170, 176, 255 });
+}
+
+// La azada del labrador entre sus dos manos: el mango por las dos, desde un palmo sobre la de arriba hasta el suelo, y la
+// hoja de hierro al pie.
+static void hoe(const FolkDrawn *d, Vector3 pos) {
+    Vector3 l, r;
+    if (!props_bone_point(g_folk_props, d->body, pos, d->yaw, d->track, d->time, "hand_l", &l) ||
+        !props_bone_point(g_folk_props, d->body, pos, d->yaw, d->track, d->time, "hand_r", &r))
+        return;
+    Vector3 top = l.y > r.y ? l : r, low = l.y > r.y ? r : l, dir = Vector3Subtract(low, top);
+    if (Vector3Length(dir) < 0.05f) dir = (Vector3){ 0.0f, -1.0f, 0.0f };
+    dir = Vector3Normalize(dir);
+    Vector3 a = Vector3Subtract(top, Vector3Scale(dir, 0.15f)), b = Vector3Add(a, Vector3Scale(dir, 1.35f));
+    shape_solid(a, b, 0.022f, 0.022f, 5, (Color){ 120, 90, 56, 255 }, SHAPE_VOXEL, 0, 0.0f, 0);
+    Vector3 side = Vector3CrossProduct(dir, (Vector3){ 0.0f, 1.0f, 0.0f });
+    if (Vector3Length(side) < 1e-3f) side = (Vector3){ 1.0f, 0.0f, 0.0f };
+    side = Vector3Scale(Vector3Normalize(side), 0.09f);
+    Vector3 tip = Vector3Add(b, Vector3Scale(dir, 0.2f));
+    DrawTriangle3D(Vector3Subtract(b, side), Vector3Add(b, side), tip, (Color){ 96, 94, 92, 255 });
+    DrawTriangle3D(Vector3Add(b, side), Vector3Subtract(b, side), tip, (Color){ 76, 74, 72, 255 });
 }
 
 // Un punto del lote en el mundo: along, a lo largo de su giro; across, de lado.
@@ -766,36 +943,566 @@ static Vector3 lot_point(const Terrain *t, const CityLot *l, float along, float 
     return (Vector3){ x, terrain_height(t, x, z), z };
 }
 
-// Un campo: los lomos de tierra a lo largo y lo sembrado encima, segun la estacion (en otoño, el
-// trigo dorado y despues el rastrojo con sus gavillas). Arrasado: tierra negra.
-static void draw_field(const Terrain *t, const CityLot *l, Season s, int dos, bool burnt) {
-    int rows = (int)(l->w / 1.8f);
-    if (rows < 3) rows = 3;
-    float rw = l->w / (float)rows, ch = 0.0f;
-    Color soil = burnt ? (Color){ 38, 32, 30, 255 } : s == SEASON_WINTER ? (Color){ 96, 82, 70, 255 } : (Color){ 112, 84, 58, 255 }, crop = soil;
-    if (!burnt) {
-        if (s == SEASON_SPRING) crop = (Color){ 122, 162, 78, 255 }, ch = 0.1f + 0.03f * (float)dos;
-        else if (s == SEASON_SUMMER) crop = (Color){ 94, 140, 56, 255 }, ch = 0.4f + 0.04f * (float)dos;
-        else if (s == SEASON_AUTUMN && dos <= 4) crop = (Color){ 214, 178, 82, 255 }, ch = 0.75f;
-        else if (s == SEASON_AUTUMN) crop = (Color){ 198, 178, 122, 255 }, ch = 0.12f; // el rastrojo
+// ------------------------------------------------------------------ los campos
+// Los campos de afuera (docs/MUNDO.md, «Los campos»): la tierra arada en lomos y surcos que siguen el suelo como se
+// dibuja (las celdas de 2 m del terreno, facetadas: guardadas una vez por campo), con su linde segun la region, y lo
+// sembrado en hileras sobre los lomos. Cada campo, un cultivo de su region (trigo, cebada, mijo o lino): brota en la
+// primavera, crece y espiga en el verano (el lino, en flor), madura en el otoño y se siega (el rastrojo y las gavillas en
+// tresnales); en el invierno, la tierra desnuda, con escarcha o nieve. Arrasado: tierra negra, ceniza y tallos quemados.
+// De cerca, cada mata (hojas, tallo y espiga, con el viento); de lejos, el sembrado como un manto sobre cada lomo. Sin
+// memoria por cuadro: triangulos con color por vertice (rlgl), como el pasto (src/world/vegetation.c).
+#define FIELD_RIDGE 1.1f         // m de lomo a lomo
+#define FIELD_SEG 1.6f           // m de cada tramo de los lomos, a lo largo (lejos, FIELD_SEG_FAR)
+#define FIELD_SEG_FAR 4.0f
+#define FIELD_FAR 110.0f         // m: mas lejos, tramos largos y sin linde
+#define FIELD_PLANTS 30.0f       // m: hasta aca, cada mata
+#define FIELD_PLANTS_TOUCH 18.0f // en Android
+#define FIELD_GRID 15            // las esquinas de las celdas del suelo alrededor de un campo (28 m de lado)
+#define FIELD_CACHE 48           // los campos con su suelo guardado
+#define FIELD_SEGS_MAX 16
+#define FIELD_PTS_MAX (4 * 16 + 1) // los puntos de un corte de lado a lado: cuatro caras por lomo
+
+typedef struct {
+    uint32_t key; // que campo (por su lugar); 0: libre
+    unsigned used;
+    float x0, z0; // la esquina de su rejilla (en la de las celdas del suelo)
+    float h[FIELD_GRID][FIELD_GRID];
+} FieldGround;
+static FieldGround g_fground[FIELD_CACHE];
+static unsigned g_field_frame;
+static const World *g_fground_world;
+static uint32_t g_fground_seed;
+
+static uint32_t field_key(const CityLot *l) {
+    uint32_t h = (uint32_t)(int)floorf(l->x * 4.0f) * 73856093u ^ (uint32_t)(int)floorf(l->z * 4.0f) * 19349663u;
+    h ^= h >> 15, h *= 0x2C1B3C6Du, h ^= h >> 12;
+    return h | 1u;
+}
+
+// La altura del suelo de las celdas que cubren el campo l, guardada la primera vez (o en el lugar del que hace mas que
+// no se dibuja).
+static const FieldGround *field_ground(const Terrain *t, const CityLot *l) {
+    const World *w = t->world;
+    if (w != g_fground_world || w->seed != g_fground_seed) memset(g_fground, 0, sizeof g_fground), g_fground_world = w, g_fground_seed = w->seed;
+    uint32_t key = field_key(l);
+    int k = -1, oldest = 0;
+    for (int i = 0; i < FIELD_CACHE; i++) {
+        if (g_fground[i].key == key) {
+            g_fground[i].used = g_field_frame;
+            return &g_fground[i];
+        }
+        if (!g_fground[i].key && k < 0) k = i;
+        if (g_fground[i].used < g_fground[oldest].used) oldest = i;
     }
-    rlPushMatrix();
-    rlTranslatef(l->x, 0.0f, l->z);
-    rlRotatef(-l->yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
-    for (int r = 0; r < rows; r++) {
-        float across = -l->w * 0.5f + ((float)r + 0.5f) * rw;
-        for (int seg = 0; seg < 2; seg++) {
-            float along = ((float)seg - 0.5f) * l->l * 0.5f, y = lot_point(t, l, along, across).y;
-            DrawCube((Vector3){ along, y + 0.05f, across }, l->l * 0.5f, 0.3f, rw * 0.7f, soil);
-            if (ch > 0.0f) DrawCube((Vector3){ along, y + 0.2f + ch * 0.5f, across }, l->l * 0.5f - 0.3f, ch, rw * 0.45f, crop);
+    FieldGround *f = &g_fground[k < 0 ? oldest : k];
+    const float cell = CHUNK_SIZE / CHUNK_CELLS, half = 0.5f * (float)(FIELD_GRID - 1) * cell;
+    f->key = key, f->used = g_field_frame;
+    f->x0 = floorf((l->x - half) / cell) * cell, f->z0 = floorf((l->z - half) / cell) * cell;
+    for (int iz = 0; iz < FIELD_GRID; iz++)
+        for (int ix = 0; ix < FIELD_GRID; ix++) f->h[iz][ix] = terrain_height(t, f->x0 + (float)ix * cell, f->z0 + (float)iz * cell);
+    return f;
+}
+
+// El suelo como se dibuja en (x, z): el triangulo de su celda (src/world/terrain.c parte cada celda de (x0, z1) a (x1, z0)).
+static float field_h(const FieldGround *f, float x, float z) {
+    const float cell = CHUNK_SIZE / CHUNK_CELLS;
+    float u = (x - f->x0) / cell, v = (z - f->z0) / cell;
+    int ix = (int)floorf(u), iz = (int)floorf(v);
+    ix = ix < 0 ? 0 : ix > FIELD_GRID - 2 ? FIELD_GRID - 2 : ix;
+    iz = iz < 0 ? 0 : iz > FIELD_GRID - 2 ? FIELD_GRID - 2 : iz;
+    float fx = Clamp(u - (float)ix, 0.0f, 1.0f), fz = Clamp(v - (float)iz, 0.0f, 1.0f);
+    float h00 = f->h[iz][ix], h10 = f->h[iz][ix + 1], h01 = f->h[iz + 1][ix], h11 = f->h[iz + 1][ix + 1];
+    if (fx + fz <= 1.0f) return h00 + fx * (h10 - h00) + fz * (h01 - h00);
+    return h11 + (1.0f - fx) * (h01 - h11) + (1.0f - fz) * (h10 - h11);
+}
+
+static int field_rows(const CityLot *l) {
+    int n = (int)(l->w / FIELD_RIDGE);
+    return n < 3 ? 3 : n;
+}
+
+// El across del surco despues del lomo r (entre el r y el r + 1): por ahi andan los labradores.
+static float field_row(const CityLot *l, int r) {
+    int n = field_rows(l);
+    r = r < 0 ? 0 : r > n - 2 ? n - 2 : r;
+    return -0.5f * l->w + (float)(r + 1) * l->w / (float)n;
+}
+
+// Un labrador a lo largo de su surco (len m, centrado): carpe work s en un lugar y pasa al siguiente, stop m mas alla,
+// de una punta a la otra y de vuelta. Donde esta (along), hacia donde va (dir: +1 o -1) y si anda.
+static bool field_steps(float time, float len, float stop, float work, float *along, float *dir) {
+    int n = (int)(len / stop);
+    if (n < 1) n = 1;
+    float leg = work + stop / FOLK_WALK, period = 2.0f * (float)n * leg, ph = fmodf(time, period);
+    if (ph < 0.0f) ph += period;
+    int k = (int)(ph / leg);
+    if (k > 2 * n - 1) k = 2 * n - 1;
+    float in = ph - (float)k * leg, from = k < n ? (float)k : (float)(2 * n - k);
+    *dir = k < n ? 1.0f : -1.0f;
+    bool walking = in >= work;
+    *along = (-0.5f * (float)n + from + (walking ? *dir * (in - work) * FOLK_WALK / stop : 0.0f)) * stop;
+    return walking;
+}
+
+typedef enum { CROP_TRIGO, CROP_CEBADA, CROP_MIJO, CROP_LINO, CROP_KINDS } Crop;
+typedef struct {
+    float tall;              // m, maduro
+    Color green, ripe, ear;  // el verde del verano, el tallo maduro y la espiga (o la panoja, o la capsula del lino)
+    bool droops;             // la espiga cuelga (la cebada y el mijo)
+} CropKind;
+static const CropKind CROPS[CROP_KINDS] = {
+    { 0.95f, { 96, 146, 60, 255 }, { 206, 172, 84, 255 }, { 224, 186, 98, 255 }, false },   // el trigo
+    { 0.8f, { 112, 150, 72, 255 }, { 214, 194, 122, 255 }, { 230, 210, 146, 255 }, true },  // la cebada, mas palida
+    { 1.05f, { 88, 136, 58, 255 }, { 182, 156, 86, 255 }, { 176, 104, 54, 255 }, true },    // el mijo, de panojas rojizas
+    { 0.7f, { 92, 140, 84, 255 }, { 156, 132, 80, 255 }, { 128, 94, 58, 255 }, false },     // el lino (en el verano, azul)
+};
+
+// El cultivo de un campo, de los de su region: la estepa, mijo y trigo; el bosque, trigo y lino; el altiplano, cebada;
+// los fiordos, cebada y lino; el desierto (los oasis), trigo y cebada.
+static Crop field_crop(Region rg, uint32_t h) {
+    static const Crop BY[REGION_COUNT][2] = { { CROP_MIJO, CROP_TRIGO }, { CROP_TRIGO, CROP_LINO }, { CROP_CEBADA, CROP_CEBADA },
+                                              { CROP_CEBADA, CROP_LINO }, { CROP_TRIGO, CROP_CEBADA } };
+    return BY[(unsigned)rg < REGION_COUNT ? rg : 0][(h >> 4) & 1u];
+}
+
+// Como esta lo sembrado: state 0, creciendo o maduro; 1, segado (el rastrojo y los tresnales); 2, nada (el invierno);
+// 3, quemado.
+typedef struct {
+    int state;
+    float h, cover, head; // el alto (m), cuanto cubre el lomo (0: matas sueltas; 1: un manto) y la espiga (0 a 1)
+    Color low, high, ear; // las hojas de abajo y de arriba, y la espiga (o la flor)
+} CropLook;
+
+static Color mixc(Color a, Color b, float k) {
+    k = Clamp(k, 0.0f, 1.0f);
+    return (Color){ (unsigned char)(a.r + (b.r - a.r) * k), (unsigned char)(a.g + (b.g - a.g) * k), (unsigned char)(a.b + (b.b - a.b) * k), 255 };
+}
+
+static Color shade(Color c, float k) {
+    return (Color){ (unsigned char)fminf(255.0f, c.r * k), (unsigned char)fminf(255.0f, c.g * k), (unsigned char)fminf(255.0f, c.b * k), 255 };
+}
+
+static CropLook crop_look(Crop c, Season s, int dos) {
+    const CropKind *k = &CROPS[c];
+    float g = (float)(dos - 1) / (float)(DAYS_PER_SEASON - 1); // 0 el primer dia de la estacion, 1 el ultimo
+    const Color sprout = { 124, 174, 76, 255 }, straw = { 206, 188, 134, 255 };
+    CropLook L = { 2, 0.0f, 0.0f, 0.0f, sprout, sprout, sprout };
+    if (s == SEASON_SPRING) {
+        L = (CropLook){ 0, 0.08f + 0.32f * g, 0.35f * g, 0.0f, shade(sprout, 0.78f), sprout, sprout };
+    } else if (s == SEASON_SUMMER) {
+        L = (CropLook){ 0, 0.4f + (k->tall - 0.4f) * g, 0.35f + 0.65f * g, smooth01((g - 0.25f) / 0.5f), shade(k->green, 0.74f),
+                        mixc(k->green, k->ripe, 0.45f * g * g), c == CROP_LINO ? (Color){ 116, 142, 214, 255 } : mixc(k->green, k->ear, 0.5f * g) };
+    } else if (s == SEASON_AUTUMN && dos <= 4) {
+        L = (CropLook){ 0, k->tall, 1.0f, 1.0f, shade(k->ripe, 0.76f), k->ripe, k->ear };
+    } else if (s == SEASON_AUTUMN) {
+        L = (CropLook){ 1, 0.15f, 0.0f, 0.0f, shade(straw, 0.8f), straw, straw };
+    }
+    return L;
+}
+
+// El alto de un lomo sobre el surco a la fraccion f de su ancho (0 y 1, los surcos; 0,5, la cresta).
+static float ridge_y(float f) {
+    static const float PX[5] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f }, PY[5] = { 0.0f, 0.14f, 0.2f, 0.14f, 0.0f };
+    f = Clamp(f, 0.0f, 1.0f);
+    for (int i = 0; i < 4; i++)
+        if (f <= PX[i + 1]) return PY[i] + (PY[i + 1] - PY[i]) * (f - PX[i]) / (PX[i + 1] - PX[i]);
+    return 0.0f;
+}
+
+static uint32_t field_hash(uint32_t a, uint32_t b) {
+    uint32_t h = a * 0x9E3779B1u ^ (b + 0x7F4A7C15u) * 0x85EBCA6Bu;
+    h ^= h >> 16, h *= 0x7FEB352Du, h ^= h >> 15, h *= 0x846CA68Bu;
+    return h ^ (h >> 16);
+}
+
+static float field_rnd(uint32_t h) { return (float)(h & 0xFFFFu) / 65535.0f; }
+
+// Cuanta nieve hay en (x, z) con la nieve del suelo cover (de 0 a 1): en manchas de unos 3 m que crecen con cover, como
+// la del pasto (src/world/vegetation.c: patch < cover * 1,15 - 0,05).
+static float field_snow(float x, float z, float cover) {
+    if (cover <= 0.0f) return 0.0f;
+    float u = x / 3.0f, v = z / 3.0f, fu = u - floorf(u), fv = v - floorf(v);
+    int iu = (int)floorf(u), iv = (int)floorf(v);
+    float c[4];
+    for (int k = 0; k < 4; k++) c[k] = field_rnd(field_hash((uint32_t)(iu + (k & 1)) * 0x27D4EB2Du, (uint32_t)(iv + (k >> 1))));
+    fu = fu * fu * (3.0f - 2.0f * fu), fv = fv * fv * (3.0f - 2.0f * fv);
+    float patch = (c[0] + (c[1] - c[0]) * fu) + ((c[2] + (c[3] - c[2]) * fu) - (c[0] + (c[1] - c[0]) * fu)) * fv;
+    return smooth01((cover * 1.15f - 0.05f - patch) / 0.12f);
+}
+
+// La luz horneada de una cara, con el sol del terreno (src/world/terrain.c, push_tri): asi los lomos se ven como el suelo.
+static float sun_light(Vector3 a, Vector3 b, Vector3 c) {
+    const Vector3 sun = { -0.3958f, 0.8796f, -0.2639f };
+    Vector3 n = Vector3Normalize(Vector3CrossProduct(Vector3Subtract(b, a), Vector3Subtract(c, a)));
+    if (n.y < 0.0f) n = Vector3Negate(n);
+    return 0.55f + 0.45f * fmaxf(0.0f, Vector3DotProduct(n, sun));
+}
+
+static void fvert(Vector3 p, Color c, float k) {
+    rlColor4ub((unsigned char)fminf(255.0f, c.r * k), (unsigned char)fminf(255.0f, c.g * k), (unsigned char)fminf(255.0f, c.b * k), 255);
+    rlVertex3f(p.x, p.y, p.z);
+}
+
+// Un cuadrilatero a-b-c-d con la luz de su cara y el color de cada esquina.
+static void fquad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color ca, Color cb, Color cc, Color cd) {
+    float k = sun_light(a, b, c);
+    fvert(a, ca, k), fvert(b, cb, k), fvert(c, cc, k);
+    fvert(a, ca, k), fvert(c, cc, k), fvert(d, cd, k);
+}
+
+static void ftri(Vector3 a, Color ca, Vector3 b, Color cb, Vector3 c, Color cc) {
+    fvert(a, ca, 1.0f), fvert(b, cb, 1.0f), fvert(c, cc, 1.0f);
+}
+
+// Una mata del sembrado con su base en b, de alto h: tres hojas anchas (de 12 a 16 cm en la base: se ven a la resolucion
+// del juego), mas claras en la punta, dobladas por el viento (bx, bz: m por m de alto), y en cada una su espiga, que en la cebada y el
+// mijo cuelga (el lino, su flor o su capsula). Los brotes, solo las hojas; el rastrojo y lo quemado, tallos cortos y tiesos.
+static void crop_clump(Vector3 b, float h, float rnd, float bx, float bz, const CropLook *L, Crop crop) {
+    float a = rnd * 3.1416f;
+    Color tipc = L->state ? L->high : mixc(mixc(L->high, L->ear, 0.35f * L->head), (Color){ 236, 228, 156, 255 }, 0.3f);
+    Color dark = shade(L->ear, 0.8f);
+    for (int k = 0; k < 3; k++) {
+        float ang = a + (float)k * 2.0944f, sx = cosf(ang), sz = sinf(ang), hk = h * (k ? 0.86f + 0.06f * (float)k : 1.0f);
+        float w = (L->state ? 0.045f : 0.06f) + 0.02f * rnd;
+        Vector3 tip = { b.x + bx * hk, b.y + hk, b.z + bz * hk };
+        ftri((Vector3){ b.x - sx * w, b.y, b.z - sz * w }, L->low, (Vector3){ b.x + sx * w, b.y, b.z + sz * w }, L->low, tip, tipc);
+        if (L->state || L->head <= 0.0f) continue;
+        float len = (crop == CROP_LINO ? 0.07f : 0.17f) * L->head, ew = (crop == CROP_MIJO ? 0.055f : 0.04f) * L->head;
+        Vector3 d = CROPS[crop].droops ? (Vector3){ -sz * 0.7f + bx, -0.45f, sx * 0.7f + bz } : (Vector3){ bx * 0.6f, 1.0f, bz * 0.6f };
+        d = Vector3Normalize(d);
+        Vector3 e = Vector3Add(tip, Vector3Scale(d, len)), m = Vector3Add(tip, Vector3Scale(d, len * 0.45f));
+        Vector3 l = { m.x - sx * ew, m.y, m.z - sz * ew }, r = { m.x + sx * ew, m.y, m.z + sz * ew };
+        ftri(tip, dark, l, L->ear, r, L->ear);
+        ftri(l, L->ear, e, dark, r, L->ear);
+    }
+}
+
+// El tresnal: cuatro gavillas paradas que se apoyan entre si, con su atadura.
+static void draw_stook(Vector3 at, float yaw, Color straw) {
+    Color dark = shade(straw, 0.8f);
+    for (int k = 0; k < 4; k++) {
+        float a = yaw + (float)k * 1.5708f + 0.4f;
+        Vector3 foot = { at.x + cosf(a) * 0.35f, at.y, at.z + sinf(a) * 0.35f }, head = { at.x + cosf(a) * 0.08f, at.y + 1.05f, at.z + sinf(a) * 0.08f };
+        DrawCylinderEx(foot, head, 0.17f, 0.1f, 5, k % 2 ? straw : dark);
+        DrawCylinderEx(head, (Vector3){ head.x, head.y + 0.22f, head.z }, 0.1f, 0.02f, 5, straw); // las espigas
+    }
+    DrawCylinderEx((Vector3){ at.x, at.y + 0.62f, at.z }, (Vector3){ at.x, at.y + 0.7f, at.z }, 0.19f, 0.19f, 6, (Color){ 150, 120, 70, 255 });
+}
+
+// El espantapajaros: un palo con su travesaño, el sayo, la cabeza de paja y el sombrero.
+static void draw_scarecrow(Vector3 at, float yaw, Color cloth) {
+    Color wood = { 112, 84, 54, 255 };
+    float ux = cosf(yaw + PI * 0.5f), uz = sinf(yaw + PI * 0.5f); // los brazos, de lado a lado del campo
+    DrawCylinderEx(at, (Vector3){ at.x, at.y + 1.95f, at.z }, 0.045f, 0.04f, 5, wood);
+    Vector3 l = { at.x - ux * 0.7f, at.y + 1.45f, at.z - uz * 0.7f }, r = { at.x + ux * 0.7f, at.y + 1.45f, at.z + uz * 0.7f };
+    DrawCylinderEx(l, r, 0.035f, 0.035f, 5, wood);
+    DrawCylinderEx((Vector3){ at.x, at.y + 0.85f, at.z }, (Vector3){ at.x, at.y + 1.5f, at.z }, 0.2f, 0.28f, 6, cloth); // el sayo
+    DrawCylinderEx(Vector3Lerp(l, r, 0.15f), Vector3Lerp(l, r, 0.85f), 0.09f, 0.09f, 5, shade(cloth, 0.85f)); // las mangas
+    DrawSphere((Vector3){ at.x, at.y + 1.72f, at.z }, 0.15f, (Color){ 208, 182, 116, 255 });
+    DrawCylinder((Vector3){ at.x, at.y + 1.8f, at.z }, 0.05f, 0.34f, 0.18f, 6, (Color){ 168, 136, 80, 255 }); // el sombrero
+}
+
+// La linde del campo segun la region: la pirca de piedra seca en el altiplano y los fiordos, la cerca de varas en el
+// bosque y la acequia con su bordo de barro en el desierto (el agua del oasis, a lo largo de un costado). En la estepa,
+// el campo abierto. g: el suelo del campo; o: su lado de afuera (along y across a cada punta).
+static void field_border(const FieldGround *g, const CityLot *l, Region rg, uint32_t seed, float lift) {
+    float ca = cosf(l->yaw), sa = sinf(l->yaw), hl = l->l * 0.5f + 0.5f, hw = l->w * 0.5f + 0.5f;
+    const float C[4][2] = { { -hl, -hw }, { hl, -hw }, { hl, hw }, { -hl, hw } };
+#define FIELD_AT(a, c) ((Vector3){ l->x + ca * (a) - sa * (c), 0.0f, l->z + sa * (a) + ca * (c) })
+    if (rg == REGION_HIGHLAND || rg == REGION_FJORD) { // la pirca: un muro bajo de piedras, de alto desparejo
+        Color stone = rg == REGION_FJORD ? (Color){ 118, 120, 118, 255 } : (Color){ 136, 128, 116, 255 };
+        for (int side = 0; side < 4; side++) {
+            const float *a0 = C[side], *a1 = C[(side + 1) % 4];
+            float len = sqrtf((a1[0] - a0[0]) * (a1[0] - a0[0]) + (a1[1] - a0[1]) * (a1[1] - a0[1]));
+            int n = (int)(len / 1.4f) + 1;
+            float nx = (a1[1] - a0[1]) / len, nz = -(a1[0] - a0[0]) / len; // de costado, en el plano del campo
+            for (int k = 0; k < n; k++) {
+                if (side == 0 && k == n / 2) continue; // la entrada
+                float t0 = (float)k / (float)n, t1 = (float)(k + 1) / (float)n;
+                uint32_t hh = field_hash(seed, (uint32_t)(side * 64 + k));
+                float top = 0.45f + 0.25f * field_rnd(hh), w = 0.28f;
+                Vector3 p[2][2], q[2][2];
+                for (int e = 0; e < 2; e++) {
+                    float t = e ? t1 : t0, la = a0[0] + (a1[0] - a0[0]) * t, lc = a0[1] + (a1[1] - a0[1]) * t;
+                    for (int sd = 0; sd < 2; sd++) {
+                        float o = sd ? w : -w;
+                        p[e][sd] = FIELD_AT(la + nx * o, lc + nz * o);
+                        p[e][sd].y = field_h(g, p[e][sd].x, p[e][sd].z) - 0.05f;
+                        q[e][sd] = Vector3Lerp(p[e][sd], FIELD_AT(la, lc), 0.3f), q[e][sd].y = p[e][sd].y + top; // arriba, mas angosto
+                    }
+                }
+                Color c0 = shade(stone, 0.86f + 0.22f * field_rnd(hh >> 8)), c1 = shade(stone, 0.86f + 0.22f * field_rnd(hh >> 16));
+                fquad(p[0][0], p[1][0], q[1][0], q[0][0], c0, c1, c1, c0);
+                fquad(p[0][1], p[1][1], q[1][1], q[0][1], c1, c0, c0, c1);
+                fquad(q[0][0], q[1][0], q[1][1], q[0][1], shade(c0, 1.06f), shade(c1, 1.06f), shade(c1, 1.06f), shade(c0, 1.06f));
+                fquad(p[0][0], q[0][0], q[0][1], p[0][1], c0, c0, c0, c0);
+                fquad(p[1][0], q[1][0], q[1][1], p[1][1], c1, c1, c1, c1);
+            }
+        }
+    } else if (rg == REGION_DESERT) { // la acequia a lo largo del costado de afuera y su bordo de barro
+        Color mud = { 142, 112, 80, 255 }, water = { 74, 112, 116, 255 };
+        int n = (int)(l->l / 2.0f) + 1;
+        for (int k = 0; k < n; k++) {
+            float a0 = -hl + 2.0f * hl * (float)k / (float)n, a1 = -hl + 2.0f * hl * (float)(k + 1) / (float)n;
+            const float ac[4] = { hw - 0.25f, hw + 0.05f, hw + 0.55f, hw + 0.85f }, ay[4] = { 0.18f, -0.02f, -0.02f, 0.18f };
+            Vector3 p[2][4];
+            for (int e = 0; e < 2; e++)
+                for (int j = 0; j < 4; j++) {
+                    p[e][j] = FIELD_AT(e ? a1 : a0, ac[j]);
+                    p[e][j].y = field_h(g, p[e][j].x, p[e][j].z) + lift + ay[j];
+                }
+            fquad(p[0][0], p[1][0], p[1][1], p[0][1], mud, mud, shade(mud, 0.8f), shade(mud, 0.8f));
+            fquad(p[0][1], p[1][1], p[1][2], p[0][2], water, water, water, water);
+            fquad(p[0][2], p[1][2], p[1][3], p[0][3], shade(mud, 0.8f), shade(mud, 0.8f), mud, mud);
+        }
+    } else if (rg == REGION_FOREST) { // la cerca: postes y dos varas que siguen el suelo, con la entrada abierta
+        rlEnd();
+        Color wood = { 108, 82, 54, 255 };
+        for (int side = 0; side < 4; side++) {
+            const float *a0 = C[side], *a1 = C[(side + 1) % 4];
+            float len = sqrtf((a1[0] - a0[0]) * (a1[0] - a0[0]) + (a1[1] - a0[1]) * (a1[1] - a0[1]));
+            int n = (int)(len / 3.0f) + 1;
+            for (int k = 0; k < n; k++) {
+                if (side == 0 && k == n / 2) continue; // la entrada
+                Vector3 p0 = FIELD_AT(a0[0] + (a1[0] - a0[0]) * (float)k / (float)n, a0[1] + (a1[1] - a0[1]) * (float)k / (float)n);
+                Vector3 p1 = FIELD_AT(a0[0] + (a1[0] - a0[0]) * (float)(k + 1) / (float)n, a0[1] + (a1[1] - a0[1]) * (float)(k + 1) / (float)n);
+                p0.y = field_h(g, p0.x, p0.z), p1.y = field_h(g, p1.x, p1.z);
+                DrawCylinderEx(p0, (Vector3){ p0.x, p0.y + 1.1f, p0.z }, 0.06f, 0.05f, 4, wood);
+                for (int r = 0; r < 2; r++) {
+                    float y = 0.45f + 0.45f * (float)r;
+                    DrawCylinderEx((Vector3){ p0.x, p0.y + y, p0.z }, (Vector3){ p1.x, p1.y + y, p1.z }, 0.035f, 0.035f, 4, shade(wood, 1.1f));
+                }
+            }
+        }
+        rlBegin(RL_TRIANGLES);
+    }
+#undef FIELD_AT
+}
+
+// Un campo: la tierra arada (y su linde), el manto de lo sembrado sobre cada lomo y, cerca, cada mata; segado, los
+// tresnales; y en uno de cada tres, mientras crece, el espantapajaros. d: a cuanto esta del ojo; eye: el ojo (las hojas
+// y los tallos, de costado a el).
+static void draw_field(const Terrain *t, const CityLot *l, Region rg, uint32_t seed, Season s, int dos, bool burnt, float d, Vector3 eye,
+                       float time) {
+    const FieldGround *g = field_ground(t, l);
+    Crop crop = field_crop(rg, seed);
+    CropLook L = crop_look(crop, s, dos);
+    if (burnt) L = (CropLook){ 3, 0.2f, 0.0f, 0.0f, (Color){ 30, 26, 24, 255 }, (Color){ 52, 46, 42, 255 }, (Color){ 30, 26, 24, 255 } };
+    static const Color SOIL[REGION_COUNT] = {
+        { 92, 74, 56, 255 },    // la estepa: la tierra negra
+        { 112, 92, 70, 255 },   // el bosque: parda
+        { 122, 106, 88, 255 },  // el altiplano: pedregosa
+        { 90, 76, 62, 255 },    // los fiordos: turbosa
+        { 166, 134, 96, 255 },  // el desierto: el limo del oasis
+    };
+    Color soil = burnt ? (Color){ 44, 38, 34, 255 } : SOIL[(unsigned)rg < REGION_COUNT ? rg : 0];
+    if (L.state == 2) soil = mixc(soil, (Color){ 152, 150, 146, 255 }, 0.2f); // la escarcha del invierno
+    float snow = Clamp(t->look.snow_cover, 0.0f, 1.0f);
+    int rows = field_rows(l), segs = (int)ceilf(l->l / (d > FIELD_FAR ? FIELD_SEG_FAR : FIELD_SEG));
+    if (rows > 16) rows = 16;
+    if (segs > FIELD_SEGS_MAX) segs = FIELD_SEGS_MAX;
+    float rw = l->w / (float)rows, sl = l->l / (float)segs, ca = cosf(l->yaw), sa = sinf(l->yaw), lift = 0.03f + 0.0004f * d;
+    static const float PX[4] = { 0.0f, 0.25f, 0.5f, 0.75f }, PY[4] = { 0.0f, 0.14f, 0.2f, 0.14f };
+    static Vector3 P[FIELD_SEGS_MAX + 1][FIELD_PTS_MAX];
+    static Color PC[FIELD_SEGS_MAX + 1][FIELD_PTS_MAX];
+    int npts = rows * 4 + 1;
+    // Lejos, los brotes tiñen la cresta de los lomos (no hay manto ni matas); el rastrojo, de paja.
+    float tint = L.state == 0 && L.cover < 0.2f ? 0.25f + 0.5f * L.h : L.state == 1 ? 0.55f : 0.0f;
+    for (int j = 0; j <= segs; j++) {
+        float along = -0.5f * l->l + (float)j * sl;
+        for (int q = 0; q < npts; q++) {
+            int r = q / 4, f = q % 4;
+            float across = -0.5f * l->w + ((float)r + PX[f]) * rw, ph = q == npts - 1 ? 0.0f : PY[f];
+            Vector3 p = { l->x + ca * along - sa * across, 0.0f, l->z + sa * along + ca * across };
+            p.y = field_h(g, p.x, p.z) + lift + ph;
+            P[j][q] = p;
+            float vary = 0.93f + 0.12f * field_rnd(field_hash(seed, (uint32_t)(r * 31 + j / 3)));
+            Color c = shade(soil, (0.8f + 1.4f * ph) * vary); // los surcos, oscuros; la cresta, clara
+            if (tint > 0.0f && f == 2) c = mixc(c, L.high, tint);
+            if (burnt && field_rnd(field_hash(seed, (uint32_t)(q * 7 + j))) < 0.3f) c = (Color){ 86, 82, 78, 255 }; // la ceniza
+            float sn = field_snow(p.x, p.z, snow);
+            PC[j][q] = sn > 0.0f ? mixc(c, (Color){ 236, 238, 242, 255 }, sn * (0.75f + 1.25f * ph)) : c;
         }
     }
-    rlPopMatrix();
-    if (!burnt && s == SEASON_AUTUMN && dos > 4) // las gavillas
-        for (int k = 0; k < 4; k++) {
-            Vector3 g = lot_point(t, l, (float)(k - 1.5f) * l->l * 0.22f, (k % 2 ? 1.0f : -1.0f) * l->w * 0.2f);
-            DrawCylinder(g, 0.35f, 0.2f, 1.0f, 6, (Color){ 214, 182, 96, 255 });
+    rlDrawRenderBatchActive();
+    rlDisableBackfaceCulling(); // las hojas, de una sola cara
+    rlBegin(RL_TRIANGLES);
+    for (int j = 0; j < segs; j++)
+        for (int q = 0; q < npts - 1; q++) fquad(P[j][q], P[j + 1][q], P[j + 1][q + 1], P[j][q + 1], PC[j][q], PC[j + 1][q], PC[j + 1][q + 1], PC[j][q + 1]);
+    if (d < FIELD_FAR && !burnt) field_border(g, l, rg, seed, lift);
+    // El manto de lo sembrado sobre cada lomo: un lomo mas alto y redondo, de lo ancho que ya cubre, con la cresta
+    // despareja y manchas de color (lo mas maduro, mas claro).
+    if (L.state == 0 && L.cover >= 0.2f && snow < 0.35f) {
+        float half = rw * (0.2f + 0.3f * L.cover), top_w = half * 0.72f, base_y = ridge_y(0.5f - half / rw) - 0.02f;
+        Color top = mixc(L.high, L.ear, 0.55f * L.head), light = mixc(top, (Color){ 236, 226, 150, 255 }, 0.25f);
+        for (int r = 0; r < rows; r++) {
+            float mid = -0.5f * l->w + ((float)r + 0.5f) * rw;
+            for (int j = 0; j < segs; j++) {
+                Vector3 b[2][2], u[2][3];
+                Color ct[2][3];
+                for (int e = 0; e < 2; e++) {
+                    int je = j + e;
+                    float along = -0.5f * l->l + (float)je * sl + (je == 0 ? 0.35f : je == segs ? -0.35f : 0.0f);
+                    float hh = L.h * (0.48f + 0.12f * field_rnd(field_hash(seed ^ 0xABCDu, (uint32_t)(r * 41 + je))));
+                    for (int sd = 0; sd < 3; sd++) { // las dos orillas de arriba y el medio, mas alto
+                        float o = (float)(sd - 1) * top_w;
+                        u[e][sd] = (Vector3){ l->x + ca * along - sa * (mid + o), 0.0f, l->z + sa * along + ca * (mid + o) };
+                        u[e][sd].y = field_h(g, u[e][sd].x, u[e][sd].z) + lift + 0.2f + hh * (sd == 1 ? 1.18f : 1.0f);
+                        float n = field_rnd(field_hash(seed, (uint32_t)(r * 97 + je * 3 + sd)));
+                        ct[e][sd] = shade(mixc(top, light, n * n), 0.88f + 0.16f * field_rnd(field_hash(seed ^ 0x5151u, (uint32_t)(r * 89 + je * 3 + sd))));
+                    }
+                    for (int sd = 0; sd < 2; sd++) {
+                        float o = sd ? half : -half;
+                        b[e][sd] = (Vector3){ l->x + ca * along - sa * (mid + o), 0.0f, l->z + sa * along + ca * (mid + o) };
+                        b[e][sd].y = field_h(g, b[e][sd].x, b[e][sd].z) + lift + base_y;
+                    }
+                }
+                fquad(b[0][0], b[1][0], u[1][0], u[0][0], L.low, L.low, ct[1][0], ct[0][0]);
+                fquad(b[0][1], b[1][1], u[1][2], u[0][2], L.low, L.low, ct[1][2], ct[0][2]);
+                fquad(u[0][0], u[1][0], u[1][1], u[0][1], ct[0][0], ct[1][0], ct[1][1], ct[0][1]);
+                fquad(u[0][1], u[1][1], u[1][2], u[0][2], ct[0][1], ct[1][1], ct[1][2], ct[0][2]);
+            }
         }
+    }
+    // Cerca, cada mata: dos hileras por lomo, una cada 35 cm (movidas un poco), dobladas por el viento.
+    float near = platform_touch_ui() ? FIELD_PLANTS_TOUCH : FIELD_PLANTS;
+    if (d < near + l->l * 0.5f && L.state != 2) {
+        float lean = flora_lean(0.3f);
+        for (int r = 0; r < rows; r++) {
+            float mid = -0.5f * l->w + ((float)r + 0.5f) * rw;
+            int n = (int)((l->l - 0.6f) / 0.35f);
+            for (int k = 0; k < 2 * n; k++) {
+                uint32_t hh = field_hash(seed + (uint32_t)r * 7919u, (uint32_t)k);
+                float along = -0.5f * l->l + 0.3f + ((float)(k / 2) + 0.5f + 0.7f * (field_rnd(hh) - 0.5f)) * 0.35f;
+                float off = (k & 1 ? 0.2f : -0.2f) + 0.12f * (field_rnd(hh >> 16) - 0.5f);
+                Vector3 b = { l->x + ca * along - sa * (mid + off * rw), 0.0f, l->z + sa * along + ca * (mid + off * rw) };
+                float ex = b.x - eye.x, ez = b.z - eye.z;
+                if (ex * ex + ez * ez > near * near || field_snow(b.x, b.z, snow) > 0.5f) continue;
+                b.y = field_h(g, b.x, b.z) + lift + ridge_y(0.5f + off) - 0.02f;
+                float rnd = field_rnd(hh >> 8), h = L.h * (0.8f + 0.35f * rnd);
+                float phase = -(b.x * 0.86f + b.z * 0.5f) * 0.45f + rnd * 1.5f, sw = L.state ? 0.0f : lean + flora_sway(time, 0.3f, phase);
+                crop_clump(b, h, rnd, 0.86f * sw, 0.5f * sw, &L, crop);
+            }
+        }
+    }
+    rlEnd();
+    rlDrawRenderBatchActive();
+    rlEnableBackfaceCulling();
+    if (L.state == 1 && d < FIELD_FAR) // los tresnales, en filas
+        for (int r = 1; r < rows; r += 3)
+            for (float along = -0.5f * l->l + 2.0f; along < 0.5f * l->l - 1.0f; along += 4.0f) {
+                float across = -0.5f * l->w + ((float)r + 0.5f) * rw;
+                Vector3 at = { l->x + ca * along - sa * across, 0.0f, l->z + sa * along + ca * across };
+                at.y = field_h(g, at.x, at.z) + lift + 0.1f;
+                draw_stook(at, l->yaw + (float)r, mixc(CROPS[crop].ripe, (Color){ 214, 190, 120, 255 }, 0.5f));
+            }
+    if (L.state == 0 && d < FIELD_FAR && (seed >> 7) % 3u == 0u) { // el espantapajaros
+        float along = l->l * 0.18f, across = -0.5f * l->w + 2.0f * rw;
+        Vector3 at = { l->x + ca * along - sa * across, 0.0f, l->z + sa * along + ca * across };
+        at.y = field_h(g, at.x, at.z) + lift + 0.15f;
+        static const Color CLOTH[3] = { { 120, 60, 44, 255 }, { 70, 84, 110, 255 }, { 120, 104, 70, 255 } };
+        draw_scarecrow(at, l->yaw, CLOTH[(seed >> 11) % 3u]);
+    }
+}
+
+// ------------------------------------------------------------------ la calzada de los fiordos
+// La capital de los fiordos esta en su promontorio de la costa (src/sim/world.c, fjord_cape) y se llega por su calzada de
+// piedra, como en su vista (arte/fuentes/mundo/ciudadelas/fiordos_promontorio.jpg): de la puerta hacia la tierra, por lo
+// alto de la lengua de tierra (cada paso, hacia donde el suelo queda mas alto, sin entrar al agua), de losas con su
+// cordon a cada lado, pegada al suelo como se dibuja (las celdas de 2 m). Se arma una vez por capital.
+#define CAUSEWAY_STEPS 14
+#define CAUSEWAY_STEP 3.5f
+#define CAUSEWAY_HALF 2.1f
+
+typedef struct {
+    int key; // de que mundo y que capital + 1; 0: sin armar
+    int n;   // los puntos del eje (de la puerta hacia afuera)
+    Vector3 p[CAUSEWAY_STEPS + 1][4]; // en cada punto, de izquierda a derecha: el cordon de afuera, la orilla, la otra, el otro cordon
+} Causeway;
+static Causeway g_causeway[SETTLEMENTS_MAX];
+static uint32_t g_causeway_seed;
+
+// El suelo como se dibuja en (x, z), del triangulo de su celda (como field_h, con el terreno).
+static float surface_h(const Terrain *t, float x, float z) {
+    const float cell = CHUNK_SIZE / CHUNK_CELLS;
+    float gx = floorf(x / cell), gz = floorf(z / cell), fx = x / cell - gx, fz = z / cell - gz, x0 = gx * cell, z0 = gz * cell;
+    float h10 = terrain_height(t, x0 + cell, z0), h01 = terrain_height(t, x0, z0 + cell);
+    if (fx + fz <= 1.0f) {
+        float h00 = terrain_height(t, x0, z0);
+        return h00 + fx * (h10 - h00) + fz * (h01 - h00);
+    }
+    float h11 = terrain_height(t, x0 + cell, z0 + cell);
+    return h11 + (1.0f - fx) * (h01 - h11) + (1.0f - fz) * (h10 - h11);
+}
+
+static const Causeway *causeway_of(const Terrain *t, const Settlement *s, int idx, const CityLine *l) {
+    const World *w = t->world;
+    if (w->seed != g_causeway_seed) memset(g_causeway, 0, sizeof g_causeway), g_causeway_seed = w->seed;
+    Causeway *c = &g_causeway[idx];
+    if (c->key == idx + 1) return c;
+    memset(c, 0, sizeof *c);
+    c->key = idx + 1;
+    float mx, mz, ox, oz;
+    city_line_gate_mid(l, 0, &mx, &mz, &ox, &oz);
+    float x = s->x + mx + ox * 1.2f, z = s->z + mz + oz * 1.2f, head = atan2f(oz, ox);
+    for (int k = 0; k <= CAUSEWAY_STEPS; k++) {
+        if (k > 0) { // el paso: hacia donde mas alto queda el suelo (derecho, un poco mejor), sin agua a los lados
+            float best = -1e9f, bh = head;
+            for (int j = -2; j <= 2; j++) {
+                float a = head + (float)j * 0.26f, nx = x + cosf(a) * CAUSEWAY_STEP, nz = z + sinf(a) * CAUSEWAY_STEP, h = terrain_height(t, nx, nz);
+                bool wet = false;
+                for (int sd = -1; sd <= 1 && !wet; sd++) {
+                    float qx = nx - sinf(a) * (float)sd * (CAUSEWAY_HALF + 1.0f), qz = nz + cosf(a) * (float)sd * (CAUSEWAY_HALF + 1.0f);
+                    wet = world_water(w, qx, qz, 0.0f, NULL) > terrain_height(t, qx, qz) - 0.3f;
+                }
+                if (wet) continue;
+                float score = h - (j ? 0.15f : 0.0f) - 0.05f * (float)(j * j);
+                if (score > best) best = score, bh = a;
+            }
+            if (best < -1e8f) break; // el agua: hasta aca
+            head = bh, x += cosf(head) * CAUSEWAY_STEP, z += sinf(head) * CAUSEWAY_STEP;
+        }
+        float sx = -sinf(head), sz = cosf(head); // de costado (a la izquierda de la marcha)
+        static const float OFF[4] = { -CAUSEWAY_HALF - 0.35f, -CAUSEWAY_HALF, CAUSEWAY_HALF, CAUSEWAY_HALF + 0.35f };
+        for (int q = 0; q < 4; q++) {
+            float px = x + sx * OFF[q], pz = z + sz * OFF[q];
+            c->p[k][q] = (Vector3){ px, surface_h(t, px, pz), pz };
+        }
+        c->n = k + 1;
+    }
+    return c;
+}
+
+// La calzada de la capital s (la de los fiordos, en su promontorio): las losas, de a dos por paso y de piedra gris
+// despareja, y su cordon, mas alto, a cada lado.
+static void draw_causeway(const Terrain *t, const Settlement *s, int idx, const CityLine *l, float d) {
+    const Causeway *c = causeway_of(t, s, idx, l);
+    if (c->n < 2) return;
+    float lift = 0.04f + 0.0004f * d;
+    const Color stone = { 128, 124, 116, 255 }, curb = { 104, 100, 94, 255 };
+    rlDrawRenderBatchActive();
+    rlDisableBackfaceCulling();
+    rlBegin(RL_TRIANGLES);
+    for (int k = 0; k + 1 < c->n; k++) {
+        Vector3 a[4], b[4];
+        for (int q = 0; q < 4; q++) a[q] = c->p[k][q], b[q] = c->p[k + 1][q], a[q].y += lift, b[q].y += lift;
+        Vector3 ma = Vector3Lerp(a[1], a[2], 0.5f), mb = Vector3Lerp(b[1], b[2], 0.5f);
+        for (int h = 0; h < 2; h++) { // las dos losas del paso, cada una de su tono
+            Color c0 = shade(stone, 0.86f + 0.2f * field_rnd(field_hash((uint32_t)idx * 131u + (uint32_t)k, (uint32_t)h)));
+            fquad(h ? ma : a[1], h ? mb : b[1], h ? b[2] : mb, h ? a[2] : ma, c0, c0, c0, c0);
+        }
+        for (int sd = 0; sd < 2; sd++) { // el cordon: de la orilla de la losa al de afuera, 25 cm mas alto
+            Vector3 in0 = a[sd ? 2 : 1], in1 = b[sd ? 2 : 1], out0 = a[sd ? 3 : 0], out1 = b[sd ? 3 : 0];
+            Vector3 ti0 = { in0.x, in0.y + 0.25f, in0.z }, ti1 = { in1.x, in1.y + 0.25f, in1.z };
+            Vector3 to0 = { out0.x, out0.y + 0.25f, out0.z }, to1 = { out1.x, out1.y + 0.25f, out1.z };
+            fquad(in0, in1, ti1, ti0, curb, curb, curb, curb);
+            fquad(ti0, ti1, to1, to0, shade(curb, 1.1f), shade(curb, 1.1f), shade(curb, 1.1f), shade(curb, 1.1f));
+            fquad(out0, out1, to1, to0, shade(curb, 0.85f), shade(curb, 0.85f), shade(curb, 0.85f), shade(curb, 0.85f));
+        }
+    }
+    rlEnd();
+    rlDrawRenderBatchActive();
+    rlEnableBackfaceCulling();
 }
 
 // Un corral: postes y dos travesaños que siguen el terreno, y un par de caballos.
@@ -915,17 +1622,21 @@ static void draw_pieces(const GameActions *ga, Props *props, const Muralla *m, c
     }
 }
 
-// La guarnicion en el adarve de la muralla m: max guardias, de pie mirando afuera, y otros que van y vienen.
+// La guarnicion en el adarve de la muralla m: max guardias, de pie mirando afuera, y otros que van y vienen de una punta
+// a la otra de su tramo, al paso, y en cada punta se quedan un rato mirando afuera.
 static void draw_sentries(const Muralla *m, int max, float time) {
+    uint32_t place = (uint32_t)(int)floorf(m->x) * 73856093u ^ (uint32_t)(int)floorf(m->z) * 19349663u;
     for (int k = 0, n = 0; k < m->piezas && n < max; k++) {
         const MurallaPieza *q = &m->pieza[k];
-        float at[3], walk = k % 4 == 2 ? 1.0f : 0.0f, ph = time * 0.12f + (float)k;
-        if (k % 2 || !muralla_punto_adarve(m, k, walk > 0.0f ? sinf(ph) * 0.8f : 0.0f, at)) continue;
-        float ox = cosf(q->yaw), oz = -sinf(q->yaw), dir = cosf(ph) > 0.0f ? 1.0f : -1.0f; // su X: hacia afuera
-        if (walk > 0.0f) // a lo largo del muro (su Z), hacia donde va
-            person((Vector3){ at[0], at[1], at[2] }, PI * 0.5f - atan2f(ox * dir, -oz * dir), SOLDIER_RED, time * 4.0f, 0.8f, 0.0f);
-        else
-            guard((Vector3){ at[0], at[1], at[2] }, PI * 0.5f - atan2f(oz, ox));
+        if (k % 2) continue;
+        float at[3], ox = cosf(q->yaw), oz = -sinf(q->yaw), out = PI * 0.5f - atan2f(oz, ox); // su X: hacia afuera
+        FolkPace p = { 0.0f, 1.0f, 1.0f, false };
+        if (k % 4 == 2) // lo que anda: del -0,8 al 0,8 del adarve de su tramo (muralla_punto_adarve)
+            p = folk_pace(time + (float)k * 3.1f, 0.8f * fmaxf(muralla_forma((MurallaModulo)q->modulo)->largo * q->largo - 1.2f, 0.0f), 5.0f);
+        if (!muralla_punto_adarve(m, k, 0.8f * p.at, at)) continue;
+        float along = PI * 0.5f - atan2f(ox * p.dir, -oz * p.dir); // a lo largo del muro (su Z), hacia donde va
+        guard(folk_id(place, 7u, (uint32_t)k), (Region)q->region, (Vector3){ at[0], at[1], at[2] }, angle_lerp(along, out, p.look),
+              p.walking, time);
         n++;
     }
 }
@@ -936,6 +1647,7 @@ static void draw_walls(const GameActions *ga, Props *props, const Terrain *t, co
     const City *c = &ga->cities[idx];
     const Muralla *m = muralla_de(t, idx);
     draw_pieces(ga, props, m, c, idx, war, time);
+    if (m && m->linea.style == CITADEL_PROMONTORY) draw_causeway(t, s, idx, &m->linea, dist_xz(s->x, s->z, eye.x, eye.z));
     if (m && !c->taken && c->soldiers > 0 && dist_xz(s->x, s->z, eye.x, eye.z) < FOLK_DRAW + CITY_WALL_R) {
         int max = c->soldiers / 12;
         draw_sentries(m, max < 2 ? 2 : max > 14 ? 14 : max, time);
@@ -994,6 +1706,7 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
     static const Inventory *loaded;
     if (loaded != ga->inv) yurt = ga->inv ? inventory_find(ga->inv, "estructura.vivienda.yurta_comun") : NULL, loaded = ga->inv;
     Vector3 plaza = { s->x, 0.0f, s->z };
+    float plaza_face = (float)idx * 1.3f; // de la plaza hacia afuera: del lado contrario al palacio
     for (int i = 0; i < n; i++) {
         const CityLot *l = &lots[i];
         float d = dist_xz(l->x, l->z, eye.x, eye.z);
@@ -1004,15 +1717,20 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
             BkInfo pi;
             voxs_draw_kit(BK_PALACE, s->region, v, at, -l->yaw, 1.0f, WHITE);
             if (!voxs_kit_info(BK_PALACE, s->region, v, &pi)) pi = (BkInfo){ .front = 7.0f, .door_along = 5.0f, .door_up = 1.0f };
-            plaza = lot_point(t, l, pi.front + 7.0f, 0.0f); // la plaza, delante del palacio
-            if (d < FOLK_DRAW) { // la corte: la guardia a los lados de la puerta y un escriba que va y viene al pie
+            plaza = lot_point(t, l, pi.front + 7.0f, 0.0f), plaza_face = l->yaw; // la plaza, delante del palacio
+            if (d < FOLK_DRAW) { // la corte: la guardia a los lados de la puerta y un escriba que va y viene al pie (y en cada
+                // punta se para a mirar la plaza)
                 for (int k = -1; k <= 1; k += 2) {
                     Vector3 g = lot_point(t, l, pi.door_along + 1.25f, pi.door_across + (float)k * 1.1f);
                     g.y = at.y + pi.door_up;
-                    guard(g, -l->yaw + PI * 0.5f);
+                    guard(folk_id((uint32_t)idx, 1u, (uint32_t)(k + 1)), (Region)s->region, g, -l->yaw + PI * 0.5f, false, time);
                 }
-                Vector3 sc = lot_point(t, l, pi.front + 1.2f, sinf(time * 0.25f) * 4.0f);
-                person(sc, -l->yaw + (cosf(time * 0.25f) > 0.0f ? 0.0f : PI), (Color){ 70, 60, 110, 255 }, time * 4.0f, 0.5f, 0.0f);
+                FolkPace p = folk_pace(time, 8.0f, 4.0f);
+                Vector3 sc = lot_point(t, l, pi.front + 1.2f, p.at * 4.0f);
+                BodyPoseParams bp = { .walk_phase = time * 4.0f, .walk = p.walking ? 0.5f : 0.0f };
+                folk(folk_id((uint32_t)idx, 2u, 0u), GENTE_CIUDADANO, (Region)s->region, sc,
+                     angle_lerp(-l->yaw + (p.dir > 0.0f ? 0.0f : PI), -l->yaw + PI * 0.5f, p.look), p.walking ? "caminar" : "idle", 1.0f,
+                     time, (Color){ 70, 60, 110, 255 }, bp, NULL);
             }
             break;
         }
@@ -1034,13 +1752,21 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
         case LOT_MERC_TENT: voxs_draw_kit(BK_HOUSE, REGION_STEPPE, 1, at, -l->yaw, 0.55f, (Color){ 150, 128, 104, 255 }); break;
         case LOT_FIELD: {
             bool scorched = fields > 0 && ((nfield++ - first) % fields + fields) % fields < burnt;
-            if (d < FIELD_DRAW) draw_field(t, l, season, dos, scorched);
-            // Los labradores, de dia y fuera del invierno: carpen a lo largo de los surcos.
+            if (d < FIELD_DRAW) draw_field(t, l, (Region)s->region, field_key(l), season, dos, scorched, d, eye, time);
+            // Los labradores, de dia y fuera del invierno: carpen con la azada un rato en un lugar del surco y pasan al
+            // siguiente, de una punta del campo a la otra y de vuelta.
             if (!night && !scorched && season != SEASON_WINTER && d < FOLK_DRAW && workers < 6) {
-                float ph = time * 0.18f + (float)i, along = sinf(ph) * l->l * 0.35f;
-                Vector3 wp = lot_point(t, l, along, (float)(workers % 3 - 1) * l->w * 0.2f);
-                person(wp, -l->yaw + (cosf(ph) > 0.0f ? PI * 0.5f : -PI * 0.5f), folk_color(s->region, workers), time * 3.0f, 0.3f,
-                       0.5f + 0.5f * sinf(time * 3.0f + (float)i));
+                float along, dir;
+                bool walking = field_steps(time + (float)i * 7.3f, l->l * 0.7f, 2.5f, 7.0f, &along, &dir);
+                Vector3 wp = lot_point(t, l, along, field_row(l, 1 + (workers % 3) * 2));
+                FolkDrawn fd;
+                BodyPoseParams bp = { .walk_phase = time * 3.0f, .walk = walking ? 0.3f : 0.0f,
+                                      .attack = walking ? 0.0f : 0.5f + 0.5f * sinf(time * 3.0f + (float)i) };
+                if (folk(folk_id((uint32_t)idx, 3u, (uint32_t)i), GENTE_CAMPESINO, (Region)s->region, wp,
+                         -l->yaw + (dir > 0.0f ? PI * 0.5f : -PI * 0.5f), walking ? "caminar" : "cavar", 1.0f, time,
+                         folk_color(s->region, workers), bp, &fd) &&
+                    !walking && d < FOLK_TOOLS)
+                    hoe(&fd, wp);
                 workers++;
             }
             break;
@@ -1070,25 +1796,45 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
                 int g = k % l->gates;
                 float mx, mz, ox, oz;
                 city_line_gate_mid(l, g, &mx, &mz, &ox, &oz);
-                guard(gate_spot(t, s, l, g, 2.0f, k / l->gates ? 2.6f : -2.6f), PI * 0.5f - atan2f(oz, ox));
+                guard(folk_id((uint32_t)idx, 4u, (uint32_t)k), (Region)s->region, gate_spot(t, s, l, g, 2.0f, k / l->gates ? 2.6f : -2.6f),
+                      PI * 0.5f - atan2f(oz, ox), false, time);
             }
         }
     }
-    // La fogata de la plaza y la gente que anda alrededor.
+    // La fogata de la plaza y su gente: tres que charlan en ronda (habla uno por vez), a un costado, y tres que van y
+    // vienen por el lado de la plaza contrario al palacio, cada uno por su arco y en cada punta un rato mirando el fuego.
     hearth_draw_base(plaza, cap ? HEARTH_SCALE_BONFIRE : 1.3f, 100u + (uint32_t)idx, !g_fires_out);
-    if (dist_xz(plaza.x, plaza.z, eye.x, eye.z) < FOLK_DRAW)
-        for (int k = 0; k < 4; k++) {
-            float a = time * 0.05f + (float)k * 1.6f + (float)idx, r = 5.0f + 1.5f * (float)(k % 2);
+    if (dist_xz(plaza.x, plaza.z, eye.x, eye.z) < FOLK_DRAW) {
+        float face = plaza_face, ca = cosf(face - 1.6f), sa = sinf(face - 1.6f);
+        Vector3 ring = { plaza.x + ca * 5.5f, 0.0f, plaza.z + sa * 5.5f }; // la ronda, a un costado del fuego
+        for (int k = 0; k < 3; k++) {
+            float a = (float)k * 2.0944f + (float)idx;
+            Vector3 pos = { ring.x + cosf(a) * 0.9f, 0.0f, ring.z + sinf(a) * 0.9f };
+            pos.y = terrain_height(t, pos.x, pos.z);
+            bool talks = ((int)(time / 6.0f) + idx) % 3 == k;
+            BodyPoseParams bp = { 0 };
+            folk(folk_id((uint32_t)idx, 5u, (uint32_t)k), GENTE_CIUDADANO, (Region)s->region, pos, PI * 0.5f - atan2f(-sinf(a), -cosf(a)),
+                 talks ? "hablar" : "idle", 1.0f, time, folk_color(s->region, k), bp, NULL);
+        }
+        for (int k = 0; k < 3; k++) {
+            float r = 6.0f + 1.2f * (float)k, span = 0.9f;
+            FolkPace p = folk_pace(time + (float)k * 5.7f + (float)idx, r * 2.0f * span, 3.0f);
+            float a = face + p.at * span;
             Vector3 pos = { plaza.x + cosf(a) * r, 0.0f, plaza.z + sinf(a) * r };
             pos.y = terrain_height(t, pos.x, pos.z);
-            person(pos, a + PI, folk_color(s->region, k), time * 6.0f + (float)k, 0.0f, 0.0f);
+            float walk = p.dir > 0.0f ? -a : PI - a, look = PI * 0.5f - atan2f(-sinf(a), -cosf(a)); // por el arco; al fuego
+            BodyPoseParams bp = { .walk_phase = time * 4.0f + (float)k, .walk = p.walking ? 0.6f : 0.0f };
+            folk(folk_id((uint32_t)idx, 6u, (uint32_t)k), GENTE_CIUDADANO, (Region)s->region, pos, angle_lerp(walk, look, p.look),
+                 p.walking ? "caminar" : "idle", 1.0f, time, folk_color(s->region, k + 1), bp, NULL);
         }
+    }
 }
 
 void ct_draw_world(const GameActions *ga, Props *props, const Terrain *t, const Player *p, float time, float world_time) {
     const World *w = t ? t->world : NULL;
     if (!w) return;
     g_fires_out = ga->fires_out; // la lluvia apaga tambien los fuegos de los demas
+    g_folk_props = props, g_folk_inv = ga->inv, g_folk_eye = p->pos, g_folk_frame++, g_field_frame++;
     int day = clock_day(world_time);
     bool night = clock_is_night(world_time);
     for (int i = 0; i < w->settlement_count && i < SETTLEMENTS_MAX; i++)
@@ -1106,7 +1852,8 @@ void ct_draw_world(const GameActions *ga, Props *props, const Terrain *t, const 
             float ux = cosf(q->yaw), uz = -sinf(q->yaw), lx = muralla_forma((MurallaModulo)q->modulo)->x1 + 1.2f;
             for (int j = -1; j <= 1; j += 2) {
                 float lz = (float)j * 2.2f, gx = q->x + ux * lx - uz * lz, gz = q->z + uz * lx + ux * lz;
-                guard((Vector3){ gx, terrain_height(t, gx, gz), gz }, PI * 0.5f - atan2f(uz, ux));
+                guard(folk_id(0x40000000u + (uint32_t)i, 8u, (uint32_t)(k * 2 + (j > 0))), (Region)q->region,
+                      (Vector3){ gx, terrain_height(t, gx, gz), gz }, PI * 0.5f - atan2f(uz, ux), false, time);
             }
         }
     }
