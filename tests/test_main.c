@@ -7118,6 +7118,47 @@ static void test_ciudadelas(void) {
     CHECK(fabsf(city_line_gate_angle(ring, 1) - city_gate_angle(1)) < 1e-4f && city_line_stair(ring, 1) == 1 && city_line_stair(ring, 3) == 0);
 }
 
+// La capital de los fiordos, en su promontorio de la costa (src/sim/world.c, fjord_cape; docs/PLAN_CIUDADELAS.md): el mar
+// alrededor (a 90 m, en al menos 10 de 24 direcciones), la huella y su muralla en seco, cerca del borde (la costa) y no
+// tierra adentro, y su unica puerta hacia la tierra; siempre el mismo lugar para la misma semilla.
+static void test_capital_fiordos_costa(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    int halladas = 0;
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        int ci = -1;
+        for (int k = 0; k < w->settlement_count; k++)
+            if (w->settlements[k].kind == SETTLE_CAPITAL && w->settlements[k].region == REGION_FJORD) ci = k;
+        CHECK(ci >= 0);
+        if (ci < 0) continue;
+        const Settlement *s = &w->settlements[ci];
+        int sea = 0;
+        for (int k = 0; k < 24; k++) {
+            float a = (float)k * 2.0f * PI_T / 24.0f, px = s->x + cosf(a) * 90.0f, pz = s->z + sinf(a) * 90.0f;
+            WaterKind wk;
+            sea += world_water(w, px, pz, 0.0f, &wk) > world_height(w, px, pz) - 0.05f && wk == WATER_SEA;
+        }
+        CHECK(sea >= 10);
+        CHECK(world_region(w, s->x, s->z) == REGION_FJORD && world_footprint_dry(w, s->x, s->z, WORLD_FOOT_CAPITAL, false));
+        CHECK(world_edge_distance(w, s->x, s->z) < 600.0f);
+        CityLine l;
+        CHECK(city_line_plan(w, ci, &l) && l.style == CITADEL_PROMONTORY && l.gates == 1);
+        for (int k = 0; k < l.n; k++) { // las torres, en seco
+            float tx = s->x + l.x[k], tz = s->z + l.z[k];
+            CHECK(world_water(w, tx, tz, 0.0f, NULL) < world_height(w, tx, tz) - 0.3f);
+        }
+        float mx, mz, ox, oz; // delante de la puerta, tierra
+        city_line_gate_mid(&l, 0, &mx, &mz, &ox, &oz);
+        float gx = s->x + mx + ox * 10.0f, gz = s->z + mz + oz * 10.0f;
+        CHECK(world_water(w, gx, gz, 0.0f, NULL) < world_height(w, gx, gz) - 0.3f);
+        static World again;
+        world_generate(&again, SEEDS[i]);
+        CHECK(again.settlements[ci].x == s->x && again.settlements[ci].z == s->z);
+        halladas++;
+    }
+    CHECK(halladas == (int)(sizeof(SEEDS) / sizeof(SEEDS[0])));
+}
+
 static void test_puentes_pilas(void) {
     const PuenteForma *baja = puente_forma(PUENTE_PILA), *alta = puente_forma(PUENTE_PILA_ALTA), *cim = puente_forma(PUENTE_CIMIENTO);
     const PuenteForma *tramo = puente_forma(PUENTE_TRAMO), *rampa = puente_forma(PUENTE_RAMPA);
@@ -9341,6 +9382,7 @@ int main(void) {
     RUN(test_bosque_senderos);
     RUN(test_bosque_agua);
     RUN(test_ciudadelas);
+    RUN(test_capital_fiordos_costa);
     RUN(test_ancient);
     RUN(test_buildkit);
     RUN(test_ancient_towns_in_world);

@@ -13,9 +13,11 @@
 #include "sim/fire.h"
 #include "world/terrain.h"
 
-// Un claro sin vegetacion: un campamento de la tribu (el pasto pisoteado).
+// Un claro sin vegetacion: un campamento de la tribu (el pasto pisoteado), o un rectangulo (hl > 0): un campo arado
+// (src/game/city_game.c), de medio largo hl y medio ancho hw a lo largo de yaw (rad); r, el radio que lo encierra.
 typedef struct {
     float x, z, r;
+    float yaw, hl, hw;
 } VegClearing;
 
 // Siembra las celdas que faltan alrededor de pos (unas pocas por cuadro, las cercanas primero).

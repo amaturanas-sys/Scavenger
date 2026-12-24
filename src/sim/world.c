@@ -1426,7 +1426,39 @@ static bool town_flat(const World *w, float x, float z) {
     return hi - lo < 1.2f;
 }
 
-static bool place_ok(const World *w, PlaceKind kind, int idx, float x, float z) {
+// La capital de los fiordos va en la costa (docs/PLAN_CIUDADELAS.md, el pedido del usuario del 24/12/2026): sobre un
+// promontorio, en la punta de una de las lenguas de tierra entre los fiordos, como su vista
+// (arte/fuentes/mundo/ciudadelas/fiordos_promontorio.jpg): la huella en seco (place_ok) y el mar alrededor, a CAPE_R m
+// del centro en al menos CAPE_SEA de las direcciones. Se busca en toda la costa de la region, de CAPE_IN0 a CAPE_IN1 m del
+// borde del mundo (la costa esta a SHORE_E y los fiordos entran mas).
+#define CAPE_R 90.0f
+#define CAPE_SEA 0.4f
+#define CAPE_DIRS 24
+#define CAPE_IN0 200.0f
+#define CAPE_IN1 530.0f
+
+static bool is_cape(const World *w, PlaceKind kind, int idx) {
+    return kind == PLACE_SETTLEMENT && w->settlements[idx].kind == SETTLE_CAPITAL && w->settlements[idx].region == REGION_FJORD;
+}
+
+static bool sea_at(const World *w, float x, float z) {
+    WaterKind k;
+    return world_water(w, x, z, 0.0f, &k) > world_height(w, x, z) - 0.05f && k == WATER_SEA;
+}
+
+// La parte de las direcciones (de CAPE_DIRS) en que hay mar a CAPE_R m de (x, z). Corta antes si ya no llega a need.
+static float cape_sea(const World *w, float x, float z, float need) {
+    int n = 0, want = (int)ceilf(need * (float)CAPE_DIRS - 1e-3f);
+    for (int k = 0; k < CAPE_DIRS; k++) {
+        if (n + (CAPE_DIRS - k) < want) return (float)n / (float)CAPE_DIRS;
+        float a = (float)k * (2.0f * PI_F / (float)CAPE_DIRS);
+        n += sea_at(w, x + cosf(a) * CAPE_R, z + sinf(a) * CAPE_R);
+    }
+    return (float)n / (float)CAPE_DIRS;
+}
+
+// cape: con la regla de la capital de los fiordos en la costa (en vez de lejos del borde, el mar alrededor).
+static bool place_ok_at(const World *w, PlaceKind kind, int idx, float x, float z, bool cape) {
     Region rg;
     float inset, foot, home, d2 = x * x + z * z;
     bool sea_ok = false;
@@ -1482,9 +1514,50 @@ static bool place_ok(const World *w, PlaceKind kind, int idx, float x, float z) 
         break;
     }
     if (d2 < home * home || world_region_weight(w, rg, x, z) < 0.85f) return false;
-    if (rg != REGION_STEPPE && world_edge_distance(w, x, z) < inset) return false;
+    if (rg != REGION_STEPPE && !cape && world_edge_distance(w, x, z) < inset) return false;
     if ((kind == PLACE_SETTLEMENT || kind == PLACE_TRIBE) && !snow_free(w, x, z, foot)) return false;
-    return dry_spot(w, x, z) && world_footprint_dry(w, x, z, foot, sea_ok);
+    if (!dry_spot(w, x, z) || !world_footprint_dry(w, x, z, foot, sea_ok)) return false;
+    return !cape || cape_sea(w, x, z, CAPE_SEA) >= CAPE_SEA;
+}
+
+static bool place_ok(const World *w, PlaceKind kind, int idx, float x, float z) { return place_ok_at(w, kind, idx, x, z, false); }
+
+// Lo que vale (x, z) para la capital idx de los fiordos: lo rodeada de mar que esta y, a la par, lo cerca de (ox, oz); o
+// -1e9 si no sirve. Antes de lo caro, ocho direcciones: el mar de un promontorio (mas de 144 grados seguidos) toca tres
+// al menos.
+static float cape_score(const World *w, int idx, float x, float z, float ox, float oz) {
+    if (world_water(w, x, z, 0.0f, NULL) > world_height(w, x, z) - 0.5f) return -1e9f; // en el agua
+    int quick = 0;
+    for (int k = 0; k < 8 && quick + (8 - k) >= 3; k++) quick += sea_at(w, x + cosf((float)k * 0.25f * PI_F) * CAPE_R, z + sinf((float)k * 0.25f * PI_F) * CAPE_R);
+    if (quick < 3) return -1e9f;
+    float sea = cape_sea(w, x, z, CAPE_SEA);
+    if (sea < CAPE_SEA || !place_ok_at(w, PLACE_SETTLEMENT, idx, x, z, true)) return -1e9f;
+    return sea - sqrtf((x - ox) * (x - ox) + (z - oz) * (z - oz)) / 20000.0f;
+}
+
+// El promontorio de la capital idx de los fiordos: de los lugares de la costa que cumplen todo (place_ok_at con la regla
+// de la costa), el mas rodeado de mar; a la par, el mas cerca de donde cayo. Primero una pasada gruesa por toda la costa
+// de la region (cada ~40 m a lo largo y 30 m hacia adentro) y despues una fina alrededor del mejor (cada 15 m). false si no hay ninguno: queda tierra adentro, como
+// antes (settle). Sin azar: sale del mundo.
+static bool fjord_cape(const World *w, int idx, float *x, float *z) {
+    float best = -1e8f, bx = 0.0f, bz = 0.0f, ox = *x, oz = *z;
+    for (float th = -PI_F; th < PI_F; th += 0.008f) {
+        float re = world_edge_radius(w, th), ca = cosf(th), sa = sinf(th), mid = re - 0.5f * (CAPE_IN0 + CAPE_IN1);
+        if (world_region_weight(w, REGION_FJORD, ca * mid, sa * mid) < 0.5f) continue;
+        for (float e = CAPE_IN0; e <= CAPE_IN1; e += 30.0f) {
+            float px = ca * (re - e), pz = sa * (re - e), sc = cape_score(w, idx, px, pz, ox, oz);
+            if (sc > best) best = sc, bx = px, bz = pz;
+        }
+    }
+    if (best <= -1e8f) return false;
+    float cx = bx, cz = bz;
+    for (int i = -4; i <= 4; i++)
+        for (int j = -4; j <= 4; j++) {
+            float px = cx + (float)i * 15.0f, pz = cz + (float)j * 15.0f, sc = (i || j) ? cape_score(w, idx, px, pz, ox, oz) : -1e9f;
+            if (sc > best) best = sc, bx = px, bz = pz;
+        }
+    *x = bx, *z = bz;
+    return true;
 }
 
 // Si la cosa no sirve donde cayo, el lugar valido mas cercano (en anillos de 20 m, hasta 2 km).
@@ -1507,8 +1580,13 @@ static bool settle(const World *w, PlaceKind kind, int idx, float *x, float *z) 
 // Nada sobre el agua ni dentro de ella: lo que cayo sobre un lago (o un rio, el canal o el mar)
 // o, los pueblos y las tribus, sobre la nieve de todo el año, se corre al lugar valido mas cercano.
 // Va al final y sin tocar el azar: lo demas del mundo (sus nombres, lo que esta en seco) queda igual.
+// La capital de los fiordos, a su promontorio de la costa (fjord_cape); lo que se sembro despues se aparta de ella.
 static void settle_all(World *w) {
-    for (int i = 0; i < w->settlement_count; i++) settle(w, PLACE_SETTLEMENT, i, &w->settlements[i].x, &w->settlements[i].z);
+    for (int i = 0; i < w->settlement_count; i++) {
+        Settlement *s = &w->settlements[i];
+        if (is_cape(w, PLACE_SETTLEMENT, i) && fjord_cape(w, i, &s->x, &s->z)) continue; // la de los fiordos, en la costa
+        settle(w, PLACE_SETTLEMENT, i, &s->x, &s->z);
+    }
     for (int i = 0; i < w->tribe_count; i++) settle(w, PLACE_TRIBE, i, &w->tribes[i].x, &w->tribes[i].z);
     for (int i = 0; i < w->site_count; i++) {
         WorldSite *st = &w->sites[i];
