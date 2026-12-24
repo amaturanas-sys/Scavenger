@@ -1,6 +1,15 @@
 {
  "empalizada": {
-  "linea": 0.87548562359587
+  "linea": 0.8704600457164723
+ },
+ "empalizada_escalonada": {
+  "linea": 1.641808992154767
+ },
+ "empalizada_pendiente": {
+  "linea": 1.4649624166964625
+ },
+ "empalizada_quiebre": {
+  "linea": 2.1526078609662638
  },
  "hoja_adobe_der": {
   "alto": 2.743859649122807,
@@ -34,6 +43,18 @@
   "x": 1.0314851679026455,
   "z": 0.7455779106817515
  },
+ "muro_adobe_escalonado": {
+  "linea": 0.0014136827570112587
+ },
+ "muro_adobe_quiebre": {
+  "linea": -0.0024044874942662497
+ },
+ "muro_piedra_escalonado": {
+  "linea": -0.0007562387809911808
+ },
+ "muro_piedra_quiebre": {
+  "linea": 0.39363138251385466
+ },
  "puerta_adobe": {
   "alto_puerta": 2.743859649122807,
   "puerta": 3.0
@@ -52,7 +73,7 @@
  },
  "torre_piedra": {
   "alto_puerta": 2.195087719298246,
-  "hoja_x": -3.05
+  "hoja_x": -2.963766904198858
  },
  "torre_puerta": {
   "alto_puerta": 2.913748754710608,

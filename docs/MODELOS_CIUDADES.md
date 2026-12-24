@@ -346,6 +346,15 @@ Además de lo de arriba («Cómo pedirlos»):
 - **Las dos puntas, cortadas a plomo** y con el mismo corte que el tramo llano: así se juntan con él sin costura.
 - **El pie sigue la pendiente,** sin plataforma ni suelo debajo.
 
+**Lo que llegó** (el mismo 24 de diciembre, de imágenes de Gemini y mallas de Hunyuan3D: `arte/fuentes/murallas`, con su
+procedencia en `murallas.json`): la empalizada en pendiente, las tres escalonadas y los tres quiebres, y de paso dos
+mallas mejoradas, la de la empalizada (`hy3d-model_36`) y la de la torre de piedra (`hy3d-model_35`, ahora redonda). Ya
+van en el juego (`docs/MUNDO.md`, «Las murallas», «Cada tramo»): la escalonada donde el suelo sube como ella, con sus
+quiebres, y la empalizada de ladera; en lo demás, los muros llanos en rampa. Faltan las mallas de la pendiente de piedra
+y la de adobe y las de los zócalos: de la pendiente de piedra, la de adobe y los zócalos de la empalizada y de la piedra
+llegaron las imágenes (`arte/fuentes/murallas/imagenes`); del zócalo de adobe, nada. Sin zócalos, una pieza que flotaría
+se baja y se entierra del lado alto.
+
 ### Empalizada en pendiente (la estepa y el bosque)
 `estructura.muralla.empalizada_pendiente` · 8.4 × 6.8 × 3.7 m · 1000 triángulos · sube 2,1 m en sus 8,4.
 ```
@@ -431,7 +440,9 @@ el palacio y los talleres de cada cultura, el granero y el templo. Las piezas de
 `src/sim/murallas.c` (su módulo al final de `MurallaModulo`, su corte en `tools/modelos/murallas.py` y su
 `MurallaForma`, generada, como las demás).
 
-Los tramos para las laderas (arriba, 6) piden además armar cada tramo entre dos torres por el perfil de su suelo, en
-`muralla_sitio` (`src/sim/murallas.c`): tramos llanos a una altura y, entre dos alturas, la pendiente o la escalonada
-(o la misma, reflejada, si baja), con su quiebre en cada cambio y su zócalo donde el suelo queda debajo del pie. El
-adarve sigue de punta a punta (`muralla_adarve`, con la rampa o los escalones de cada pieza, medidos de su GLB).
+Los tramos para las laderas (arriba, 6) ya se arman por el perfil de su suelo (`tramo`, en `src/sim/murallas.c`): los
+muros en rampa de junta a junta y, donde el suelo sube como ella, la escalonada (reflejada, si baja) con su quiebre en
+cada punta; la empalizada de ladera donde la empalizada sube. El adarve sigue de punta a punta (`muralla_adarve`, con
+la rampa o los escalones de cada pieza, medidos de su GLB). Cuando lleguen, la pendiente de piedra y la de adobe irían
+como la empalizada de ladera (en los muros de su cultura que suben), y los zócalos, debajo de las piezas que hoy se
+entierran.

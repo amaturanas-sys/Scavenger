@@ -1106,6 +1106,15 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
                 muralla_torre_puerta(m, k, at);
                 x = at[0], z = at[2], lx = m->pieza[k].x, lz = m->pieza[k].z, ok = true;
             }
+        } else if ((n == 10 && !strncmp(what, "escalonada", 10)) || (n == 6 && !strncmp(what, "ladera", 6))) {
+            // escalonada-<region> y ladera-<region>: afuera, a 20 m del medio de la primera escalonada (o de la primera
+            // empalizada de ladera) de su muralla, mirandola de frente; si no la hay, nada
+            for (int k = 0; k < m->piezas && !ok; k++) {
+                const MurallaPieza *q = &m->pieza[k];
+                bool esc = q->modulo == MURO_EMPALIZADA_ESCALONADA || q->modulo == MURO_PIEDRA_ESCALONADO || q->modulo == MURO_ADOBE_ESCALONADO;
+                if (n == 10 ? !esc : q->modulo != MURO_EMPALIZADA_PENDIENTE) continue;
+                x = q->x + cosf(q->yaw) * 20.0f, z = q->z - sinf(q->yaw) * 20.0f, lx = q->x, lz = q->z, ok = true;
+            }
         }
     }
     if (!ok) return;

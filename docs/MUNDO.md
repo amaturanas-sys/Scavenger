@@ -286,8 +286,10 @@ su cultura (`src/sim/army.h`, `city_line_plan`: sus torres, sus tramos, sus puer
   vigas en el altiplano y los fiordos; el muro de adobe (los dos costados del portón de adobe) en el desierto. Las
   puertas, el portón de madera y piedra o el de adobe; en los fiordos, la torre de la puerta. Las torres de las
   esquinas y las de los antemuros (estas, a tres cuartos) también son modelos: la de adobe en el desierto; la de piedra
-  en el altiplano (la malla de la de adobe, pintada desde la imagen de una torre redonda de piedra seca); la redonda de
-  piedra seca en los fiordos; la de madera sobre su zócalo de piedra en la estepa y el bosque. Nada de vóxeles.
+  en el altiplano (desde el 24 de diciembre de 2026, la malla mejorada del usuario, `hy3d-model_35`: redonda, en talud
+  y con su terraza pareja, el hoyo del medio de su malla rellenado, y el parapeto un poco más fino por adentro); la
+  redonda de piedra seca en los fiordos; la de madera sobre su zócalo de piedra en la estepa y el bosque. Nada de
+  vóxeles.
 - **Las piezas de los fiordos y de la estepa seca** (de las imágenes de Gemini del usuario y sus mallas de Hunyuan3D,
   pintadas y cortadas como las demás; [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md)), como en sus vistas:
   - **la torre redonda**, almenada, con su terraza y su propia puerta (la de su malla) hacia adentro;
@@ -311,8 +313,23 @@ su cultura (`src/sim/army.h`, `city_line_plan`: sus torres, sus tramos, sus puer
   techo de pasto) y cortada en las aristas de más de 35°. Siguen sin alisar las hojas de los portones, que son tablas
   finas, y la escalera de madera y la terraza: sus escalones son lo que se camina, y alisada, el primer escalón medido
   de la terraza subía de 0,47 a 0,77 m (más que un paso, `MURALLA_ESCALON`).
-- **Cada tramo** entre dos torres se llena con los muros (enteros o cortos) que menos se estiran; cada pieza, al suelo
-  más bajo de su huella: en una ladera se entierra del lado alto.
+- **Cada tramo** entre dos torres se llena con los muros (enteros o cortos) que menos se estiran, y su adarve sigue el
+  suelo sin cortarse (`tramo`, desde el 24 de diciembre de 2026: antes cada pieza iba a nivel, al suelo más bajo de su
+  huella, y en una ladera quedaban escalonadas, con el adarve cortado):
+  - **en rampa:** en cada junta, el adarve va a la altura del suelo (el más bajo a lo ancho del muro), y cada pieza se
+    inclina de una junta a la otra (la cizalla de su dibujo: sus caras de pie siguen de pie). Ninguna sube más de 20 %
+    (`RAMPA_MAX`): si no, se baja su punta alta, que se entierra en la cuesta; y ninguna flota: se bajan sus juntas
+    hasta que su base, a lo largo y a lo ancho, queda bajo el suelo. Junto a un portón, el adarve llega a la altura del
+    suyo;
+  - **la escalonada** de su cultura (la empalizada, la piedra o el adobe: su adarve sube en escalones de 3,6 a 4,6 m
+    en sus 11 a 15 m), donde el suelo de un tramo sube (o baja) lo mismo que ella, con un quiebre a nivel en cada punta
+    (o solo en la de arriba, o ninguno, si no caben): el quiebre de la empalizada, un descanso entre postes; el de la
+    piedra y el del adobe, un machón, y el del adobe con su torrecita. Si en ningún lugar del tramo el suelo sube como
+    ella (le faltaría inclinarse más de un tercio de lo que sube: `ACEPTA`), van los muros en rampa. Como las
+    capitales y los fuertes están en lo más llano, es rara: en ocho mundos, tres, todas en los fiordos;
+  - **la empalizada de ladera:** el muro de la empalizada que sube 4 % o más, con su adarve que sube hacia lo alto de
+    su muro de piedra (enterrado en la cuesta);
+  - la escalera del tramo sube al muro más llano cerca de su medio.
 - **El hueco de las puertas** es el del portón: 3 m (`CITY_GATE_HALF`, 1,5). Las hojas van aparte: abiertas hacia
   adentro en paz, cerradas en guerra, ardiendo o quemadas.
 - **El adarve se camina** (`muralla_adarve`, en `terrain_deck`): a 4,6 m en los muros de piedra y adobe y en los
@@ -326,7 +343,7 @@ su cultura (`src/sim/army.h`, `city_line_plan`: sus torres, sus tramos, sus puer
   y de piedra; las del de madera en la de madera, en el vano de su zócalo. Las redondas de los fiordos y el torreón
   tienen la suya, la de su malla. F en la puerta sube a la terraza (o a la plataforma); F junto a la trampilla, baja.
   Los muros llegan hasta su cuerpo (`MurallaForma.cuerpo`, medido a la altura del adarve; en las redondas, su radio),
-  sin rendija. Arriba se pisa un cuadrado: en las redondas, el que cabe en su terraza.
+  sin rendija. Arriba se pisa un cuadrado: en las redondas (y en la de piedra), el que cabe en su terraza.
 - **Los fuertes con su guarnición** (`SITE_FORT`, `place_garrison_forts`): dos en la estepa y uno en cada otra región,
   al final de los sitios y con su propio azar (lo de antes queda con sus índices). Su recinto (`muralla_sitio`), chico
   y al estilo de su región (abajo), con el portón adelante, sus escaleras y guardias en el adarve y a la puerta.

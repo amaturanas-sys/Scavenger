@@ -255,6 +255,10 @@ shot murallas_torre_piedra 90 --dia 11 --minuto 7 --ir torre-altiplano --dron 9 
 shot murallas_torre_redonda 90 --dia 11 --minuto 7 --ir torre-fiordos --dron 16 --camara 0.7
 shot murallas_fuerte 90 --dia 11 --minuto 7 --ir fuerte --dron 26 --camara 0.5
 shot murallas_ruina 90 --dia 11 --minuto 7 --ir fortaleza --dron 42 --camara 0.85
+# Las murallas en las laderas (docs/MUNDO.md, «Las murallas»): de frente, desde afuera, la escalonada de piedra de los
+# fiordos (en el mundo 31337: en el de siempre, el suelo no sube como ella) y la empalizada de ladera de la estepa.
+shot murallas_escalonada 90 --semilla 31337 --dia 11 --minuto 7 --ir escalonada-fiordos --dron 6 --camara 0.12
+shot murallas_ladera 90 --dia 11 --minuto 7 --ir ladera-estepa --dron 6 --camara 0.12
 # Las ciudadelas (docs/PLAN_CIUDADELAS.md): cada capital desde arriba, para compararla con su vista
 # (arte/fuentes/mundo/ciudadelas); un fuerte de la estepa seca y las escaleras derechas del bosque.
 for r in estepa bosque altiplano fiordos desierto; do

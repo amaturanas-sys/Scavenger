@@ -6732,7 +6732,10 @@ static void test_murallas(void) {
     static const char *IDS[MURALLA_MODULOS] = { "empalizada", "empalizada_corta", "muro_piedra", "muro_piedra_corto", "muro_adobe",
                                                 "muro_adobe_corto", "puerta_madera", "puerta_adobe", "hoja_madera_izq", "hoja_madera_der",
                                                 "hoja_adobe_izq", "hoja_adobe_der", "torre_adobe", "escalera_madera", "torre_madera",
-                                                "torre_piedra", "torre_redonda", "torreon_redondo", "torre_puerta", "terraza_adobe" };
+                                                "torre_piedra", "torre_redonda", "torreon_redondo", "torre_puerta", "terraza_adobe",
+                                                "empalizada_pendiente", "empalizada_escalonada", "empalizada_quiebre",
+                                                "muro_piedra_escalonado", "muro_piedra_quiebre", "muro_adobe_escalonado",
+                                                "muro_adobe_quiebre" };
     for (int k = 0; k < MURALLA_MODULOS; k++) {
         const MurallaForma *f = muralla_forma((MurallaModulo)k);
         char id[64];
@@ -7405,6 +7408,70 @@ static void test_ciudadelas_en_llano(void) {
         if (w->settlements[k].kind == SETTLE_CAPITAL && w->settlements[k].region == REGION_HIGHLAND) s = &w->settlements[k];
     CHECK(s && world_relief(w, s->x, s->z, 1.0f) < world_relief(w, s->x, s->z, WORLD_FOOT_CAPITAL) + 1e-4f);
     CHECK(s && world_relief(w, s->x, s->z, 0.0f) == 0.0f);
+}
+
+// Las murallas en las laderas (tramo, src/sim/murallas.c): en ocho mundos, en cada capital y cada fuerte, el adarve de dos
+// muros seguidos se junta sin escalon; ninguno flota sobre el suelo; los muros llanos van en rampa (de menos de 30 %); y
+// donde el suelo sube lo que la escalonada de su cultura (en los fiordos), ella, con su quiebre, que se camina de punta a
+// punta.
+static void test_murallas_laderas(void) {
+    static const uint32_t SEEDS[] = { 1206u, 77u, 555u, 7u, 42u, 1984u, 2024u, 31337u };
+    static Muralla m;
+    int juntas = 0, saltos = 0, muros = 0, flotan = 0, escalonadas = 0, quiebres = 0, laderas = 0, malas = 0;
+    float peor_junta = 0.0f, peor_flota = 0.0f, peor_rampa = 0.0f, sube_max = 0.0f;
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int c = 0; c < w->settlement_count + w->site_count; c++) {
+            bool hay = c < w->settlement_count ? muralla_capital(w, c, &m)
+                                               : w->sites[c - w->settlement_count].kind == SITE_FORT && muralla_sitio(w, c - w->settlement_count, &m);
+            if (!hay) continue;
+            for (int k = 0; k < m.piezas; k++) {
+                const MurallaPieza *p = &m.pieza[k];
+                if (!muralla_es_muro(p->modulo)) continue;
+                const MurallaForma *f = muralla_forma((MurallaModulo)p->modulo);
+                float l = f->largo * p->largo, zx = sinf(p->yaw), zz = cosf(p->yaw), ux = cosf(p->yaw), uz = -sinf(p->yaw);
+                muros++;
+                // Que no flote: su base, a lo largo y a lo ancho, nunca sobre el suelo.
+                for (int a = -2; a <= 2; a++)
+                    for (int b = -1; b <= 1; b++) {
+                        float lz = 0.22f * (float)a * l, lx = b < 0 ? 0.8f * f->x0 : b > 0 ? 0.8f * f->x1 : 0.0f;
+                        float gx = p->x + ux * lx + zx * lz, gz = p->z + uz * lx + zz * lz, sobra = muralla_pieza_base(p, lz) - world_height(w, gx, gz);
+                        peor_flota = fmaxf(peor_flota, sobra), flotan += sobra > 0.35f;
+                    }
+                bool esc = p->modulo == MURO_EMPALIZADA_ESCALONADA || p->modulo == MURO_PIEDRA_ESCALONADO || p->modulo == MURO_ADOBE_ESCALONADO;
+                bool qb = p->modulo == MURO_EMPALIZADA_QUIEBRE || p->modulo == MURO_PIEDRA_QUIEBRE || p->modulo == MURO_ADOBE_QUIEBRE;
+                escalonadas += esc, quiebres += qb, laderas += p->modulo == MURO_EMPALIZADA_PENDIENTE;
+                if (!esc) peor_rampa = fmaxf(peor_rampa, fabsf(muralla_pieza_adarve(p, 0.5f * l) - muralla_pieza_adarve(p, -0.5f * l)) / l);
+                if (esc) { // se camina de su punta baja a la alta, de a pasos
+                    float y0 = fminf(muralla_pieza_adarve(p, -0.5f * l), muralla_pieza_adarve(p, 0.5f * l)), y = y0;
+                    float desde = muralla_pieza_adarve(p, -0.5f * l) < muralla_pieza_adarve(p, 0.5f * l) ? -1.0f : 1.0f;
+                    float xm = 0.5f * (f->ax0 + f->ax1), paso = 0.0f;
+                    for (float t = 0.48f; t >= -0.48f; t -= 0.02f) {
+                        float lz = desde * t * l, d = muralla_adarve(&m, p->x + ux * xm + zx * lz, p->z + uz * xm + zz * lz, y, NULL);
+                        if (d < -1e8f) { malas++; break; }
+                        paso = fmaxf(paso, d - y), y = fmaxf(y, d);
+                    }
+                    malas += paso > MURALLA_ESCALON || y - y0 < 1.5f;
+                    sube_max = fmaxf(sube_max, y - y0);
+                }
+                // La junta con el siguiente: si es un muro y sus puntas se tocan, el adarve sigue a la misma altura.
+                if (k + 1 >= m.piezas || !muralla_es_muro(m.pieza[k + 1].modulo)) continue;
+                const MurallaPieza *q = &m.pieza[k + 1];
+                float lq = muralla_forma((MurallaModulo)q->modulo)->largo * q->largo, qx = sinf(q->yaw), qz = cosf(q->yaw), best = 1e9f, dy = 0.0f;
+                for (int sa = -1; sa <= 1; sa += 2)
+                    for (int sb = -1; sb <= 1; sb += 2) {
+                        float ax = p->x + zx * 0.5f * l * (float)sa, az = p->z + zz * 0.5f * l * (float)sa;
+                        float bx = q->x + qx * 0.5f * lq * (float)sb, bz = q->z + qz * 0.5f * lq * (float)sb, d = hypotf(ax - bx, az - bz);
+                        if (d < best) best = d, dy = muralla_pieza_adarve(p, 0.5f * l * (float)sa) - muralla_pieza_adarve(q, 0.5f * lq * (float)sb);
+                    }
+                if (best > 1.0f || cosf(p->yaw - q->yaw) < 0.95f) continue; // la del tramo siguiente, del otro lado de una torre
+                juntas++, saltos += fabsf(dy) > 0.05f, peor_junta = fmaxf(peor_junta, fabsf(dy));
+            }
+        }
+    }
+    CHECK(muros > 2000 && juntas > 1000 && saltos == 0 && peor_junta < 0.05f);
+    CHECK(flotan == 0 && peor_flota < 0.35f && peor_rampa < 0.3f);
+    CHECK(escalonadas > 0 && quiebres > 0 && laderas > 0 && malas == 0 && sube_max > 1.5f);
 }
 
 static void test_puentes_pilas(void) {
@@ -9634,6 +9701,7 @@ int main(void) {
     RUN(test_murallas_fiordos_terrazas);
     RUN(test_ciudades_casas_caben);
     RUN(test_ciudadelas_en_llano);
+    RUN(test_murallas_laderas);
     RUN(test_ancient);
     RUN(test_buildkit);
     RUN(test_ancient_towns_in_world);

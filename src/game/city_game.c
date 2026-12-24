@@ -1602,8 +1602,21 @@ static void draw_pieces(const GameActions *ga, Props *props, const Muralla *m, c
             props_set_tint(WHITE);
             continue;
         }
-        Matrix sc = MatrixMultiply(MatrixScale(q->escala, q->escala, q->escala * q->largo), MatrixRotateZ(q->cae));
-        props_draw_item_matrix(props, it, MatrixMultiply(MatrixMultiply(sc, MatrixRotateY(q->yaw)), MatrixTranslate(q->x, q->y, q->z)));
+        // Los muros de un tramo en una ladera, corridos en su rampa (cada punto, mas alto cuanto mas hacia su +Z: y += k z);
+        // los que bajan, dados vuelta a lo largo (su Z al reves), con sus caras de atras: el espejo da vuelta sus triangulos.
+        float largo = muralla_forma((MurallaModulo)q->modulo)->largo * q->largo * q->escala;
+        Matrix rampa = MatrixIdentity();
+        rampa.m9 = largo > 0.0f ? q->rampa / largo : 0.0f;
+        Matrix sc = MatrixMultiply(MatrixScale(q->escala, q->escala, q->escala * q->largo * (q->espejo ? -1.0f : 1.0f)), MatrixRotateZ(q->cae));
+        if (q->espejo) {
+            rlDrawRenderBatchActive();
+            rlDisableBackfaceCulling();
+        }
+        props_draw_item_matrix(props, it, MatrixMultiply(MatrixMultiply(MatrixMultiply(sc, rampa), MatrixRotateY(q->yaw)), MatrixTranslate(q->x, q->y, q->z)));
+        if (q->espejo) {
+            rlDrawRenderBatchActive();
+            rlEnableBackfaceCulling();
+        }
         if (q->roto) {
             props_set_tint(WHITE);
             continue;

@@ -1,10 +1,10 @@
 {
- "_origen": "Las subio el usuario en esta sesion (las murallas, despues de la pila alta): siete mallas de Hunyuan3D sin color (hy3d-model_4 a hy3d-model_10; la 7 y la 8 son el mismo archivo) y, despues, la torre de madera (hy3d-model_11) y nueve imagenes de 2048 x 2048, aca a 1448 px (JPEG 90). Dos imagenes no tienen malla todavia: la torre redonda y la escalera de piedra (la torre redonda pinta la torre de piedra, torre_piedra). De modelos/ y imagenes/ salen pintadas/ (hunyuan_pintar.py --murallas); de ahi, los dieciseis modulos estructura.muralla.* (tools/modelos/murallas.py cortar: los muros, los cortos, los portones con su hueco, sus hojas, las torres y la escalera; cortes.json, lo que el juego no mide de los GLB) y modelos.py traer --escala 1 --textura 256 (las hojas, 128). Para las murallas de las capitales, los fuertes con guarnicion y las fortalezas derruidas. Despues (24 de diciembre de 2026), las cuatro piezas de los fiordos y de los fuertes de la estepa seca, de imagenes de Gemini: la torre redonda (hy3d-model_15; su imagen reemplaza a la de antes, que sigue como torre_piedra.jpg), el torreon redondo (16), la torre de la puerta (17) y la terraza de adobe (18).",
+ "_origen": "Las subio el usuario en esta sesion (las murallas, despues de la pila alta): siete mallas de Hunyuan3D sin color (hy3d-model_4 a hy3d-model_10; la 7 y la 8 son el mismo archivo) y, despues, la torre de madera (hy3d-model_11) y nueve imagenes de 2048 x 2048, aca a 1448 px (JPEG 90). Dos imagenes no tienen malla todavia: la torre redonda y la escalera de piedra (la torre redonda pinta la torre de piedra, torre_piedra). De modelos/ y imagenes/ salen pintadas/ (hunyuan_pintar.py --murallas); de ahi, los dieciseis modulos estructura.muralla.* (tools/modelos/murallas.py cortar: los muros, los cortos, los portones con su hueco, sus hojas, las torres y la escalera; cortes.json, lo que el juego no mide de los GLB) y modelos.py traer --escala 1 --textura 256 (las hojas, 128). Para las murallas de las capitales, los fuertes con guarnicion y las fortalezas derruidas. Despues (24 de diciembre de 2026), las cuatro piezas de los fiordos y de los fuertes de la estepa seca, de imagenes de Gemini: la torre redonda (hy3d-model_15; su imagen reemplaza a la de antes, que sigue como torre_piedra.jpg), el torreon redondo (16), la torre de la puerta (17) y la terraza de adobe (18). Despues, el mismo dia, los tramos de muralla para las laderas (docs/MODELOS_CIUDADES.md, seccion 6): once imagenes de Gemini y siete mallas (hy3d-model_28 a hy3d-model_34: la empalizada en pendiente, escalonada y su descanso; el muro de piedra escalonado y su quiebre; el de adobe escalonado y su quiebre); cuatro imagenes, sin malla todavia (los zocalos de la empalizada y del muro de piedra, y los de piedra y adobe en pendiente), y del zocalo de adobe, ni imagen ni malla. Con ellas, dos mallas mejoradas: la empalizada (hy3d-model_36, en lugar de la 4) y la torre de piedra (hy3d-model_35), que hasta entonces era la malla de la de adobe.",
  "empalizada": {
-  "que": "la empalizada de troncos aguzados sobre su terraplén, con la cara de piedra hacia afuera y el adarve de tablas con baranda sobre caballetes hacia adentro: un tramo de la muralla de la estepa",
-  "malla": "hy3d-model_4.glb",
+  "que": "la empalizada de troncos aguzados sobre su terraplén, con la cara de piedra hacia afuera y el adarve de tablas con baranda sobre caballetes hacia adentro: un tramo de la muralla de la estepa. Desde el 24 de diciembre de 2026, la malla mejorada del usuario (hy3d-model_36), de la misma imagen; antes, hy3d-model_4 (sha256 75acab85a1cee7f3f98026d6f7797a34244e4f037e26e3cd50cb630e574417be)",
+  "malla": "hy3d-model_36.glb",
   "imagen": "empalizada.jpg",
-  "sha256_malla": "75acab85a1cee7f3f98026d6f7797a34244e4f037e26e3cd50cb630e574417be",
+  "sha256_malla": "0b25bdb386ab982752117c346ba62b93e5540214b03cb876b31e2ac4f82ba198",
   "sha256_imagen": "36e152f71a3ea5ef88127c00bb6343594b9eee04013497076f8e7b6f754e4798",
   "imagen_original": "2048 x 2048, sha256 3f53bae92c27d2ca0faa6907e6d7d132e969e135b58ad24cfe529fb59794574f; aca, a 1448 px (JPEG 90)"
  },
@@ -57,10 +57,10 @@
   "imagen_original": "2048 x 2048, sha256 ebd047934e29fc455403b88ddf5388ed44a09967062d003f3d146f4f739bf38b; aca, a 1448 px (JPEG 90)"
  },
  "torre_piedra": {
-  "que": "la torre de piedra del altiplano: la malla de la torre de adobe (modelos/torre_piedra.glb es una copia de torre_adobe.glb) pintada desde la imagen de la torre redonda de piedra seca de antes (imagenes/torre_piedra.jpg; hasta el 24 de diciembre de 2026 tambien era torre_redonda.jpg)",
-  "malla": "hy3d-model_7.glb (la de torre_adobe)",
-  "imagen": "torre_piedra.jpg (la de torre_redonda)",
-  "sha256_malla": "f333ce1ddf6d6e5dd1cf8eee4b69f2c5de6fce4f5b262170c78a58417925f9f5",
+  "que": "la torre de piedra del altiplano, con su propia malla desde el 24 de diciembre de 2026 (hy3d-model_35, de su imagen: la torre redonda en talud, con la terraza de su anillo arriba y la puerta abajo). Antes, la malla de la torre de adobe pintada desde esta imagen (sha256 f333ce1ddf6d6e5dd1cf8eee4b69f2c5de6fce4f5b262170c78a58417925f9f5)",
+  "malla": "hy3d-model_35.glb",
+  "imagen": "torre_piedra.jpg",
+  "sha256_malla": "5cb40347635d63a83e7993eabae9b6ff036c4541feaf3e3e569e9d188542f97d",
   "sha256_imagen": "9c9224cdc310877e8e33637cd538a56d36d0156ec6ec0fd6598cf33f95424ba0",
   "imagen_original": "2048 x 2048, sha256 a73996c25d4e1a6e1c7f4328f78385a86a5e8b6c65003f466747f7f1223f14a3; aca, a 1448 px (JPEG 90)"
  },
@@ -100,6 +100,86 @@
   "imagen": "terraza_adobe.jpg",
   "sha256_malla": "5cd6b7d958536ab74555406722dd591b5e740d416767823994689aaddc4d61f2",
   "sha256_imagen": "4f2e639323887aedac231fa06458aab75b4ae316adedf12adb6d1be7032e0176",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
+ },
+ "empalizada_pendiente": {
+  "que": "el tramo de empalizada para una ladera (hy3d-model_28, de su imagen de Gemini): la empalizada y el adarve de tablas con su baranda sobre caballetes, y el muro de contencion de piedra que sube con el terraplen",
+  "malla": "hy3d-model_28.glb",
+  "imagen": "empalizada_pendiente.jpg",
+  "sha256_malla": "46db16f9d64d498e655ad2eac58fb33cd989d135edfc1d35cdf01d215dca02b1",
+  "sha256_imagen": "fb98eb361ba0423762e234679cf9e1df48bb4bc2fcd59c0d95a41b67f9ac88d7",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
+ },
+ "empalizada_escalonada": {
+  "que": "la empalizada escalonada (hy3d-model_29): el adarve en escalera con su baranda entre dos descansos, la empalizada en tres escalones y su caja de piedra sobre la tierra en escalones",
+  "malla": "hy3d-model_29.glb",
+  "imagen": "empalizada_escalonada.jpg",
+  "sha256_malla": "6ca52fd53ed0fa7b44bff783fb1d38fec83e600576725a31c08b4e004ad9f165",
+  "sha256_imagen": "de5f902d75e9694b51a60aebad6c189c00f132427128b88058ca13532033d657",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
+ },
+ "empalizada_quiebre": {
+  "que": "el descanso de la empalizada (hy3d-model_30): una plataforma de tablas sobre su caja de piedra, con un poste en cada esquina y la empalizada en dos lados; va en las juntas de un tramo que cambia de pendiente",
+  "malla": "hy3d-model_30.glb",
+  "imagen": "empalizada_quiebre.jpg",
+  "sha256_malla": "bab7b67eb8638e8a7a0c3015472826fc168e8c13d87fe6ad9b3cdde7a06b15d8",
+  "sha256_imagen": "043c3b90c0d7ce0a72f928898e32e8e86e76a1c1f1c8578716d892487ba3142c",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
+ },
+ "empalizada_zocalo": {
+  "que": "el zocalo de la empalizada: tierra con su cara de piedra en talud, para apilar debajo de un tramo donde el suelo baja: sin malla todavia",
+  "imagen": "empalizada_zocalo.jpg",
+  "sha256_imagen": "c37de0b8fca09bb462d06d2050b544a5013880e8ff534cc7a53b2df88236d27a",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
+ },
+ "muro_piedra_pendiente": {
+  "que": "el muro de piedra en pendiente: el adarve en rampa entre dos parapetos con su viga, que suben con el tramo: sin malla todavia",
+  "imagen": "muro_piedra_pendiente.jpg",
+  "sha256_imagen": "f8f2d3018d636e17e29667cf7919fa62605c6b03d60ef397c95ad630020bb7f8",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
+ },
+ "muro_piedra_escalonado": {
+  "que": "el muro de piedra escalonado (hy3d-model_31): la escalera del adarve entre dos parapetos que suben en escalones, con las cabezas de las vigas y su zocalo en escalones",
+  "malla": "hy3d-model_31.glb",
+  "imagen": "muro_piedra_escalonado.jpg",
+  "sha256_malla": "1a4bb2c3f19b9df2d4dc352712c5aab96911eab1b1dd45fcb81875d4709d571f",
+  "sha256_imagen": "92bb6cabe1dcfd782a49d0b861b083dff4f2a6c763107ec4a4631a949a892fbc",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
+ },
+ "muro_piedra_quiebre": {
+  "que": "el quiebre del muro de piedra (hy3d-model_32): un descanso almenado con su contrafuerte; va en las juntas de un tramo que cambia de pendiente",
+  "malla": "hy3d-model_32.glb",
+  "imagen": "muro_piedra_quiebre.jpg",
+  "sha256_malla": "c90b03e4bd190de151c0d2fd08771d9c92a3faf372b4a8dcf181b0d021b0b8cd",
+  "sha256_imagen": "d91c1d4c675face6c012d29442cd6bcceb1468bb6e4bf98f5ab54d38945aecc7",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
+ },
+ "muro_piedra_zocalo": {
+  "que": "el zocalo del muro de piedra: un bloque de piedra seca en talud, para apilar debajo de un tramo donde el suelo baja: sin malla todavia",
+  "imagen": "muro_piedra_zocalo.jpg",
+  "sha256_imagen": "d67964d1dc8288e91d0f9255a0053f4a9bf4d5d16ab123a29bef23b37c6d8480",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
+ },
+ "muro_adobe_pendiente": {
+  "que": "el muro de adobe en pendiente: los paños con sus contrafuertes que suben en escalones, las almenas escalonadas y el zocalo de piedra que baja con el suelo: sin malla todavia",
+  "imagen": "muro_adobe_pendiente.jpg",
+  "sha256_imagen": "76241ddaeb083e05c24e6e8fb30ce3a06e923144735935eab0c726ecfe8bbb90",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
+ },
+ "muro_adobe_escalonado": {
+  "que": "el muro de adobe escalonado (hy3d-model_33): la escalera del adarve junto al parapeto de almenas escalonadas, sobre su zocalo de piedra que baja con el suelo",
+  "malla": "hy3d-model_33.glb",
+  "imagen": "muro_adobe_escalonado.jpg",
+  "sha256_malla": "ea46bcd695fd7d2e32015e34ca73f1b9b6236730511368d63d810d048aecf160",
+  "sha256_imagen": "8dc93d7acb116e0643d169cb8e3b4c2d98768bfc39e9420f9c8d12ea8c67f2d0",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
+ },
+ "muro_adobe_quiebre": {
+  "que": "el quiebre del muro de adobe (hy3d-model_34): una torrecilla almenada con su paso, entre dos tramos de muro; va en las juntas de un tramo que cambia de pendiente",
+  "malla": "hy3d-model_34.glb",
+  "imagen": "muro_adobe_quiebre.jpg",
+  "sha256_malla": "e2208fa1b9b344864bec0667c00d4cc1b6fb0f7f702b65750a872de8d79a8bba",
+  "sha256_imagen": "ae89282d4490180ee6056651e06b32096b209a2068975be61836d6511476865e",
   "imagen_original": "2576 x 1449, de Gemini, tal cual"
  }
 }
