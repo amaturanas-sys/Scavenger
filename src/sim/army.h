@@ -187,12 +187,16 @@ typedef struct {
     float in;                                 // y todo lo que esta a menos de esto del centro esta adentro
     float inner;                              // el desierto: el medio lado del recinto de adentro (0: no tiene)
     float inner_yaw;                          // y hacia donde mira su puerta (su X: cos, sin)
+    uint8_t keep;                             // los fiordos: la torre que es el torreon, + 1 (0: no tiene)
 } CityLine;
+#define CITY_KEEP_R 6.0f // m: el radio del torreon de los fiordos (estructura.muralla.torreon_redondo), sobre su torre
 
 // El anillo de la estepa (el de antes): doce torres a CITY_WALL_R y las cuatro puertas a 15, 105, 195 y 285 grados.
 const CityLine *city_line_ring(void);
 // La linea de la capital idx del mundo, de su region: siempre la misma para la misma semilla. Lee el relieve y el agua
-// sin cambiarlos, y queda dentro de la huella de la capital (WORLD_FOOT_CAPITAL). false si idx no es una capital.
+// sin cambiarlos, y queda dentro de la huella de la capital (WORLD_FOOT_CAPITAL). false si idx no es una capital. En los
+// fiordos, una de las dos torres del tramo opuesto a su puerta (la de suelo mas alto) es el torreon (keep), como en su
+// vista (fiordos_promontorio.jpg).
 bool city_line_plan(const World *w, int idx, CityLine *out);
 // El estilo de la ciudadela de cada region.
 CitadelStyle city_citadel_style(Region r);

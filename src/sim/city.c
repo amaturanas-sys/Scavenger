@@ -206,8 +206,8 @@ static void add_lot(CityLot *out, int *n, int max, float x, float z, float yaw, 
 // Los lugares de las casas de una ciudadela que no es el anillo de la estepa (docs/PLAN_CIUDADELAS.md). En el desierto,
 // en fila entre los dos recintos (a lo largo de cada lado y en las esquinas); en las demas, sueltos, en una grilla corrida
 // de HOUSE_STEP m (cada uno movido un poco, siempre igual). Siempre adentro de la linea y lejos de ella (el adarve y los
-// guardias), lejos de sus escaleras, del palacio y de los barrios, y fuera de los caminos del centro a cada puerta. Del
-// centro hacia afuera: la ciudad crece desde adentro. Relativos al centro.
+// guardias), lejos de sus escaleras, del torreon, del palacio y de los barrios, y fuera de los caminos del centro a cada
+// puerta. Del centro hacia afuera: la ciudad crece desde adentro. Relativos al centro.
 #define HOUSE_STEP 9.0f
 #define HOUSE_SLOTS 128
 static bool house_free(const CityLine *l, const float bx[3], const float bz[3], float x, float z) {
@@ -228,6 +228,10 @@ static bool house_free(const CityLine *l, const float bx[3], const float bz[3], 
         if (!city_line_stair(l, k)) continue;
         city_line_seg_mid(l, k, &mx, &mz, &ox, &oz);
         if ((x - mx) * (x - mx) + (z - mz) * (z - mz) < 10.0f * 10.0f) return false;
+    }
+    if (l->keep > 0 && l->keep <= l->n) { // el torreon de los fiordos, sobre su torre, y su puerta
+        float kx = x - l->x[l->keep - 1], kz = z - l->z[l->keep - 1];
+        if (kx * kx + kz * kz < (CITY_KEEP_R + 6.0f) * (CITY_KEEP_R + 6.0f)) return false;
     }
     return true;
 }
@@ -375,4 +379,53 @@ int city_lot_at(const CityLot *lots, int n, LotKind kind, float x, float z, floa
         if (fabsf(along) <= l->l * 0.5f + margin && fabsf(across) <= l->w * 0.5f + margin) return i;
     }
     return -1;
+}
+
+float city_lot_reach(const CityLot *l, float hx, float hz, float nx, float nz) {
+    float ux = cosf(l->yaw), uz = sinf(l->yaw);
+    return hx * fabsf(ux * nx + uz * nz) + hz * fabsf(ux * nz - uz * nx);
+}
+
+// La escala mas grande de la huella a (en el lote la) con que queda separada de la b (en lb) por CITY_HOUSE_GAP m: si b
+// tambien se achica, las dos a esa escala; si no, b a la suya. Dos rectangulos que no se tocan los separa la recta de uno
+// de sus lados (o la que une sus centros, que se prueba tambien): de cada eje, lo que deja entre los dos, y el mejor.
+static float fit_pair(const CityLot *la, const CityLotSize *a, const CityLot *lb, const CityLotSize *b) {
+    float cx = lb->x - la->x, cz = lb->z - la->z, d = sqrtf(cx * cx + cz * cz), best = 0.0f;
+    float ax[5][2] = { { cx / d, cz / d },
+                       { cosf(la->yaw), sinf(la->yaw) },
+                       { -sinf(la->yaw), cosf(la->yaw) },
+                       { cosf(lb->yaw), sinf(lb->yaw) },
+                       { -sinf(lb->yaw), cosf(lb->yaw) } };
+    for (int k = 0; k < 5; k++) {
+        float room = fabsf(cx * ax[k][0] + cz * ax[k][1]) - CITY_HOUSE_GAP;
+        float ra = city_lot_reach(la, a->hx, a->hz, ax[k][0], ax[k][1]), rb = city_lot_reach(lb, b->hx, b->hz, ax[k][0], ax[k][1]);
+        float s = b->fits ? (ra + rb > 0.01f ? room / (ra + rb) : 9.0f) : ra > 0.01f ? (room - b->esc * rb) / ra : 9.0f;
+        best = fmaxf(best, s);
+    }
+    return best;
+}
+
+// Cada vuelta, todas a la vez; si alguna no llega a CITY_HOUSE_FIT_MIN, la ultima de esas (la de mas afuera: las casas
+// se trazan del centro hacia afuera) se saca, y otra vuelta, con mas lugar para sus vecinas.
+void city_fit_houses(const CityLot *lots, int n, CityLotSize *size) {
+    float want[CITY_LOTS_MAX];
+    if (n > CITY_LOTS_MAX) n = CITY_LOTS_MAX;
+    for (int i = 0; i < n; i++) want[i] = size[i].esc;
+    for (int pass = 0; pass < n; pass++) {
+        int out = -1;
+        for (int i = 0; i < n; i++) {
+            CityLotSize *o = &size[i];
+            if (!o->fits || o->hx <= 0.0f) continue;
+            float fit = want[i];
+            for (int j = 0; j < n; j++) {
+                float dx = lots[j].x - lots[i].x, dz = lots[j].z - lots[i].z, d2 = dx * dx + dz * dz;
+                if (j == i || size[j].hx <= 0.0f || d2 < 0.0001f || d2 > CITY_HOUSE_NEAR * CITY_HOUSE_NEAR) continue;
+                fit = fminf(fit, fit_pair(&lots[i], o, &lots[j], &size[j]));
+            }
+            o->esc = fit;
+            if (fit < CITY_HOUSE_FIT_MIN) out = i;
+        }
+        if (out < 0) return;
+        size[out].hx = size[out].hz = size[out].esc = 0.0f;
+    }
 }

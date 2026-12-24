@@ -146,4 +146,23 @@ int city_layout(const World *w, int idx, const City *c, CityLot *out, int max);
 // El lote de esa clase que tiene (x, z) adentro (margin: m de mas alrededor), o -1.
 int city_lot_at(const CityLot *lots, int n, LotKind kind, float x, float z, float margin);
 
+// Lo que ocupa lo que se dibuja en un lote: la mitad de su huella a escala 1, de frente (hx, a lo largo de su giro) y de
+// lado (hz), y la escala con que se dibuja.
+typedef struct {
+    float hx, hz; // m (0: no ocupa, como un campo)
+    float esc;    // 0: no cabe, y no se dibuja
+    bool fits;    // se achica, si hace falta, para caber entre sus vecinos (las casas de un modelo)
+} CityLotSize;
+// Los lotes se trazaron para las casas del kit, y algunos modelos son mas grandes (la casa larga de los fiordos mide
+// 11 m, y el anillo de una aldea pone una casa cada 9,8 m). Achica la escala de los que caben (fits) para que entre dos
+// huellas queden CITY_HOUSE_GAP m: con otro que tambien se achica, los dos a la misma escala; con lo demas, hasta su
+// huella. Nunca la agranda. La que tendria que quedar mas chica que CITY_HOUSE_FIT_MIN no va (esc 0, sin huella): la
+// de mas afuera primero, y las demas se vuelven a medir.
+#define CITY_HOUSE_GAP 1.0f
+#define CITY_HOUSE_FIT_MIN 0.65f
+#define CITY_HOUSE_NEAR 24.0f // m: mas lejos, nada se toca
+void city_fit_houses(const CityLot *lots, int n, CityLotSize *size);
+// Hasta donde llega, desde el centro del lote l, una huella de hx de frente y hz de lado, hacia (nx, nz) (de largo 1).
+float city_lot_reach(const CityLot *l, float hx, float hz, float nx, float nz);
+
 #endif

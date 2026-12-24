@@ -31,6 +31,13 @@ src/sim/army.h); en la empalizada, ADARVE es el tope de las estacas (lo que se t
   trampilla, del lado de adentro), con el zocalo metido hasta la cara de troncos en el vano de su puerta.
 - La escalera de madera (hy3d-model_6) sube por un costado del muro hasta su descanso, que da al adarve: la baranda
   de ese lado del descanso se aplasta.
+- Las piezas de los fiordos (de imagenes de Gemini, docs/MODELOS_CIUDADES.md): la torre redonda (hy3d-model_15) y el
+  torreon redondo (hy3d-model_16), con su terraza arriba y su puerta (la de su malla, sin hojas) hacia adentro; y la
+  torre de la puerta (hy3d-model_17), hueca y de paredes finas: sus dos puertas se abren (hojas(), sin usar sus hojas:
+  el juego le pone las del porton de adobe), la columna del paso se ensancha hasta PUERTA y el agujero de su plataforma
+  se tapa.
+- La terraza de adobe de los fuertes de la estepa seca (hy3d-model_18): lo de arriba, con su borde, y una escalera
+  adelante (+X) que sube derecho; la de atras da contra el borde.
 
 El color de cada modulo se lleva, en Lab, al de su imagen de referencia (puentes.igualar); en la empalizada, el talud
 a lo gris (la piedra) y lo demas a lo pardo (la madera y la tierra). cortar escribe tambien cortes.json, con lo que
@@ -76,13 +83,21 @@ ADOBE = dict(adarve=1.14, hojas=(-0.23, 0.19, 0.68, -0.09, 0.06), muro=(-0.405, 
 MADERA = dict(adarve=1.07, hojas=(-0.30, 0.26, 0.83, -0.34, -0.16))
 ESCALON = dict(descanso=1.10, desde=0.05, baranda=0.33)  # el descanso: su alto y desde donde (x); su baranda de +z
 ZOCALO = 0.36        # la torre de madera: el alto de su zocalo de piedra
+TORREON = 12.0       # m: el ancho del torreon redondo de los fiordos (su alto, el de su malla a esa escala)
+PORTAL = 8.0         # m: el ancho de la torre de la puerta de los fiordos, a lo largo de la muralla (lo demas, a esa escala)
+PORTAL_HUECOS = dict(frente=(-0.35, 0.35, 0.70, 0.65, 0.70), espalda=(-0.35, 0.35, 0.70, -0.75, -0.70))  # hojas(): u0,
+# u1, alto, z0 y z1 de sus dos puertas, en su malla
+PORTAL_TECHO = dict(y=1.69, x=(-0.57, 0.53), z=(-0.43, 0.39))  # el agujero de su plataforma: el alto de la tapa y su planta
+TERRAZA = 8.0        # m: el largo de la terraza de adobe, de lado a lado de su escalera (lo demas, a esa escala)
 
 MODULOS = ("empalizada", "empalizada_corta", "muro_piedra", "muro_piedra_corto", "muro_adobe", "muro_adobe_corto",
            "puerta_madera", "puerta_adobe", "hoja_madera_izq", "hoja_madera_der", "hoja_adobe_izq", "hoja_adobe_der",
-           "torre_adobe", "escalera_madera", "torre_madera", "torre_piedra")
+           "torre_adobe", "escalera_madera", "torre_madera", "torre_piedra", "torre_redonda", "torreon_redondo", "torre_puerta",
+           "terraza_adobe")
 IMAGEN = {"empalizada": "empalizada.jpg", "muro_piedra": "muro_piedra.jpg", "puerta_adobe": "puerta_adobe.jpg",
           "puerta_madera": "puerta_madera.jpg", "torre_adobe": "torre_adobe.jpg", "escalera_madera": "escalera_madera.jpg",
-          "torre_madera": "torre_madera.jpg", "torre_piedra": "torre_piedra.jpg"}
+          "torre_madera": "torre_madera.jpg", "torre_piedra": "torre_piedra.jpg", "torre_redonda": "torre_redonda.jpg",
+          "torreon_redondo": "torreon_redondo.jpg", "torre_puerta": "torre_puerta.jpg", "terraza_adobe": "terraza_adobe.jpg"}
 FONDO = 235          # de la imagen de referencia, el fondo: lo que tiene sus tres canales por encima
 GRIS = 14.0          # croma (Lab) hasta donde un texel de la referencia de la empalizada es piedra
 MUESTRAS = 17        # el tablero de la escalera, en tantos puntos a lo largo de su Z
@@ -177,11 +192,16 @@ def al_centro(v):
 # ---------------------------------------------------------------- el color
 def referencia(nombre, croma=None):
     """La media y el desvio en Lab de lo que no es fondo en la imagen de referencia de nombre; croma (lo, hi): solo
-    los texeles con su croma en ese rango."""
+    los texeles con su croma en ese rango. El fondo: el blanco (las imagenes de las primeras piezas: lo que tiene sus tres
+    canales por encima de FONDO) o, si el borde de la imagen es de otro color (el gris de las de Gemini), lo que se
+    parece a el (como hunyuan_pintar.mascara_fondo)."""
     from PIL import Image
     from puentes import lab
-    a = np.asarray(Image.open(os.path.join(IMAGENES, IMAGEN[nombre])).convert("RGB"), float).reshape(-1, 3)
-    c = lab(a[a.min(1) < FONDO])
+    img = np.asarray(Image.open(os.path.join(IMAGENES, IMAGEN[nombre])).convert("RGB"), float)
+    borde = np.median(np.concatenate([img[:4].reshape(-1, 3), img[-4:].reshape(-1, 3), img[:, :4].reshape(-1, 3),
+                                      img[:, -4:].reshape(-1, 3)]), 0)
+    a = img.reshape(-1, 3)
+    c = lab(a[a.min(1) < FONDO] if borde.min() >= FONDO else a[np.linalg.norm(a - borde, axis=1) > 40])
     if croma:
         cr = np.hypot(c[:, 1], c[:, 2])
         c = c[(cr >= croma[0]) & (cr < croma[1])]
@@ -437,6 +457,44 @@ def cortar():
     s = ADARVE / d["descanso"]
     g, _ = al_centro(al_juego(v, 90.0, ESCALERA / np.ptp(v[:, 2]), s, s))
     guardar("escalera_madera", g, uv, f, img)
+    # Las torres redondas de los fiordos: su puerta, la de su malla (en su +z), hacia adentro (-X: giradas -90), sin
+    # hojas; su ancho, el de lado a lado (en X, la torre tiene el marco de su puerta y el torreon su escalera). La torre,
+    # TORRE de ancho y TORRE_ALTO de alto, como las otras; el torreon, TORREON de ancho y su alto a esa escala.
+    for nombre in ("torre_redonda", "torreon_redondo"):
+        print(f"{nombre}:")
+        v, uv, f, img = datos(nombre)
+        img = igualar(img, uv, [(referencia(nombre), f)])
+        g = girar(v, -90.0)
+        exz = (TORRE if nombre == "torre_redonda" else TORREON) / np.ptp(g[:, 2])
+        ey = TORRE_ALTO / np.ptp(g[:, 1]) if nombre == "torre_redonda" else exz
+        g, _ = al_centro(al_juego(v, -90.0, exz, ey, exz))
+        guardar(nombre, g, uv, f, img)
+        info[nombre] = {"hoja_x": float(g[:, 0].min()), "alto_puerta": 0.0}
+    # La torre de la puerta: sus dos puertas, abiertas (sus hojas no se usan); el agujero de su plataforma, tapado con un
+    # cuadrilatero del color de lo de alrededor; PORTAL de ancho y la columna del paso, de PUERTA. Afuera (+X), su +z.
+    print("torre_puerta:")
+    v, uv, f, img = datos("torre_puerta")
+    img = igualar(img, uv, [(referencia("torre_puerta"), f)])
+    u0, u1, alto, z0, z1 = PORTAL_HUECOS["frente"]
+    (v, uv, f), _, _ = hojas(v, uv, f, u0, u1, alto, z0, z1)
+    (v, uv, f), _, _ = hojas(v, uv, f, *PORTAL_HUECOS["espalda"])
+    t = PORTAL_TECHO
+    c, arriba = v[f].mean(1), np.where(normales(v, f)[:, 1] > 0.8)[0]
+    borde = arriba[np.argmin(np.linalg.norm(c[arriba] - np.array([t["x"][1] + 0.08, t["y"], t["z"][1] + 0.08]), axis=1))]
+    (xa, xb), (za, zb), y = t["x"], t["z"], t["y"]
+    v, uv, f = unir((v, uv, f), quad((xa, y, za), (xb, y, za), (xb, y, zb), (xa, y, zb), uv[f[borde]].mean(0), (0, 1, 0)))
+    s = PORTAL / np.ptp(v[:, 0])
+    cz, ez = sorted((-u0, -u1)), [s, PUERTA / (s * (u1 - u0)) * s, s]  # girada 90, su z es -x
+    g, c0 = al_centro(al_juego(v, 90.0, s, s, s, cortes_z=cz, escalas_z=ez))
+    guardar("torre_puerta", g, uv, f, img)
+    info["torre_puerta"] = {"puerta": float(PUERTA), "alto_puerta": float(alto * s), "hoja_x": float(0.5 * (z0 + z1) * s - c0[0])}
+    # La terraza: su escalera de adelante (+z en su malla) hacia +X; TERRAZA de largo.
+    print("terraza_adobe:")
+    v, uv, f, img = datos("terraza_adobe")
+    img = igualar(img, uv, [(referencia("terraza_adobe"), f)])
+    s = TERRAZA / np.ptp(v[:, 0])
+    g, _ = al_centro(al_juego(v, 90.0, s, s, s))
+    guardar("terraza_adobe", g, uv, f, img)
     with open(CORTES, "w", encoding="utf-8") as fh:
         json.dump(info, fh, indent=1, ensure_ascii=False, sort_keys=True)
         fh.write("\n")
@@ -527,6 +585,30 @@ def terraza(ruta):
     return alto, float(x)
 
 
+def terraza_adobe(ruta):
+    """De la terraza del juego (su escalera de adelante hacia +X): el alto de lo de arriba, de donde a donde se camina
+    arriba en X (entre sus bordes, lejos de las escaleras), el medio ancho de su escalera de adelante y el alto de lo que
+    se pisa por su medio, en MUESTRAS puntos de -X a +X (las dos escaleras y lo de arriba)."""
+    m, lo, hi, res = mapa(ruta)
+    alto = float(np.median([m.alto(x - 0.05, x + 0.05, z - 0.05, z + 0.05) for x in np.linspace(-0.6, 0.6, 7)
+                            for z in np.linspace(-2.0, 2.0, 9)]))
+    zl = 0.25 * (hi[2] - lo[2])  # a lo largo, lejos de las escaleras
+    bordes = []
+    for lado in (-1, 1):
+        x = 0.0
+        while lo[0] < x + lado * res < hi[0] and m.alto(x + lado * res - 0.01, x + lado * res + 0.01, zl - 0.1, zl + 0.1) < alto + BARANDA:
+            x += lado * res
+        bordes.append(x)
+    xs = np.linspace(lo[0] + 0.02 * (hi[0] - lo[0]), hi[0] - 0.02 * (hi[0] - lo[0]), MUESTRAS)
+    perfil = [m.alto(x - 0.05, x + 0.05, -0.3, 0.3) for x in xs]
+    perfil = [a if np.isfinite(a) else 0.0 for a in perfil]  # mas alla del pie de una escalera, el suelo
+    xm = 0.5 * (bordes[1] + hi[0])  # el medio de la escalera de adelante: de su medio hacia un costado, hasta su pared
+    y, z = m.alto(xm - 0.05, xm + 0.05, -0.1, 0.1), 0.0
+    while z + res < hi[2] and m.alto(xm - 0.05, xm + 0.05, z + res - 0.01, z + res + 0.01) < y + 0.2:
+        z += res
+    return alto, float(bordes[0]), float(bordes[1]), float(z), [float(a) for a in perfil]
+
+
 def medir(decir=False):
     """De cada modulo importado (en el orden de MODULOS): (largo, alto, x0, x1, adarve, ax0, ax1, tope, linea, hueco,
     alto del hueco, x de las hojas, cuerpo, perfil)."""
@@ -557,14 +639,21 @@ def medir(decir=False):
         elif nombre == "escalera_madera":
             perfil, ax0, ax1 = escalera(ruta)
             adarve = max(perfil)
+        elif nombre == "torre_puerta":  # el paso y sus hojas; arriba no se camina
+            hueco, hueco_alto, hoja_x = 0.5 * cortes[nombre]["puerta"], cortes[nombre]["alto_puerta"], cortes[nombre]["hoja_x"]
+        elif nombre == "terraza_adobe":  # el medio ancho de su escalera, en hueco
+            adarve, ax0, ax1, hueco, perfil = terraza_adobe(ruta)
         elif nombre.startswith("torre"):
             adarve, ax1 = terraza(ruta)
+            if "redond" in nombre:  # lo que se pisa arriba es un cuadrado: el que cabe en lo redondo
+                ax1 /= float(np.sqrt(2.0))
             ax0 = -ax1
             hoja_x, hueco_alto, medio = cortes[nombre]["hoja_x"], cortes[nombre]["alto_puerta"], cuerpo(ruta)
         if decir:
             print(f"{nombre}: {hi[2] - lo[2]:.2f} m de largo, {hi[1] - lo[1]:.2f} de alto, x de {lo[0]:+.2f} a {hi[0]:+.2f}; "
                   f"se camina a {adarve:.2f} m, x de {ax0:+.2f} a {ax1:+.2f}; afuera, {tope:.2f}"
-                  + (f"; el hueco, {2 * hueco:.2f} x {hueco_alto:.2f} m" if hueco else "")
+                  + (f"; el hueco, {2 * hueco:.2f} x {hueco_alto:.2f} m" if hueco and nombre != "terraza_adobe" else "")
+                  + (f"; la escalera, de {2 * hueco:.2f} m" if nombre == "terraza_adobe" else "")
                   + (f"; el cuerpo, {2 * medio:.2f} m; la puerta, de {hueco_alto:.2f} m en x = {hoja_x:+.2f}" if medio else ""))
         datos.append((float(hi[2] - lo[2]), float(hi[1] - lo[1]), float(lo[0]), float(hi[0]), adarve, ax0, ax1, tope, linea,
                       hueco, hueco_alto, hoja_x, medio, perfil))
@@ -578,7 +667,8 @@ def texto(datos):
            "// medidos de su GLB: largo (Z), alto, lo que ocupa en X (adentro, afuera), lo que se camina arriba (su alto y de",
            "// donde a donde en X), lo mas alto de afuera, la linea de la muralla, el hueco de los portones (medio ancho y",
            "// alto; en las torres, el alto de su puerta) y donde van sus hojas (X), el medio lado del cuerpo de las torres",
-           "// y el alto de los escalones de la escalera de -Z a +Z (MURALLA_MUESTRAS).",
+           "// y el alto de los escalones de la escalera de -Z a +Z (MURALLA_MUESTRAS); en la terraza, el medio ancho de su",
+           "// escalera (en el hueco) y el alto de lo que se pisa por su medio, de -X a +X.",
            "static const MurallaForma MURALLA_FORMAS[MURALLA_MODULOS] = {"]
     for nombre, (largo, alto, x0, x1, adarve, ax0, ax1, tope, linea, hueco, hueco_alto, hoja_x, medio, perfil) in zip(MODULOS, datos):
         out.append(f'    {{ "estructura.muralla.{nombre}", ' + ", ".join(num(a) for a in (largo, alto, x0, x1, adarve, ax0, ax1, tope,

@@ -158,15 +158,18 @@ static int load_slot(Props *p, const InvItem *item, int variant) {
     p->cache[slot].loaded = false;
     p->cache[slot].anims = NULL;
     p->cache[slot].anim_count = 0;
+    p->cache[slot].box = (BoundingBox){ 0 };
     if (item->texture) return slot;
     if (!platform_asset_exists(full)) return slot; // en Android, dentro del APK
     if (item->voxel) { // un .vox: a la altura de sus medidas, sin animaciones
         p->cache[slot].loaded = vm_load(full, item->h, &p->cache[slot].model);
+        if (p->cache[slot].loaded) p->cache[slot].box = GetModelBoundingBox(p->cache[slot].model);
         platform_note_asset(full, p->cache[slot].loaded);
         return slot;
     }
     p->cache[slot].model = LoadModel(full);
     p->cache[slot].loaded = p->cache[slot].model.meshCount > 0;
+    if (p->cache[slot].loaded) p->cache[slot].box = GetModelBoundingBox(p->cache[slot].model);
     platform_note_asset(full, p->cache[slot].loaded);
     if (p->cache[slot].loaded && lit_item(item)) model_light_apply(&p->cache[slot].model);
     if (p->cache[slot].loaded && variant >= BIOME_VARIANT && variant < BODY_VARIANT)
@@ -192,6 +195,13 @@ static Model *cached_model(Props *p, const InvItem *item) {
 }
 
 bool props_has_model(Props *p, const InvItem *item) { return item && cached_model(p, item) != NULL; }
+
+bool props_model_box(Props *p, const InvItem *item, BoundingBox *out) {
+    int slot = item ? cache_slot(p, item) : -1;
+    if (slot < 0 || !p->cache[slot].loaded) return false;
+    *out = p->cache[slot].box;
+    return true;
+}
 
 // raylib muestrea los clips de un GLB cada 17 ms (GLTF_ANIMDELAY en rmodels.c): unos 59 cuadros por segundo.
 #define ANIM_FPS (1000.0f / 17.0f)

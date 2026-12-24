@@ -1170,6 +1170,34 @@
       },
       "updated_at": "2026-11-24T19:59:46+00:00"
     },
+    "estructura.almacen.granero_postes": {
+      "file": "assets/models/estructura/almacen/granero_postes.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.almacen.granero_postes.glb",
+        "sha256": "d8c994c2e30181a667621e3e0ba1e4c5afb0a46af8585e68943fdc42da0b663e",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 2.1217103309090737,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 398,
+      "updated_at": "2026-12-24T15:31:54+00:00"
+    },
     "estructura.muralla.empalizada": {
       "file": "assets/models/estructura/muralla/empalizada.glb",
       "category": "estructura",
@@ -1534,6 +1562,34 @@
       "tris": 1199,
       "updated_at": "2026-12-23T00:44:39+00:00"
     },
+    "estructura.muralla.terraza_adobe": {
+      "file": "assets/models/estructura/muralla/terraza_adobe.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.terraza_adobe.glb",
+        "sha256": "f49cf4a8525d5083c7745872912298ef5d7911010d9fa6ceee4a7abc01b417d2",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 600,
+      "updated_at": "2026-12-24T15:03:27+00:00"
+    },
     "estructura.muralla.torre_adobe": {
       "file": "assets/models/estructura/muralla/torre_adobe.glb",
       "category": "estructura",
@@ -1617,6 +1673,146 @@
       },
       "tris": 1200,
       "updated_at": "2026-12-23T00:45:15+00:00"
+    },
+    "estructura.muralla.torre_puerta": {
+      "file": "assets/models/estructura/muralla/torre_puerta.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.torre_puerta.glb",
+        "sha256": "9131f6f344f5ab1e6712cf374417b5ac16c97fc519418e84c2501e167410ef48",
+        "tris": 5066
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 1499,
+      "updated_at": "2026-12-24T15:03:23+00:00"
+    },
+    "estructura.muralla.torre_redonda": {
+      "file": "assets/models/estructura/muralla/torre_redonda.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.torre_redonda.glb",
+        "sha256": "b33e4683f32f3b03c6fcee6c1de6e072a5f5a1fd8c762d4366b4092b9f872c9f",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 1200,
+      "updated_at": "2026-12-24T15:03:15+00:00"
+    },
+    "estructura.muralla.torreon_redondo": {
+      "file": "assets/models/estructura/muralla/torreon_redondo.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.muralla.torreon_redondo.glb",
+        "sha256": "15361f964a93c941bd06b510a15c72b48fb5213a01ddfb32ea0a45422deebf74",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.0,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 1998,
+      "updated_at": "2026-12-24T15:03:19+00:00"
+    },
+    "estructura.palacio.palacio_adobe": {
+      "file": "assets/models/estructura/palacio/palacio_adobe.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.palacio.palacio_adobe.glb",
+        "sha256": "f121db6c01c048701385ef83058c315740ac1d2217ce3bef29206306aba941a5",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 7.367822032960855,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 1798,
+      "updated_at": "2026-12-24T15:35:48+00:00"
+    },
+    "estructura.palacio.salon_jarl": {
+      "file": "assets/models/estructura/palacio/salon_jarl.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.palacio.salon_jarl.glb",
+        "sha256": "8e4ca1fafbbd16530c40c706fcec3d35f85e0e8f316bc926d7ebecb422e2c9a9",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 8.340850644468123,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 1500,
+      "updated_at": "2026-12-24T15:41:39+00:00"
     },
     "estructura.puente.arco": {
       "file": "assets/models/estructura/puente/arco.glb",
@@ -1806,6 +2002,174 @@
       },
       "tris": 998,
       "updated_at": "2026-12-22T08:53:36+00:00"
+    },
+    "estructura.taller.cuartel_adobe": {
+      "file": "assets/models/estructura/taller/cuartel_adobe.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.taller.cuartel_adobe.glb",
+        "sha256": "85f57f2544ea813eaede34975f9d38ceab321cc2b922924dbdc09aefc502079f",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 5.172509668910757,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 898,
+      "updated_at": "2026-12-24T15:24:21+00:00"
+    },
+    "estructura.templo.fuego_piedra": {
+      "file": "assets/models/estructura/templo/fuego_piedra.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.templo.fuego_piedra.glb",
+        "sha256": "cef04a4048193006c699b6042a350c9d9d49533a7caf49203ff8663db35a96cb",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 4.452249246632116,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 1200,
+      "updated_at": "2026-12-24T15:28:10+00:00"
+    },
+    "estructura.vivienda.cabana_troncos": {
+      "file": "assets/models/estructura/vivienda/cabana_troncos.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.vivienda.cabana_troncos.glb",
+        "sha256": "05655590eeeb8556bc5e710cc20799c7e66a8643a1694d1e6cc8f0131c068e74",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 3.160241696501552,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 300,
+      "updated_at": "2026-12-24T15:22:27+00:00"
+    },
+    "estructura.vivienda.carro_yurta": {
+      "file": "assets/models/estructura/vivienda/carro_yurta.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.vivienda.carro_yurta.glb",
+        "sha256": "09a5baa4dfc7ba2fe529306b1b73f71295bf5a0bc31c0b66426bab0257fd23b0",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 180.0,
+        "rotar": [],
+        "escala": 3.468239527474995,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 698,
+      "updated_at": "2026-12-24T15:22:31+00:00"
+    },
+    "estructura.vivienda.casa_larga_piedra": {
+      "file": "assets/models/estructura/vivienda/casa_larga_piedra.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.vivienda.casa_larga_piedra.glb",
+        "sha256": "007db037845cde3fd40d0242db4c24ae8a14e55c085d19d27598f96617dbc5e6",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 5.623348054756189,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 498,
+      "updated_at": "2026-12-24T15:22:36+00:00"
+    },
+    "estructura.vivienda.casa_piedra_lajas": {
+      "file": "assets/models/estructura/vivienda/casa_piedra_lajas.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.vivienda.casa_piedra_lajas.glb",
+        "sha256": "ca785dc188b526e9461da0d8365f31635fdfd13ac822fd81ec9eb5bbed9400a1",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 4.079664058678884,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 398,
+      "updated_at": "2026-12-24T15:22:40+00:00"
     },
     "estructura.vivienda.yurta_comun": {
       "file": "assets/models/estructura/vivienda/yurta_comun.glb",

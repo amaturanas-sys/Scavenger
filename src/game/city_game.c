@@ -43,6 +43,7 @@ static void ensure(GameActions *ga, const World *w) {
 // ------------------------------------------------------------------ el trazado
 static CityLot g_lots[SETTLEMENTS_MAX][CITY_LOTS_MAX];
 static int g_nlots[SETTLEMENTS_MAX], g_key[SETTLEMENTS_MAX]; // g_key: de que gente es el trazado + 1 (0: sin hacer)
+static int g_look_key[SETTLEMENTS_MAX]; // con que trazado se midio lo que va en cada lote (lot_looks; 0: sin medir)
 static const World *g_world;
 static uint32_t g_seed; // world_for_seed reusa sus huecos: el mismo puntero puede ser otro mundo
 
@@ -50,7 +51,8 @@ const CityLot *ct_lots(const GameActions *ga, const Terrain *t, int idx, int *n)
     const World *w = t ? t->world : NULL;
     *n = 0;
     if (!w || idx < 0 || idx >= w->settlement_count || idx >= SETTLEMENTS_MAX) return g_lots[0];
-    if (w != g_world || w->seed != g_seed) memset(g_key, 0, sizeof(g_key)), g_world = w, g_seed = w->seed;
+    if (w != g_world || w->seed != g_seed)
+        memset(g_key, 0, sizeof(g_key)), memset(g_look_key, 0, sizeof(g_look_key)), g_world = w, g_seed = w->seed;
     const City *c = &ga->cities[idx];
     int key = 1 + (int)(c->people / 25.0f) * 8 + (c->mercs + 11) / 12; // se rehace cuando cambia la gente
     if (g_key[idx] != key) g_nlots[idx] = city_layout(w, idx, c, g_lots[idx], CITY_LOTS_MAX), g_key[idx] = key;
@@ -115,7 +117,14 @@ static Vector3 gate_spot(const Terrain *t, const Settlement *s, const CityLine *
     return (Vector3){ x, terrain_height(t, x, z), z };
 }
 
-// La puerta de su muralla mas cercana a (x, z), 3 m afuera.
+// A cuanto de la linea se para la gente delante de la puerta de la capital s (out, la de siempre): delante de la torre
+// de la puerta de los fiordos, que sale mas que un porton, a 1,2 m de su frente.
+static float gate_front(const Settlement *s, float out) {
+    MurallaModulo p = muralla_puerta((Region)s->region);
+    return p == MURO_TORRE_PUERTA ? fmaxf(out, muralla_forma(p)->x1 + 1.2f) : out;
+}
+
+// La puerta de su muralla mas cercana a (x, z), 3 m afuera (o delante de la torre de la puerta).
 Vector3 ct_gate_toward(const Terrain *t, int idx, float x, float z) {
     const Settlement *s = &t->world->settlements[idx];
     Vector3 out = { s->x, terrain_height(t, s->x, s->z), s->z };
@@ -123,7 +132,7 @@ Vector3 ct_gate_toward(const Terrain *t, int idx, float x, float z) {
     const CityLine *l = linea_de(t, idx);
     float best = 1e30f;
     for (int k = 0; k < l->gates; k++) {
-        Vector3 g = gate_spot(t, s, l, k, 3.0f, 0.0f);
+        Vector3 g = gate_spot(t, s, l, k, gate_front(s, 3.0f), 0.0f);
         float d = dist_xz(g.x, g.z, x, z);
         if (d < best) best = d, out = g;
     }
@@ -1599,14 +1608,14 @@ static void draw_pieces(const GameActions *ga, Props *props, const Muralla *m, c
             props_set_tint(WHITE);
             continue;
         }
-        if (q->modulo == MURO_PUERTA_MADERA || q->modulo == MURO_PUERTA_ADOBE) {
+        if (muralla_es_puerta(q->modulo)) { // la torre de la puerta de los fiordos, con las del porton de adobe (caben en su paso)
             int g = q->variante, state = !c || !war || g >= CITY_GATES ? 0 : (c->gates_burnt >> g) & 1 ? 3 : g_gate_fire[idx][g] > 0.0f ? 2 : 1;
             bool madera = q->modulo == MURO_PUERTA_MADERA;
             draw_leaves(props, items[madera ? MURO_HOJA_MADERA_IZQ : MURO_HOJA_ADOBE_IZQ], items[madera ? MURO_HOJA_MADERA_DER : MURO_HOJA_ADOBE_DER], q,
                         state, time, idx * 4 + g);
-        } else if (q->modulo == MURO_TORRE_ADOBE || q->modulo == MURO_TORRE_PIEDRA || q->modulo == MURO_TORRE_MADERA) {
+        } else if (muralla_es_torre(q->modulo) && muralla_forma((MurallaModulo)q->modulo)->hueco_alto > 0.0f) {
             // Su puerta: las hojas de un porton (las de madera en la de madera), cerradas, en su cara de adentro y del
-            // alto de su puerta (murallas.py).
+            // alto de su puerta (murallas.py). Las redondas de los fiordos tienen la suya, la de su malla.
             bool madera = q->modulo == MURO_TORRE_MADERA;
             MurallaModulo hi = madera ? MURO_HOJA_MADERA_IZQ : MURO_HOJA_ADOBE_IZQ, hd = madera ? MURO_HOJA_MADERA_DER : MURO_HOJA_ADOBE_DER;
             const MurallaForma *f = muralla_forma((MurallaModulo)q->modulo);
@@ -1675,6 +1684,55 @@ static void draw_walls(const GameActions *ga, Props *props, const Terrain *t, co
 
 static bool g_fires_out;
 
+// Los modelos de los edificios de las ciudades (docs/MODELOS_CIUDADES.md), por tipo del kit (src/sim/buildkit.h) y
+// region: donde una cultura tiene el suyo, va en lugar del kit de voxeles; donde no (NULL), el kit. Las casas de la
+// estepa son la yurta; el granero sobre postes es el de todas, salvo el desierto (sus silos).
+#define CITY_MODEL_KINDS (BK_WAGON + 1)
+static const char *const CITY_MODELS[CITY_MODEL_KINDS][REGION_COUNT] = {
+    [BK_HOUSE] = { "estructura.vivienda.yurta_comun", "estructura.vivienda.cabana_troncos", "estructura.vivienda.casa_piedra_lajas",
+                   "estructura.vivienda.casa_larga_piedra", NULL },
+    [BK_PALACE] = { NULL, NULL, NULL, "estructura.palacio.salon_jarl", "estructura.palacio.palacio_adobe" },
+    [BK_BARRACKS] = { NULL, NULL, NULL, NULL, "estructura.taller.cuartel_adobe" },
+    [BK_GRANARY] = { "estructura.almacen.granero_postes", "estructura.almacen.granero_postes", "estructura.almacen.granero_postes",
+                     "estructura.almacen.granero_postes", NULL },
+    [BK_TEMPLE] = { NULL, NULL, "estructura.templo.fuego_piedra", NULL, NULL },
+    [BK_WAGON] = { "estructura.vivienda.carro_yurta", NULL, NULL, NULL, NULL },
+};
+
+// El modelo del edificio bt de la region rg, si lo tiene importado; si no, NULL (va el kit).
+static const InvItem *city_model(const GameActions *ga, Props *props, BkType bt, Region rg) {
+    static const InvItem *items[CITY_MODEL_KINDS][REGION_COUNT];
+    static const Inventory *loaded;
+    if (loaded != ga->inv) {
+        for (int k = 0; k < CITY_MODEL_KINDS; k++)
+            for (int r = 0; r < REGION_COUNT; r++) items[k][r] = ga->inv && CITY_MODELS[k][r] ? inventory_find(ga->inv, CITY_MODELS[k][r]) : NULL;
+        loaded = ga->inv;
+    }
+    if ((int)bt < 0 || bt >= CITY_MODEL_KINDS || (unsigned)rg >= REGION_COUNT) return NULL;
+    const InvItem *it = items[bt][rg];
+    return it && props_has_model(props, it) ? it : NULL;
+}
+
+// El edificio bt de la region rg en el lote l, con su frente (+X) a lo largo del lote, a escala esc: su modelo, hundido
+// hasta lo mas bajo del suelo bajo sus esquinas (en una ladera se entierra del lado alto, no flota del bajo), o el kit
+// (con su cimiento). Devuelve el modelo, o NULL si fue el kit.
+static const InvItem *draw_building(const GameActions *ga, Props *props, const Terrain *t, const CityLot *l, BkType bt, Region rg,
+                                    int variant, float esc, Vector3 *at) {
+    const InvItem *it = city_model(ga, props, bt, rg);
+    if (!it) {
+        voxs_draw_kit(bt, rg, variant, *at, -l->yaw, esc, WHITE);
+        return NULL;
+    }
+    BoundingBox b;
+    float hl = 0.5f * it->l, hw = 0.5f * it->w;
+    if (props_model_box(props, it, &b)) hl = fmaxf(-b.min.x, b.max.x), hw = fmaxf(-b.min.z, b.max.z);
+    hl *= esc, hw *= esc;
+    for (int k = 0; k < 4; k++) at->y = fminf(at->y, lot_point(t, l, k & 1 ? hl : -hl, k & 2 ? hw : -hw).y);
+    props_draw_item_matrix(props, it, MatrixMultiply(MatrixMultiply(MatrixScale(esc, esc, esc), MatrixRotateY(-l->yaw)),
+                                                     MatrixTranslate(at->x, at->y, at->z)));
+    return it;
+}
+
 // Que hay en el lote de la casa h (desde el centro) del asentamiento idx: casi siempre una casa del
 // kit de la edad del hierro (src/sim/buildkit.h), y entre ellas los graneros, el templo del fuego
 // (en las aldeas del desierto y del altiplano: en las ciudadelas, entre sus casas sueltas, no cabe;
@@ -1690,6 +1748,69 @@ static BkType house_lot(Region rg, bool cap, int idx, int h, int *variant) {
     return BK_HOUSE;
 }
 
+// La mitad de lo que ocupa (m, a escala 1) el edificio bt de la region rg: de frente (hx) y de lado (hz). El modelo, por
+// su caja; el kit, por sus medidas. false si no hay ninguno.
+static bool building_half(const GameActions *ga, Props *props, BkType bt, Region rg, int variant, float *hx, float *hz) {
+    const InvItem *it = city_model(ga, props, bt, rg);
+    BoundingBox b;
+    BkInfo bi;
+    if (it && props_model_box(props, it, &b)) {
+        *hx = fmaxf(-b.min.x, b.max.x), *hz = fmaxf(-b.min.z, b.max.z);
+        return true;
+    }
+    if (!voxs_kit_info(bt, rg, variant, &bi)) return false;
+    *hx = 0.5f * bi.l, *hz = 0.5f * bi.w;
+    return true;
+}
+
+// Lo que va en cada lote de una ciudad o una aldea: el edificio (BK_KINDS: ninguno, como en un campo) y su variante del
+// kit. Lo que ocupa y su escala van en su CityLotSize: las casas de un modelo (y lo que va en sus lotes: el granero, el
+// templo, la carreta) se achican, si hace falta, para caber entre sus vecinas (city_fit_houses).
+typedef struct {
+    BkType bt;
+    int variant;
+} LotLook;
+
+static LotLook g_look[SETTLEMENTS_MAX][CITY_LOTS_MAX];
+static CityLotSize g_size[SETTLEMENTS_MAX][CITY_LOTS_MAX];
+
+// Lo de los lotes del asentamiento idx (de ct_lots): se mide una vez por trazado, con los modelos ya cargados.
+static void lot_looks(const GameActions *ga, Props *props, const Settlement *s, int idx, const CityLot *lots, int n,
+                      const LotLook **look, const CityLotSize **size) {
+    *look = g_look[idx], *size = g_size[idx];
+    if (g_look_key[idx] == g_key[idx]) return;
+    g_look_key[idx] = g_key[idx];
+    bool cap = s->kind == SETTLE_CAPITAL;
+    Region rg = (Region)s->region;
+    for (int i = 0, house = 0; i < n; i++) {
+        LotLook *o = &g_look[idx][i];
+        CityLotSize *z = &g_size[idx][i];
+        Region kr = rg;
+        *o = (LotLook){ BK_KINDS, idx & (BK_VARIANTS - 1) };
+        *z = (CityLotSize){ .esc = 1.0f };
+        switch (lots[i].kind) {
+        case LOT_PALACE: o->bt = BK_PALACE; break;
+        case LOT_HOUSE: { // la del jefe de la aldea, la primera, un poco mas grande
+            o->bt = house_lot(rg, cap, idx, house, &o->variant);
+            house++;
+            // Las casas de un modelo, cada una un poco mas grande o mas chica (siempre igual), que no salgan todas iguales.
+            uint32_t h = (uint32_t)(idx + 1) * 0x85EBCA6Bu ^ (uint32_t)house * 0x9E3779B1u;
+            h ^= h >> 13;
+            z->fits = city_model(ga, props, o->bt, rg) != NULL;
+            z->esc = !cap && house == 1 ? 1.15f : z->fits ? 0.92f + 0.16f * (float)(h & 255u) / 255.0f : 1.0f;
+            break;
+        }
+        case LOT_FORGE: o->bt = BK_FORGE; break;
+        case LOT_BARRACKS: o->bt = BK_BARRACKS; break;
+        case LOT_CARPENTRY: o->bt = BK_CARPENTRY; break;
+        case LOT_MERC_TENT: o->bt = BK_HOUSE, o->variant = 1, z->esc = 0.55f, kr = REGION_STEPPE; break;
+        default: break;
+        }
+        if (o->bt == BK_KINDS || !building_half(ga, props, o->bt, kr, o->variant, &z->hx, &z->hz)) z->hx = z->hz = 0.0f;
+    }
+    city_fit_houses(lots, n, g_size[idx]);
+}
+
 static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int idx, Vector3 eye, float time, int day, bool night, bool war) {
     const World *w = t->world;
     const Settlement *s = &w->settlements[idx];
@@ -1701,10 +1822,9 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
     for (int i = 0; i < n; i++) fields += lots[i].kind == LOT_FIELD;
     // Los arrasados: tantos como falta sembrar, desde el ultimo que se saqueo.
     int burnt = (int)((1.0f - c->fields) * (float)fields + 0.5f), first = c->raided_lot > 0 ? c->raided_lot - 1 : 0, nfield = 0;
-    int house = 0;
-    static const InvItem *yurt;
-    static const Inventory *loaded;
-    if (loaded != ga->inv) yurt = ga->inv ? inventory_find(ga->inv, "estructura.vivienda.yurta_comun") : NULL, loaded = ga->inv;
+    const LotLook *look;
+    const CityLotSize *size;
+    lot_looks(ga, props, s, idx, lots, n, &look, &size);
     Vector3 plaza = { s->x, 0.0f, s->z };
     float plaza_face = (float)idx * 1.3f; // de la plaza hacia afuera: del lado contrario al palacio
     for (int i = 0; i < n; i++) {
@@ -1715,8 +1835,9 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
         case LOT_PALACE: {
             int v = idx & (BK_VARIANTS - 1);
             BkInfo pi;
-            voxs_draw_kit(BK_PALACE, s->region, v, at, -l->yaw, 1.0f, WHITE);
-            if (!voxs_kit_info(BK_PALACE, s->region, v, &pi)) pi = (BkInfo){ .front = 7.0f, .door_along = 5.0f, .door_up = 1.0f };
+            const InvItem *pm = draw_building(ga, props, t, l, BK_PALACE, (Region)s->region, v, 1.0f, &at);
+            if (pm) pi = (BkInfo){ .front = 0.5f * pm->l, .door_along = 0.5f * pm->l }; // el modelo: la puerta, al frente y a ras
+            else if (!voxs_kit_info(BK_PALACE, s->region, v, &pi)) pi = (BkInfo){ .front = 7.0f, .door_along = 5.0f, .door_up = 1.0f };
             plaza = lot_point(t, l, pi.front + 7.0f, 0.0f), plaza_face = l->yaw; // la plaza, delante del palacio
             if (d < FOLK_DRAW) { // la corte: la guardia a los lados de la puerta y un escriba que va y viene al pie (y en cada
                 // punta se para a mirar la plaza)
@@ -1734,20 +1855,11 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
             }
             break;
         }
-        case LOT_HOUSE: { // la del jefe de la aldea, la primera, un poco mas grande
-            int v;
-            BkType bt = house_lot(s->region, cap, idx, house, &v);
-            house++;
-            // La capital de la estepa: las casas son yurtas, el modelo (docs/PLAN_CIUDADELAS.md), con su puerta al centro.
-            if (cap && s->region == REGION_STEPPE && bt == BK_HOUSE && yurt) {
-                props_draw_item(props, yurt, at, -l->yaw, 1.0f);
-                break;
-            }
-            voxs_draw_kit(bt, s->region, v, at, -l->yaw, !cap && house == 1 ? 1.15f : 1.0f, WHITE);
+        case LOT_HOUSE: // con su puerta al centro: el modelo de su cultura (city_model), a su escala (lot_looks), o el kit
+            if (size[i].esc > 0.0f) draw_building(ga, props, t, l, look[i].bt, (Region)s->region, look[i].variant, size[i].esc, &at);
             break;
-        }
         case LOT_FORGE: voxs_draw_kit(BK_FORGE, s->region, idx & (BK_VARIANTS - 1), at, -l->yaw, 1.0f, WHITE); break;
-        case LOT_BARRACKS: voxs_draw_kit(BK_BARRACKS, s->region, idx & (BK_VARIANTS - 1), at, -l->yaw, 1.0f, WHITE); break;
+        case LOT_BARRACKS: draw_building(ga, props, t, l, BK_BARRACKS, (Region)s->region, idx & (BK_VARIANTS - 1), 1.0f, &at); break;
         case LOT_CARPENTRY: voxs_draw_kit(BK_CARPENTRY, s->region, idx & (BK_VARIANTS - 1), at, -l->yaw, 1.0f, WHITE); break;
         case LOT_MERC_TENT: voxs_draw_kit(BK_HOUSE, REGION_STEPPE, 1, at, -l->yaw, 0.55f, (Color){ 150, 128, 104, 255 }); break;
         case LOT_FIELD: {
@@ -1796,7 +1908,8 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
                 int g = k % l->gates;
                 float mx, mz, ox, oz;
                 city_line_gate_mid(l, g, &mx, &mz, &ox, &oz);
-                guard(folk_id((uint32_t)idx, 4u, (uint32_t)k), (Region)s->region, gate_spot(t, s, l, g, 2.0f, k / l->gates ? 2.6f : -2.6f),
+                guard(folk_id((uint32_t)idx, 4u, (uint32_t)k), (Region)s->region,
+                      gate_spot(t, s, l, g, gate_front(s, 2.0f), k / l->gates ? 2.6f : -2.6f),
                       PI * 0.5f - atan2f(oz, ox), false, time);
             }
         }
@@ -1848,7 +1961,7 @@ void ct_draw_world(const GameActions *ga, Props *props, const Terrain *t, const 
         draw_sentries(m, 5, time);
         for (int k = 0; k < m->piezas; k++) { // dos de guardia a la puerta, afuera
             const MurallaPieza *q = &m->pieza[k];
-            if (q->modulo != MURO_PUERTA_MADERA && q->modulo != MURO_PUERTA_ADOBE) continue;
+            if (!muralla_es_puerta(q->modulo)) continue;
             float ux = cosf(q->yaw), uz = -sinf(q->yaw), lx = muralla_forma((MurallaModulo)q->modulo)->x1 + 1.2f;
             for (int j = -1; j <= 1; j += 2) {
                 float lz = (float)j * 2.2f, gx = q->x + ux * lx - uz * lz, gz = q->z + uz * lx + ux * lz;

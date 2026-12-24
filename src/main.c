@@ -917,14 +917,16 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
         { "asentamiento", SITE_ANCIENT_TOWN },
     };
     for (int i = 0; i < t->murallas && !ok; i++) { // fuerte-<region>: en el medio del primer fuerte de esa region (con el dron,
-        // desde arriba), mirando su puerta
+        // desde arriba), mirando su puerta; terrazas-<region>: del lado de su puerta, mirando hacia atras (sus terrazas)
         const Muralla *m = &t->muralla[i];
-        if (m->sitio < 0 || strncmp(what, "fuerte-", 7) || w->sites[m->sitio].kind != SITE_FORT || (unsigned)w->sites[m->sitio].region >= REGION_COUNT ||
-            strcmp(what + 7, REG[w->sites[m->sitio].region]))
+        bool terrazas = !strncmp(what, "terrazas-", 9);
+        if (m->sitio < 0 || (strncmp(what, "fuerte-", 7) && !terrazas) || w->sites[m->sitio].kind != SITE_FORT ||
+            (unsigned)w->sites[m->sitio].region >= REGION_COUNT || strcmp(what + (terrazas ? 9 : 7), REG[w->sites[m->sitio].region]))
             continue;
         float mx, mz, ox, oz;
         city_line_gate_mid(&m->linea, 0, &mx, &mz, &ox, &oz);
-        x = m->x + mx * 0.3f, z = m->z + mz * 0.3f, lx = m->x + mx, lz = m->z + mz, ok = true;
+        if (terrazas) x = m->x + mx * 0.15f, z = m->z + mz * 0.15f, lx = m->x - mx * 0.4f, lz = m->z - mz * 0.4f, ok = true;
+        else x = m->x + mx * 0.3f, z = m->z + mz * 0.3f, lx = m->x + mx, lz = m->z + mz, ok = true;
     }
     for (size_t k = 0; k < sizeof(SITE_PLACES) / sizeof(SITE_PLACES[0]) && !ok; k++) // una estructura: a unos pasos, mirandola
         for (int i = 0; i < w->site_count && !ok; i++)
@@ -997,11 +999,14 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
         const Settlement *s = &w->settlements[i];
         bool plaza = !strncmp(what, "plaza-", 6) && (unsigned)s->region < REGION_COUNT && !strcmp(what + 6, REG[s->region]); // plaza-region
         bool fields = !strncmp(what, "campos-", 7) && (unsigned)s->region < REGION_COUNT && !strcmp(what + 7, REG[s->region]); // campos-region
-        if (s->kind != SETTLE_CAPITAL || (s->region != REGION_STEPPE && !plaza && !fields)) continue;
+        bool palace = !strncmp(what, "palacio-", 8) && (unsigned)s->region < REGION_COUNT && !strcmp(what + 8, REG[s->region]); // palacio-region
+        if (s->kind != SETTLE_CAPITAL || (s->region != REGION_STEPPE && !plaza && !fields && !palace)) continue;
         CityLot lots[CITY_LOTS_MAX];
         int n = city_layout(w, i, NULL, lots, CITY_LOTS_MAX), f = 0;
-        if ((!strcmp(what, "kanato") || plaza) && n > 0) { // en la plaza, mirando al palacio (lots[0]: su puerta mira a la puerta principal)
-            x = s->x + cosf(lots[0].yaw) * 24.0f, z = s->z + sinf(lots[0].yaw) * 24.0f, lx = s->x, lz = s->z, ok = true;
+        if ((!strcmp(what, "kanato") || plaza || palace) && n > 0) { // en la plaza (o a 11 m de la puerta del palacio: palacio-region),
+            // mirando al palacio (lots[0]: su puerta mira a la puerta principal)
+            float r = palace ? 11.0f : 24.0f;
+            x = s->x + cosf(lots[0].yaw) * r, z = s->z + sinf(lots[0].yaw) * r, lx = s->x, lz = s->z, ok = true;
         }
         if (!strcmp(what, "campos") || fields) { // en el primer campo, mirando a la ciudad
             while (f < n && lots[f].kind != LOT_FIELD) f++;
@@ -1017,6 +1022,15 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
             strlen(s->kind == SETTLE_CAPITAL ? "capital" : "aldea") == (size_t)(dash - what) && (unsigned)s->region < REGION_COUNT)
             want = !strcmp(dash + 1, REG[s->region]);
         if (want) x = s->x + 58.0f, z = s->z + 20.0f, lx = s->x, lz = s->z, ok = true;
+        // casas-<region>: en el medio de la primera aldea de esa region, mirando su tercer lote de casa (en las del
+        // desierto y del altiplano, el templo del fuego), con las casas de alrededor
+        if (dash && (size_t)(dash - what) == 5 && !strncmp(what, "casas", 5) && s->kind == SETTLE_VILLAGE && (unsigned)s->region < REGION_COUNT &&
+            !strcmp(dash + 1, REG[s->region])) {
+            CityLot lots[CITY_LOTS_MAX];
+            int n = city_layout(w, i, NULL, lots, CITY_LOTS_MAX), h = 0;
+            for (int k = 0; k < n && !ok; k++)
+                if (lots[k].kind == LOT_HOUSE && h++ == 2) x = s->x, z = s->z, lx = lots[k].x, lz = lots[k].z, ok = true;
+        }
     }
     if (!strncmp(what, "boca-", 5)) { // la boca de la cueva de ese tipo mas cercana al campamento, de frente, a 6 m
         static const char *KINDS[CAVE_KINDS] = { "animal", "abandonada", "forajidos", "tribu", "imperio" };
@@ -1074,7 +1088,7 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
                 float dt = 1e30f, dother = 1e30f;
                 for (int j = 0; j < m->piezas; j++) {
                     const MurallaPieza *q = &m->pieza[j];
-                    if (q->modulo != MURO_TORRE_ADOBE && q->modulo != MURO_TORRE_MADERA && q->modulo != MURO_TORRE_PIEDRA) continue;
+                    if (!muralla_es_torre(q->modulo)) continue;
                     dt = fminf(dt, (q->x - to[0]) * (q->x - to[0]) + (q->z - to[2]) * (q->z - to[2]));
                     dother = fminf(dother, (q->x - other[0]) * (q->x - other[0]) + (q->z - other[2]) * (q->z - other[2]));
                 }
@@ -1085,6 +1099,13 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
             float at[3];
             muralla_torre_puerta(m, 2, at);
             x = at[0], z = at[2], lx = m->pieza[2].x, lz = m->pieza[2].z, ok = true;
+        } else if (n == 7 && !strncmp(what, "torreon", 7)) { // torreon-<region>: en la puerta del torreon (el de los fiordos), mirandolo
+            for (int k = 0; k < m->piezas && !ok; k++) {
+                if (m->pieza[k].modulo != MURO_TORREON) continue;
+                float at[3];
+                muralla_torre_puerta(m, k, at);
+                x = at[0], z = at[2], lx = m->pieza[k].x, lz = m->pieza[k].z, ok = true;
+            }
         }
     }
     if (!ok) return;

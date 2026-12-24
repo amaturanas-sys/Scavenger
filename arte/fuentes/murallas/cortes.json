@@ -53,5 +53,18 @@
  "torre_piedra": {
   "alto_puerta": 2.195087719298246,
   "hoja_x": -3.05
+ },
+ "torre_puerta": {
+  "alto_puerta": 2.913748754710608,
+  "hoja_x": 2.9044412734656593,
+  "puerta": 3.0
+ },
+ "torre_redonda": {
+  "alto_puerta": 0.0,
+  "hoja_x": -3.271087555667462
+ },
+ "torreon_redondo": {
+  "alto_puerta": 0.0,
+  "hoja_x": -6.235231905106804
  }
 }

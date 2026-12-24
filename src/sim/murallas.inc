@@ -2,7 +2,8 @@
 // medidos de su GLB: largo (Z), alto, lo que ocupa en X (adentro, afuera), lo que se camina arriba (su alto y de
 // donde a donde en X), lo mas alto de afuera, la linea de la muralla, el hueco de los portones (medio ancho y
 // alto; en las torres, el alto de su puerta) y donde van sus hojas (X), el medio lado del cuerpo de las torres
-// y el alto de los escalones de la escalera de -Z a +Z (MURALLA_MUESTRAS).
+// y el alto de los escalones de la escalera de -Z a +Z (MURALLA_MUESTRAS); en la terraza, el medio ancho de su
+// escalera (en el hueco) y el alto de lo que se pisa por su medio, de -X a +X.
 static const MurallaForma MURALLA_FORMAS[MURALLA_MODULOS] = {
     { "estructura.muralla.empalizada", 8.31f, 4.59f, -1.82f, 1.82f, 2.88f, -1.38f, 0.76f, 4.51f, 0.88f, 0.00f, 0.00f, 0.00f, 0.00f,
       { 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f } },
@@ -36,4 +37,12 @@ static const MurallaForma MURALLA_FORMAS[MURALLA_MODULOS] = {
       { 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f } },
     { "estructura.muralla.torre_piedra", 6.48f, 8.44f, -3.24f, 3.24f, 7.05f, -2.24f, 2.24f, 8.44f, 0.00f, 0.00f, 2.20f, -3.05f, 2.71f,
       { 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f } },
+    { "estructura.muralla.torre_redonda", 6.50f, 8.39f, -3.27f, 3.27f, 7.18f, -1.71f, 1.71f, 8.39f, 0.00f, 0.00f, 0.00f, -3.27f, 2.98f,
+      { 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f } },
+    { "estructura.muralla.torreon_redondo", 12.09f, 12.33f, -6.21f, 6.21f, 10.59f, -3.49f, 3.49f, 12.33f, 0.00f, 0.00f, 0.00f, -6.24f, 4.90f,
+      { 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f } },
+    { "estructura.muralla.torre_puerta", 8.10f, 8.13f, -3.40f, 3.40f, 0.00f, 0.00f, 0.00f, 8.13f, 0.00f, 1.50f, 2.91f, 2.90f, 0.00f,
+      { 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f } },
+    { "estructura.muralla.terraza_adobe", 7.99f, 2.30f, -3.71f, 3.71f, 1.88f, -1.86f, 1.34f, 2.30f, 0.00f, 0.88f, 0.00f, 0.00f, 0.00f,
+      { 0.18f, 0.63f, 1.02f, 2.24f, 1.88f, 1.87f, 1.87f, 1.87f, 1.87f, 1.87f, 1.87f, 1.87f, 1.65f, 1.25f, 0.79f, 0.47f, 0.00f } },
 };

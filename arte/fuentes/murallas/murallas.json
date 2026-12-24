@@ -1,5 +1,5 @@
 {
- "_origen": "Las subio el usuario en esta sesion (las murallas, despues de la pila alta): siete mallas de Hunyuan3D sin color (hy3d-model_4 a hy3d-model_10; la 7 y la 8 son el mismo archivo) y, despues, la torre de madera (hy3d-model_11) y nueve imagenes de 2048 x 2048, aca a 1448 px (JPEG 90). Dos imagenes no tienen malla todavia: la torre redonda y la escalera de piedra (la torre redonda pinta la torre de piedra, torre_piedra). De modelos/ y imagenes/ salen pintadas/ (hunyuan_pintar.py --murallas); de ahi, los dieciseis modulos estructura.muralla.* (tools/modelos/murallas.py cortar: los muros, los cortos, los portones con su hueco, sus hojas, las torres y la escalera; cortes.json, lo que el juego no mide de los GLB) y modelos.py traer --escala 1 --textura 256 (las hojas, 128). Para las murallas de las capitales, los fuertes con guarnicion y las fortalezas derruidas.",
+ "_origen": "Las subio el usuario en esta sesion (las murallas, despues de la pila alta): siete mallas de Hunyuan3D sin color (hy3d-model_4 a hy3d-model_10; la 7 y la 8 son el mismo archivo) y, despues, la torre de madera (hy3d-model_11) y nueve imagenes de 2048 x 2048, aca a 1448 px (JPEG 90). Dos imagenes no tienen malla todavia: la torre redonda y la escalera de piedra (la torre redonda pinta la torre de piedra, torre_piedra). De modelos/ y imagenes/ salen pintadas/ (hunyuan_pintar.py --murallas); de ahi, los dieciseis modulos estructura.muralla.* (tools/modelos/murallas.py cortar: los muros, los cortos, los portones con su hueco, sus hojas, las torres y la escalera; cortes.json, lo que el juego no mide de los GLB) y modelos.py traer --escala 1 --textura 256 (las hojas, 128). Para las murallas de las capitales, los fuertes con guarnicion y las fortalezas derruidas. Despues (24 de diciembre de 2026), las cuatro piezas de los fiordos y de los fuertes de la estepa seca, de imagenes de Gemini: la torre redonda (hy3d-model_15; su imagen reemplaza a la de antes, que sigue como torre_piedra.jpg), el torreon redondo (16), la torre de la puerta (17) y la terraza de adobe (18).",
  "empalizada": {
   "que": "la empalizada de troncos aguzados sobre su terraplén, con la cara de piedra hacia afuera y el adarve de tablas con baranda sobre caballetes hacia adentro: un tramo de la muralla de la estepa",
   "malla": "hy3d-model_4.glb",
@@ -57,22 +57,49 @@
   "imagen_original": "2048 x 2048, sha256 ebd047934e29fc455403b88ddf5388ed44a09967062d003f3d146f4f739bf38b; aca, a 1448 px (JPEG 90)"
  },
  "torre_piedra": {
-  "que": "la torre de piedra del altiplano: la malla de la torre de adobe (modelos/torre_piedra.glb es una copia de torre_adobe.glb) pintada desde la imagen de la torre redonda de piedra seca (imagenes/torre_piedra.jpg es una copia de torre_redonda.jpg)",
+  "que": "la torre de piedra del altiplano: la malla de la torre de adobe (modelos/torre_piedra.glb es una copia de torre_adobe.glb) pintada desde la imagen de la torre redonda de piedra seca de antes (imagenes/torre_piedra.jpg; hasta el 24 de diciembre de 2026 tambien era torre_redonda.jpg)",
   "malla": "hy3d-model_7.glb (la de torre_adobe)",
   "imagen": "torre_piedra.jpg (la de torre_redonda)",
   "sha256_malla": "f333ce1ddf6d6e5dd1cf8eee4b69f2c5de6fce4f5b262170c78a58417925f9f5",
-  "sha256_imagen": "9c9224cdc310877e8e33637cd538a56d36d0156ec6ec0fd6598cf33f95424ba0"
- },
- "torre_redonda": {
-  "que": "la torre redonda de piedra seca, con su puerta abajo, ventanas y el anillo de arriba: sin malla todavía (su imagen pinta la torre de piedra)",
-  "imagen": "torre_redonda.jpg",
   "sha256_imagen": "9c9224cdc310877e8e33637cd538a56d36d0156ec6ec0fd6598cf33f95424ba0",
   "imagen_original": "2048 x 2048, sha256 a73996c25d4e1a6e1c7f4328f78385a86a5e8b6c65003f466747f7f1223f14a3; aca, a 1448 px (JPEG 90)"
+ },
+ "torre_redonda": {
+  "que": "la torre redonda de piedra seca de los fiordos (hy3d-model_15, de su imagen de Gemini): almenada, con saeteras, su terraza arriba y su puerta abajo, que mira hacia adentro. La imagen de la torre redonda de antes (la que pinta la torre de piedra) quedo como torre_piedra.jpg",
+  "malla": "hy3d-model_15.glb",
+  "imagen": "torre_redonda.jpg",
+  "sha256_malla": "9d5e053ead934ead3c850b97158eecf3d0c74964df1e91eb483a4be9ecad8f25",
+  "sha256_imagen": "58502f70a3c06672426e52ddc654bce887149f4e6dad96903821b684c546fd66",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
  },
  "escalera_piedra": {
   "que": "la escalera de piedra y adobe entre muretes escalonados, sobre zócalo de piedra: sin malla todavía",
   "imagen": "escalera_piedra.jpg",
   "sha256_imagen": "8f70e4cb9ebb81e1621a9586de0221971e21cd80b3ae4c057e0c64c308a65278",
   "imagen_original": "2048 x 2048, sha256 392909c39e6fb30cf526e937e7c06547ef4f918585e9048852d769b918172051; aca, a 1448 px (JPEG 90)"
+ },
+ "torreon_redondo": {
+  "que": "el torreon redondo de los fiordos (hy3d-model_16): almenado, con su terraza arriba y la puerta con su escalerita de piedra, hacia adentro; va en una torre de la linea de su capital",
+  "malla": "hy3d-model_16.glb",
+  "imagen": "torreon_redondo.jpg",
+  "sha256_malla": "774bea14d5a05ee99b5ec2c1616f02742d41a3fc85d18257250180a5b804182f",
+  "sha256_imagen": "de1fb3a7c50ffc4d38dd3805afc04eea7b5888f377fd1d0a95e75a7ad72c8c7f",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
+ },
+ "torre_puerta": {
+  "que": "la torre de la puerta de los fiordos (hy3d-model_17): cuadrada, hueca y de paredes finas, con el porton en arco de dos hojas adelante y atras y la plataforma almenada arriba; se abren sus dos puertas (el paso) y se tapa el agujero de su plataforma",
+  "malla": "hy3d-model_17.glb",
+  "imagen": "torre_puerta.jpg",
+  "sha256_malla": "ea0113b03f6ac658c4f2a3c689a01a766d10ecb1d56b9991b5e82a2b5084f3ab",
+  "sha256_imagen": "34eac9dc1c9f47629c6cf6ddce89b5bb6fcefa51774ce9bbaa2af7daa8ccea67",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
+ },
+ "terraza_adobe": {
+  "que": "la terraza de adobe de los fuertes de la estepa seca (hy3d-model_18): el muro de contencion en talud, lo de arriba con su borde y la escalera ancha adelante (la malla trae otra atras)",
+  "malla": "hy3d-model_18.glb",
+  "imagen": "terraza_adobe.jpg",
+  "sha256_malla": "5cd6b7d958536ab74555406722dd591b5e740d416767823994689aaddc4d61f2",
+  "sha256_imagen": "4f2e639323887aedac231fa06458aab75b4ae316adedf12adb6d1be7032e0176",
+  "imagen_original": "2576 x 1449, de Gemini, tal cual"
  }
 }
