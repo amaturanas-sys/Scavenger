@@ -274,6 +274,21 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las ciudades por dentro y por fuera (v0.20.1):
+- **La gente de las ciudades, con los modelos de personajes:** la de la plaza (unos charlan en ronda y otros van y
+  vienen), el escriba del palacio, los labradores de los campos y la guardia del palacio, de las puertas, del adarve y
+  de los fuertes, cada uno con su persona, sus colores y lo que hace; la guardia, con la lanza en la mano.
+- **Los campos, rehechos:** la tierra arada en lomos y surcos que siguen el suelo, con el cultivo de cada región (mijo,
+  trigo, cebada o lino) que brota, espiga, madura y se siega, con sus gavillas en tresnales; arrasados, negros. Cada uno
+  con la linde de su región (la pirca, la cerca de varas o la acequia), algún espantapájaros y sin pasto silvestre
+  adentro.
+- **La capital de los fiordos, en la costa:** en un promontorio entre dos fiordos, con el mar alrededor, como su vista,
+  y una calzada de piedra desde su puerta.
+- **La lista de los modelos que faltan** para las ciudades, cada uno con su prompt para generar su imagen:
+  `docs/MODELOS_CIUDADES.md`.
+
+Pruebas: `--ir campos-<región>`, `--ir capital-fiordos` y `test_capital_fiordos_costa`, nueva, en `sim_tests`.
+
 Las ciudadelas del mundo (v0.20.0), con las seis vistas aéreas de ciudadelas del usuario como referencia:
 - **Cada capital, la de su cultura:** en la estepa, el anillo de madera de doce torres con su foso, las yurtas (el
   modelo) en anillos y el fogón de la plaza; en el bosque, la empalizada ovalada de troncos a lo largo de la ladera,

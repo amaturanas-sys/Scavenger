@@ -57,6 +57,10 @@ Decisión: el port de Android replica la experiencia de PC y se juega con **tecl
 - [x] Los puertos y las naves mercantes (v0.18.11): cada pocos días una nave mercante llega a cada puerto y a cada muelle
   (`navega_mercante`); el puerto vende lo del mar y la nave suma lo de tierras lejanas (`MARKET_PUERTO`, `MARKET_NAVE`);
   sus marineros se contratan con plata y se unen a la tribu (`navega_marineros`, `src/game/trade_game.c`).
+- [x] Las ciudades por dentro y por fuera (v0.20.1): la gente de las ciudades y de los fuertes con los modelos de
+  personajes (`folk` y `guard`, en `src/game/city_game.c`), los campos rehechos (`draw_field`: los surcos, el cultivo de
+  cada región con su estación y la linde de cada región) y la capital de los fiordos en un promontorio de la costa, con
+  su calzada (`fjord_cape`, en `src/sim/world.c`); la lista de los modelos que faltan (`docs/MODELOS_CIUDADES.md`).
 - [x] Las ciudadelas del mundo (v0.20.0): cada capital con la línea de su cultura (`CityLine`, `city_line_plan`): el
   anillo de la estepa, el óvalo del bosque, la cresta del altiplano, el promontorio de los fiordos y el doble recinto
   del desierto; el asedio con la línea de cada ciudad, las escaleras y el interior de cada cultura, el foso y los

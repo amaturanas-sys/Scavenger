@@ -1,6 +1,12 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: las ciudadelas del mundo
+## Novedades: las ciudades por dentro y por fuera
+
+- **La gente de las ciudades, con los modelos de personajes:** la de la plaza (unos charlan en ronda y otros van y vienen), el escriba del palacio, los labradores de los campos y la guardia del palacio, de las puertas, del adarve y de los fuertes, cada uno con su persona, sus colores y lo que hace; la guardia, con la lanza en la mano.
+- **Los campos, rehechos:** la tierra arada en lomos y surcos que siguen el suelo, con el cultivo de cada región (mijo, trigo, cebada o lino) que brota, espiga, madura y se siega, con sus gavillas en tresnales; arrasados, negros. Cada uno con la linde de su región (la pirca, la cerca de varas o la acequia) y algún espantapájaros.
+- **La capital de los fiordos, en la costa:** en un promontorio entre dos fiordos, con el mar alrededor, y una calzada de piedra desde su puerta.
+
+## De la v0.20.0: las ciudadelas del mundo
 
 - **Cada capital, la de su cultura:** en la estepa, el anillo de madera de doce torres con su foso, las yurtas en anillos y el fogón en la plaza; en el bosque, la empalizada ovalada de troncos, con su foso y las casas sueltas; en el altiplano, la fortaleza de piedra alargada sobre lo alto, con un antemuro en cada punta; en los fiordos, el recinto de piedra con torres de piedra; en el desierto, el doble recinto de adobe, con el palacio en el de adentro y las casas y los graneros entre los dos muros.
 - **Las escaleras de cada cultura:** una en cada tramo de muro en la estepa, derechas hacia adentro en el bosque, en algunos tramos en el altiplano y los fiordos, y junto a cada esquina en el desierto.
