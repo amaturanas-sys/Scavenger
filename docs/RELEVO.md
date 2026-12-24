@@ -10,8 +10,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 - **La versión:** v0.20.1, las ciudades por dentro y por fuera: su PR (#215, desde `claude/scavenger-meal-prep-3f4kri`)
   y su release, que pidió el usuario. Antes, la v0.20.0 (las ciudadelas del mundo, PR #214), publicada el 23/12 con el
   APK y el ZIP de Windows.
-- **Lo nuevo, en la rama `claude/scavenger-meal-prep-3f4kri`, sin PR ni versión todavía:** los trece modelos de las
-  ciudades que subió el usuario el 24/12 (imágenes de Gemini y sus mallas de Hunyuan3D, sin color; ver
+- **Lo nuevo, en la rama `claude/scavenger-meal-prep-3f4kri`, con su PR a `main` (sin fusionar) y sin versión
+  todavía:** los trece modelos de las ciudades que subió el usuario el 24/12 (imágenes de Gemini y sus mallas de Hunyuan3D, sin color; ver
   [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md), «Lo que ya llegó»). Cada malla, pintada desde su imagen con Hunyuan3D-2
   Paint (`hunyuan_pintar.py --murallas` y `--ciudades`, nuevo) e importada con su textura de 256 px (los edificios,
   con su color igualado al de su imagen: `tools/modelos/ciudades.py --traer`, nuevo):
@@ -31,7 +31,46 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
     de cada región (las mismas comprobaciones). `--ir torreon-fiordos`, `terrazas-estepa`, `casas-<región>` y
     `palacio-<región>`; las capturas `ciudad_*`, `aldea_*`, `murallas_torre_redonda`, `ciudadela_fiordos_torreon` y
     `ciudadela_fuerte_terrazas`, nuevas;
-  - **Falta:** los modelos que siguen en la lista; el PR, la versión y la release, con el OK del usuario.
+  - **los tramos de muralla para las laderas** (lo pidió el usuario el 24/12, con dos capturas de murallas
+    escalonadas en una pendiente: el adarve cortado y huecos al pie): primero, doce prompts de Gemini, tres familias
+    (empalizada, piedra y adobe) de cuatro piezas (en pendiente, escalonada, el quiebre y el zócalo), en
+    [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md), «6. Los tramos de muralla para las laderas», con sus doce filas en
+    `assets/inventario.tsv`. Después llegaron siete mallas (la empalizada en pendiente, las tres escalonadas y los tres
+    quiebres: `arte/fuentes/murallas`, pintadas e importadas) y dos mejoradas: la empalizada y la torre de piedra, ahora
+    redonda (su terraza, con el hoyo del medio rellenado y el parapeto 12 cm más fino por adentro, para el cuadrado de
+    más de 3 m de lado que pide `test_murallas`). Cada tramo entre dos torres sigue el suelo (`tramo`, en
+    `src/sim/murallas.c`): los muros en rampa de junta a junta (hasta 20 %: si no, se entierra la punta alta), la
+    escalonada con sus quiebres donde el suelo sube como ella (en ocho mundos, tres, en los fiordos) y la empalizada de
+    ladera donde la empalizada sube 4 % o más; ninguna pieza flota y el adarve no se corta. El dibujo inclina cada pieza
+    (una cizalla, `draw_pieces` en `src/game/city_game.c`) y refleja las que bajan. Prueba nueva: `test_murallas_laderas`
+    (en ocho mundos, 2116 muros y 1180 juntas sin escalón; ninguno flota más de 0,12 m; la rampa más fuerte, 21 %);
+    `--ir escalonada-<región>` y `ladera-<región>`; las capturas `murallas_escalonada` y `murallas_ladera`, nuevas. Ver
+    [MUNDO.md](MUNDO.md), «Las murallas»;
+  - **las capitales y los fuertes, en llano** (el otro pedido del 24/12): `flat_settle` (`src/sim/world.c`) busca,
+    cerca de donde cayó cada uno, el lugar de menos desnivel bajo su huella (`world_relief`): a menos de 600 m las
+    capitales y de 300 m los fuertes y las fortalezas derruidas. La de los fiordos, en lo más llano de la costa, sin
+    promontorio (lo eligió el usuario): el mar a 120 m en un cuarto de las direcciones. En ocho mundos, las capitales
+    quedan con 2,8 m de desnivel como mucho (antes, hasta 17,6; la de los fiordos, de 4 a 8, antes de 23 a 34) y los
+    fuertes, con 1,3 de media y 4,2 como mucho (antes, hasta 27). Generar el mundo tarda unos 0,3 s más. Prueba nueva:
+    `test_ciudadelas_en_llano`; `test_capital_fiordos_costa`, con la regla nueva (la misma comprobación). Una junta de
+    puente que caía justo en el borde de su tramo, con 2 cm de holgura (`PUENTE_JUNTA`, `src/sim/decor.c`). Ver
+    [MUNDO.md](MUNDO.md), «Las ciudadelas»;
+  - **la arquitectura, alisada** (el tercer pedido del 24/12: lo rugoso de la piedra, en la textura):
+    `lowres.py --alisar 0.25` (`modelos.py traer --alisar R`) aplana lo rugoso de menos de 25 cm y conserva las aristas
+    (`alisar_aristas`, el filtro bilateral de normales); el relieve que aplanó queda horneado en la textura, y la luz va
+    por esquina, cortada en las aristas de más de 35°. Así, las piezas de muralla y los nueve edificios
+    (`ciudades.py`); sin alisar, las hojas de los portones, la escalera de madera y la terraza (alisada, su primer
+    escalón subía de 0,47 a 0,77 m). Los puentes, sin tocar. `test_alisar_aristas`, nueva en `test_modelos.py`. Ver
+    [MUNDO.md](MUNDO.md), «Las murallas»;
+  - **las fuentes del bioma de las tierras quemadas,** guardadas sin usar (el bioma va en su propio PR, después de
+    este, como eligió el usuario): sus ocho vistas (`arte/fuentes/mundo/quemadas`) y las siete mallas de Hunyuan3D y
+    siete imágenes de Gemini de los brutos y de los caídos (`arte/fuentes/quemadas`, con `quemadas.json`: qué imagen
+    va con cada malla, por lo que se ve). Lo que eligió: manchas por región, cada una sobre la suya; el fuego quema (al
+    jugador no lo mata); los brutos con su esqueleto y sus clips; los caídos, con variantes de color, y limpiar los
+    bultos que dejó el humo de los hombros en las mallas;
+  - **Falta:** los modelos que siguen en la lista; de las laderas, la pendiente de piedra y la de adobe y los zócalos
+    (llegaron sus imágenes, sin malla; del zócalo de adobe, nada); alisar los puentes, si el usuario quiere; la fusión,
+    la versión y la release, con su OK; después, el bioma.
 - **Lo de la v0.20.1** (lo pidió el usuario el 24/12; ver [MUNDO.md](MUNDO.md), «Las ciudadelas» y «Los campos»):
   - **la gente de las ciudades y de los fuertes, con los modelos de personajes** (`src/game/city_game.c`: `folk`,
     `guard`): la persona y los colores de cada uno salen de su id y su papel (`ga_person`, como la tropa), con su clip
@@ -44,7 +83,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
     arrasado, la linde de cada región (pirca, cerca, acequia), un espantapájaros en uno de cada tres; el pasto silvestre
     no crece adentro (`VegClearing` admite un rectángulo; `ct_field_clearings`). `--ir campos-<región>`;
   - **la capital de los fiordos, en la costa** (`fjord_cape`, `src/sim/world.c`): en un promontorio de la costa de su
-    región, con su calzada de losas (`draw_causeway`). Arma el mundo en ~0,2 s en vez de ~0,15 s. Prueba nueva:
+    región (desde el 24/12, en lo más llano de la costa: arriba), con su calzada de losas (`draw_causeway`). Arma el mundo en ~0,2 s en vez de ~0,15 s. Prueba nueva:
     `test_capital_fiordos_costa`;
   - **la lista de los modelos que faltan** para las ciudades, con un prompt de Gemini para cada uno:
     [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md), y sus 33 filas nuevas en `assets/inventario.tsv` (pendientes);
@@ -154,6 +193,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los tramos de muralla para las laderas, con las siete mallas que llegaron (las escalonadas, los quiebres y la empalizada de ladera) y dos mejoradas (la empalizada y la torre de piedra, redonda): cada tramo sigue el suelo (`tramo`: rampas de hasta 20 %, la escalonada donde el suelo sube como ella, nada flota, el adarve sin cortes; `test_murallas_laderas`). Guardadas, sin usar, las fuentes del bioma de las tierras quemadas (vistas, brutos y caídos). Falta: la fusión, la versión y la release, con el OK del usuario; las pendientes de piedra y de adobe y los zócalos, cuando lleguen sus mallas; el bioma, en su PR.
+- **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** lo que pidió el usuario después: los prompts de Gemini de los tramos de muralla para las laderas (doce, en `docs/MODELOS_CIUDADES.md`, sección 6), las capitales y los fuertes en el lugar más llano (`flat_settle`; la de los fiordos, en lo más llano de la costa, sin promontorio) y la arquitectura alisada (`lowres.py --alisar`). Con los trece modelos, en un solo PR a `main`. Falta: la fusión, la versión y la release, con el OK del usuario; los tramos de las laderas, cuando lleguen.
 - **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los trece modelos de las ciudades del usuario (Gemini y Hunyuan3D), pintados e importados: la torre redonda, el torreón y la torre de la puerta de los fiordos, las terrazas de los fuertes de la estepa seca, y las casas, la carreta, el granero, el templo, dos palacios y el cuartel en lugar del kit, cada casa achicada para caber en su lote, sin PR. Falta: el PR y la versión, con el OK del usuario; los demás modelos de la lista.
 
 - **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la v0.20.1, las ciudades por dentro y por fuera, con el PR y la release que pidió el usuario. Sigue: los modelos de la lista (`docs/MODELOS_CIUDADES.md`), cuando lleguen.

@@ -250,7 +250,7 @@ En invierno (`--dia 26 --minuto 7`), con el mar helado, la nave queda varada en 
 | ![Varada, de costado](capturas/naves_varada_lado.png) | **De costado** (`--ir bote-lado --vista media`): el jugador camina sobre el mar helado junto al casco vacío. |
 
 Las naves mercantes ([AGUA.md](AGUA.md), «Las naves mercantes», v0.18.11), en el mundo 1206: la del primer puerto llega
-el día 8 con tres marineros, y la del primer muelle, el día 12:
+el día 8 con tres marineros, y la del primer muelle, el día 13 (desde que las capitales van a lo más llano, el 24/12):
 
 | | |
 |---|---|
@@ -258,7 +258,7 @@ el día 8 con tres marineros, y la del primer muelle, el día 12:
 | ![Amarrada](capturas/mercante_amarrada.png) | **Amarrada** (`--dia 8 --minuto 7 --ir mercante --vista media`): los remeros en descanso y el mercader al timón, con el embarcadero detrás. |
 | ![El comercio](capturas/mercante_dialogo.png) | **El comercio en el puerto** (`--dia 8 --minuto 7 --comerciar puerto --vista media`): con la nave amarrada, lo de tierras lejanas y los marineros que buscan con quién seguir. |
 | ![Contratar](capturas/mercante_marineros.png) | **Contratar un marinero** (`--dia 8 --minuto 7 --comerciar contratar --vista media`): el primero se une a la tribu por su plata, y quedan los otros dos. |
-| ![El muelle](capturas/mercante_muelle.png) | **En un muelle** (`--dia 12 --minuto 7 --comerciar muelle --vista media`): la nave de carga, más chica, sin oro y sin marineros esa vez. |
+| ![El muelle](capturas/mercante_muelle.png) | **En un muelle** (`--dia 13 --minuto 7 --comerciar muelle --vista media`): la nave de carga, más chica, sin oro y sin marineros esa vez. |
 
 ### Los puentes y el agua más ancha
 
@@ -288,16 +288,18 @@ Las murallas de las capitales, los fuertes y las fortalezas derruidas, con las p
 |---|---|
 | ![La estepa](capturas/murallas_estepa.png) | **La estepa** (`--ir muralla-estepa`): la empalizada sobre su talud, las torres de madera sobre su zócalo de piedra y la puerta con su antemuro. |
 | ![El bosque](capturas/murallas_bosque.png) | **El bosque** (`--ir muralla-bosque`): la empalizada de troncos con sus torres de madera y, en el medio, el portón de madera y piedra. |
-| ![El altiplano](capturas/murallas_altiplano.png) | **El altiplano** (`--ir muralla-altiplano`): el muro de piedra con las cabezas de las vigas y las torres de piedra (la malla de la de adobe, pintada desde la torre redonda de piedra seca), sobre lo alto. |
+| ![El altiplano](capturas/murallas_altiplano.png) | **El altiplano** (`--ir muralla-altiplano`): el muro de piedra con las cabezas de las vigas y las torres de piedra, redondas y en talud (la malla mejorada del usuario), en el llano. |
 | ![Los fiordos](capturas/murallas_fiordos.png) | **Los fiordos** (`--ir muralla-fiordos`): el muro de piedra con sus torres redondas y la torre de la puerta, hueca: se pasa por su medio, y la guardia espera delante. |
 | ![El desierto](capturas/murallas_desierto.png) | **El desierto** (`--ir muralla-desierto`): el muro de adobe, el portón de adobe entre sus dos torres y, adentro, el recinto de adentro. |
 | ![El adarve](capturas/murallas_adarve.png) | **El adarve** (`--ir adarve-bosque`): arriba de la empalizada, mirando hacia la torre de madera, con guardias y, al costado, la escalera que baja derecho hacia adentro. |
 | ![La torre](capturas/murallas_torre.png) | **La puerta de una torre** (`--ir torre-desierto`): las hojas del portón de adobe, cerradas; «F: subir a la torre». |
 | ![La torre de madera](capturas/murallas_torre_madera.png) | **La torre de madera** (`--ir torre-estepa`): su puerta, las hojas del portón de madera en el vano de su zócalo de piedra. |
-| ![La torre de piedra](capturas/murallas_torre_piedra.png) | **La torre de piedra** (`--ir torre-altiplano`): las hojas del portón de adobe en su cara de piedra. |
-| ![La torre redonda](capturas/murallas_torre_redonda.png) | **La torre redonda** (`--ir torre-fiordos --dron 16 --camara 0.7`): la de los fiordos, de piedra seca, con su terraza almenada arriba del adarve y los guardias en el muro; delante, un granero sobre postes. |
+| ![La torre de piedra](capturas/murallas_torre_piedra.png) | **La torre de piedra** (`--ir torre-altiplano`): la redonda del altiplano, con las hojas del portón de adobe en su cara de piedra. |
+| ![La torre redonda](capturas/murallas_torre_redonda.png) | **La torre redonda** (`--ir torre-fiordos --dron 16 --camara 0.7`): la de los fiordos, de piedra seca, con su puerta («F: subir a la torre»), su terraza almenada arriba del adarve y un guardia en el muro. |
 | ![El fuerte](capturas/murallas_fuerte.png) | **Un fuerte con su guarnición** (`--ir fuerte`): el de la estepa seca, de adobe, con sus ocho torres y sus guardias (sus terrazas, adentro: abajo, «Las ciudadelas»). |
-| ![La ruina](capturas/murallas_ruina.png) | **Una fortaleza derruida** (`--ir fortaleza --dron 42`): la del bosque, entre los pinos: los tramos de empalizada hundidos e inclinados; las torres de madera se pudrieron. |
+| ![La ruina](capturas/murallas_ruina.png) | **Una fortaleza derruida** (`--ir fortaleza --dron 42`): la del bosque, en un claro entre los pinos (desde arriba, se ve un tramo de empalizada hundido e inclinado; las torres de madera se pudrieron). |
+| ![La escalonada](capturas/murallas_escalonada.png) | **La escalonada** (`--semilla 31337 --ir escalonada-fiordos`): en la ladera de la capital de los fiordos, el muro de piedra sube de la torre redonda en rampa y, donde el suelo sube como ella, en la escalonada con sus quiebres: el adarve, sin cortes. |
+| ![La empalizada de ladera](capturas/murallas_ladera.png) | **La empalizada de ladera** (`--ir ladera-estepa`): la empalizada entre dos torres de madera, que sube con el suelo. |
 
 ### Las ciudadelas
 
@@ -309,11 +311,11 @@ cultura donde ya llegaron (abajo, «Los edificios de las ciudades») y el kit de
 | | |
 |---|---|
 | ![La estepa](capturas/ciudadela_estepa.png) | **La estepa** (`--ir ciudadela-estepa --dron 95 --camara 1.4`): el anillo de empalizada de doce torres, con sus cuatro puertas acodadas y su foso; adentro, las yurtas en anillos alrededor del palacio y el fogón de la plaza. Como en [la vista del anillo](../arte/fuentes/mundo/ciudadelas/estepa_anillo.jpg). |
-| ![El bosque](capturas/ciudadela_bosque.png) | **El bosque** (`--ir ciudadela-bosque`): la empalizada ovalada de diez torres a lo largo de la ladera, con su foso y sus dos puertas; las casas sueltas alrededor del salón. Como en [la de troncos](../arte/fuentes/mundo/ciudadelas/bosque_empalizada.jpg). |
-| ![El altiplano](capturas/ciudadela_altiplano.png) | **El altiplano** (`--ir ciudadela-altiplano`): la fortaleza de piedra alargada sobre lo alto, con un antemuro en cada punta y las casas de piedra a lo largo. Como en [la de la cresta](../arte/fuentes/mundo/ciudadelas/altiplano_cresta.jpg). |
-| ![Los fiordos](capturas/ciudadela_fiordos.png) | **Los fiordos** (`--ir ciudadela-fiordos`): el recinto de piedra de diez torres redondas en su promontorio de la costa, en una lengua de tierra entre dos fiordos, con el torreón en la del fondo y la torre de la puerta hacia la tierra; adentro, las casas largas de piedra con techo de pasto alrededor del salón del jarl. Como en [la del promontorio](../arte/fuentes/mundo/ciudadelas/fiordos_promontorio.jpg). |
-| ![La capital de los fiordos, en la costa](capturas/ciudadela_fiordos_costa.png) | **La capital de los fiordos, desde afuera** (`--ir capital-fiordos`): la muralla de piedra con el mar detrás. |
-| ![La calzada de los fiordos](capturas/ciudadela_fiordos_calzada.png) | **La calzada** (`--ir muralla-fiordos --dron 30 --camara 1.1`): las losas de piedra con su cordón, de la torre de la puerta hacia la tierra por lo alto de la lengua de tierra, y un campo con su pirca. |
+| ![El bosque](capturas/ciudadela_bosque.png) | **El bosque** (`--ir ciudadela-bosque`): la empalizada ovalada de diez torres, en el llano, con su foso y sus dos puertas; las casas sueltas alrededor del salón. Como en [la de troncos](../arte/fuentes/mundo/ciudadelas/bosque_empalizada.jpg). |
+| ![El altiplano](capturas/ciudadela_altiplano.png) | **El altiplano** (`--ir ciudadela-altiplano`): la fortaleza de piedra alargada, en el llano, con sus torres redondas, un antemuro en cada punta y las casas de piedra a lo largo. Como en [la de la cresta](../arte/fuentes/mundo/ciudadelas/altiplano_cresta.jpg). |
+| ![Los fiordos](capturas/ciudadela_fiordos.png) | **Los fiordos** (`--ir ciudadela-fiordos`): el recinto de piedra de diez torres redondas en lo más llano de su costa (el mar, a un costado), con el torreón en la del fondo y la torre de la puerta hacia la tierra; adentro, las casas largas de piedra con techo de pasto alrededor del salón del jarl. Como en [la del promontorio](../arte/fuentes/mundo/ciudadelas/fiordos_promontorio.jpg). |
+| ![La capital de los fiordos, en la costa](capturas/ciudadela_fiordos_costa.png) | **La capital de los fiordos, desde afuera** (`--ir capital-fiordos`): la muralla de piedra con sus torres redondas, sobre la llanura de la costa, y sus campos. |
+| ![La calzada de los fiordos](capturas/ciudadela_fiordos_calzada.png) | **La calzada** (`--ir muralla-fiordos --dron 30 --camara 1.1`): las losas de piedra con su cordón, de la torre de la puerta hacia la tierra, derecha entre los campos con su pirca. |
 | ![El torreón de los fiordos](capturas/ciudadela_fiordos_torreon.png) | **El torreón** (`--ir torreon-fiordos --dron 14 --camara 0.55`): el torreón redondo, en una torre de la línea, con su puerta hacia adentro (F sube a su terraza), entre las casas largas. |
 | ![El desierto](capturas/ciudadela_desierto.png) | **El desierto** (`--ir ciudadela-desierto`): el doble recinto de adobe: el cuadrado de afuera con sus dos puertas entre torres, el de adentro con el palacio, y entre los dos, en fila, las casas, los barrios y los graneros. Como en [el del oasis](../arte/fuentes/mundo/ciudadelas/desierto_doble_recinto.jpg). |
 | ![Un fuerte de la estepa seca](capturas/ciudadela_fuerte_estepa.png) | **Un fuerte de la estepa seca** (`--ir fuerte-estepa --dron 45 --camara 1.25`): el polígono de adobe de ocho torres, con la puerta entre dos de ellas, dos escaleras y, atrás, sus dos terrazas. Las tinajas esperan su modelo. Como en [el de terrazas](../arte/fuentes/mundo/ciudadelas/estepa_seca_terrazas.jpg). |
@@ -336,7 +338,7 @@ verano (`--dia 11 --minuto 7`, mundo 1206): delante de la puerta de cada palacio
 | ![Una aldea del bosque](capturas/aldea_bosque.png) | **Una aldea del bosque:** las cabañas de troncos alrededor del fogón. |
 | ![La capital del altiplano](capturas/ciudad_altiplano.png) | **El altiplano:** la sala de columnas (del kit) y las casas de piedra con techo de lajas. |
 | ![Una aldea del altiplano](capturas/aldea_altiplano.png) | **Una aldea del altiplano:** las casas de lajas y el templo del fuego de piedra, con su puerta al fogón. |
-| ![La capital de los fiordos](capturas/ciudad_fiordos.png) | **Los fiordos:** el salón del jarl, con su techo de pasto y su porche, entre las casas largas de piedra; al fondo, las torres redondas y el mar. |
+| ![La capital de los fiordos](capturas/ciudad_fiordos.png) | **Los fiordos:** el salón del jarl, con su techo de pasto y su porche, entre las casas largas de piedra, con su fogata delante; al fondo, la muralla. |
 | ![Una aldea de los fiordos](capturas/aldea_fiordos.png) | **Una aldea de los fiordos:** las casas largas alrededor del fogón, de 7,7 m (el modelo mide 11: así caben en el anillo, con su hueco entre ellas). |
 | ![La capital del desierto](capturas/ciudad_desierto.png) | **El desierto:** el palacio de adobe con su patio, en el recinto de adentro, detrás de su puerta. |
 | ![Una aldea del desierto](capturas/aldea_desierto.png) | **Una aldea del desierto:** las casas de adobe y, atrás, su templo del fuego, todavía del kit. |
