@@ -1415,10 +1415,10 @@ static void draw_field(const Terrain *t, const CityLot *l, Region rg, uint32_t s
 }
 
 // ------------------------------------------------------------------ la calzada de los fiordos
-// La capital de los fiordos esta en su promontorio de la costa (src/sim/world.c, fjord_cape) y se llega por su calzada de
-// piedra, como en su vista (arte/fuentes/mundo/ciudadelas/fiordos_promontorio.jpg): de la puerta hacia la tierra, por lo
-// alto de la lengua de tierra (cada paso, hacia donde el suelo queda mas alto, sin entrar al agua), de losas con su
-// cordon a cada lado, pegada al suelo como se dibuja (las celdas de 2 m). Se arma una vez por capital.
+// La capital de los fiordos esta en lo mas llano de su costa (src/sim/world.c, fjord_cape) y se llega por su calzada de
+// piedra, como en su vista (arte/fuentes/mundo/ciudadelas/fiordos_promontorio.jpg): de la puerta hacia la tierra (cada
+// paso, hacia donde el suelo queda mas alto, sin entrar al agua), de losas con su cordon a cada lado, pegada al suelo
+// como se dibuja (las celdas de 2 m). Se arma una vez por capital.
 #define CAUSEWAY_STEPS 14
 #define CAUSEWAY_STEP 3.5f
 #define CAUSEWAY_HALF 2.1f
@@ -1482,7 +1482,7 @@ static const Causeway *causeway_of(const Terrain *t, const Settlement *s, int id
     return c;
 }
 
-// La calzada de la capital s (la de los fiordos, en su promontorio): las losas, de a dos por paso y de piedra gris
+// La calzada de la capital s (la de los fiordos, en su costa): las losas, de a dos por paso y de piedra gris
 // despareja, y su cordon, mas alto, a cada lado.
 static void draw_causeway(const Terrain *t, const Settlement *s, int idx, const CityLine *l, float d) {
     const Causeway *c = causeway_of(t, s, idx, l);

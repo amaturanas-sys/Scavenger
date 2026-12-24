@@ -262,7 +262,7 @@ for r in estepa bosque altiplano fiordos desierto; do
 done
 shot ciudadela_fuerte_estepa 120 --dia 11 --minuto 7 --ir fuerte-estepa --dron 45 --camara 1.25
 shot ciudadela_escaleras_bosque 120 --dia 11 --minuto 7 --ir fuerte-bosque --dron 24 --camara 0.7
-# La capital de los fiordos en su promontorio de la costa, desde afuera, y su calzada de piedra desde arriba.
+# La capital de los fiordos en lo más llano de su costa, desde afuera, y su calzada de piedra desde arriba.
 shot ciudadela_fiordos_costa 120 --dia 11 --minuto 7 --ir capital-fiordos
 shot ciudadela_fiordos_calzada 150 --dia 11 --minuto 7 --ir muralla-fiordos --dron 30 --camara 1.1
 # Los edificios de las ciudades, modelos (docs/MODELOS_CIUDADES.md, «Lo que ya llegó»): la plaza de cada capital con su

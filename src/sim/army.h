@@ -169,7 +169,7 @@ typedef enum {
     CITADEL_RING,       // la estepa: el anillo de 12 torres, con cuatro puertas acodadas
     CITADEL_OVAL,       // el bosque: la empalizada ovalada, a lo largo de la ladera
     CITADEL_RIDGE,      // el altiplano: sobre lo alto de la cresta, alargada
-    CITADEL_PROMONTORY, // los fiordos: sobre lo alto del promontorio, redondeada
+    CITADEL_PROMONTORY, // los fiordos: redondeada, sobre lo alto (en su vista, un promontorio)
     CITADEL_DOUBLE,     // el desierto: el doble recinto cuadrado
     CITADEL_TERRACES,   // los fuertes de la estepa seca: el poligono de adobe, con la puerta entre dos torres
     CITADEL_STYLES

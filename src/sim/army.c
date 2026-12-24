@@ -562,7 +562,7 @@ bool city_line_plan(const World *w, int idx, CityLine *out) {
         break;
     }
     case CITADEL_RIDGE:        // sobre lo alto de la cresta: alargada a lo largo de ella; una puerta en cada punta
-    case CITADEL_PROMONTORY: { // sobre lo alto del promontorio, redondeada; la puerta hacia donde sigue la tierra alta
+    case CITADEL_PROMONTORY: { // redondeada, sobre lo alto (su vista: un promontorio); la puerta hacia la tierra alta
         bool ridge = st == CITADEL_RIDGE;
         int n = ridge ? 12 : 10;
         float phi = 0.0f, best = -1e9f;
@@ -571,7 +571,7 @@ bool city_line_plan(const World *w, int idx, CityLine *out) {
             if (h > best) best = h, phi = a;
         }
         float a0 = ridge ? phi - PI_F / (float)n : phi, step = 2.0f * PI_F / (float)n;
-        // Las puertas, primero: en la cresta, una en cada punta; en el promontorio, en el tramo que mira a la tierra mas
+        // Las puertas, primero: en la cresta, una en cada punta; en los fiordos, en el tramo que mira a la tierra mas
         // alta a 70 m. Sus torres van sin desvio, para que el tramo alcance para el porton.
         if (ridge) {
             out->gates = 2, out->gate_seg[0] = 0, out->gate_seg[1] = (int8_t)(n / 2), out->barbican = true;
