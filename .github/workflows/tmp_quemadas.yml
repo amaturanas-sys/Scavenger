@@ -61,18 +61,5 @@ jobs:
           git diff --cached --check
           git config user.name Freebuff
           git config user.email freebuff@users.noreply.github.com
-          git commit -F - <<'EOF'
-Tierras quemadas más densas y soldados caídos en posturas
-
-- Catorce grietas de lava (antes siete), hasta 56 focos (antes 40) y hasta 56 ruinas por mancha (antes 24), con aldeas y campamentos derruidos, torres y tramos sueltos, y más campos.
-- Hasta 256 árboles retorcidos (antes 64), a 5 m entre sí (antes 7 m), y más troncos caídos, refriegas, caídos y equipo tirado.
-- Los QCOSA_CUERPO son ahora soldados con las cinco mallas de guerreros de la gente (personaje.gente.p48 a p51 y p55), quietos en ocho posturas de los clips morir, abatido y derribado, dibujados con props_draw_item_track; siguen los dos caídos del usuario.
-- Pruebas: test_quemadas_cuerpos, nueva; umbrales de densidad en test_quemadas_ruinas y test_quemadas_arboles. sim_tests: 2.539.299 comprobaciones, 0 fallos; guardas: 0 errores.
-- Documentos: MUNDO.md y RELEVO.md. Sin versión todavía.
-
-Agente: Freebuff
-
-🤖 Generated with Freebuff
-Co-Authored-By: Freebuff <noreply@freebuff.com>
-EOF
+          git commit -m "Tierras quemadas más densas y soldados caídos en posturas" -m "- Catorce grietas de lava (antes siete), hasta 56 focos (antes 40) y hasta 56 ruinas por mancha (antes 24), con aldeas y campamentos derruidos, torres y tramos sueltos, y más campos." -m "- Hasta 256 árboles retorcidos (antes 64), a 5 m entre sí (antes 7 m), y más troncos caídos, refriegas, caídos y equipo tirado." -m "- Los QCOSA_CUERPO son ahora soldados con las cinco mallas de guerreros de la gente (personaje.gente.p48 a p51 y p55), quietos en ocho posturas de los clips morir, abatido y derribado, dibujados con props_draw_item_track; siguen los dos caídos del usuario." -m "- Pruebas: test_quemadas_cuerpos, nueva; umbrales de densidad en test_quemadas_ruinas y test_quemadas_arboles. sim_tests: 2.539.299 comprobaciones, 0 fallos; guardas: 0 errores." -m "- Documentos: MUNDO.md y RELEVO.md. Sin versión todavía." -m "Agente: Freebuff" -m "🤖 Generated with Freebuff\nCo-Authored-By: Freebuff <noreply@freebuff.com>"
           git push origin HEAD:${{ github.head_ref }}
