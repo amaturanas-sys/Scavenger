@@ -33,8 +33,10 @@ void decor_draw(const Terrain *t, Props *p, const Inventory *inv, Camera3D cam) 
             if (!item || dx * dx + dz * dz > r * r) continue;
             Matrix m = MatrixMultiply(MatrixMultiply(MatrixScale(d->scale * d->stretch, d->scale, d->scale), MatrixRotateY(d->yaw)),
                                       MatrixTranslate(d->x, d->y, d->z));
+            if (d->burnt) props_set_tint(TERRAIN_BURNT_TINT); // en una tierra quemada, tiznado
             if (decor_climbable((DecorKind)d->kind)) props_draw_item_biome(p, item, m, d->biome);
             else props_draw_item_matrix(p, item, m);
+            if (d->burnt) props_set_tint(WHITE);
         }
     }
     // Los puentes largos (src/sim/decor.h): pieza por pieza, cada una estirada a lo largo (los soportes, en alto).

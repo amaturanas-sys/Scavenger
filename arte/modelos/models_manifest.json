@@ -2223,6 +2223,325 @@
       "tris": 998,
       "updated_at": "2026-12-22T08:53:36+00:00"
     },
+    "estructura.quemada.casa_ruina": {
+      "file": "assets/models/estructura/quemada/casa_ruina.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.casa_ruina.glb",
+        "sha256": "0ea4ee24f4f5ab8aefb3a38c25be85a685841eb78c75845c1f6f5ddccff93967",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 5.466844906889558,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 2000,
+      "updated_at": "2026-12-25T00:21:47+00:00"
+    },
+    "estructura.quemada.casa_ruina_2": {
+      "file": "assets/models/estructura/quemada/casa_ruina_2.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.casa_ruina_2.glb",
+        "sha256": "4092ef2a286e793ac21ecf8cd78568b076ad3c505935221501b6760ced5eaff7",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 5.7007582645971695,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 2000,
+      "updated_at": "2026-12-25T00:21:52+00:00"
+    },
+    "estructura.quemada.cuartel": {
+      "file": "assets/models/estructura/quemada/cuartel.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.cuartel.glb",
+        "sha256": "9a7a2a51d18853d21320d1cbe7891d88126ecfa0d100427636229e4cdaf915a0",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 9.09918334804252,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 2500,
+      "updated_at": "2026-12-25T00:21:43+00:00"
+    },
+    "estructura.quemada.muro_adarve": {
+      "file": "assets/models/estructura/quemada/muro_adarve.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.muro_adarve.glb",
+        "sha256": "b169c790c13bf4b17a130ee579c071b3c46a1ee4ae33c0f02a88cb128d9b93be",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 5.833499611936887,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 1800,
+      "updated_at": "2026-12-25T00:27:05+00:00"
+    },
+    "estructura.quemada.muro_brecha": {
+      "file": "assets/models/estructura/quemada/muro_brecha.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.muro_brecha.glb",
+        "sha256": "ee169d40467e42cdedd133fab55a57740961c52708cd03a3ad30725234692698",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 6.51394137106222,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 1800,
+      "updated_at": "2026-12-25T00:26:59+00:00"
+    },
+    "estructura.quemada.muro_escalera": {
+      "file": "assets/models/estructura/quemada/muro_escalera.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.muro_escalera.glb",
+        "sha256": "c074c7049fbb59ef034e4248f47dd84842667f3a878642dc6bf22651973bf6cf",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 6.505363059960637,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 1800,
+      "updated_at": "2026-12-25T00:31:13+00:00"
+    },
+    "estructura.quemada.portal": {
+      "file": "assets/models/estructura/quemada/portal.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.portal.glb",
+        "sha256": "7b513df9c7710c8b6afb627e97ca9bc59e7095bd089b93ed5a46b6467ee58a01",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 7.993659116836486,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 2198,
+      "updated_at": "2026-12-25T00:33:14+00:00"
+    },
+    "estructura.quemada.torre_alta": {
+      "file": "assets/models/estructura/quemada/torre_alta.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.torre_alta.glb",
+        "sha256": "0617914c1bf630741e8ab8c231402bd702e6281d63371169103433db3274c1ee",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 8.281515595664617,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 1800,
+      "updated_at": "2026-12-25T00:44:41+00:00"
+    },
+    "estructura.quemada.torre_redonda": {
+      "file": "assets/models/estructura/quemada/torre_redonda.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.torre_redonda.glb",
+        "sha256": "b1e122e04746d36d6f507b83949b80de8bb51d0ec2c9e6b642274dca5e850985",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 6.483441409992329,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 2000,
+      "updated_at": "2026-12-25T01:12:20+00:00"
+    },
+    "estructura.quemada.torre_vigia": {
+      "file": "assets/models/estructura/quemada/torre_vigia.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.torre_vigia.glb",
+        "sha256": "984bb92053e85e3523579929b36e9b4883c911b8fcbca1534b6fa627bf5ac6dd",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 6.214495718910371,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 1800,
+      "updated_at": "2026-12-25T01:22:57+00:00"
+    },
+    "estructura.quemada.torreon": {
+      "file": "assets/models/estructura/quemada/torreon.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.torreon.glb",
+        "sha256": "c833aa9ee615bfadb0cfad5d7a0326bdeab0cbb55fa26d1808cce32609dc081d",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 7.6690330433167775,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 2500,
+      "updated_at": "2026-12-25T01:22:52+00:00"
+    },
     "estructura.taller.cuartel_adobe": {
       "file": "assets/models/estructura/taller/cuartel_adobe.glb",
       "category": "estructura",
@@ -2409,6 +2728,258 @@
       },
       "tris": 296,
       "updated_at": "2026-10-18T00:00:00+00:00"
+    },
+    "mapa.quemada.arbol_curvo": {
+      "file": "assets/models/mapa/quemada/arbol_curvo.glb",
+      "category": "mapa",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/mapa.quemada.arbol_curvo.glb",
+        "sha256": "9d854474d69cf8c4154067d3c02f6b19f5ac454730649d768c9448560557592c",
+        "tris": 10000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 4.105182616926491,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 128
+      },
+      "tris": 1500,
+      "updated_at": "2026-12-25T01:12:30+00:00"
+    },
+    "mapa.quemada.arbol_hueco": {
+      "file": "assets/models/mapa/quemada/arbol_hueco.glb",
+      "category": "mapa",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/mapa.quemada.arbol_hueco.glb",
+        "sha256": "5cc6811c6df3a95b21cdd745c9e3d4d92f5989de0c29f2c3ad5d8707c259eb0e",
+        "tris": 9999
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 4.116463425494782,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 128
+      },
+      "tris": 1500,
+      "updated_at": "2026-12-25T01:12:23+00:00"
+    },
+    "mapa.quemada.arbol_muerto": {
+      "file": "assets/models/mapa/quemada/arbol_muerto.glb",
+      "category": "mapa",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/mapa.quemada.arbol_muerto.glb",
+        "sha256": "706612ded92002214011847316492a942542a7665b38edc03a1e3351cf8cfea2",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 4.738890973730871,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 128
+      },
+      "tris": 1500,
+      "updated_at": "2026-12-25T00:09:46+00:00"
+    },
+    "mapa.quemada.arbol_retorcido": {
+      "file": "assets/models/mapa/quemada/arbol_retorcido.glb",
+      "category": "mapa",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/mapa.quemada.arbol_retorcido.glb",
+        "sha256": "584d4f563c72ec668914d8b85d6b86e7f65faa088ea49488561db4d870195605",
+        "tris": 10000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 6.914203013631783,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 128
+      },
+      "tris": 1800,
+      "updated_at": "2026-12-25T01:12:27+00:00"
+    },
+    "mapa.quemada.campo_caidos": {
+      "file": "assets/models/mapa/quemada/campo_caidos.glb",
+      "category": "mapa",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/mapa.quemada.campo_caidos.glb",
+        "sha256": "e2b9c73f1e4e58c88bd706058c024c1cd9c1c7343f2f668ec45a1ffe06750bfa",
+        "tris": 10000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 5.121393178969206,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 2498,
+      "updated_at": "2026-12-25T00:09:38+00:00"
+    },
+    "mapa.quemada.campo_estandarte": {
+      "file": "assets/models/mapa/quemada/campo_estandarte.glb",
+      "category": "mapa",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/mapa.quemada.campo_estandarte.glb",
+        "sha256": "e7f4957d4695118575e758af2536fc3c2d307ac1dd7d64c66e2a6fe08fbb9e2c",
+        "tris": 10000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 5.110564730513334,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 2500,
+      "updated_at": "2026-12-25T00:09:34+00:00"
+    },
+    "mapa.quemada.campo_huesos": {
+      "file": "assets/models/mapa/quemada/campo_huesos.glb",
+      "category": "mapa",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/mapa.quemada.campo_huesos.glb",
+        "sha256": "eb5bdc17bf2939158e8f96c7587a923e10338dbd4fbb332e053dbd3a00ce0510",
+        "tris": 10000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 5.110281029454635,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 2500,
+      "updated_at": "2026-12-25T00:09:42+00:00"
+    },
+    "mapa.quemada.campo_lanzas": {
+      "file": "assets/models/mapa/quemada/campo_lanzas.glb",
+      "category": "mapa",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/mapa.quemada.campo_lanzas.glb",
+        "sha256": "d647c666f3ae89a6fb83aec2c3c3c1115163a71e9e77e3fa01ba7cdfc34de97c",
+        "tris": 10000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 5.1344234324320315,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 2500,
+      "updated_at": "2026-12-25T00:09:30+00:00"
+    },
+    "mapa.quemada.tronco_roto": {
+      "file": "assets/models/mapa/quemada/tronco_roto.glb",
+      "category": "mapa",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/mapa.quemada.tronco_roto.glb",
+        "sha256": "3242ebb6e19d494b6afc74caa695ccb3a29c15119a5870c79725104eca42761c",
+        "tris": 10000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 3.182877147960543,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 128
+      },
+      "tris": 1200,
+      "updated_at": "2026-12-25T01:23:00+00:00"
     },
     "personaje.base.cuerpo_comun": {
       "file": "arte/modelos/para_riggear/personaje.base.cuerpo_comun.glb",
@@ -2820,6 +3391,62 @@
         "patron": "white_mesh(20)"
       },
       "updated_at": "2026-11-24T19:59:31+00:00"
+    },
+    "utileria.restos.caido_boca_abajo": {
+      "file": "assets/models/utileria/restos/caido_boca_abajo.glb",
+      "category": "utileria",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/utileria.restos.caido_boca_abajo.glb",
+        "sha256": "810a9358b9b4c6a73a75e762b5731118fafd3b3595eb98727e61fcbb058545b5",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 0.9705439144353503,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 2500,
+      "updated_at": "2026-12-25T00:13:55+00:00"
+    },
+    "utileria.restos.caido_espaldas": {
+      "file": "assets/models/utileria/restos/caido_espaldas.glb",
+      "category": "utileria",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/utileria.restos.caido_espaldas.glb",
+        "sha256": "1017e2a147d8271b55b6873069fd71eefa0076c86525fb4db08f9d70790408cd",
+        "tris": 5000
+      },
+      "params": {
+        "girar": -139.6,
+        "rotar": [],
+        "escala": 0.7547907255441648,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 2500,
+      "updated_at": "2026-12-25T00:13:46+00:00"
     },
     "vehiculo.agua.nave_carga": {
       "file": "assets/models/vehiculo/agua/nave_carga.glb",

@@ -200,6 +200,11 @@ typedef struct {
     // El hielo en (x, z) [0, 1] (con ICE_WALKABLE se camina, y puede romperse); NULL: no hay hielo. Con el mismo
     // water_ud. water_depth da 0 sobre el hielo que aguanta.
     float (*ice)(void *ud, float x, float z);
+    // Las tierras quemadas (src/sim/quemadas.h), con el mismo water_ud: cuanto esta quemado (x, z) [0, 1], y el caido mas
+    // cercano a (x, z), hasta range m (true si hay uno: en *cx, *cz). NULL: no hay. Los animales salvajes las rodean y
+    // salen de ellas; los carroñeros (species_carrion), con hambre, entran a comer de los caidos.
+    float (*burnt)(void *ud, float x, float z);
+    bool (*carrion)(void *ud, float x, float z, float range, float *cx, float *cz);
 } FaunaCtx;
 
 typedef enum {
@@ -233,6 +238,11 @@ typedef struct {
 
 const SpeciesDef *species_def(Species s);
 bool species_is_prey(Species s); // presa de los cazadores (monturas, presas y ganado)
+// Come de los muertos: el lobo, el perro salvaje, la hiena y el coyote entran a las tierras quemadas por los caidos.
+bool species_carrion(Species s);
+#define FAUNA_BURNT_AVOID 0.2f    // lo quemado (FaunaCtx.burnt) desde donde los demas no van
+#define FAUNA_CARRION_RANGE 120.0f // m: a esto huele el carroñero a los caidos
+#define FAUNA_CARRION_HUNGER 0.4f  // y con esta hambre va por ellos
 // Hasta donde vadea (m, de ANIMAL_WADE_MAX a 1,2) y cuanto pesa (kg) un animal de esa talla.
 float species_wade(const SpeciesDef *d);
 float species_mass(const SpeciesDef *d);

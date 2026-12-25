@@ -378,6 +378,7 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | Las naves mercantes | `--ir mercante` (la del primer puerto, desde el agua de su ruta: con `--dia 8 --minuto 0.75`, llega; con `--minuto 7`, amarrada); el comercio en el puerto, con `--comerciar puerto` (con la nave, el día 8; sin ella, el 9), `--comerciar marineros` (la lista para contratar), `--comerciar contratar` (contrata al primero) y `--comerciar muelle` (el primer muelle: con la nave, los días 8 y 13). Con `--vista media` (`docs/AGUA.md`, «Las naves mercantes») |
 | El bosque desde arriba | `--ir claro` (el borde de un claro), `--ir sendero` (un sendero en un claro), `--ir lago-bosque` (la orilla del lago del bosque) y `--ir curva` (la curva de río más cerrada del bosque), con `--dron 60` a `300` y `--camara 1.2` para verlo desde arriba. Ver `docs/MUNDO.md`, «El bosque desde arriba». |
 | Las murallas de piezas | `--ir muralla-<región>` (afuera, frente a la primera puerta y su antemuro), `--ir adarve-<región>` (arriba del muro de la primera escalera, mirando hacia la torre más cercana) `--ir torre-<región>` (en la puerta de la tercera torre: F sube) y `--ir torreon-fiordos` (en la puerta del torreón), `--ir escalonada-<región>` y `--ir ladera-<región>` (a 20 m, de frente, la primera escalonada o empalizada de ladera de su muralla, si la hay: la escalonada, en los fiordos de `--semilla 31337`), con la región como en `capital-<región>`; `--ir terrazas-estepa` (las terrazas de un fuerte de la estepa seca) y `--ir casas-<región>` (en el medio de una aldea, mirando sus casas); `--ir fuerte` y `--ir fortaleza` (un fuerte con su guarnición y una fortaleza derruida). Ver `docs/MUNDO.md`, «Las murallas». |
+| Las tierras quemadas | `--ir quemada-<región>` (adentro de su borde, mirando la fortaleza que arde en el medio), `--ir quemada-<región>-cerca` (a unos pasos de ella), `--ir quemada-<región>-bruto` (junto a donde empieza a rondar su primer bruto: entra al combate y te persigue) y `--ir quemada-<región>-ruina-<n>` (junto a su ruina n), con la región como en `capital-<región>`; de noche, con `--dia 11 --minuto 25` (las grietas brillan; en verano, a los 18 minutos todavía es de día); desde arriba, `--dron 40 --camara 1.0`. Ver `docs/MUNDO.md`, «Las tierras quemadas». |
 | Las ciudadelas | `--ir ciudadela-<región>` (en el camino del centro de la capital a su primera puerta) y `--ir fuerte-<región>` (en el medio del primer fuerte de esa región), con `--dron 95 --camara 1.4` para verlas desde arriba. Ver `docs/MUNDO.md`, «Las ciudadelas». |
 | Los puentes largos | `--ir puente-largo` (el primero sobre un río, de costado desde la primera orilla), `--ir puente-arco` (nadando a su costado, el puente entero), `--ir puente-pila` (nadando, de tres cuartos frente a la junta más honda: la pila alta sobre sus cimientos), `--ir puente-tablero` (al pie de su primera rampa, mirando a lo largo: con `--caminar adelante`, se cruza; con `--escolta seguir`, la escolta detrás; con `--montado trote`, a caballo), `--ir puente-canal` y `--ir puente-canal-tablero` (el primero del canal del bosque: con `--caminar adelante`, hasta el pie del muro), `--ir puente-arroyo` (el primero sobre un arroyo, el completo o el de módulos, desde su primera orilla) y `--ir puente-arroyo-tablero` (al pie de su primera rampa: con `--caminar adelante`, se cruza). Con `--vista media` (`docs/AGUA.md`, «Los puentes y el agua más ancha») |
 | Las colisiones | `--pos x z --rumbo g --caminar adelante --frames N`: la captura dice dónde terminó el jugador (`Jugador: (x, y, z)`, y si nada o vadea); con el binario de antes, el mismo camino lo atraviesa (`docs/MUNDO.md`, «Las colisiones») |
@@ -650,7 +651,13 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
   - las ciudades por dentro y por fuera (v0.20.1): la gente con los modelos de personajes, los campos rehechos y la
     capital de los fiordos en la costa, con su calzada (`folk`, `guard` y `draw_field` en `src/game/city_game.c`,
     `fjord_cape` en `src/sim/world.c`; [MUNDO.md](MUNDO.md), «Las ciudadelas» y «Los campos»; la lista de los modelos
-    que faltan, en [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md)).
+    que faltan, en [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md));
+  - las tierras quemadas (v0.21.0): una mancha por región que arde para siempre, con el borde a manchones, nada verde
+    (solo los árboles retorcidos del usuario), brasas, pedregales y senderos, el fuego eterno con sus chispas, su ceniza
+    y su humo, sus ruinas, sus campos, sus caídos y sus brutos, la quemadura, y los animales que la rodean o comen de
+    sus muertos (`src/sim/quemadas.c`,
+    `src/game/quemadas_game.c`, `ENEMY_BRUTE`; [MUNDO.md](MUNDO.md), «Las tierras quemadas»); con ella, las murallas en
+    las laderas, las capitales en llano, la arquitectura alisada y los modelos de las ciudades del PR #216.
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -691,8 +698,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     del BlendingJob de ozz-animation (`pose_layer`), con las que se golpea a caballo (v0.18.7). Después, los botes y la
     gente que navega (v0.18.8), las naves con sus remeros (v0.18.9), los puentes del usuario con las naves en el hielo
     (v0.18.10), los puertos con las naves mercantes (v0.18.11), la pila alta con sus cimientos (v0.18.12), las
-    murallas de piezas (v0.19.0), el bosque desde arriba (v0.19.1), las ciudadelas del mundo (v0.20.0) y las ciudades
-    por dentro y por fuera (v0.20.1).
+    murallas de piezas (v0.19.0), el bosque desde arriba (v0.19.1), las ciudadelas del mundo (v0.20.0), las ciudades
+    por dentro y por fuera (v0.20.1) y las tierras quemadas (v0.21.0).
 
 ## 10. Cómo informar al usuario
 

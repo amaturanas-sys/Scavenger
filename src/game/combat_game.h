@@ -300,6 +300,9 @@ void cb_draw_hud(const Combat *cb, const GameActions *ga, const Troop *troop, in
 // La guardia de la ciudad idx (src/sim/city.h): n soldados que salen de from hacia to, sabiendo donde
 // esta el jugador. Si caen, la ciudad los pierde (src/game/city_game.c). Devuelve cuantos salieron.
 int cb_spawn_city_guard(Combat *cb, const Terrain *t, int city, int n, Vector3 from, Vector3 to);
+// Un bruto de las tierras quemadas (ENEMY_BRUTE, src/sim/quemadas.h) en (x, z), con el modelo modelo (bruto_modelo), mirando a
+// yaw: ronda desde ahi (su casa) sin salir de su mancha. Devuelve su indice, o -1 si no hay lugar.
+int cb_spawn_brute(Combat *cb, const Terrain *t, int modelo, float x, float z, float yaw);
 // El ejercito de la ciudad idx (src/sim/army.h): sale de from en formacion cerrada (los paveses
 // delante, los tiradores detras) hacia goal, y los carros por los flancos. punitive: es la expedicion
 // de castigo. Devuelve cuantas figuras salieron.

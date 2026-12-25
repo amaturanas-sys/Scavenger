@@ -170,7 +170,7 @@ Ver [MUNDO.md](MUNDO.md). Con `--ir lugar` y `--orbital`:
 
 | | |
 |---|---|
-| ![Orbital](capturas/orbital_1206_30.png) | **Vista orbital** (F5, `--orbital 30 0.5`): el gran círculo con sus cinco regiones, el canal, el mar y el muro; torres doradas: capitales; blancas: aldeas; rojas: guaridas; turquesa: el jugador. |
+| ![Orbital](capturas/orbital_1206_30.png) | **Vista orbital** (F5, `--orbital 30 0.5`): el gran círculo con sus cinco regiones, el canal, el mar y el muro; las manchas negras, las tierras quemadas (v0.21.0); torres doradas: capitales; blancas: aldeas; rojas: guaridas; turquesa: el jugador. |
 | ![Bosque](capturas/mundo_bosque.png) | **Bosque de coníferas** (`--ir bosque`): los pinos y los arces de voxeles (v0.14.1); con la cámara lejana, la copa que tapa al personaje no se dibuja. |
 | ![Altiplano](capturas/mundo_altiplano.png) | **Altiplano glaciar** (`--ir altiplano`). |
 | ![Mar](capturas/mundo_mar.png) | **Costa de fiordos y el mar** (`--ir mar`). |
@@ -300,6 +300,22 @@ Las murallas de las capitales, los fuertes y las fortalezas derruidas, con las p
 | ![La ruina](capturas/murallas_ruina.png) | **Una fortaleza derruida** (`--ir fortaleza --dron 42`): la del bosque, en un claro entre los pinos (desde arriba, se ve un tramo de empalizada hundido e inclinado; las torres de madera se pudrieron). |
 | ![La escalonada](capturas/murallas_escalonada.png) | **La escalonada** (`--semilla 31337 --ir escalonada-fiordos`): en la ladera de la capital de los fiordos, el muro de piedra sube de la torre redonda en rampa y, donde el suelo sube como ella, en la escalonada con sus quiebres: el adarve, sin cortes. |
 | ![La empalizada de ladera](capturas/murallas_ladera.png) | **La empalizada de ladera** (`--ir ladera-estepa`): la empalizada entre dos torres de madera, que sube con el suelo. |
+
+### Las tierras quemadas
+
+Un campo de batalla que arde para siempre, una mancha por región ([MUNDO.md](MUNDO.md), «Las tierras quemadas»), en
+verano (`--dia 11`, mundo 1206):
+
+| | |
+|---|---|
+| ![La mancha](capturas/quemadas_mancha.png) | **La mancha de la estepa, desde arriba** (`--ir quemada-estepa --dron 90 --camara 1.0`): la tierra negra con sus brasas, las grietas de lava en abanico desde la fortaleza que arde (arriba), el camino de tierra pisada junto a una de ellas y, alrededor, las ruinas del usuario; abajo a la izquierda, el borde y el pasto. |
+| ![El borde](capturas/quemadas_borde.png) | **Su borde, a manchones** (`--ir quemada-estepa --dron 170 --camara 1.4`): las lenguas negras que entran en el pasto, las manchas sueltas y las islas, con la orla chamuscada del pasto seco, como en las vistas del usuario. |
+| ![De noche](capturas/quemadas_noche.png) | **De noche** (`--minuto 25 --ir quemada-estepa-cerca`): las grietas y los focos brillan, las brasas titilan en la ceniza y la fortaleza arde. |
+| ![El pueblo](capturas/quemadas_pueblo.png) | **El pueblo quemado** (`--ir quemada-estepa-ruina-7`): el cuartel y las casas del usuario, tiznados, con un árbol retorcido entre ellos. |
+| ![El torreón](capturas/quemadas_torreon.png) | **El torreón** (`--ir quemada-estepa-ruina-6`): el de varios pisos, roto de un lado. |
+| ![Un campo](capturas/quemadas_campo.png) | **Un campo de caídos** (`--ir quemada-estepa-ruina-16`): al fondo, el disco del usuario con sus muertos, hundido hasta su suelo en el filo de lo negro, donde empieza el pasto seco; a la izquierda, una casa quemada, y detrás del jugador se acerca un bruto. |
+| ![Un bruto](capturas/quemadas_bruto.png) | **Un bruto** (`--ir quemada-bosque-bruto`): sale al cruce, de 2,7 m, entre los árboles retorcidos, las piedras de un pedregal y las grietas. |
+| ![Las brasas](capturas/quemadas_brasas.png) | **Las brasas, de noche** (`--minuto 25 --ir quemada-bosque-cerca --vista media`): la ceniza guarda brasas que titilan, saltan chispas, cae ceniza encendida y el humo deja su velo; alrededor, los árboles retorcidos del usuario. |
 
 ### Las ciudadelas
 

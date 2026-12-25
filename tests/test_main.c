@@ -52,6 +52,7 @@
 #include "../src/sim/flora.h"
 #include "../src/sim/decor.h"
 #include "../src/sim/murallas.h"
+#include "../src/sim/quemadas.h"
 #include "../src/sim/forge.h"
 #include "../src/sim/city.h"
 #include "../src/sim/army.h"
@@ -1519,7 +1520,7 @@ static void test_animals_flee_and_wander(void) {
     Animal herd[3];
     for (int i = 0; i < 3; i++) animal_init(&herd[i], SPECIES_DEER, (float)i * 2.0f, 0), herd[i].group = 7;
     FaunaHuman hu = { 5.0f, 0.0f, false, false, false, false };
-    FaunaCtx c = { &hu, 1, 5.0f, 0.0f, false, 100.0f, 100.0f, false, NULL, NULL, false, false, NULL };
+    FaunaCtx c = { &hu, 1, 5.0f, 0.0f, false, 100.0f, 100.0f, false, NULL, NULL, false, false, NULL, NULL, NULL };
     animal_hurt(herd, 3, 2, &r, 10.0f, WOUND_CUT, PART_THORAX, true, 0);
     CHECK(herd[2].fear_humans > 0.0f && herd[0].fear_humans > 0.0f && herd[1].fear_humans > 0.0f);
     float before = an_dist(&herd[0], 5.0f, 0.0f);
@@ -1539,7 +1540,7 @@ static void test_animals_birds(void) {
         animal_init(&b, sp, 0, 0);
         b.hunger = 1.0f;
         FaunaHuman hu = { 1.0f, 0.0f, false, false, false, true };
-        FaunaCtx c = { &hu, 1, 1.0f, 0.0f, false, 0, 0, false, NULL, NULL, false, false, NULL };
+        FaunaCtx c = { &hu, 1, 1.0f, 0.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL };
         FaunaEvents ev = { .n = 0 };
         int bites = 0;
         for (int i = 0; i < 600; i++) {
@@ -1556,7 +1557,7 @@ static void test_animals_birds(void) {
     animal_init(&z[1], SPECIES_HARE, 25.0f, 0);
     z[0].hunger = 1.0f;
     FaunaHuman far = { 500.0f, 500.0f, false, false, false, false };
-    FaunaCtx c = { &far, 1, 500.0f, 500.0f, false, 0, 0, false, NULL, NULL, false, false, NULL };
+    FaunaCtx c = { &far, 1, 500.0f, 500.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL };
     bool dived = false, killed = false, carried = false;
     for (int i = 0; i < 900 && z[1].used; i++) {
         fauna_update(z, 2, &c, &r, 0.05f, NULL);
@@ -1576,7 +1577,7 @@ static void test_animals_birds(void) {
     Animal rv;
     animal_init(&rv, SPECIES_RAVEN, 0, 0);
     FaunaHuman hurt = { 20.0f, 0.0f, false, false, false, true };
-    FaunaCtx ch = { &hurt, 1, 20.0f, 0.0f, false, 0, 0, false, NULL, NULL, false, false, NULL };
+    FaunaCtx ch = { &hurt, 1, 20.0f, 0.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL };
     for (int i = 0; i < 400; i++) fauna_update(&rv, 1, &ch, &r, 0.05f, NULL);
     CHECK(rv.mode == MODE_STALK && an_dist(&rv, 20.0f, 0.0f) < 13.0f && rv.alt > 3.0f);
 }
@@ -1624,7 +1625,7 @@ static void test_animals_tame_predator(void) {
     Animal w2 = w;
     FaunaEvents ev = { .n = 0 };
     FaunaHuman hu = { 50.0f, 50.0f, false, false, false, false };
-    FaunaCtx c = { &hu, 1, 50.0f, 50.0f, false, 0, 0, false, NULL, NULL, false, false, NULL };
+    FaunaCtx c = { &hu, 1, 50.0f, 50.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL };
     for (int i = 0; i < 650 && w2.state == ANIMAL_BOUND; i++) fauna_update(&w2, 1, &c, &r, 0.1f, &ev);
     CHECK(w2.state == ANIMAL_WILD && ev.n > 0 && ev.ev[ev.n - 1].kind == FEV_BREAK_FREE);
     // Con carne: de la tribu.
@@ -1633,7 +1634,7 @@ static void test_animals_tame_predator(void) {
     Animal pack[1] = { w };
     pack[0].x = 0, pack[0].z = 0;
     FaunaHuman people[2] = { { 0.0f, 0.0f, false, false, false, false }, { 6.0f, 0.0f, false, false, true, false } };
-    FaunaCtx c2 = { people, 2, 0.0f, 0.0f, false, 0, 0, false, NULL, NULL, false, false, NULL };
+    FaunaCtx c2 = { people, 2, 0.0f, 0.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL };
     ev.n = 0;
     bool bit_enemy = false;
     for (int i = 0; i < 60; i++) {
@@ -1655,7 +1656,7 @@ static void test_animals_pack_hunt(void) {
     }
     for (int i = 3; i < 7; i++) animal_init(&a[i], SPECIES_DEER, (float)(i - 3) * 2.0f, 3.0f), a[i].group = 2;
     FaunaHuman hu = { 500.0f, 500.0f, false, false, false, false };
-    FaunaCtx c = { &hu, 1, 500.0f, 500.0f, false, 0, 0, false, NULL, NULL, false, false, NULL };
+    FaunaCtx c = { &hu, 1, 500.0f, 500.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL };
     bool shared = false, alarmed = false, killed = false, ate = false;
     for (int step = 0; step < 1800 && !(killed && ate); step++) {
         FaunaEvents ev = { .n = 0 };
@@ -1681,7 +1682,7 @@ static void test_animals_stalk_and_rivals(void) {
     Rng r;
     rng_seed(&r, 13);
     FaunaHuman hu = { 500.0f, 500.0f, false, false, false, false };
-    FaunaCtx c = { &hu, 1, 500.0f, 500.0f, false, 0, 0, false, NULL, NULL, false, false, NULL };
+    FaunaCtx c = { &hu, 1, 500.0f, 500.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL };
     Animal a[2];
     animal_init(&a[0], SPECIES_TIGER, 0, 0);
     animal_init(&a[1], SPECIES_DEER, 25.0f, 0);
@@ -1717,7 +1718,7 @@ static void test_animals_flee_only_critical(void) {
     Rng r;
     rng_seed(&r, 17);
     FaunaHuman hu = { 3.0f, 0.0f, false, false, false, false };
-    FaunaCtx c = { &hu, 1, 3.0f, 0.0f, false, 50, 50, false, NULL, NULL, false, false, NULL };
+    FaunaCtx c = { &hu, 1, 3.0f, 0.0f, false, 50, 50, false, NULL, NULL, false, false, NULL, NULL, NULL };
     Animal w;
     animal_init(&w, SPECIES_BEAR, 0, 0);
     animal_hurt(&w, 1, 0, &r, 60.0f, WOUND_CUT, PART_THORAX, true, 0);
@@ -1755,7 +1756,7 @@ static void test_animals_livestock(void) {
     CHECK(g[0].state == ANIMAL_TAMED && g[1].state == ANIMAL_TAMED); // de la tribu desde el principio
     // El pastor camina cerca: lo siguen; se para: se quedan donde estan.
     FaunaHuman hu = { 4.0f, 0.0f, false, false, false, false };
-    FaunaCtx c = { &hu, 1, 4.0f, 0.0f, true, 0, 0, false, NULL, NULL, false, false, NULL };
+    FaunaCtx c = { &hu, 1, 4.0f, 0.0f, true, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL };
     for (int i = 0; i < 300; i++) {
         hu.x = c.px = 4.0f + (float)i * 0.1f; // 1 m/s
         fauna_update(g, 2, &c, &r, 0.1f, NULL);
@@ -2156,7 +2157,7 @@ static void test_animals_keep_out_of_lakes(void) {
     Rng r;
     rng_seed(&r, 77);
     FaunaHuman hu = { 500.0f, 500.0f, false, false, false, false };
-    FaunaCtx c = { &hu, 1, 500.0f, 500.0f, false, 100, 100, false, test_round_lake, NULL, false, false, NULL };
+    FaunaCtx c = { &hu, 1, 500.0f, 500.0f, false, 100, 100, false, test_round_lake, NULL, false, false, NULL, NULL, NULL };
     Animal herd[4];
     for (int i = 0; i < 4; i++) {
         animal_init(&herd[i], i < 2 ? SPECIES_DEER : SPECIES_GOAT, 24.0f + i, 0.0f);
@@ -2210,7 +2211,7 @@ static void test_animals_swim_and_ice(void) {
     Rng r;
     rng_seed(&r, 5);
     FaunaHuman hu = { -500.0f, 500.0f, false, false, false, false };
-    FaunaCtx c = { &hu, 1, -500.0f, 500.0f, false, 0, 0, false, test_river, NULL, false, false, NULL };
+    FaunaCtx c = { &hu, 1, -500.0f, 500.0f, false, 0, 0, false, test_river, NULL, false, false, NULL, NULL, NULL };
     // Pastando, con su territorio del otro lado del rio: no lo cruza.
     Animal deer;
     animal_init(&deer, SPECIES_DEER, 5.0f, 0.0f);
@@ -2250,7 +2251,7 @@ static void test_animals_swim_and_ice(void) {
     // El hielo: delgado (0,55), lo cruzan una y otra vez un caballo (pesado) y una cabra (liviana).
     float ice = 0.55f;
     FaunaHuman nobody = { 500.0f, 500.0f, false, false, false, false };
-    FaunaCtx ci = { &nobody, 1, 500.0f, 500.0f, false, 0, 0, false, test_frozen_depth, &ice, false, false, test_frozen_ice };
+    FaunaCtx ci = { &nobody, 1, 500.0f, 500.0f, false, 0, 0, false, test_frozen_depth, &ice, false, false, test_frozen_ice, NULL, NULL };
     int falls[2] = { 0, 0 };
     for (int k = 0; k < 2; k++) {
         Rng rr;
@@ -2298,7 +2299,7 @@ static void test_animals_water_and_venom(void) {
     Rng r;
     rng_seed(&r, 31);
     FaunaHuman hu = { 6.0f, 0.0f, false, false, false, false };
-    FaunaCtx c = { &hu, 1, 6.0f, 0.0f, false, 100, 100, false, test_lake, NULL, false, false, NULL };
+    FaunaCtx c = { &hu, 1, 6.0f, 0.0f, false, 100, 100, false, test_lake, NULL, false, false, NULL, NULL, NULL };
     Animal croc;
     animal_init(&croc, SPECIES_CROCODILE, -2.0f, 0.0f); // en el agua, junto a la orilla
     FaunaEvents ev = { .n = 0 };
@@ -3782,7 +3783,7 @@ static void test_backpacks_and_feeding(void) {
     animal_init(&herd[1], SPECIES_DOG, 3.0f, 0.0f);
     herd[1].state = ANIMAL_TAMED;
     FaunaHuman hu = { 200.0f, 200.0f, false, false, false, false };
-    FaunaCtx bare = { &hu, 1, 200.0f, 200.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL };
+    FaunaCtx bare = { &hu, 1, 200.0f, 200.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL };
     herd[0].hunger = herd[1].hunger = 0.5f;
     for (int i = 0; i < 600; i++) fauna_update(herd, 2, &bare, &rng, 0.5f, NULL); // 5 minutos sin pasto
     CHECK(herd[0].hunger > 0.6f);
@@ -5834,7 +5835,7 @@ static void test_camp_migration_and_pastures(void) {
         goat.hunger = goat.thirst = 0.0f;
         Rng r;
         rng_seed(&r, 11u);
-        FaunaCtx fc = { &hu, 1, 0.0f, 0.0f, false, 0.0f, 0.0f, false, NULL, NULL, true, caravan == 1, NULL };
+        FaunaCtx fc = { &hu, 1, 0.0f, 0.0f, false, 0.0f, 0.0f, false, NULL, NULL, true, caravan == 1, NULL, NULL, NULL };
         for (int i = 0; i < 200; i++) fauna_update(&goat, 1, &fc, &r, 0.1f, NULL);
         dist_end[caravan] = sqrtf(goat.x * goat.x + goat.z * goat.z);
     }
@@ -6879,7 +6880,7 @@ static void test_murallas_fuertes(void) {
         for (int i = 0; i < fw.site_count; i++) {
             const WorldSite *st = &fw.sites[i];
             if (st->kind == SITE_FORT && primero < 0) primero = i;
-            malas += primero >= 0 && st->kind != SITE_FORT; // los fuertes, al final
+            malas += primero >= 0 && st->kind != SITE_FORT && st->kind != SITE_QUEMADA; // los fuertes, al final (y despues, las tierras quemadas)
             if (!muralla_sitio(&fw, i, &m)) {
                 malas += st->kind == SITE_FORT || st->kind == SITE_RUINED_FORT;
                 continue;
@@ -6903,7 +6904,7 @@ static void test_murallas_fuertes(void) {
                     for (int j = 0; j < n && st->kind == SITE_FORT; j++) malas += sweep_overlap(&sh[j], q->x, q->z, 0.35f, &dep, &nx, &nz);
                 } else muros++;
                 float at[3];
-                if (q->modulo <= MURO_PUERTA_ADOBE) malas += muralla_punto_adarve(&m, k, 0.0f, at) == (st->kind == SITE_RUINED_FORT); // el adarve, solo en el fuerte
+                if (q->modulo <= MURO_PUERTA_ADOBE) malas += muralla_punto_adarve(&m, k, 0.0f, at) == (st->kind != SITE_FORT); // el adarve, solo en el fuerte
             }
             if (st->kind == SITE_FORT) { // las escaleras: el poligono de la estepa seca, el ovalo, la cresta y el promontorio,
                 // dos; el cuadrado del desierto, una
@@ -8633,7 +8634,8 @@ static void test_ancient_towns_in_world(void) {
         for (int k = 0; k < w->site_count; k++) {
             const WorldSite *st = &w->sites[k];
             if (st->kind != SITE_ANCIENT_TOWN) {
-                order += seen_town && st->kind != SITE_RUINED_FORT && st->kind != SITE_BURIED_CITY && st->kind != SITE_FORT; // y los fuertes, al final
+                order += seen_town && st->kind != SITE_RUINED_FORT && st->kind != SITE_BURIED_CITY && st->kind != SITE_FORT &&
+                         st->kind != SITE_QUEMADA; // y los fuertes y las tierras quemadas, al final
                 seen_more |= seen_town;
                 continue;
             }
@@ -8675,7 +8677,8 @@ static void test_more_forts_in_world(void) {
         }
         for (int k = last_town + 1; k < w->site_count; k++) { // las de mas
             const WorldSite *st = &w->sites[k];
-            CHECK(st->kind == SITE_RUINED_FORT || st->kind == SITE_BURIED_CITY || st->kind == SITE_FORT); // y despues, los fuertes
+            CHECK(st->kind == SITE_RUINED_FORT || st->kind == SITE_BURIED_CITY || st->kind == SITE_FORT ||
+                  st->kind == SITE_QUEMADA); // y despues, los fuertes y las tierras quemadas
             for (int o = 0; o < w->site_count; o++) close += o != k && hypotf(w->sites[o].x - st->x, w->sites[o].z - st->z) < 160.0f;
             for (int o = 0; o < w->settlement_count; o++) close += hypotf(w->settlements[o].x - st->x, w->settlements[o].z - st->z) < 140.0f;
             for (int o = 0; o < w->tribe_count; o++) close += hypotf(w->tribes[o].x - st->x, w->tribes[o].z - st->z) < 120.0f;
@@ -8685,6 +8688,538 @@ static void test_more_forts_in_world(void) {
         CHECK(w->site_count <= SITES_MAX && w->site_count > 64); // pasan de 64: las vistas de despues, en seen_sites_hi
     }
     CHECK(few == 0 && close == 0 && missing_region == 0 && cities_out == 0);
+}
+
+// Las tierras quemadas (src/sim/quemadas.h, docs/MUNDO.md): una por region (en cada mundo, al menos cuatro), al final
+// de los sitios, despues de los fuertes (lo de antes queda con sus indices, que las partidas guardan como vistos). Cada
+// mancha, con su radio (la de la estepa, mas chica), lejos de los pueblos, del campamento, de las tribus, de las
+// guaridas y de los otros sitios; la fortaleza del medio, en seco, en su region y rota (muralla_sitio). El suelo,
+// quemado del todo en el medio y sano pasado su alcance, con el borde torcido (no es un circulo). Adentro: las grietas
+// en abanico desde la fortaleza, los focos, lo tirado (fuera de la fortaleza y de las grietas, en seco y en lo
+// quemado; las lanzas, de casi derechas a unos 60 grados) y de dos a cuatro brutos, cada uno con su modelo. Lo que
+// quema, sobre las grietas y los focos, y nada lejos de ellos. Y todo, igual para la misma semilla.
+static void test_quemadas(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    static Quemada q, otra;
+    static Muralla m;
+    int manchas = 0, pocas = 0, orden = 0, cerca = 0, mojadas = 0, radios = 0, suelo = 0, redondas = 0, grietas = 0;
+    int focos = 0, cosas = 0, lanzas = 0, brutos = 0, calor = 0, rotas = 0, distintas = 0, per[REGION_COUNT] = { 0 };
+    float primera_x = 0.0f, primera_z = 0.0f;
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        int here = 0, primera = -1;
+        CHECK(w->site_count <= SITES_MAX);
+        for (int k = 0; k < w->site_count; k++) {
+            const WorldSite *st = &w->sites[k];
+            if (st->kind != SITE_QUEMADA) {
+                orden += primera >= 0; // al final de todo
+                continue;
+            }
+            if (primera < 0) primera = k;
+            if (i == 0 && here == 0) primera_x = st->x, primera_z = st->z;
+            here++, per[st->region]++;
+            float r = quemada_radio(w, k), lejos = QUEMADA_ALCANCE(r);
+            radios += r < QUEMADA_R_MIN || r > (st->region == REGION_STEPPE ? QUEMADA_R_ESTEPA : QUEMADA_R_MAX);
+            mojadas += world_region(w, st->x, st->z) != st->region || world_water(w, st->x, st->z, 0.0f, NULL) > world_height(w, st->x, st->z) - 0.5f;
+            cerca += hypotf(st->x, st->z) < lejos + QUEMADA_LEJOS_CAMPAMENTO;
+            for (int o = 0; o < w->settlement_count; o++) cerca += hypotf(w->settlements[o].x - st->x, w->settlements[o].z - st->z) < lejos + QUEMADA_LEJOS_PUEBLO;
+            for (int o = 0; o < w->tribe_count; o++) cerca += hypotf(w->tribes[o].x - st->x, w->tribes[o].z - st->z) < lejos + QUEMADA_LEJOS_TRIBU;
+            for (int o = 0; o < w->den_count; o++) cerca += hypotf(w->dens[o].x - st->x, w->dens[o].z - st->z) < lejos + QUEMADA_LEJOS_SITIO;
+            for (int o = 0; o < w->site_count; o++) cerca += o != k && hypotf(w->sites[o].x - st->x, w->sites[o].z - st->z) < lejos + QUEMADA_LEJOS_SITIO;
+            // El suelo: quemado del todo hasta donde el borde no llega, sano pasado su alcance y, en el medio, el borde
+            // torcido: donde pasa de la mitad cambia con el rumbo.
+            int s = -2;
+            suelo += world_quemada(w, st->x, st->z, &s) < 0.999f || s != k;
+            float cruce_min = 1e9f, cruce_max = 0.0f;
+            for (int a = 0; a < 24; a++) {
+                float ca = cosf((float)a * 0.2618f), sa = sinf((float)a * 0.2618f), adentro = r * (1.0f - QUEMADA_TORCIDO) - QUEMADA_BORDE;
+                suelo += world_quemada(w, st->x + ca * adentro, st->z + sa * adentro, NULL) < 0.999f;
+                suelo += world_quemada(w, st->x + ca * (lejos + 1.0f), st->z + sa * (lejos + 1.0f), &s) > 0.0f || s != -1;
+                float cruce = lejos;
+                for (float d = adentro; d <= lejos; d += 2.0f)
+                    if (world_quemada(w, st->x + ca * d, st->z + sa * d, NULL) < 0.5f) {
+                        cruce = d;
+                        break;
+                    }
+                cruce_min = fminf(cruce_min, cruce), cruce_max = fmaxf(cruce_max, cruce);
+            }
+            redondas += cruce_max - cruce_min < 0.1f * r;
+            // La fortaleza del medio, rota (como las grandes de las fortalezas derruidas).
+            int piezas_rotas = 0;
+            CHECK(muralla_sitio(w, k, &m));
+            for (int p = 0; p < m.piezas; p++) piezas_rotas += m.pieza[p].roto > 0;
+            rotas += m.piezas == 0 || piezas_rotas != m.piezas;
+            // Lo de adentro.
+            CHECK(quemada_armar(w, k, &q));
+            CHECK(q.sitio == k && q.x == st->x && q.z == st->z && q.r == r && q.region == st->region);
+            grietas += q.tramos < QUEMADA_GRIETAS * QUEMADA_TRAMOS / 2;
+            for (int t = 0; t < q.tramos; t++) {
+                const QuemadaTramo *tr = &q.tramo[t];
+                float mx = 0.5f * (tr->x0 + tr->x1), mz = 0.5f * (tr->z0 + tr->z1);
+                grietas += hypotf(tr->x0 - q.x, tr->z0 - q.z) < QUEMADA_FUERTE - 5.0f || world_quemada(w, tr->x1, tr->z1, NULL) < 0.9f;
+                grietas += tr->ancho <= 0.2f || tr->ancho > 3.0f || quemada_grieta(&q, mx, mz) > -0.5f * tr->ancho + 0.01f;
+                calor += quemada_calor(&q, mx, mz) < 0.999f; // sobre la grieta, quema
+            }
+            focos += q.focos < QUEMADA_FOCOS / 2;
+            for (int f = 0; f < q.focos; f++) {
+                const QuemadaFoco *fo = &q.foco[f];
+                focos += fo->alto <= 0.5f || world_quemada(w, fo->x, fo->z, NULL) < 0.9f || world_water(w, fo->x, fo->z, 0.0f, NULL) > world_height(w, fo->x, fo->z) - 0.5f;
+                calor += quemada_calor(&q, fo->x, fo->z) < 0.999f;
+            }
+            int de[QCOSA_KINDS] = { 0 };
+            cosas += q.cosas < QUEMADA_COSAS / 2;
+            for (int c = 0; c < q.cosas; c++) {
+                const QuemadaCosa *co = &q.cosa[c];
+                if (co->kind >= QCOSA_KINDS) {
+                    cosas++;
+                    continue;
+                }
+                de[co->kind]++;
+                cosas += hypotf(co->x - q.x, co->z - q.z) < QUEMADA_FUERTE || quemada_grieta(&q, co->x, co->z) < 1.0f;
+                cosas += world_quemada(w, co->x, co->z, NULL) < 0.5f || world_water(w, co->x, co->z, 0.0f, NULL) > world_height(w, co->x, co->z) - 0.5f;
+                if (co->kind == QCOSA_LANZA) lanzas += co->inclina < 0.05f || co->inclina > 1.1f;
+                // Lo que quema esta sobre las grietas y los focos: lejos de todos, nada.
+                bool lejos_de_todo = quemada_grieta(&q, co->x, co->z) > 1.0f;
+                for (int f = 0; f < q.focos && lejos_de_todo; f++) lejos_de_todo = hypotf(co->x - q.foco[f].x, co->z - q.foco[f].z) > 2.5f + 0.25f * q.foco[f].alto;
+                if (lejos_de_todo) calor += quemada_calor(&q, co->x, co->z) > 0.0f;
+            }
+            for (int kd = 0; kd < QCOSA_KINDS; kd++) cosas += de[kd] == 0; // de todo un poco
+            brutos += q.brutos < 2 || q.brutos > QUEMADA_BRUTOS;
+            for (int b = 0; b < q.brutos; b++) {
+                brutos += q.bruto_modelo[b] >= QUEMADA_BRUTO_MODELOS || world_quemada(w, q.bruto_x[b], q.bruto_z[b], NULL) < 0.9f;
+                for (int o = 0; o < b; o++) brutos += q.bruto_modelo[o] == q.bruto_modelo[b];
+            }
+            CHECK(quemada_armar(w, k, &otra)); // la misma mancha, otra vez
+            distintas += memcmp(&q, &otra, sizeof(q)) != 0;
+        }
+        manchas += here, pocas += here < 4;
+    }
+    for (int rg = 0; rg < REGION_COUNT; rg++) CHECK(per[rg] >= 5); // cada region, en casi todos los mundos
+    static World again; // la misma semilla, las mismas manchas
+    world_generate(&again, SEEDS[0]);
+    int hay = 0;
+    for (int k = 0; k < again.site_count; k++) hay += again.sites[k].kind == SITE_QUEMADA && again.sites[k].x == primera_x && again.sites[k].z == primera_z;
+    CHECK(hay == 1 && manchas >= 6 * 4 + 3 && pocas == 0 && orden == 0 && cerca == 0 && mojadas == 0 && radios == 0);
+    CHECK(suelo == 0 && redondas == 0 && rotas == 0 && grietas == 0 && focos == 0 && cosas == 0 && lanzas == 0 && brutos == 0);
+    CHECK(calor == 0 && distintas == 0);
+    CHECK(site_is_ruin(SITE_QUEMADA) && site_name(SITE_QUEMADA)[0] != '?');
+}
+
+// La quemadura de las brasas (quemada_quema): lejos o en el borde del calor, nada; sobre una grieta o en un foco, el daño
+// (de a poco en su borde); y el jugador nunca muere: si la quemadura lo dejaria con menos de QUEMADA_DESMAYO de su vida (o
+// ya perdio mucha sangre), se desmaya. Quemadura tras quemadura, nunca baja de ahi.
+static void test_quemadas_quema(void) {
+    float dmg = -1.0f;
+    CHECK(quemada_quema(0.0f, 100.0f, 100.0f, 1.0f, &dmg) == QUEMA_NADA && dmg == 0.0f);
+    CHECK(quemada_quema(QUEMADA_CALOR_MIN, 100.0f, 100.0f, 1.0f, &dmg) == QUEMA_NADA);
+    CHECK(quemada_quema(1.0f, 100.0f, 100.0f, 1.0f, &dmg) == QUEMA_DANO && fabsf(dmg - QUEMADA_DMG) < 1e-4f);
+    float medio;
+    CHECK(quemada_quema(0.6f, 100.0f, 100.0f, 1.0f, &medio) == QUEMA_DANO && medio > 0.0f && medio < QUEMADA_DMG);
+    CHECK(quemada_quema(3.0f, 100.0f, 100.0f, 1.0f, &dmg) == QUEMA_DANO && fabsf(dmg - QUEMADA_DMG) < 1e-4f); // no pasa del maximo
+    CHECK(quemada_quema(1.0f, 34.0f, 100.0f, 1.0f, &dmg) == QUEMA_DESMAYO);
+    CHECK(quemada_quema(1.0f, 90.0f, 100.0f, QUEMADA_SANGRE_MIN - 0.05f, &dmg) == QUEMA_DESMAYO);
+    float hp = 100.0f, minimo = hp;
+    int desmayos = 0;
+    for (int k = 0; k < 400; k++) { // de pie en la lava: quemadura tras quemadura
+        QuemaEfecto ef = quemada_quema(1.0f, hp, 100.0f, 1.0f, &dmg);
+        if (ef == QUEMA_DESMAYO) desmayos++, hp = 100.0f; // despierta afuera (y se cura de a poco: aca, de golpe)
+        else if (ef == QUEMA_DANO) hp -= dmg;
+        minimo = fminf(minimo, hp);
+    }
+    CHECK(desmayos > 0 && minimo >= QUEMADA_DESMAYO * 100.0f);
+}
+
+// Una tierra quemada de prueba para la fauna (FaunaCtx.burnt y carrion): un disco de 60 m en el origen, que pasa de
+// quemado a sano en 10 m, con dos caidos adentro.
+static float fauna_burnt_test(void *ud, float x, float z) {
+    (void)ud;
+    float k = (60.0f - sqrtf(x * x + z * z)) / 10.0f;
+    return k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : k;
+}
+static bool fauna_carrion_test(void *ud, float x, float z, float range, float *cx, float *cz) {
+    (void)ud;
+    static const float C[2][2] = { { 12.0f, 3.0f }, { -20.0f, 8.0f } };
+    float best = range;
+    bool hay = false;
+    for (int k = 0; k < 2; k++) {
+        float d = hypotf(C[k][0] - x, C[k][1] - z);
+        if (d < best) best = d, *cx = C[k][0], *cz = C[k][1], hay = true;
+    }
+    return hay;
+}
+
+// Los animales y las tierras quemadas (src/sim/animals.h, FaunaCtx.burnt y carrion): el que esta adentro sale y no vuelve
+// a entrar; el que vive al lado no entra; el carroñero con hambre va a un caido y come (y se le pasa el hambre); sin
+// hambre, no va. Los que comen de los muertos: el lobo, el perro salvaje, la hiena y el coyote; el ciervo, no.
+static void test_quemadas_fauna(void) {
+    Rng r;
+    rng_seed(&r, 1206);
+    CHECK(species_carrion(SPECIES_WOLF) && species_carrion(SPECIES_DOG) && species_carrion(SPECIES_HYENA) && species_carrion(SPECIES_COYOTE));
+    CHECK(!species_carrion(SPECIES_DEER) && !species_carrion(SPECIES_HORSE) && !species_carrion(SPECIES_TIGER));
+    FaunaHuman lejos = { 900.0f, 900.0f, false, false, false, false };
+    FaunaCtx c = { &lejos, 1, 900.0f, 900.0f, false, 0, 0, false, NULL, NULL, true, false, NULL, fauna_burnt_test, fauna_carrion_test };
+    // Un ciervo adentro (y su querencia tambien): sale, y despues no vuelve a entrar.
+    Animal deer;
+    animal_init(&deer, SPECIES_DEER, 5.0f, 0.0f);
+    deer.home_x = 5.0f, deer.home_z = 0.0f;
+    int salio = -1, volvio = 0;
+    for (int i = 0; i < 3000; i++) {
+        fauna_update(&deer, 1, &c, &r, 0.1f, NULL);
+        float b = fauna_burnt_test(NULL, deer.x, deer.z);
+        if (salio < 0 && b <= FAUNA_BURNT_AVOID) salio = i;
+        else if (salio >= 0 && b > 0.5f) volvio++;
+    }
+    CHECK(salio >= 0 && salio < 1500 && volvio == 0);
+    // Uno que vive al lado (su querencia a 66 m del medio): ronda, pero no entra.
+    Animal vecino;
+    animal_init(&vecino, SPECIES_DEER, 66.0f, 0.0f);
+    int adentro = 0;
+    for (int i = 0; i < 3000; i++) {
+        fauna_update(&vecino, 1, &c, &r, 0.1f, NULL);
+        adentro += fauna_burnt_test(NULL, vecino.x, vecino.z) > 0.5f;
+    }
+    CHECK(adentro == 0);
+    // La hiena con hambre, afuera: entra, llega a un caido y come; se le pasa el hambre.
+    Animal hyena;
+    animal_init(&hyena, SPECIES_HYENA, 90.0f, 0.0f);
+    hyena.hunger = 0.9f;
+    bool comio = false;
+    for (int i = 0; i < 2000 && !comio; i++) {
+        fauna_update(&hyena, 1, &c, &r, 0.1f, NULL);
+        comio = hyena.mode == MODE_EAT && hypotf(hyena.x - 12.0f, hyena.z - 3.0f) < 2.0f;
+    }
+    CHECK(comio && hyena.hunger < FAUNA_CARRION_HUNGER);
+    // Sin hambre, no va.
+    Animal harta;
+    animal_init(&harta, SPECIES_HYENA, 90.0f, 0.0f);
+    harta.hunger = 0.0f;
+    float cerca = 1e9f;
+    for (int i = 0; i < 300; i++) {
+        fauna_update(&harta, 1, &c, &r, 0.1f, NULL);
+        cerca = fminf(cerca, hypotf(harta.x - 12.0f, harta.z - 3.0f));
+    }
+    CHECK(cerca > 40.0f && harta.mode != MODE_EAT);
+}
+
+// Los brutos (src/sim/quemadas.h): cada uno con su modelo del inventario, sin repetir en su mancha, y donde empiezan a rondar,
+// adentro de lo quemado del todo. quemada_atar no los deja salir: lo de adentro queda donde esta; lo de afuera, en el borde
+// de adentro, en el camino del medio hacia alla. Y el bruto es un enemigo de mucha vida y golpes pesados que no huye.
+static void test_quemadas_brutos(void) {
+    static const uint32_t SEEDS[] = { 1206u, 42u, 2024u };
+    static Quemada q;
+    int manchas = 0, afuera = 0, repetidos = 0, quietos = 0, atados = 0, sueltos = 0, camino = 0, borde = 0;
+    for (int m = 0; m < QUEMADA_BRUTO_MODELOS; m++) {
+        CHECK(!strncmp(quemada_bruto_id(m), "personaje.bruto.", 16));
+        for (int o = 0; o < m; o++) CHECK(strcmp(quemada_bruto_id(m), quemada_bruto_id(o)) != 0);
+    }
+    CHECK(!strcmp(quemada_bruto_id(-1), quemada_bruto_id(0)) && !strcmp(quemada_bruto_id(QUEMADA_BRUTO_MODELOS), quemada_bruto_id(0)));
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int k = 0; k < w->site_count; k++) {
+            const WorldSite *st = &w->sites[k];
+            if (st->kind != SITE_QUEMADA || !quemada_armar(w, k, &q)) continue;
+            manchas++;
+            CHECK(q.brutos >= 2 && q.brutos <= QUEMADA_BRUTOS);
+            for (int b = 0; b < q.brutos; b++) {
+                afuera += world_quemada(w, q.bruto_x[b], q.bruto_z[b], NULL) < QUEMADA_BRUTO_DENTRO || q.bruto_modelo[b] >= QUEMADA_BRUTO_MODELOS;
+                for (int o = 0; o < b; o++) repetidos += q.bruto_modelo[o] == q.bruto_modelo[b];
+                float x = q.bruto_x[b], z = q.bruto_z[b];
+                quemada_atar(w, st->x, st->z, &x, &z); // adentro: no se mueve
+                quietos += x == q.bruto_x[b] && z == q.bruto_z[b];
+            }
+            float lejos = QUEMADA_ALCANCE(q.r) + 40.0f;
+            for (int a = 0; a < 16; a++) { // hacia afuera, en todos los rumbos: al borde, de este lado
+                float ca = cosf((float)a * 0.3927f), sa = sinf((float)a * 0.3927f), x = st->x + ca * lejos, z = st->z + sa * lejos;
+                quemada_atar(w, st->x, st->z, &x, &z);
+                float dx = x - st->x, dz = z - st->z, d = sqrtf(dx * dx + dz * dz);
+                atados += world_quemada(w, x, z, NULL) >= QUEMADA_BRUTO_DENTRO;
+                sueltos++;
+                camino += d > 1.0f && fabsf(dx * sa - dz * ca) < 0.01f * d && dx * ca + dz * sa > 0.0f;
+                borde += d > q.r * (1.0f - QUEMADA_TORCIDO) - QUEMADA_BORDE - 1.0f && d < QUEMADA_ALCANCE(q.r);
+            }
+        }
+    }
+    CHECK(manchas >= 12 && afuera == 0 && repetidos == 0 && quietos > 0);
+    CHECK(sueltos == manchas * 16 && atados == sueltos && camino == sueltos && borde == sueltos);
+    const EnemyDef *d = enemy_def(ENEMY_BRUTE), *bandido = enemy_def(ENEMY_BANDIT);
+    CHECK(!d->beast && !d->ranged && !d->weapon && !d->shield && d->flee_at == 0.0f && !d->mounted);
+    CHECK(d->hp >= 3.0f * bandido->hp && d->damage > bandido->damage && d->cooldown > bandido->cooldown && d->speed < bandido->speed);
+    CHECK(d->reach > bandido->reach && !strncmp(d->model, "personaje.bruto.", 16));
+}
+
+// Las ruinas de las tierras quemadas (src/sim/quemadas.h): cada modulo, con su fila del inventario y lo que choca dentro de
+// sus medidas; en cada mancha, afuera del recinto del medio, sin pisarse, ni sobre las grietas, ni donde empieza a rondar
+// un bruto, y sin nada tirado debajo; la puerta de la muralla de afuera en casi todas. Lo que choca (quemada_choques): en el
+// medio de cada caja de una ruina no se puede estar, ni en el tronco de un arbol muerto; en el recinto del medio, nada.
+static void test_quemadas_ruinas(void) {
+    static const uint32_t SEEDS[] = { 1206u, 42u, 2024u };
+    static Quemada q;
+    static QuemadaChoques ch;
+    Inventory inv;
+    char *text = read_file(ESTEPA_SOURCE_DIR "/assets/inventario.tsv");
+    CHECK(text != NULL);
+    if (!text) return;
+    inventory_parse(&inv, text);
+    for (int k = 0; k < QRUINA_KINDS + QUEMADA_ARBOLES; k++) {
+        const QuemadaForma *f = k < QRUINA_KINDS ? quemada_ruina_forma(k) : quemada_arbol_forma(k - QRUINA_KINDS);
+        const InvItem *it = inventory_find(&inv, f->id);
+        CHECK(it != NULL && f->radio > 0.0f && f->cajas >= 0 && f->cajas <= 2);
+        if (!it) continue;
+        CHECK(f->radio <= 0.5f * hypotf(it->l, it->w) + 0.05f); // lo que ocupa, dentro de su caja del inventario
+        for (int c = 0; c < f->cajas; c++) {
+            const QuemadaCaja *b = &f->caja[c];
+            CHECK(b->hx > 0.3f && b->hz > 0.3f && fabsf(b->cx) + b->hx <= 0.5f * it->l + 0.05f && fabsf(b->cz) + b->hz <= 0.5f * it->w + 0.05f);
+        }
+        bool campo = k >= QRUINA_CAMPO_LANZAS && k < QRUINA_KINDS;
+        CHECK(campo ? (f->cajas == 0 && f->hundir > 0.0f && f->hundir < it->h) : (f->cajas > 0 && f->hundir == 0.0f));
+    }
+    CHECK(quemada_ruina_forma(QRUINA_PORTAL)->cajas == 2); // la puerta: sus dos torres, con el paso en el medio
+    int manchas = 0, portales = 0, pocas = 0, adentro = 0, pisadas = 0, grietas = 0, brutos = 0, debajo = 0, chocan = 0, cajas = 0, libres = 0;
+    int troncos = 0, arboles = 0;
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int s = 0; s < w->site_count; s++) {
+            if (!quemada_armar(w, s, &q)) continue;
+            manchas++;
+            int puertas = 0;
+            for (int k = 0; k < q.ruinas; k++) {
+                const QuemadaRuina *r = &q.ruina[k];
+                const QuemadaForma *f = quemada_ruina_forma(r->kind);
+                puertas += r->kind == QRUINA_PORTAL;
+                adentro += hypotf(r->x - q.x, r->z - q.z) < QUEMADA_LIBRE + f->radio;
+                grietas += quemada_grieta(&q, r->x, r->z) < f->radio;
+                for (int o = 0; o < k; o++)
+                    pisadas += hypotf(q.ruina[o].x - r->x, q.ruina[o].z - r->z) < f->radio + quemada_ruina_forma(q.ruina[o].kind)->radio;
+                for (int b = 0; b < q.brutos; b++) brutos += hypotf(q.bruto_x[b] - r->x, q.bruto_z[b] - r->z) < f->radio;
+                for (int c = 0; c < q.cosas; c++) debajo += hypotf(q.cosa[c].x - r->x, q.cosa[c].z - r->z) < f->radio;
+            }
+            portales += puertas > 0;
+            pocas += q.ruinas < 6;
+            quemada_choques(&q, &ch);
+            SweepShape sh[64];
+            for (int k = 0; k < q.ruinas; k++) { // en el medio de cada caja, se choca
+                const QuemadaRuina *r = &q.ruina[k];
+                const QuemadaForma *f = quemada_ruina_forma(r->kind);
+                float ux = cosf(r->yaw), uz = -sinf(r->yaw);
+                for (int c = 0; c < f->cajas; c++) {
+                    float x = r->x + ux * f->caja[c].cx - uz * f->caja[c].cz, z = r->z + uz * f->caja[c].cx + ux * f->caja[c].cz, depth, nx, nz;
+                    int n = quemada_obstaculos(&ch, x, z, 1.0f, sh, 64);
+                    bool toca = false;
+                    for (int o = 0; o < n && !toca; o++) toca = sweep_overlap(&sh[o], x, z, 0.35f, &depth, &nx, &nz);
+                    cajas++, chocan += toca;
+                }
+            }
+            for (int c = 0; c < q.cosas; c++) arboles += q.cosa[c].kind == QCOSA_ARBOL;
+            troncos += ch.troncos;
+            libres += quemada_obstaculos(&ch, q.x, q.z, 20.0f, sh, 64) == 0; // el recinto del medio: lo suyo es de la muralla
+        }
+    }
+    CHECK(manchas >= 12 && portales >= manchas - 1 && pocas <= 1);
+    CHECK(adentro == 0 && pisadas == 0 && grietas == 0 && brutos == 0 && debajo == 0);
+    CHECK(cajas > manchas * 6 && chocan == cajas && libres == manchas && troncos == arboles && troncos > 0);
+    inventory_free(&inv);
+    free(text);
+}
+
+// El borde de las tierras quemadas, a manchones (world_quemada, como en las vistas del usuario): en la franja, a lo largo de
+// cada rumbo, lo negro va y viene (un borde liso cambiaria una sola vez); lo negro vuelve despues de un hueco (las lenguas
+// y las manchas sueltas de afuera) y hay islas sin quemar cerca de lo quemado del todo; lo chamuscado (de 0 a QUEMADA_SECO)
+// rodea lo negro. Pasado su alcance, nada.
+static void test_quemadas_borde(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    int manchas = 0, lisas = 0, sin_sueltas = 0, con_islas = 0, sin_secas = 0, raras = 0, afuera = 0;
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int k = 0; k < w->site_count; k++) {
+            const WorldSite *st = &w->sites[k];
+            if (st->kind != SITE_QUEMADA) continue;
+            manchas++;
+            float r = quemada_radio(w, k), lejos = QUEMADA_ALCANCE(r), adentro = r * (1.0f - QUEMADA_TORCIDO) - QUEMADA_BORDE;
+            int cambios = 0, sueltas = 0, islas = 0, secas = 0, negras = 0, muestras = 0;
+            for (int a = 0; a < 48; a++) {
+                float ca = cosf((float)a * 0.1309f), sa = sinf((float)a * 0.1309f);
+                bool era = true, salio = false, volvio = false;
+                for (float d = adentro; d <= lejos; d += 2.0f) {
+                    float v = world_quemada(w, st->x + ca * d, st->z + sa * d, NULL);
+                    bool negro = v > 0.7f;
+                    if (negro != era) cambios++, era = negro;
+                    if (v < 0.3f) salio = true;
+                    volvio = volvio || (salio && negro); // lo negro, otra vez, mas afuera de un hueco
+                    islas += (d - adentro) / (lejos - adentro) < 0.45f && v < 0.05f;
+                    secas += v > 0.05f && v < QUEMADA_SECO;
+                    negras += negro, muestras++;
+                }
+                sueltas += volvio;
+                for (float d = lejos + 0.5f; d < lejos + 30.0f; d += 3.0f) afuera += world_quemada(w, st->x + ca * d, st->z + sa * d, NULL) > 0.0f;
+            }
+            lisas += cambios < 48 * 3 / 2; // menos de uno y medio por rumbo
+            sin_sueltas += sueltas < 2;
+            con_islas += islas > 0;
+            sin_secas += secas * 100 < muestras * 15; // lo chamuscado, al menos el 15 % de la franja
+            raras += negras * 100 < muestras * 30 || negras * 100 > muestras * 75;
+        }
+    }
+    CHECK(manchas >= 6 * 4 + 3);
+    CHECK(lisas == 0 && sin_sueltas == 0 && con_islas * 3 >= manchas * 2 && sin_secas == 0 && raras == 0 && afuera == 0);
+}
+
+// Los arboles de las tierras quemadas: los del terreno (quemada_arbol_terreno), vivos lejos, secos en lo chamuscado,
+// carbonizados en el filo de lo negro y ninguno en lo quemado del todo; ahi solo estan los retorcidos de la mancha
+// (QCOSA_ARBOL), tantos como lo boscosa que es su region, separados, cada uno con su tronco que choca.
+static void test_quemadas_arboles(void) {
+    CHECK(quemada_arbol_terreno(0.0f, 0.5f) == QARBOL_VIVO && quemada_arbol_terreno(0.04f, 0.0f) == QARBOL_VIVO);
+    CHECK(quemada_arbol_terreno(0.2f, 0.0f) == QARBOL_SECO && quemada_arbol_terreno(0.2f, 1.0f) == QARBOL_VIVO);
+    CHECK(quemada_arbol_terreno(0.31f, 0.99f) == QARBOL_SECO && quemada_arbol_terreno(QUEMADA_SECO, 0.99f) == QARBOL_SECO);
+    CHECK(quemada_arbol_terreno(0.5f, 0.0f) == QARBOL_CARBON && quemada_arbol_terreno(0.5f, 1.0f) == QARBOL_CARBON);
+    CHECK(quemada_arbol_terreno(QUEMADA_SIN_ARBOLES, 0.5f) == QARBOL_NINGUNO && quemada_arbol_terreno(1.0f, 0.0f) == QARBOL_NINGUNO);
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    static Quemada q;
+    static QuemadaChoques ch;
+    int manchas = 0, pocos = 0, afuera = 0, juntos = 0, troncos = 0, sueltos = 0, por[REGION_COUNT] = { 0 }, de[REGION_COUNT] = { 0 };
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int k = 0; k < w->site_count; k++) {
+            if (!quemada_armar(w, k, &q)) continue;
+            manchas++;
+            int arboles = 0;
+            for (int c = 0; c < q.cosas; c++) {
+                const QuemadaCosa *a = &q.cosa[c];
+                if (a->kind != QCOSA_ARBOL) continue;
+                arboles++;
+                afuera += quemada_arbol_terreno(world_quemada(w, a->x, a->z, NULL), 0.0f) != QARBOL_NINGUNO; // donde no crecen los otros
+                for (int o = 0; o < c; o++) juntos += q.cosa[o].kind == QCOSA_ARBOL && hypotf(q.cosa[o].x - a->x, q.cosa[o].z - a->z) < QUEMADA_ARBOL_SEPARA - 0.01f;
+            }
+            quemada_choques(&q, &ch);
+            troncos += ch.troncos != arboles;
+            pocos += arboles < 8;
+            por[q.region] += arboles, de[q.region]++;
+            // En lo quemado del todo, ningun arbol del terreno (se mira a lo largo de unos rumbos).
+            for (int a = 0; a < 16; a++)
+                for (float d = 30.0f; d < QUEMADA_ALCANCE(q.r); d += 9.0f) {
+                    float x = q.x + cosf((float)a * 0.3927f) * d, z = q.z + sinf((float)a * 0.3927f) * d, v = world_quemada(w, x, z, NULL);
+                    if (v >= QUEMADA_SIN_ARBOLES) sueltos += quemada_arbol_terreno(v, (float)(a % 4) / 4.0f) != QARBOL_NINGUNO;
+                    else if (v > 0.3f) sueltos += quemada_arbol_terreno(v, 0.99f) == QARBOL_VIVO; // en lo chamuscado, ninguno vivo
+                }
+        }
+    }
+    CHECK(manchas >= 6 * 4 + 3 && pocos == 0 && afuera == 0 && juntos == 0 && troncos == 0 && sueltos == 0);
+    // El bosque, el mas lleno; la estepa y el desierto, los mas pelados (de media).
+    CHECK(de[REGION_FOREST] > 0 && de[REGION_STEPPE] > 0 && de[REGION_DESERT] > 0);
+    CHECK(por[REGION_FOREST] * de[REGION_STEPPE] > 2 * por[REGION_STEPPE] * de[REGION_FOREST]);
+    CHECK(por[REGION_FOREST] * de[REGION_DESERT] > 2 * por[REGION_DESERT] * de[REGION_FOREST]);
+}
+
+// El pasto de las tierras quemadas (flora_cell): en lo chamuscado, seco (FloraTuft.arid, como lo de la transicion al
+// desierto) y sin carbonizar; en lo negro, ralo y carbonizado (FloraTuft.quemada); donde arde del todo, nada; y ni flores
+// ni helechos desde lo chamuscado del todo. Afuera, como siempre.
+static void test_quemadas_pasto(void) {
+    const World *w = world_for_seed(1206u);
+    FloraTuft t[FLORA_PER_CELL];
+    int secas = 0, negras = 0, sanas = 0, verdes = 0, sin_carbon = 0, carbon_de_mas = 0, enteras = 0, flores = 0;
+    for (int k = 0; k < w->site_count; k++) {
+        const WorldSite *st = &w->sites[k];
+        if (st->kind != SITE_QUEMADA) continue;
+        float lejos = QUEMADA_ALCANCE(quemada_radio(w, k)) + 20.0f;
+        for (int a = 0; a < 24; a++)
+            for (float d = 40.0f; d < lejos; d += 3.0f) {
+                float x = st->x + cosf((float)a * 0.2618f) * d, z = st->z + sinf((float)a * 0.2618f) * d;
+                int gx = (int)floorf(x / FLORA_CELL), gz = (int)floorf(z / FLORA_CELL);
+                float v = world_quemada(w, ((float)gx + 0.5f) * FLORA_CELL, ((float)gz + 0.5f) * FLORA_CELL, NULL);
+                int n = flora_cell(w, w->seed, gx, gz, t);
+                if (v > 0.97f) {
+                    enteras += n > 0;
+                    continue;
+                }
+                for (int i = 0; i < n; i++) {
+                    float seco = fminf(v / QUEMADA_SECO, 1.0f);
+                    flores += v >= QUEMADA_SECO && (t[i].kind == FLORA_FLOWER || t[i].kind == FLORA_FERN);
+                    if (t[i].kind == FLORA_REED) continue; // los juncos de la orilla, con su color (no pasan por lo seco)
+                    verdes += (float)t[i].arid + 1.0f < seco * 255.0f; // lo chamuscado, seco
+                    if (v <= 0.0f) sanas++;
+                    else if (v <= QUEMADA_SECO) secas++, carbon_de_mas += t[i].quemada != 0;
+                    else negras++, sin_carbon += v > QUEMADA_SECO + 0.05f && t[i].quemada == 0;
+                }
+            }
+    }
+    CHECK(secas > 200 && negras > 20 && sanas > 200);
+    CHECK(verdes == 0 && sin_carbon == 0 && carbon_de_mas == 0 && enteras == 0 && flores == 0);
+}
+
+// Los senderos de las tierras quemadas (quemada_sendero): el camino cruza cada mancha por el medio de la puerta de la
+// muralla de afuera, de la fortaleza a pasado su alcance; los otros van de la fortaleza al pueblo y al torreon. Ninguno
+// pisa una ruina (salvo el camino, la puerta) y el terreno los guarda (quemada_choques). Y los pedregales (quemada_pedregal):
+// manchones de roca en lo negro, nada afuera de el.
+static void test_quemadas_senderos(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    static Quemada q;
+    static QuemadaChoques ch;
+    int manchas = 0, pocos = 0, por_la_puerta = 0, puertas = 0, cortos = 0, pisan = 0, guardados = 0, raros = 0;
+    int pedregal = 0, negro = 0, pedregal_fuera = 0;
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int k = 0; k < w->site_count; k++) {
+            if (!quemada_armar(w, k, &q)) continue;
+            manchas++;
+            pocos += q.senderos < 2;
+            const QuemadaSendero *camino = &q.sendero[0];
+            raros += camino->ancho != QUEMADA_CAMINO_ANCHO || camino->puntos < 3;
+            for (int s = 1; s < q.senderos; s++) raros += q.sendero[s].ancho != QUEMADA_SENDERO_ANCHO || q.sendero[s].puntos < 2;
+            float d0 = hypotf(camino->x[0] - q.x, camino->z[0] - q.z), d1 = hypotf(camino->x[camino->puntos - 1] - q.x, camino->z[camino->puntos - 1] - q.z);
+            cortos += fabsf(d0 - QUEMADA_FUERTE) > 0.5f || d1 < QUEMADA_ALCANCE(q.r);
+            for (int r = 0; r < q.ruinas; r++) {
+                const QuemadaRuina *ru = &q.ruina[r];
+                if (ru->kind == QRUINA_PORTAL) {
+                    puertas++;
+                    por_la_puerta += quemada_sendero(camino, 1, ru->x, ru->z) < -0.5f * QUEMADA_CAMINO_ANCHO + 0.05f; // por su medio
+                    continue;
+                }
+                pisan += quemada_sendero(q.sendero, q.senderos, ru->x, ru->z) < quemada_ruina_forma(ru->kind)->radio + 0.99f;
+            }
+            quemada_choques(&q, &ch);
+            guardados += ch.senderos != q.senderos || memcmp(ch.sendero, q.sendero, sizeof(QuemadaSendero) * (size_t)q.senderos) != 0;
+            // Los pedregales, por los rumbos.
+            for (int a = 0; a < 24; a++)
+                for (float d = 30.0f; d < QUEMADA_ALCANCE(q.r) + 10.0f; d += 5.0f) {
+                    float x = q.x + cosf((float)a * 0.2618f) * d, z = q.z + sinf((float)a * 0.2618f) * d, v = world_quemada(w, x, z, NULL);
+                    float p = quemada_pedregal(w, v, x, z);
+                    if (v > 0.9f) negro++, pedregal += p > 0.5f;
+                    else pedregal_fuera += v <= QUEMADA_SECO && p > 0.0f;
+                }
+        }
+    }
+    CHECK(manchas >= 6 * 4 + 3 && pocos == 0 && raros == 0 && cortos == 0 && pisan == 0 && guardados == 0);
+    CHECK(puertas >= manchas - 1 && por_la_puerta == puertas);
+    CHECK(pedregal * 100 > negro * 8 && pedregal * 100 < negro * 40 && pedregal_fuera == 0);
+}
+
+// El frente que arde (como en las vistas del usuario): en cada mancha, focos en el filo de lo negro, en lo quemado del todo
+// pero con lo sano a unos pasos; y los troncos caidos que dejo el incendio, echados y carbonizados, en lo quemado.
+static void test_quemadas_frente(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    static Quemada q;
+    int manchas = 0, sin_frente = 0, troncos = 0, malos = 0;
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int k = 0; k < w->site_count; k++) {
+            if (!quemada_armar(w, k, &q)) continue;
+            manchas++;
+            int filo = 0;
+            for (int f = 0; f < q.focos; f++) {
+                bool sano = false;
+                for (int a = 0; a < 8 && !sano; a++)
+                    sano = world_quemada(w, q.foco[f].x + cosf((float)a * 0.785f) * 8.5f, q.foco[f].z + sinf((float)a * 0.785f) * 8.5f, NULL) <= QUEMADA_SECO;
+                filo += sano && world_quemada(w, q.foco[f].x, q.foco[f].z, NULL) >= 0.9f;
+            }
+            sin_frente += filo < 8;
+            for (int c = 0; c < q.cosas; c++) {
+                const QuemadaCosa *t = &q.cosa[c];
+                if (t->kind != QCOSA_TRONCO) continue;
+                troncos++;
+                malos += fabsf(t->inclina - 1.5707963f) > 0.01f || t->quemado < 190 || world_quemada(w, t->x, t->z, NULL) < 0.5f;
+            }
+        }
+    }
+    CHECK(manchas >= 6 * 4 + 3 && sin_frente == 0 && troncos >= manchas * 6 && malos == 0);
 }
 
 // El nivel del mar en una ventana de la costa, cada 4 m: el mar de verdad es lo que queda bajo el nivel del mar y se
@@ -9706,6 +10241,16 @@ int main(void) {
     RUN(test_buildkit);
     RUN(test_ancient_towns_in_world);
     RUN(test_more_forts_in_world);
+    RUN(test_quemadas);
+    RUN(test_quemadas_quema);
+    RUN(test_quemadas_brutos);
+    RUN(test_quemadas_ruinas);
+    RUN(test_quemadas_fauna);
+    RUN(test_quemadas_borde);
+    RUN(test_quemadas_arboles);
+    RUN(test_quemadas_pasto);
+    RUN(test_quemadas_senderos);
+    RUN(test_quemadas_frente);
     RUN(test_world_dry);
     RUN(test_hydro_basics);
     RUN(test_water_flows_down);

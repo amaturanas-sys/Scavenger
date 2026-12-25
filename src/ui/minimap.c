@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "sim/quemadas.h"
 #include "ui/theme.h"
 
 #define MINIMAP_CACHE 128      // celdas por lado de la cache (512 m)
@@ -42,7 +43,9 @@ static void sample_cell(const Minimap *mm, MinimapCell *c, int cx, int cz) {
         return;
     }
     float snow = fminf(1.0f, fmaxf(0.0f, (h - mm->plain - 40.0f) / 25.0f)); // las cumbres, blancas
-    c->c = (Color){ (unsigned char)(r + (236 - r) * snow), (unsigned char)(g + (240 - g) * snow), (unsigned char)(b + (244 - b) * snow), 255 };
+    r += (236 - r) * snow, g += (240 - g) * snow, b += (244 - b) * snow;
+    float q = world_quemada(w, x, z, NULL); // las tierras quemadas: negras y rojizas
+    c->c = (Color){ (unsigned char)(r + (52 - r) * q), (unsigned char)(g + (34 - g) * q), (unsigned char)(b + (28 - b) * q), 255 };
 }
 
 static MinimapCell *cell_at(Minimap *mm, int cx, int cz, int *budget) {

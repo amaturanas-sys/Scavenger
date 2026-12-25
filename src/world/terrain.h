@@ -11,6 +11,7 @@
 #include "sim/hazards.h"
 #include "sim/decor.h"
 #include "sim/murallas.h"
+#include "sim/quemadas.h"
 #include "sim/sweep.h"
 #include "sim/world.h"
 
@@ -24,6 +25,7 @@
 #define TERRAIN_PUENTES_ARROYO (SETTLEMENTS_MAX + PUENTES_CANAL)
 #define TERRAIN_PUENTES (TERRAIN_PUENTES_ARROYO + SETTLEMENTS_MAX)
 #define TERRAIN_MURALLAS 48 // las capitales, los fuertes y las fortalezas derruidas
+#define TERRAIN_QUEMADAS 8  // las tierras quemadas (una por region)
 
 // La crecida maxima de lagos y rios sobre su nivel base (deshielo + lluvias), para la orilla.
 #define TERRAIN_LAKE_FLOOD 3.0f
@@ -47,7 +49,9 @@ typedef struct {
 typedef struct {
     float x, y, z, yaw, scale;
     unsigned char kind, variant;
+    unsigned char burnt; // en una tierra quemada (src/sim/quemadas.h): tiznada (TERRAIN_BURNT_TINT)
 } ChunkFeature;
+#define TERRAIN_BURNT_TINT ((Color){ 86, 74, 66, 255 }) // el tinte de lo tiznado de las tierras quemadas
 
 // Los arboles de cada chunk (los modelos de voxeles del pino, el sauce y el arce: src/world/trees.h), por casillas de 4 m.
 #define CHUNK_TREES 144
@@ -55,7 +59,9 @@ typedef struct {
     float x, y, z, scale, yaw; // la base, la escala del modelo (1: el alto del inventario) y el giro
     unsigned char kind;        // TreeKind (src/sim/flora.h)
     unsigned char state;       // TREES_SUMMER (de la estacion), TREES_DRY o TREES_DEAD: la transicion al desierto (flora_tree_state)
+    unsigned char burnt;       // en una tierra quemada (src/sim/quemadas.h): muerto y carbonizado (TREE_BURNT_TINT)
 } ChunkTree;
+#define TREE_BURNT_TINT ((Color){ 58, 50, 46, 255 }) // el tinte de los arboles carbonizados
 
 // El decorado de cada chunk: los modelos de OpenGameArt, sembrados con sus normas (src/sim/decor.h). Cada cosa
 // la guarda el chunk donde cae su centro (o la punta de tierra de un muelle).
@@ -65,6 +71,7 @@ typedef struct {
     float stretch;             // lo que se estira a lo largo (su X) sobre la escala: el puente, de orilla a orilla
     unsigned char kind;        // DecorKind (src/sim/decor.h)
     unsigned char biome;       // la region de mas peso: la variante de las rocas (props_draw_item_biome)
+    unsigned char burnt;       // en una tierra quemada (src/sim/quemadas.h): tiznado (TERRAIN_BURNT_TINT)
 } ChunkDecor;
 
 // Las rocas de cada chunk que se alzan (de 60 cm o mas, de prop_slot): para las colisiones (terrain_obstacles).
@@ -126,6 +133,9 @@ typedef struct {
     Muralla muralla[TERRAIN_MURALLAS];
     int murallas;
     int8_t muralla_de[SETTLEMENTS_MAX];
+    // Las tierras quemadas (src/sim/quemadas.h), que se arman una vez: lo que choca de sus ruinas y de sus arboles muertos.
+    QuemadaChoques quemada[TERRAIN_QUEMADAS];
+    int quemadas;
 } Terrain;
 
 float terrain_height(const Terrain *t, float x, float z);

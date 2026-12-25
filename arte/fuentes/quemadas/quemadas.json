@@ -1,5 +1,5 @@
 {
- "_origen": "Las subio el usuario el 24 de diciembre de 2026, despues de las vistas de las tierras quemadas (arte/fuentes/mundo/quemadas), con este pedido: «Here, i provide 3d models and reference images for the brute Warriors and carcasses that litter the ground. Some models Will have to be refined to erase artifacts. Texture images must increase variety for the corpses to avoid repetitive appearance.» Siete mallas de Hunyuan3D sin color (hy3d-model_37 a 43, de 5000 triangulos y unos 2 m, de una pieza) y siete imagenes de Gemini, aca tal cual (como llegaron: 1728 x 2304 las de los brutos, 2304 x 1728 las de los muertos y 2576 x 1449 la hoja). De que imagen salio cada malla, por lo que se ve (la cabeza y el yelmo): la imagen del muerto boca abajo no trae malla y hy3d-model_39 y 40 parecen de la misma (la hiena). Lo que hay que limpiar: el humo y las llamas de los hombros de la imagen salieron como bultos en la malla (hy3d-model_41 y 42, sobre todo). Van al bioma de las tierras quemadas, en su propio PR: los brutos con su esqueleto y sus clips; los muertos, con variantes de color para que no se repitan.",
+ "_origen": "Las subio el usuario el 24 de diciembre de 2026, despues de las vistas de las tierras quemadas (arte/fuentes/mundo/quemadas), con este pedido: «Here, i provide 3d models and reference images for the brute Warriors and carcasses that litter the ground. Some models Will have to be refined to erase artifacts. Texture images must increase variety for the corpses to avoid repetitive appearance.» Siete mallas de Hunyuan3D sin color (hy3d-model_37 a 43, de 5000 triangulos y unos 2 m, de una pieza) y siete imagenes de Gemini, aca tal cual (como llegaron: 1728 x 2304 las de los brutos, 2304 x 1728 las de los muertos y 2576 x 1449 la hoja). De que imagen salio cada malla, por lo que se ve (la cabeza y el yelmo): la del muerto boca abajo llego despues (hy3d-model_44), y hy3d-model_39 y 40 parecen de la misma (la hiena). Lo que hay que limpiar: el humo y las llamas de los hombros de la imagen salieron como bultos en la malla (hy3d-model_41 y 42, sobre todo). Van al bioma de las tierras quemadas, en su propio PR: los brutos con su esqueleto y sus clips; los muertos, con variantes de color para que no se repitan. El mismo 24 de diciembre subio dieciseis mallas mas (hy3d-model_45 a 60, de Hunyuan3D, sin color: 5000 triangulos, y 10000 las cuatro de los campos), con este pedido: «These are 3d models that must be used as modular components for the hellish biome. I Will upload the reference images too.» Son el kit de la fortaleza en ruinas (muros, la puerta, torres, el torreon, casas y el cuartel), un arbol muerto y cuatro discos de suelo con lanzas, escudos y escombros (modulo: true); y despues sus dieciseis imagenes (de 2304 x 1728 o 1728 x 2304, aca a 1536 px, JPEG 90), una por malla. Por lo que se ve, los campos son dos de lanzas (campo_lanzas, campo_estandarte) y dos de muertos (campo_caidos, campo_huesos). Despues, el mismo dia, cuatro arboles muertos mas (hy3d-model_61 a 64, de 10000 triangulos, sin color) con sus cuatro imagenes de Gemini (aca a 1536 px, JPEG 90): el hueco, el retorcido, el curvo y, de la imagen del arbol inclinado, el tronco roto (su malla salio sin la copa).",
  "caido_espaldas": {
   "que": "un muerto de espaldas, con armadura de escamas de bronce sobre la tunica, yelmo de punta y botas; una rodilla doblada, la mano en el pecho y el escudo redondo de madera y bronce roto bajo el brazo; sangre en la ropa",
   "malla": "hy3d-model_38.glb",
@@ -9,7 +9,9 @@
   "sha256_imagen": "c5e1c025ad44e3acbc0ec5c8f18363d1c118403734314af934b2fe9699223522"
  },
  "caido_boca_abajo": {
-  "que": "un muerto boca abajo, quemado: la armadura de escamas ennegrecida con brasas entre las placas, la ropa carbonizada y rota, las manos adelante; sin malla todavia",
+  "que": "un muerto boca abajo, quemado: la armadura de escamas ennegrecida con brasas entre las placas, la ropa carbonizada y rota, las rodillas dobladas y las manos adelante",
+  "malla": "hy3d-model_44.glb",
+  "sha256_malla": "ca3c4736977eccee7a8dd0c630276faf23de738821ffbe403edb9b4b3397fc9f",
   "imagen": "caido_boca_abajo.jpg",
   "original": "Gemini_Generated_Image_126524727c8b6667_4.jpeg",
   "sha256_imagen": "d2fc947790b4a17d2df1df272148c0be9bcd89ff5ccd309a0b4ac78129347682"
@@ -20,7 +22,13 @@
   "sha256_malla": "5bafd32c45b535c9a5047899e6e661b2592c5c72be9822889460815e217a9778",
   "imagen": "bruto_hoja.jpg",
   "original": "Gemini_Generated_Image_126524727c8b6667_1.jpeg",
-  "sha256_imagen": "3eae5e9a341e34e9f3b1eb405dbe76be594bc65a386d3e59f11678fbfcb7eab8"
+  "sha256_imagen": "3eae5e9a341e34e9f3b1eb405dbe76be594bc65a386d3e59f11678fbfcb7eab8",
+  "recorte": [
+   0.0,
+   0.0,
+   0.345,
+   1.0
+  ]
  },
  "bruto_hiena": {
   "que": "el bruto de la piel de hiena: la cabeza de la hiena por yelmo, con las fauces abiertas, y su piel por capa; el pecho desnudo y agrietado de brasas, colmillos colgados, faldon de escamas, brazales y grebas con puas, descalzo",
@@ -61,5 +69,205 @@
   "imagen": "bruto_bronce.jpg",
   "original": "Gemini_Generated_Image_2e64fe2502b82216_2.jpeg",
   "sha256_imagen": "e37ebcf64080c8f1273a39c4af83bb6834170d592b27db01d60ba47c0f7c456c"
+ },
+ "arbol_muerto": {
+  "que": "un arbol muerto y carbonizado, retorcido, con grietas de brasas en el tronco, las ramas secas y las raices al aire",
+  "malla": "hy3d-model_45.glb",
+  "sha256_malla": "17ef23476dc55c77d0e2ebd4f878ef3834cf6fe95c1a91dc98dd19e4d54fcc5b",
+  "modulo": true,
+  "imagen": "arbol_muerto.jpg",
+  "original": "1000053640.jpg",
+  "sha256_imagen": "11ff27b407ca4c93b9e98cb5e4daca9941f94a95cf815720c46fa4f724b73178",
+  "imagen_original": "1728 x 2304, sha256 bf787152417fb56884ac1c85eb444838bb4d93ecc3500dafe7f04f15b205cb7b; aca, a 1536 px (JPEG 90)"
+ },
+ "muro_brecha": {
+  "que": "un tramo de muralla almenada con una gran brecha en el medio, sus escombros y estacas quemadas",
+  "malla": "hy3d-model_46.glb",
+  "sha256_malla": "9cb37c452b7e81a32cbe6482a79d8e5a554b08d00d881feaf31f01e68736caa7",
+  "modulo": true,
+  "imagen": "muro_brecha.jpg",
+  "original": "1000053641.jpg",
+  "sha256_imagen": "0befad000260544cf47aa9da8c10c42fbe49e5fd10d4ec8c4203f70a5cbddd7c",
+  "imagen_original": "2304 x 1728, sha256 76112390888f1ebb108b792b8f5c2c2a85c7d059589132e9c478ab5cfc751de3; aca, a 1536 px (JPEG 90)"
+ },
+ "torre_vigia": {
+  "que": "una torre de vigia: la base cuadrada de piedra, rota, y encima el mirador alto de troncos con su techo",
+  "malla": "hy3d-model_47.glb",
+  "sha256_malla": "6f13ab353048cdcbb7566ae5f586d9398713aa2630cd86bf424d40629a98fefd",
+  "modulo": true,
+  "imagen": "torre_vigia.jpg",
+  "original": "1000053642.jpg",
+  "sha256_imagen": "56baa23f2d223b3b6bf438673caa7929da6b6ae6ca19c75b58b2bc13e569c0c2",
+  "imagen_original": "1728 x 2304, sha256 33370c882963ce7fea65c9d669eea3f20f7452e6deba6cc6bf590cc1213d88ed; aca, a 1536 px (JPEG 90)"
+ },
+ "casa_ruina": {
+  "que": "una casa de piedra en ruinas con la puerta de tablas y la armazon del techo sobre una mitad; la otra mitad, caida, con el hastial suelto",
+  "malla": "hy3d-model_48.glb",
+  "sha256_malla": "357a0e3b94f748585117e7f3b76fa515236f94ee21031ea5eb36e979267665d2",
+  "modulo": true,
+  "imagen": "casa_ruina.jpg",
+  "original": "1000053643.jpg",
+  "sha256_imagen": "0f1c7a81982f770719ad4aa5085949d6b4e0dc5db24399a613f3e379134904f6",
+  "imagen_original": "2304 x 1728, sha256 92e82bf0bcb2637ccc11e1ae5208e66673fc3df27a49955bfbbc81a7f7e45f71; aca, a 1536 px (JPEG 90)"
+ },
+ "portal": {
+  "que": "la puerta de la fortaleza: dos torres almenadas, el arco roto entre ellas y las hojas de madera rotas",
+  "malla": "hy3d-model_49.glb",
+  "sha256_malla": "aae94150e5eb2bd4ffed402b225c065c1b5d359556ea8df0840e69636b8a8f31",
+  "modulo": true,
+  "imagen": "portal.jpg",
+  "original": "1000053648.jpg",
+  "sha256_imagen": "cf7126002c7c8ba178a003d4c6414c6842c6184baf4384250bf1c94d88d22a4d",
+  "imagen_original": "2304 x 1728, sha256 f41bb1c605ec11bcacc96165fa2dd249c285f8a23ae69f79c0cf7dbdf32ea3b9; aca, a 1536 px (JPEG 90)"
+ },
+ "torre_redonda": {
+  "que": "una torre redonda en ruinas, abierta de un lado, con el mirador de madera y su techo",
+  "malla": "hy3d-model_50.glb",
+  "sha256_malla": "f6a8690ca29bc2b1ca61f9bec84104d2b5dbe17eeea3b2acad4c703ea44ac671",
+  "modulo": true,
+  "imagen": "torre_redonda.jpg",
+  "original": "1000053649.jpg",
+  "sha256_imagen": "64605a4e493b35fc6abf7329f52a1adc60da480c7707c1bb449427bfb5b170bc",
+  "imagen_original": "1728 x 2304, sha256 c572e2a8d4bd60f71f90aa4b6db21f944e5a8e6b3b2a390381e11bca36a73d02; aca, a 1536 px (JPEG 90)"
+ },
+ "muro_escalera": {
+  "que": "un tramo de muralla almenada con la escalera y el andamio de madera por adentro, y una brecha",
+  "malla": "hy3d-model_51.glb",
+  "sha256_malla": "cb022a3245f63b9ee39b81d00d8227ed4236d12acb9332bd5de5f4f18eff863b",
+  "modulo": true,
+  "imagen": "muro_escalera.jpg",
+  "original": "1000053650.jpg",
+  "sha256_imagen": "f8bab5f5c002bcb37e735c2d38d0a8c31b538fb4b4878d2c4d6dc13f2525762d",
+  "imagen_original": "2304 x 1728, sha256 db06e40c7c076570b1635111f2962380682149d1b0e0221381582d2502703078; aca, a 1536 px (JPEG 90)"
+ },
+ "casa_ruina_2": {
+  "que": "una casa de piedra con la armazon del techo a dos aguas, los tabiques de tablas por dentro y una esquina caida",
+  "malla": "hy3d-model_52.glb",
+  "sha256_malla": "3a293f5c1b188b8bb9646a732025cc5eb87debc034175bf105daa280950a9f77",
+  "modulo": true,
+  "imagen": "casa_ruina_2.jpg",
+  "original": "1000053651.jpg",
+  "sha256_imagen": "eb7bcb010b3bc4f7f848ce3d754cf88bfc7da4504de4c26a61e7ab01540c7a1e",
+  "imagen_original": "2304 x 1728, sha256 330c7472d657134f74ba25f82a6d8c74a8cf9fa6181a2bb26ac0462230bebfcf; aca, a 1536 px (JPEG 90)"
+ },
+ "torre_alta": {
+  "que": "una torre cuadrada alta y angosta, de piedra ennegrecida, con la plataforma de madera quemada y un brasero arriba",
+  "malla": "hy3d-model_53.glb",
+  "sha256_malla": "57980e71026a14a42d0881f3286f1a38c5ae7eefc7e7594777bcc8ff9bc9e245",
+  "modulo": true,
+  "imagen": "torre_alta.jpg",
+  "original": "1000053652.jpg",
+  "sha256_imagen": "18fd9012f46503bdc5b991bede03fe54cf552916b8d950ddcd1622e2d6371c0a",
+  "imagen_original": "1728 x 2304, sha256 284a717eee763a5d4f5cf6b53055c94f3c28e743a2682044feeda2c2796378d1; aca, a 1536 px (JPEG 90)"
+ },
+ "torreon": {
+  "que": "el torreon de varios pisos en ruinas, almenado, abierto de un lado, con sus vigas y la escalera por dentro",
+  "malla": "hy3d-model_54.glb",
+  "sha256_malla": "ccfcee3f08ecc686d07171dd635ff6603d5bcbfad458d1c1ebb7173eb3f35549",
+  "modulo": true,
+  "imagen": "torreon.jpg",
+  "original": "1000053659.jpg",
+  "sha256_imagen": "835c6c22fc0a53f6eb37105400cdfe7bb5a055947cf8875fac2cc69156718d76",
+  "imagen_original": "2304 x 1728, sha256 c2148104caf9532b292b1ba2f568d19038e779e60e654e641b979164e9e588c9; aca, a 1536 px (JPEG 90)"
+ },
+ "cuartel": {
+  "que": "un cuartel o establo largo en ruinas, con sus pesebres de tablas y el techo roto",
+  "malla": "hy3d-model_55.glb",
+  "sha256_malla": "b07bcdeea6d0cfbbd546118f05a8ba9794f21d493fcec5711d777c00641d4034",
+  "modulo": true,
+  "imagen": "cuartel.jpg",
+  "original": "1000053661.jpg",
+  "sha256_imagen": "d6d161cae638c86bb291806d0cf4885e853c36fa913c8c53afd197c59150c78a",
+  "imagen_original": "2304 x 1728, sha256 da0ff4f31c7df0ba636f2e17c92bcb83dd14882a46993518dc33f02ebfd5fdae; aca, a 1536 px (JPEG 90)"
+ },
+ "muro_adarve": {
+  "que": "un tramo de muralla almenada con el cadalso de madera roto y las vigas caidas al pie, sobre su losa de suelo",
+  "malla": "hy3d-model_56.glb",
+  "sha256_malla": "193752a870d90cc0da8a0a69f543251cd9a9ceb757b0af461a67590a60a3db3a",
+  "modulo": true,
+  "imagen": "muro_adarve.jpg",
+  "original": "1000053664.jpg",
+  "sha256_imagen": "2ece21fe52b2372fd1764463ab1809bc846012334129262633bb36b8795b6d30",
+  "imagen_original": "2304 x 1728, sha256 0728ca728d678bb3f8bfcbfc1100dfa5d86977bfc7ab98f0cf76946942dc7c87; aca, a 1536 px (JPEG 90)"
+ },
+ "campo_lanzas": {
+  "que": "un disco de suelo con lanzas clavadas en todos los angulos (algunas con trapos), espadas, escudos redondos y piezas de armadura alrededor de un crater",
+  "malla": "hy3d-model_57.glb",
+  "sha256_malla": "b278a8530fcceb5c777ea428496a35d9b95f270e6bddbb4392ea0299e9823f28",
+  "modulo": true,
+  "imagen": "campo_lanzas.jpg",
+  "original": "1000053645.jpg",
+  "sha256_imagen": "479e6ecaea99a81e57900a9e3f0d4d2efd24929481873d0a7882054b6df29353",
+  "imagen_original": "2304 x 1728, sha256 1a18cc03a382c17e5521b79479bf192fc77059ec05afd6eca02a9355979752d7; aca, a 1536 px (JPEG 90)"
+ },
+ "campo_estandarte": {
+  "que": "un disco de suelo con lanzas y flechas clavadas en todos los angulos, cuatro tocones quemados, un estandarte roto en su palo, yelmos y escudos",
+  "malla": "hy3d-model_58.glb",
+  "sha256_malla": "8e4869bd3c1f057964a6bc1b4c5bbe01e39915c5d8624f23809305afcbedce8c",
+  "modulo": true,
+  "imagen": "campo_estandarte.jpg",
+  "original": "1000053656.jpg",
+  "sha256_imagen": "a591a3a9d2f496f75fca86a0ad508ed0b38175191fecae03e4abba9f4d2b596c",
+  "imagen_original": "2304 x 1728, sha256 dd8a4ec1d5c9420a1cf7013de2e58642d0e04204df45ba54450a09e380f541e4; aca, a 1536 px (JPEG 90)"
+ },
+ "campo_caidos": {
+  "que": "un disco de suelo cubierto de muertos con armadura de escamas y yelmo, entre escudos redondos de bronce, flechas y huesos",
+  "malla": "hy3d-model_59.glb",
+  "sha256_malla": "d3a8cef987295b8722ecfafd03d62788a725006b3772558d7ca2c22a9dfbe794",
+  "modulo": true,
+  "imagen": "campo_caidos.jpg",
+  "original": "1000053654.jpg",
+  "sha256_imagen": "8e1bb0914886160d50fe77a95ff1ed15131e7b44babfef87f85f02e49d044922",
+  "imagen_original": "2304 x 1728, sha256 78fb3299ccd2d4861901f75ba659fc2b3b371ac765e7a52cb50bba326cb3125c; aca, a 1536 px (JPEG 90)"
+ },
+ "campo_huesos": {
+  "que": "un disco de suelo con muertos con armadura, esqueletos, calaveras, huesos sueltos y escudos",
+  "malla": "hy3d-model_60.glb",
+  "sha256_malla": "90f62d065745610e408f3d621fc943bf9ec557705f263c9b81ad1aa5d6c31e1c",
+  "modulo": true,
+  "imagen": "campo_huesos.jpg",
+  "original": "1000053644.jpg",
+  "sha256_imagen": "1505d1909db69fd98e11b347931c318de29d032c9cc74b6ffa63b153630471d8",
+  "imagen_original": "2304 x 1728, sha256 a989fa7d86021d8cf7b7eac6ed1161921ff60878c2f09bdd86a6c3eb49f7cdf9; aca, a 1536 px (JPEG 90)"
+ },
+ "arbol_hueco": {
+  "que": "un arbol muerto de tronco hueco y partido arriba, con brasas que brillan adentro, dos ramas secas a los lados y las raices al aire",
+  "malla": "hy3d-model_61.glb",
+  "sha256_malla": "ccab97ca7d1116e3ed4a3c485efdcb7590f175caa2d09e95c224d91234e417a1",
+  "modulo": true,
+  "imagen": "arbol_hueco.jpg",
+  "original": "Gemini_Generated_Image_4befb4ca2f7e2bc6_4.jpeg",
+  "sha256_imagen": "b65b540085f11b62d161857792ed35e30e4003d07936a7e2b7754847b36b6334",
+  "imagen_original": "1728 x 2304, sha256 9f5e907806bdd44a978e9918c2b281390b3231bb2946bc1e55473cb5b154d9d0; aca, a 1536 px (JPEG 90)"
+ },
+ "arbol_retorcido": {
+  "que": "un arbol muerto grande de troncos trenzados, carbonizado y con grietas de brasas, la copa ancha de ramas secas y las raices extendidas",
+  "malla": "hy3d-model_62.glb",
+  "sha256_malla": "bce3377bd5be958b312f244402b6412b3d188c9aa25f619a76923b4830f9efc2",
+  "modulo": true,
+  "imagen": "arbol_retorcido.jpg",
+  "original": "Gemini_Generated_Image_4befb4ca2f7e2bc6_1.jpeg",
+  "sha256_imagen": "646e3eb276557a9027c8842c8b2a8f200965cd3a49748abfbf78b4efcffdeeb2",
+  "imagen_original": "1728 x 2304, sha256 a5bb976bec66e75c25e29468aeccb3da7aa392bead1aeea713f25c195f599d99; aca, a 1536 px (JPEG 90)"
+ },
+ "arbol_curvo": {
+  "que": "un arbol muerto de tronco curvado como un signo de pregunta, con las ramas secas caidas y las raices al aire",
+  "malla": "hy3d-model_63.glb",
+  "sha256_malla": "89be133435d8b79529e5573b82ab7c4af18034d787f121fa32c3bb0d030e42ab",
+  "modulo": true,
+  "imagen": "arbol_curvo.jpg",
+  "original": "Gemini_Generated_Image_4befb4ca2f7e2bc6_5.jpeg",
+  "sha256_imagen": "20f99b09695986db02013951f9453a457fb84972eb5e0ff7ac62bdfcbf39ce42",
+  "imagen_original": "1728 x 2304, sha256 6d780956c1db923446c43cfd7d8327d5e96fb2f3856adbbe28d8007bde2c5cab; aca, a 1536 px (JPEG 90)"
+ },
+ "tronco_roto": {
+  "que": "de la imagen de un arbol muerto inclinado por el viento, con la copa de ramas finas hacia un lado: la malla salio solo con el tronco, roto arriba y astillado, y sus raices",
+  "malla": "hy3d-model_64.glb",
+  "sha256_malla": "fc2b0e108ddfdbc90a3fbefd5d7d31ad2bd7a07843173bcf02d74b2a74704614",
+  "modulo": true,
+  "imagen": "tronco_roto.jpg",
+  "original": "Gemini_Generated_Image_4befb4ca2f7e2bc6_3.jpeg",
+  "sha256_imagen": "910a2abc85404dbcef266b478c02aeefe93e9e9084369524222f6363b2a94890",
+  "imagen_original": "1728 x 2304, sha256 8d699c44ac0fbca338dc745dc2f1ffe0b92051fc8e7b62a4765b9f092f7b04f0; aca, a 1536 px (JPEG 90)"
  }
 }

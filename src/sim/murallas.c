@@ -516,10 +516,11 @@ static void linea_fuerte(const WorldSite *st, int site, CityLine *l) {
 bool muralla_sitio(const World *w, int site, Muralla *out) {
     if (!w || site < 0 || site >= w->site_count) return false;
     const WorldSite *st = &w->sites[site];
-    if (st->kind != SITE_FORT && st->kind != SITE_RUINED_FORT) return false;
+    if (st->kind != SITE_FORT && st->kind != SITE_RUINED_FORT && st->kind != SITE_QUEMADA) return false;
     memset(out, 0, sizeof(*out));
     out->x = st->x, out->z = st->z, out->sitio = site, out->r = MURALLA_RECINTO + 14.0f;
-    bool ruina = st->kind == SITE_RUINED_FORT, chica = ruina && (int)(fabsf(st->x) * 0.37f + fabsf(st->z) * 0.61f) % 4 < 2;
+    // La de una tierra quemada (src/sim/quemadas.h), siempre de las grandes: el recinto entero, roto.
+    bool ruina = st->kind != SITE_FORT, chica = st->kind == SITE_RUINED_FORT && (int)(fabsf(st->x) * 0.37f + fabsf(st->z) * 0.61f) % 4 < 2;
     linea_fuerte(st, site, &out->linea);
     // Lo de su region; los de la estepa seca, de adobe.
     sobre_linea(out, w, st->region == REGION_STEPPE ? REGION_DESERT : st->region, &out->linea, st->x, st->z, chica);

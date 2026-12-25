@@ -8,6 +8,7 @@
 #include "../sim/decor.h"
 #include "../sim/hazards.h"
 #include "../sim/noise.h"
+#include "../sim/quemadas.h"
 #include "platform.h"
 #include "world/fastnoise.h"
 #include "world/trees.h"
@@ -20,7 +21,8 @@
 // avanzar el glaciar para cubrirlo (world_glacier_reach).
 // A_WALL: cuanto es el muro de roca del otro lado del canal del bosque (world_forest_wall, docs/AGUA.md fase 5).
 // A_DITCH: cuanto es el foso de una ciudadela (terrain_foso).
-enum { A_H, A_SLOPE, A_LIGHT, A_PATCH, A_DESERT, A_FOREST, A_HIGH, A_FJORD, A_SHORE, A_EDGE, A_BANK, A_KIND, A_GLACIER, A_WALL, A_CLAY, A_OPEN, A_TRAIL, A_DITCH, TRI_ATTRS };
+// A_BURN: cuanto es tierra quemada (world_quemada, src/sim/quemadas.h); A_ROCKY, cuanto es pedregal en ella (quemada_pedregal).
+enum { A_H, A_SLOPE, A_LIGHT, A_PATCH, A_DESERT, A_FOREST, A_HIGH, A_FJORD, A_SHORE, A_EDGE, A_BANK, A_KIND, A_GLACIER, A_WALL, A_CLAY, A_OPEN, A_TRAIL, A_DITCH, A_BURN, A_ROCKY, TRI_ATTRS };
 enum { KIND_GROUND, KIND_CANOPY, KIND_TRUNK, KIND_ROCK, KIND_BUSH };
 // Las mallas de agua de cada chunk: el agua (cada vertice con el color de su agua y su hielo), el hielo que
 // aguanta (sin el brillo de las ondas) y la espuma (rompientes y rapidos).
@@ -200,7 +202,7 @@ static Color sea_tint(float depth) {
 // sotobosque de coniferas, tundra del altiplano, musgo de la costa y arena del desierto;
 // tierra y roca en las pendientes; barro con lluvia; orillas; nieve, hielo y glaciares.
 // h: altura relativa al llano; patch en [0, 1]: manchas (nieve a medio cubrir).
-static Color ground_color(const TerrainLook *L, const float *a, float h) {
+static Color ground_color_sano(const TerrainLook *L, const float *a, float h) {
     float h_abs = a[A_H], slope = a[A_SLOPE], patch = a[A_PATCH], desert = a[A_DESERT];
     const Color green = { 112, 150, 70, 255 }, dry = { 188, 168, 106, 255 }, ochre = { 172, 124, 68, 255 };
     const Color dormant = { 140, 128, 98, 255 }, dirt = { 140, 110, 76, 255 }, rock = { 120, 116, 108, 255 };
@@ -283,6 +285,25 @@ static Color ground_color(const TerrainLook *L, const float *a, float h) {
     return c;
 }
 
+// Las tierras quemadas (src/sim/quemadas.h, A_BURN): la tierra negra con manchas de ceniza y algo de la brasa, en todas
+// las estaciones; la nieve no se asienta (el fuego no se apaga) y el pasto no crece. En el borde, de a poco.
+#define BURNT_CHAR ((Color){ 40, 35, 32, 255 })
+#define BURNT_ASH ((Color){ 96, 92, 88, 255 })
+#define BURNT_EMBER ((Color){ 78, 42, 28, 255 })
+#define BURNT_SCORCH ((Color){ 122, 96, 62, 255 }) // lo chamuscado (de 0 a QUEMADA_SECO): el pasto seco y la tierra tostada
+#define BURNT_STONE ((Color){ 86, 82, 78, 255 })   // los pedregales (A_ROCKY): la roca, gris y tiznada
+static Color burnt(Color c, const float *a, float k) {
+    if (a[A_BURN] <= 0.0f) return c;
+    float seco = fminf(a[A_BURN] / QUEMADA_SECO, 1.0f), negro = Clamp((a[A_BURN] - QUEMADA_SECO) / (1.0f - QUEMADA_SECO), 0.0f, 1.0f);
+    negro *= 1.0f - 0.6f * Clamp(a[A_TRAIL], 0.0f, 1.0f);          // los senderos: la tierra pisada, con menos ceniza
+    Color b = mixc(BURNT_CHAR, BURNT_ASH, a[A_PATCH] * a[A_PATCH]); // las manchas de ceniza
+    b = mixc(b, BURNT_EMBER, 0.3f * (1.0f - a[A_PATCH]));            // y lo rojizo de la brasa
+    b = mixc(b, BURNT_STONE, 0.75f * a[A_ROCKY]);                    // y los pedregales
+    return mixc(mixc(c, BURNT_SCORCH, 0.7f * seco * k), b, negro * k);
+}
+
+static Color ground_color(const TerrainLook *L, const float *a, float h) { return burnt(ground_color_sano(L, a, h), a, 1.0f); }
+
 // Rocas: gris (rojiza en el desierto), con liquen; nieve encima en invierno y en lo alto.
 static Color rock_color(const TerrainLook *L, const float *a) {
     Color c = mixc((Color){ 118, 114, 106, 255 }, (Color){ 142, 138, 126, 255 }, a[A_PATCH]);
@@ -290,7 +311,7 @@ static Color rock_color(const TerrainLook *L, const float *a) {
     c = mixc(c, (Color){ 104, 116, 92, 255 }, 0.25f * a[A_FJORD]); // liquen de la costa
     float cover = L->snow_cover * (a[A_SLOPE] < 0.5f ? 1.0f : 0.3f);
     if (a[A_H] > L->snowline - 4.0f) cover = fmaxf(cover, 0.8f);
-    return mixc(c, (Color){ 226, 232, 240, 255 }, a[A_SLOPE] < 0.4f ? cover : cover * 0.4f);
+    return burnt(mixc(c, (Color){ 226, 232, 240, 255 }, a[A_SLOPE] < 0.4f ? cover : cover * 0.4f), a, 0.75f); // tiznadas
 }
 
 // Matas y arbustos: verdes en primavera, secos en verano, ocres en otoño; flores de la
@@ -305,7 +326,8 @@ static Color bush_color(const TerrainLook *L, const float *a) {
         static const Color FLOWERS[3] = { { 214, 92, 120, 255 }, { 226, 200, 84, 255 }, { 156, 120, 200, 255 } };
         c = mixc(c, FLOWERS[(int)(a[A_PATCH] * 997.0f) % 3], (L->greenness - 0.5f) * 1.6f);
     }
-    return mixc(c, (Color){ 222, 228, 236, 255 }, L->snow_cover * 0.85f);
+    c = mixc(c, (Color){ 222, 228, 236, 255 }, L->snow_cover * 0.85f);
+    return mixc(c, BURNT_CHAR, a[A_BURN]); // las de las tierras quemadas, carbonizadas
 }
 
 static Color tree_color(const TerrainLook *L, const float *a) {
@@ -331,6 +353,8 @@ static TerrainTex ground_tex(const float *a, float slope) {
     if (hi > 0.5f && slope > 0.6f) return TT_SERAC;                                // barrancos de permafrost
     if (a[A_GLACIER] <= 1.0f && slope < 0.45f) return TT_SNOW;                     // la lengua del glaciar, o el limo que deja al retroceder
     if (a[A_WALL] > 0.5f) return slope > 0.4f ? TT_STRATA : TT_ROCK;             // el muro tras el canal del bosque
+    if (a[A_BURN] > 0.5f && slope < 0.6f) // las tierras quemadas: la ceniza y la tierra negra, sus senderos y sus pedregales
+        return a[A_TRAIL] > 0.5f ? TT_MUD : a[A_ROCKY] > 0.5f ? TT_ROCK : TT_BLACKSAND;
     if (fj > 0.5f && a[A_H] < SEA_LEVEL + 4.0f && slope < 0.6f) return TT_BLACKSAND; // la playa de arena volcanica
     if (a[A_BANK] > 0.45f && de < 0.5f && slope < 0.6f) return TT_COBBLES;       // el lecho de cantos que el rio lava
     if (a[A_H] > g_perma_snow && slope < 0.7f) return TT_SNOW;
@@ -1061,6 +1085,8 @@ int terrain_obstacles(const Terrain *t, float x, float z, float y, float range, 
         if (t->has_puente[i]) n += puente_obstaculos(&t->puente[i], x, z, y, range, out + n, max - n);
     for (int i = 0; i < t->murallas && n < max; i++) // las murallas: sus muros abajo; arriba, sus parapetos y almenas
         n += muralla_obstaculos(&t->muralla[i], x, z, y, range, out + n, max - n);
+    for (int i = 0; i < t->quemadas && n < max; i++) // las tierras quemadas: sus ruinas y los troncos de sus arboles muertos
+        n += quemada_obstaculos(&t->quemada[i], x, z, range, out + n, max - n);
     return n;
 }
 
@@ -1427,8 +1453,14 @@ static bool tree_slot(const Terrain *t, int gx, int gz, ChunkTree *out) {
     if (kind != TREE_PINE && ((gx + gz) & 1)) return false;
     TreeSeason state = flora_tree_state(flora_arid(k, nw), (float)(hash2(gx, gz, t->seed ^ 0xD5EADu) & 0xFFFF) / 65536.0f);
     float rodal = k[REGION_FOREST] * (1.0f - open); // en un rodal cerrado, las copas se tocan
+    // En las tierras quemadas (src/sim/quemadas.h): en lo quemado del todo no crecen (ahi estan los retorcidos de la mancha);
+    // en lo chamuscado, casi todos secos, sin hojas; mas adentro, carbonizados.
+    QuemadaArbolTerreno quema = quemada_arbol_terreno(world_quemada(t->world, x, z, NULL), (float)(h2 & 0xFF) / 255.0f);
+    if (quema == QARBOL_NINGUNO) return false;
+    bool quemado = quema == QARBOL_CARBON;
+    if (quema != QARBOL_VIVO) state = TREES_DEAD;
     *out = (ChunkTree){ x, y, z, 0.6f + 0.4f * r1 * (0.6f + 0.4f * k[REGION_FOREST]) + 0.3f * rodal, (float)(h2 >> 16) / 65536.0f * 2.0f * PI,
-                        (unsigned char)kind, (unsigned char)state };
+                        (unsigned char)kind, (unsigned char)state, (unsigned char)quemado };
     return true;
 }
 
@@ -1461,6 +1493,7 @@ static int prop_slot(const Terrain *t, int gx, int gz, PropSlot *o) {
         if (d2 < r * r) bloques = fmaxf(bloques, 1.0f - sqrtf(d2) / r);
     }
     rd += 0.4f * bloques;
+    rd += 0.35f * quemada_pedregal(t->world, world_quemada(t->world, x, z, NULL), x, z); // los pedregales de las tierras quemadas
     float bd = bush_density(k, near_water) * (1.0f + k[REGION_STEPPE] * (1.7f * steppe_scrub(t, x, z) - 0.7f));
     o->open = k[REGION_FOREST] > 0.02f ? world_forest_open(t->world, x, z) : 0.0f;
     if (k[REGION_FOREST] > 0.02f && k[REGION_FOREST] * world_trail(t->world, x, z) > 0.2f) return 0; // en el sendero, nada
@@ -2001,11 +2034,24 @@ static void seed_decor(const Terrain *t, Chunk *ch) {
         d->biome = 0;
         for (int r = 1; r < REGION_COUNT; r++)
             if (k[r] > k[d->biome]) d->biome = (unsigned char)r;
+        d->burnt = world_quemada(t->world, d->x, d->z, NULL) > 0.5f; // en una tierra quemada, tiznado
     }
 }
 
 // Los datos de una celda del suelo, los de su centro (mx, mz; hm, su altura media): las manchas, los pesos de region,
 // la orilla, el borde, el lecho, el glaciar y el muro. A_H, A_SLOPE y A_LIGHT van por triangulo.
+// Cuanto es sendero de las tierras quemadas (0..1) en (x, z): 1 en su ancho y, hasta 1,5 m afuera, de a poco.
+static float burnt_trail(const Terrain *t, float x, float z) {
+    float best = 0.0f;
+    for (int i = 0; i < t->quemadas; i++) {
+        const QuemadaChoques *c = &t->quemada[i];
+        float dx = x - c->x, dz = z - c->z, lejos = c->alcance + 20.0f;
+        if (dx * dx + dz * dz > lejos * lejos) continue;
+        best = fmaxf(best, Clamp(1.0f - quemada_sendero(c->sendero, c->senderos, x, z) / 1.5f, 0.0f, 1.0f));
+    }
+    return best;
+}
+
 static void cell_attrs(const Terrain *t, float mx, float mz, float hm, float *at) {
     float k[REGION_COUNT];
     world_region_weights_soft(t->world, mx, mz, k);
@@ -2021,6 +2067,8 @@ static void cell_attrs(const Terrain *t, float mx, float mz, float hm, float *at
     at[A_GLACIER] = world_glacier_reach(t->world, mx, mz);
     at[A_WALL] = world_forest_wall(t->world, mx, mz);
     at[A_OPEN] = k[REGION_FOREST] > 0.02f ? world_forest_open(t->world, mx, mz) : 0.0f; // los claros del bosque
+    at[A_BURN] = world_quemada(t->world, mx, mz, NULL);                                 // las tierras quemadas
+    at[A_ROCKY] = quemada_pedregal(t->world, at[A_BURN], mx, mz);                       // y sus pedregales
 }
 
 // El foso de las ciudadelas de la estepa y del bosque (docs/PLAN_CIUDADELAS.md): una franja de tierra oscura afuera de
@@ -2092,6 +2140,8 @@ static Chunk build_chunk(const Terrain *t, int cx, int cz) {
                 // Los senderos del bosque, en el medio de cada triangulo: ni en las cuestas, ni en el agua, ni en el lecho.
                 if (g[A_FOREST] > 0.02f && g[A_SLOPE] < 0.4f && g[A_SHORE] > 0.3f && g[A_BANK] < 0.45f)
                     g[A_TRAIL] = g[A_FOREST] * world_trail(t->world, (tri[k][0].x + tri[k][1].x + tri[k][2].x) / 3.0f, (tri[k][0].z + tri[k][1].z + tri[k][2].z) / 3.0f);
+                if (g[A_BURN] > 0.0f && g[A_SHORE] > 0.3f) // los senderos de las tierras quemadas
+                    g[A_TRAIL] = fmaxf(g[A_TRAIL], burnt_trail(t, (tri[k][0].x + tri[k][1].x + tri[k][2].x) / 3.0f, (tri[k][0].z + tri[k][1].z + tri[k][2].z) / 3.0f));
                 if (g[A_SHORE] > 0.3f) // el foso de las ciudadelas, en seco
                     g[A_DITCH] = terrain_foso(t, (tri[k][0].x + tri[k][1].x + tri[k][2].x) / 3.0f, (tri[k][0].z + tri[k][1].z + tri[k][2].z) / 3.0f);
                 gmat[iz + 1][ix + 1][k] = (unsigned char)ground_tex(g, g[A_SLOPE]);
@@ -2157,6 +2207,7 @@ static Chunk build_chunk(const Terrain *t, int cx, int cz) {
             at[A_DESERT] = ps.k[REGION_DESERT], at[A_FOREST] = ps.k[REGION_FOREST] * (1.0f - 0.6f * ps.open), at[A_HIGH] = ps.k[REGION_HIGHLAND],
             at[A_FJORD] = ps.k[REGION_FJORD]; // en un claro, las matas del prado (no las del sotobosque)
             at[A_SLOPE] = ps.slope;
+            at[A_BURN] = world_quemada(t->world, ps.base.x, ps.base.z, NULL);
             if (kind == 1) push_rock(&b, ps.base, ps.size, ps.hash, at);
             else push_bush(&b, ps.base, ps.size, ps.size2, ps.patch, at);
             if (kind == 1 && ps.size >= 0.6f && rock_count < CHUNK_ROCKS)
@@ -2215,7 +2266,8 @@ static Chunk build_chunk(const Terrain *t, int cx, int cz) {
                 else if (wk == WATER_LAKE && wl > y + 2.0f && r0 < 0.05f) kind = VF_ICEBERG, y = wl;
             }
             if (kind < 0 || near_bridge(t, x, z, feature_radius(kind) * scale + 0.5f)) continue; // ni sobre un puente
-            ch.feat[ch.feat_count++] = (ChunkFeature){ x, y, z, r2 * 2.0f * PI, scale, (unsigned char)kind, (unsigned char)(h >> 8) };
+            ch.feat[ch.feat_count++] = (ChunkFeature){ x, y, z, r2 * 2.0f * PI, scale, (unsigned char)kind, (unsigned char)(h >> 8),
+                                                       (unsigned char)(world_quemada(t->world, x, z, NULL) > 0.5f) };
         }
     seed_decor(t, &ch); // el decorado de OpenGameArt, con sus normas (src/sim/decor.h)
     ch.model = make_model(&b);
@@ -2257,7 +2309,7 @@ static void free_chunk(Chunk *c) {
 #define FAR_VERTS (FAR_CELLS + 1)
 #define FAR_HAZE_NEAR 350.0f
 typedef struct {
-    float h, k[REGION_COUNT], edge, glacier, wall, open;
+    float h, k[REGION_COUNT], edge, glacier, wall, open, burn;
     WaterBodies wb; // sus aguas: far_fill las resuelve en la estacion de las mallas
 } FarVert;
 static struct {
@@ -2311,6 +2363,7 @@ static void far_sample(const Terrain *t, FarVert *f, int gx, int gz) {
     f->glacier = world_glacier_reach(t->world, x, z);
     f->wall = world_forest_wall(t->world, x, z);
     f->open = f->k[REGION_FOREST] > 0.02f ? world_forest_open(t->world, x, z) : 0.0f;
+    f->burn = world_quemada(t->world, x, z, NULL);
 }
 
 // Mueve la ventana de datos a la nueva esquina: copia lo que ya estaba y pide lo nuevo.
@@ -2378,6 +2431,7 @@ static void far_fill(const Terrain *t) {
                 at[A_GLACIER] = (a->glacier + b->glacier + c->glacier) / 3.0f;
                 at[A_WALL] = (a->wall + b->wall + c->wall) / 3.0f;
                 at[A_OPEN] = (a->open + b->open + c->open) / 3.0f;
+                at[A_BURN] = (a->burn + b->burn + c->burn) / 3.0f;
                 float water = (wlv[va] + wlv[vb] + wlv[vc]) / 3.0f;
                 Color base;
                 int ramp = 0; // la columna de la rampa: 0, nada; 1, los estratos; 8, el hielo (mas la bruma)
@@ -2392,7 +2446,8 @@ static void far_fill(const Terrain *t) {
                     base = ground_color(&t->look, at, at[A_H] - t->plain);
                     float trees = Clamp(tree_density(a->k, 0.0f, at[A_OPEN], 0.5f) / 0.62f, 0.0f, 1.0f) * (at[A_H] < t->look.snowline ? 0.85f : 0.0f) *
                                   (1.0f - Clamp(at[A_WALL] * 2.0f, 0.0f, 1.0f)) * // el muro tras el canal: roca, sin bosque
-                                  (1.0f - 0.8f * flora_dry(at[A_DESERT]));          // la transicion al desierto: secos, sin copa verde
+                                  (1.0f - 0.8f * flora_dry(at[A_DESERT])) *         // la transicion al desierto: secos, sin copa verde
+                                  (1.0f - fminf(at[A_BURN] / QUEMADA_SECO, 1.0f));  // las tierras quemadas: secos o ninguno, sin copa
                     base = mixc(base, tree_color(&t->look, (float[TRI_ATTRS]){ [A_PATCH] = 0.6f, [A_KIND] = KIND_CANOPY, [A_H] = at[A_H] }), trees);
                     base = shade(base, 0.55f + 0.45f * fmaxf(0.0f, Vector3DotProduct(n, sun)));
                 }
@@ -2501,6 +2556,10 @@ void terrain_init(Terrain *t, unsigned seed) {
     }
     for (int i = 0; i < t->world->site_count && t->murallas < TERRAIN_MURALLAS; i++) // los fuertes y las fortalezas derruidas
         if (muralla_sitio(t->world, i, &t->muralla[t->murallas])) t->murallas++;
+    t->quemadas = 0; // las tierras quemadas: lo que choca de cada una (armada aca, fuera de la pila)
+    static Quemada q;
+    for (int i = 0; i < t->world->site_count && t->quemadas < TERRAIN_QUEMADAS; i++)
+        if (quemada_armar(t->world, i, &q)) quemada_choques(&q, &t->quemada[t->quemadas++]);
     // Aspecto inicial: verano seco, sin nieve, el glaciar atras y los cauces llenos.
     t->look = (TerrainLook){ .greenness = 0.4f, .snowline = t->plain + 40.0f, .temp = 20.0f, .temp_late = 20.0f, .melt = 1.0f };
     t->meshed = look_season(&t->look);
@@ -2751,7 +2810,7 @@ static void draw_features(const Terrain *t) {
                 at.y += 0.06f * sinf(time * 0.9f + ph);
                 yaw += 0.2f * sinf(time * 0.013f + ph);
             }
-            voxs_draw_feature((VoxFeature)f->kind, f->variant, at, yaw, f->scale, WHITE);
+            voxs_draw_feature((VoxFeature)f->kind, f->variant, at, yaw, f->scale, f->burnt ? TERRAIN_BURNT_TINT : WHITE);
         }
     }
 }
@@ -2773,7 +2832,7 @@ void terrain_draw_trees(const Terrain *t, Camera3D cam) {
             const ChunkTree *tr = &ch->trees[k];
             TreeSeason se = tr->y > t->look.snowline - 4.0f ? TREES_SNOW : season; // al pie del glaciar, nevados todo el año
             if (tr->state != TREES_SUMMER) se = (TreeSeason)tr->state; // la transicion al desierto: secos o muertos todo el año
-            trees_draw((TreeKind)tr->kind, se, (Vector3){ tr->x, tr->y, tr->z }, tr->scale, tr->yaw, WHITE);
+            trees_draw((TreeKind)tr->kind, se, (Vector3){ tr->x, tr->y, tr->z }, tr->scale, tr->yaw, tr->burnt ? TREE_BURNT_TINT : WHITE);
         }
     }
 }

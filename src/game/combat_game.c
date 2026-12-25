@@ -26,6 +26,7 @@
 #include "sim/body.h"
 #include "sim/hazards.h"
 #include "sim/melee.h"
+#include "sim/quemadas.h"
 #include "sim/squad.h"
 #include "sim/stealth.h"
 #include "sim/targeting.h"
@@ -55,6 +56,8 @@
 #define FIRE_ARROW_BURN 7.0f  // daño de quemadura extra de una flecha encendida
 #define MOUNT_REACH 0.9f      // a caballo se llega mas lejos
 #define MOUNT_WEIGHT 80.0f    // kg que suma la montura contra derribos
+#define BRUTE_WEIGHT 120.0f   // y los que suma el bruto (un gigante de 2,7 m): cuesta tumbarlo y no se lo traba
+#define BRUTE_WINDUP 1.5f     // lo que tarda de mas en anunciar su golpe (lento y pesado)
 #define GALLOP_SPEED 6.0f     // m/s: por encima, la lanza derriba y se arrolla
 #define RIDER_LIFT 1.1f       // altura del jinete sobre el suelo
 #define ENEMY_HORSE_ID "animal.montura.caballo_estepario" // el caballo de los jinetes enemigos (con silla y asiento)
@@ -130,8 +133,16 @@ static void dry_step(const Terrain *t, float x0, float z0, float *x, float *z) {
 // Con quien se cuenta lo que lleva el jugador (las flechas, las hierbas): adentro, el de afuera, que quedo en la boca.
 static const Player *inv_p(const Player *p) { return g_cave && g_cave_out ? g_cave_out : p; }
 
-// Los numeros de un enemigo: los de su clase; los de la fiera de la guarida, los de su especie.
+// Los numeros de un enemigo: los de su clase; los de la fiera de la guarida, los de su especie; los del bruto, con su
+// modelo (en species: bruto_modelo, src/sim/quemadas.h).
 static const EnemyDef *edef(const Enemy *e) {
+    if (e->kind == ENEMY_BRUTE) {
+        static EnemyDef brutes[QUEMADA_BRUTO_MODELOS];
+        static bool brute_ready[QUEMADA_BRUTO_MODELOS];
+        int m = e->species >= 0 && e->species < QUEMADA_BRUTO_MODELOS ? e->species : 0;
+        if (!brute_ready[m]) brutes[m] = *enemy_def(ENEMY_BRUTE), brutes[m].model = quemada_bruto_id(m), brute_ready[m] = true;
+        return &brutes[m];
+    }
     if (e->kind != ENEMY_BEAST) return enemy_def(e->kind);
     static EnemyDef defs[SPECIES_COUNT];
     static bool ready[SPECIES_COUNT];
@@ -273,6 +284,15 @@ int cb_cave_spawn(Combat *cb, int kind, int species, float x, float z, float yaw
 
 static void spawn_party(Combat *cb, const char *what, Vector3 c, float ang, const Terrain *t, const Vector3 *home, char *log,
                         size_t len);
+
+int cb_spawn_brute(Combat *cb, const Terrain *t, int modelo, float x, float z, float yaw) {
+    Enemy *e = spawn_enemy(cb, ENEMY_BRUTE, (Vector3){ x, 0.0f, z }, t);
+    if (!e) return -1;
+    e->species = modelo;
+    e->armed = e->shield = false; // a puño limpio
+    e->yaw = yaw;
+    return (int)(e - cb->enemies);
+}
 
 int cb_spawn_city_guard(Combat *cb, const Terrain *t, int city, int n, Vector3 from, Vector3 to) {
     int made = 0;
@@ -606,8 +626,9 @@ static void enemy_down_check(Combat *cb, Enemy *e) {
     if (cb->hostage == (int)(e - cb->enemies) + 1) cb->hostage = 0; // el rehen cae: se suelta
     if (e->mounted) unhorse(cb, e, e->state != EN_ICE); // cae de la silla (en el agua helada, al agua)
     if (e->state != EN_DOWN) g_fight_falls++; // para el renombre: uno menos en pie
-    // Abatido en el agua helada, se ahoga; la fiera de la guarida que cae, muere (no se la toma prisionera).
-    if (e->h.dead || down_is_lethal(&e->h) || e->state == EN_ICE || e->kind == ENEMY_BEAST) {
+    // Abatido en el agua helada, se ahoga; la fiera de la guarida que cae, muere (no se la toma prisionera), y el bruto
+    // que cae, tambien: no queda desmayado.
+    if (e->h.dead || down_is_lethal(&e->h) || e->state == EN_ICE || e->kind == ENEMY_BEAST || e->kind == ENEMY_BRUTE) {
         e->state = EN_DEAD;
         e->corpse = CORPSE_SECONDS;
     } else if (e->state != EN_DOWN) {
@@ -709,6 +730,7 @@ static int side(EnemyKind k) {
     case ENEMY_ROYAL_ARCHER:
     case ENEMY_CROSSBOWMAN:
     case ENEMY_CHARIOT: return 2;
+    case ENEMY_BRUTE: return 3; // los brutos, de nadie
     default: return 0;
     }
 }
@@ -720,13 +742,14 @@ static Enemy *hostage_of(Combat *cb) {
 }
 
 // La espalda ganada: el enemigo en pie mas cercano con el jugador en su cono trasero, a tiro, que no
-// lo noto (o esta aturdido). A caballo no se le gana (src/sim/stealth.h).
+// lo noto (o esta aturdido). A caballo no se le gana (src/sim/stealth.h), ni al bruto: es un gigante de 2,7 m, que no
+// se agarra del cuello ni cae de una puñalada.
 static Enemy *back_open(Combat *cb, const Player *p) {
     Enemy *best = NULL;
     float bd = BACKSTAB_RANGE;
     for (int i = 0; i < CB_MAX_ENEMIES; i++) {
         Enemy *e = &cb->enemies[i];
-        if (!standing(e) || e->mounted) continue;
+        if (!standing(e) || e->mounted || e->kind == ENEMY_BRUTE) continue;
         float d = dist2(e->pos, p->pos);
         bool noticed = e->target == 0, stunned = e->stagger > 0.0f || e->knock > 0.0f;
         if (d < bd && stealth_backstab(e->pos.x, e->pos.z, e->yaw, p->pos.x, p->pos.z, noticed, stunned)) bd = d, best = e;
@@ -895,7 +918,7 @@ static Fighter fighter_enemy(const Enemy *e, Vector3 from) {
     // Fuerza: su daño frente al de su arma (un bandido curtido pega mas con el mismo sable).
     float wd = weapon_stats(def->weapon).damage;
     f.strength = wd > 0.0f ? def->damage / wd : 1.0f;
-    f.weight = armor_kg(&e->armor) + (e->mounted ? MOUNT_WEIGHT : 0.0f);
+    f.weight = armor_kg(&e->armor) + (e->mounted ? MOUNT_WEIGHT : 0.0f) + (e->kind == ENEMY_BRUTE ? BRUTE_WEIGHT : 0.0f);
     f.health = fmaxf(0.0f, e->h.hp / e->h.hp_max);
     f.ring = e->armed && weapon_stats(def->weapon).ring;
     return f;
@@ -1402,8 +1425,9 @@ static void enemy_windup(Combat *cb, Enemy *e, Player *p, GameActions *ga, Troop
     if (e->mounted && mv != MOVE_LIGHT && mv != MOVE_HEAVY) mv = MOVE_HEAVY; // a caballo: solo el arma
     if ((mv == MOVE_SHIELD_BASH && !e->shield) || (mv == MOVE_HOOK && !weapon_can_hook(weapon))) mv = MOVE_HEAVY;
     e->windup_move = (int)mv + 1;
-    // El pesado se anuncia mas; las armas cortas, menos.
-    e->windup = MELEE_WINDUP * (mv == MOVE_HEAVY ? 1.4f : weapon_is_short(weapon) ? 0.85f : 1.0f);
+    // El pesado se anuncia mas; las armas cortas, menos; el bruto, todo mas (lento y pesado).
+    e->windup = MELEE_WINDUP * (mv == MOVE_HEAVY ? 1.4f : weapon_is_short(weapon) ? 0.85f : 1.0f) *
+                (e->kind == ENEMY_BRUTE ? BRUTE_WINDUP : 1.0f);
 }
 
 // El golpe anunciado cae sobre quien sea ahora su objetivo, si sigue a tiro.
@@ -2196,6 +2220,14 @@ static const void *target_who(const GameActions *ga, const Troop *troop, const P
     return NULL;
 }
 
+// El bruto no sale de lo quemado: su meta, atada a su mancha (la de donde empezo a rondar: su casa, src/sim/quemadas.h). El
+// que va tras alguien que salio se planta en el borde.
+static void brute_leash(const World *w, const Enemy *e, Vector3 *goal) {
+    int s;
+    if (world_quemada(w, e->home.x, e->home.z, &s) <= 0.0f || s < 0) return;
+    quemada_atar(w, w->sites[s].x, w->sites[s].z, &goal->x, &goal->z);
+}
+
 static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop, Props *props, const Terrain *t, bool night,
                            float dt, char *log, size_t len) {
     for (int i = 0; i < CB_MAX_ENEMIES; i++) {
@@ -2220,6 +2252,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
         }
         if (e->falling) continue; // en el aire (o rodando): ni pelea ni se mueve
         health_update(&e->h, &cb->rng, dt, false, 0.0f);
+        if (e->kind == ENEMY_BRUTE) e->h.blood = 1.0f; // el bruto esta muerto: no tiene sangre que perder, solo cae de los golpes
         enemy_down_check(cb, e); // se desangro
         if (e->state == EN_DEAD) continue;
         if (dist2(e->pos, p->pos) > DESPAWN_DIST) {
@@ -2338,7 +2371,8 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
         bool swim = !g_cave && terrain_water_step_at(t, e->pos.x, e->pos.z, e->pos.y) == WSTEP_SWIM; // nadando no tira (el cuerpo a cuerpo, si)
         // Escarmiento: las pieles de depredador espantan. Al ver de cerca a quien las lleva puede
         // echarse atras un rato, y herido huye antes (los fanaticos del culto casi no se inmutan).
-        float dread = target >= 0 ? ag_dread(ga, troop, target) * (e->kind == ENEMY_FANATIC ? 0.3f : 1.0f) : 0.0f;
+        float dread = target >= 0 ? ag_dread(ga, troop, target) * (e->kind == ENEMY_FANATIC ? 0.3f : e->kind == ENEMY_BRUTE ? 0.0f : 1.0f)
+                                  : 0.0f; // al bruto no lo espanta nada
         if (target < 0 || best > 12.0f) e->awed = e->awed && target >= 0;
         else if (!e->awed) {
             e->awed = true;
@@ -2442,9 +2476,10 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
         } else {
             e->state = EN_WANDER;
             if (e->timer <= 0.0f) {
-                float a = rng_float(&cb->rng) * 2.0f * PI, r = rng_float(&cb->rng) * 12.0f;
+                bool brute = e->kind == ENEMY_BRUTE; // el bruto ronda lejos, buscando a quien matar
+                float a = rng_float(&cb->rng) * 2.0f * PI, r = rng_float(&cb->rng) * (brute ? QUEMADA_BRUTO_RONDA : 12.0f);
                 e->wander_to = (Vector3){ e->home.x + cosf(a) * r, 0, e->home.z + sinf(a) * r };
-                e->timer = 4.0f + rng_float(&cb->rng) * 5.0f;
+                e->timer = (brute ? 14.0f : 4.0f) + rng_float(&cb->rng) * 5.0f;
             }
             goal = g_cave ? e->home : e->wander_to; // adentro, cada uno en su lugar (junto al fuego, de guardia)
             speed = def->speed * (dist2(e->pos, e->home) > 20.0f ? 0.7f : 0.3f); // lejos de su sitio (o yendo a asaltar), a paso firme
@@ -2469,6 +2504,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
                 if (ld > FORMATION_LEASH) goal.x = sx + lx / ld * FORMATION_LEASH, goal.z = sz + lz / ld * FORMATION_LEASH;
             }
         }
+        if (e->kind == ENEMY_BRUTE && !g_cave && t && t->world) brute_leash(t->world, e, &goal); // no sale de su mancha
         if (g_cave) { // adentro, de sala en sala por los pasillos (src/sim/caves.h)
             float wx, wz;
             if (cave_route(g_cave, e->pos.x, e->pos.z, goal.x, goal.z, &wx, &wz)) goal.x = wx, goal.z = wz;
@@ -3722,7 +3758,8 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
         Region home = g_cave ? (Region)g_cave->region : t && t->world ? world_region(t->world, e->home.x, e->home.z) : REGION_STEPPE;
         unsigned capas[GENTE_CAPAS];
         bool tinte = false;
-        const InvItem *person = ga_person(props, ga->inv, pid, gente_rol_enemigo(e->look), home, false, capas, &tinte);
+        // El bruto no es de la gente: va con su modelo (el de edef), que lleva los clips del cuerpo gigante.
+        const InvItem *person = e->kind == ENEMY_BRUTE ? NULL : ga_person(props, ga->inv, pid, gente_rol_enemigo(e->look), home, false, capas, &tinte);
         if (person) it = person;
         bool own = props_has_model(props, it), modeled = own || (base && props_has_model(props, base));
         Vector3 seat; // a caballo, con modelo: donde va su pelvis, en la silla de su caballo
@@ -3775,7 +3812,7 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             Color light = props_get_tint(), cloth = enemy_colors(e->look, e->hit_anim > 0.0f).cloth;
             if (!own) props_set_tint(ColorTint(light, (Color){ (unsigned char)(96 + cloth.r * 5 / 8), (unsigned char)(96 + cloth.g * 5 / 8),
                                                               (unsigned char)(96 + cloth.b * 5 / 8), 255 }));
-            else if (person && e->hit_anim > 0.0f) props_set_tint(ColorTint(light, (Color){ 255, 214, 204, 255 })); // el golpe
+            else if ((person || e->kind == ENEMY_BRUTE) && e->hit_anim > 0.0f) props_set_tint(ColorTint(light, (Color){ 255, 214, 204, 255 })); // el golpe
             props_set_colors(person && tinte ? capas : NULL);
             // El que cae muerto del caballo: el clip de morir, entero mientras cae y rueda (RIDER_DEATH_SECONDS).
             float fit = anim_is_stroke(clip) ? stroke : e->falling && dead ? fmaxf(0.05f, RIDER_DEATH_SECONDS - e->fall_t) : 0.0f;
