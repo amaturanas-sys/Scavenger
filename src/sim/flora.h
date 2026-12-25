@@ -76,6 +76,7 @@ typedef struct {
     unsigned char kind;          // FloraKind
     unsigned char forest, high, fjord, desert; // los pesos de region (0..255), para el color
     unsigned char arid;          // lo seco de la transicion al desierto (flora_arid, 0..255): secas todo el año
+    unsigned char quemada;       // lo carbonizado de las tierras quemadas (0..255: world_quemada, de QUEMADA_SECO a 1)
 } FloraTuft;
 
 // Las matas de la celda (gx, gz): de (gx, gz) * FLORA_CELL a la siguiente; seed: la del terreno.

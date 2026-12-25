@@ -652,8 +652,10 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     capital de los fiordos en la costa, con su calzada (`folk`, `guard` y `draw_field` en `src/game/city_game.c`,
     `fjord_cape` en `src/sim/world.c`; [MUNDO.md](MUNDO.md), «Las ciudadelas» y «Los campos»; la lista de los modelos
     que faltan, en [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md));
-  - las tierras quemadas (v0.21.0): una mancha por región que arde para siempre, con sus ruinas, sus campos, sus caídos
-    y sus brutos, la quemadura, y los animales que la rodean o comen de sus muertos (`src/sim/quemadas.c`,
+  - las tierras quemadas (v0.21.0): una mancha por región que arde para siempre, con el borde a manchones, nada verde
+    (solo los árboles retorcidos del usuario), brasas, pedregales y senderos, el fuego eterno con sus chispas, su ceniza
+    y su humo, sus ruinas, sus campos, sus caídos y sus brutos, la quemadura, y los animales que la rodean o comen de
+    sus muertos (`src/sim/quemadas.c`,
     `src/game/quemadas_game.c`, `ENEMY_BRUTE`; [MUNDO.md](MUNDO.md), «Las tierras quemadas»); con ella, las murallas en
     las laderas, las capitales en llano, la arquitectura alisada y los modelos de las ciudades del PR #216.
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):

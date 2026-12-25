@@ -2,10 +2,13 @@ Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la t
 
 ## Novedades: las tierras quemadas
 
-- **Un bioma nuevo, uno por región:** un campo de batalla que arde para siempre. La tierra negra y la ceniza, sin pasto ni nieve; grietas de lava que brillan de noche; fuegos que no se apagan, y la fortaleza derruida de su cultura ardiendo en el medio. Alrededor, ruinas: la puerta y los tramos rotos de la muralla de afuera, el torreón, el pueblo quemado y sus torres, y campos de lanzas clavadas y de muertos.
+- **Un bioma nuevo, uno por región:** un campo de batalla que arde para siempre. La tierra negra y la ceniza, que guarda brasas, con pedregales y senderos; grietas de lava que brillan de noche, y la fortaleza derruida de su cultura ardiendo en el medio. Alrededor, ruinas: la puerta y los tramos rotos de la muralla de afuera, el torreón, el pueblo quemado y sus torres, y campos de lanzas clavadas y de muertos.
+- **Su borde, a manchones:** lenguas negras que se meten en el pasto, manchas sueltas e islas sin quemar, con la orla del pasto seco.
+- **Nada verde:** el pasto, seco o quemado, y solo árboles retorcidos y secos.
+- **El fuego eterno:** fuegos que no se apagan, también en el frente que arde; chispas que saltan del suelo, ceniza encendida que cae del cielo y un velo de humo.
 - **Las brasas queman:** pisar una grieta o un fuego quema. Antes de morir te desmayas y despiertas al borde; los de la tribu sí pueden morir.
 - **Los brutos:** gigantes muertos y poseídos de 2,7 m que rondan cada tierra quemada, persiguen a quien entra y nunca salen de ella. Aguantan mucho y pegan lento y fuerte; si los vences, su rabia los levanta otra vez.
-- **Los caídos y lo que quedó de la batalla:** muertos de la sangre fresca a lo carbonizado, lanzas en todos los ángulos, escudos, espadas, carretas rotas, estandartes y árboles muertos.
+- **Los caídos y lo que quedó de la batalla:** muertos de la sangre fresca a lo carbonizado, lanzas en todos los ángulos, escudos, espadas, carretas rotas, estandartes y troncos caídos que todavía arden.
 - **Los animales** rodean las tierras quemadas; los lobos, los perros salvajes, las hienas y los coyotes, con hambre, entran a comer de los muertos.
 - **Además:** las murallas siguen las laderas (rampas y escalonadas, con el adarve que sube), las capitales y los fuertes están en el lugar más llano, la piedra y el adobe se ven más lisos, con su relieve en la textura, y las ciudades tienen los edificios nuevos: las torres y el torreón de los fiordos, las terrazas de la estepa seca, las casas, los palacios, el granero, el templo y el cuartel.
 

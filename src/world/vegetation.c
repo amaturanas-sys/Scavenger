@@ -102,8 +102,12 @@ typedef struct {
     Color stipa_tip, fern, reed, herb;
 } VegLook;
 
-// Lo seco de la transicion al desierto (v0.17.0, flora_arid): paja todo el año.
-static Color dry_of(Color c, const FloraTuft *t, float v) { return mixc(c, shade((Color){ 178, 156, 102, 255 }, v), t->arid / 255.0f); }
+// Lo seco de la transicion al desierto (v0.17.0, flora_arid) y de lo chamuscado de las tierras quemadas: paja todo el año;
+// en lo negro de ellas, carbonizado (FloraTuft.quemada).
+static Color dry_of(Color c, const FloraTuft *t, float v) {
+    Color d = mixc(c, shade((Color){ 178, 156, 102, 255 }, v), t->arid / 255.0f);
+    return t->quemada ? mixc(d, shade((Color){ 46, 40, 35, 255 }, v), t->quemada / 255.0f) : d;
+}
 
 // El pasto: el color del suelo de su region y su estacion (src/world/terrain.c: ground_color).
 static Color grass_color(const Climate *c, const FloraTuft *t) {

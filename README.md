@@ -275,16 +275,22 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
 Las tierras quemadas (v0.21.0), el bioma nuevo, con los modelos del usuario:
-- **Una por región:** un campo de batalla que arde para siempre. La tierra negra y la ceniza, sin pasto ni nieve;
-  grietas de lava que brillan de noche; focos de fuego que no se apagan, y la fortaleza derruida de su cultura ardiendo
-  en el medio. Alrededor, las ruinas del usuario (la puerta y los tramos de la muralla de afuera, el torreón, el pueblo
-  quemado y sus torres) y sus campos de lanzas y de muertos.
+- **Una por región:** un campo de batalla que arde para siempre. La tierra negra y la ceniza, que guarda brasas que
+  titilan, con sus pedregales y sus senderos de tierra pisada; grietas de lava que brillan de noche, y la fortaleza
+  derruida de su cultura ardiendo en el medio. Alrededor, las ruinas del usuario (la puerta y los tramos de la muralla de
+  afuera, el torreón, el pueblo quemado y sus torres) y sus campos de lanzas y de muertos.
+- **El borde, a manchones,** como en las vistas del usuario: lenguas negras que entran en lo sano, manchas sueltas e
+  islas sin quemar, con la orla del pasto seco y la tierra tostada.
+- **Nada verde:** el pasto, seco o quemado; adentro, solo los cinco árboles retorcidos del usuario, tantos como lo
+  boscosa que es la región; en lo chamuscado, los árboles del terreno, secos.
+- **El fuego eterno:** focos que no se apagan, también en el frente que arde; chispas que saltan del suelo, ceniza
+  encendida que cae del cielo y el humo, que deja su velo.
 - **Pisar las brasas quema:** el jugador se desmaya antes de morir y despierta al borde; los de la tribu pueden morir.
 - **Los brutos:** gigantes muertos y poseídos de 2,7 m (los seis del usuario, con el esqueleto y los clips del cuerpo
   gigante) que rondan cada mancha, persiguen a quien entra y nunca salen de lo quemado. Mucha vida, golpes lentos y
   pesados; su rabia los levanta otra vez.
 - **Los caídos y lo tirado:** los muertos del usuario, de la sangre fresca a lo carbonizado, lanzas clavadas en todos
-  los ángulos, escudos, espadas, carretas rotas, estandartes y los cinco árboles muertos del usuario.
+  los ángulos, escudos, espadas, carretas rotas, estandartes y los troncos caídos del incendio, con sus brasas.
 - **Los animales** rodean las tierras quemadas; los carroñeros (el lobo, el perro salvaje, la hiena y el coyote), con
   hambre, entran a comer de los caídos.
 - **Lo del PR #216:** las murallas en las laderas (rampas, escalonadas y quiebres, con el adarve que sube), las capitales
@@ -293,7 +299,8 @@ Las tierras quemadas (v0.21.0), el bioma nuevo, con los modelos del usuario:
   granero, el templo y el cuartel).
 
 Pruebas: `--ir quemada-<región>` (y `-cerca`, `-bruto`, `-ruina-<n>`); `test_quemadas`, `test_quemadas_quema`,
-`test_quemadas_brutos`, `test_quemadas_ruinas` y `test_quemadas_fauna`, nuevas, en `sim_tests`.
+`test_quemadas_brutos`, `test_quemadas_ruinas`, `test_quemadas_fauna`, `test_quemadas_borde`, `test_quemadas_arboles`,
+`test_quemadas_pasto`, `test_quemadas_senderos` y `test_quemadas_frente`, nuevas, en `sim_tests`.
 
 Las ciudades por dentro y por fuera (v0.20.1):
 - **La gente de las ciudades, con los modelos de personajes:** la de la plaza (unos charlan en ronda y otros van y

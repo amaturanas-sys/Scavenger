@@ -2455,6 +2455,93 @@
       "tris": 1800,
       "updated_at": "2026-12-25T00:44:41+00:00"
     },
+    "estructura.quemada.torre_redonda": {
+      "file": "assets/models/estructura/quemada/torre_redonda.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.torre_redonda.glb",
+        "sha256": "b1e122e04746d36d6f507b83949b80de8bb51d0ec2c9e6b642274dca5e850985",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 6.483441409992329,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 2000,
+      "updated_at": "2026-12-25T01:12:20+00:00"
+    },
+    "estructura.quemada.torre_vigia": {
+      "file": "assets/models/estructura/quemada/torre_vigia.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.torre_vigia.glb",
+        "sha256": "984bb92053e85e3523579929b36e9b4883c911b8fcbca1534b6fa627bf5ac6dd",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 6.214495718910371,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 1800,
+      "updated_at": "2026-12-25T01:22:57+00:00"
+    },
+    "estructura.quemada.torreon": {
+      "file": "assets/models/estructura/quemada/torreon.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.torreon.glb",
+        "sha256": "c833aa9ee615bfadb0cfad5d7a0326bdeab0cbb55fa26d1808cce32609dc081d",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 7.6690330433167775,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 2500,
+      "updated_at": "2026-12-25T01:22:52+00:00"
+    },
     "estructura.taller.cuartel_adobe": {
       "file": "assets/models/estructura/taller/cuartel_adobe.glb",
       "category": "estructura",
@@ -2642,6 +2729,62 @@
       "tris": 296,
       "updated_at": "2026-10-18T00:00:00+00:00"
     },
+    "mapa.quemada.arbol_curvo": {
+      "file": "assets/models/mapa/quemada/arbol_curvo.glb",
+      "category": "mapa",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/mapa.quemada.arbol_curvo.glb",
+        "sha256": "9d854474d69cf8c4154067d3c02f6b19f5ac454730649d768c9448560557592c",
+        "tris": 10000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 4.105182616926491,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 128
+      },
+      "tris": 1500,
+      "updated_at": "2026-12-25T01:12:30+00:00"
+    },
+    "mapa.quemada.arbol_hueco": {
+      "file": "assets/models/mapa/quemada/arbol_hueco.glb",
+      "category": "mapa",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/mapa.quemada.arbol_hueco.glb",
+        "sha256": "5cc6811c6df3a95b21cdd745c9e3d4d92f5989de0c29f2c3ad5d8707c259eb0e",
+        "tris": 9999
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 4.116463425494782,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 128
+      },
+      "tris": 1500,
+      "updated_at": "2026-12-25T01:12:23+00:00"
+    },
     "mapa.quemada.arbol_muerto": {
       "file": "assets/models/mapa/quemada/arbol_muerto.glb",
       "category": "mapa",
@@ -2669,6 +2812,34 @@
       },
       "tris": 1500,
       "updated_at": "2026-12-25T00:09:46+00:00"
+    },
+    "mapa.quemada.arbol_retorcido": {
+      "file": "assets/models/mapa/quemada/arbol_retorcido.glb",
+      "category": "mapa",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/mapa.quemada.arbol_retorcido.glb",
+        "sha256": "584d4f563c72ec668914d8b85d6b86e7f65faa088ea49488561db4d870195605",
+        "tris": 10000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 6.914203013631783,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 128
+      },
+      "tris": 1800,
+      "updated_at": "2026-12-25T01:12:27+00:00"
     },
     "mapa.quemada.campo_caidos": {
       "file": "assets/models/mapa/quemada/campo_caidos.glb",
@@ -2781,6 +2952,34 @@
       },
       "tris": 2500,
       "updated_at": "2026-12-25T00:09:30+00:00"
+    },
+    "mapa.quemada.tronco_roto": {
+      "file": "assets/models/mapa/quemada/tronco_roto.glb",
+      "category": "mapa",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/mapa.quemada.tronco_roto.glb",
+        "sha256": "3242ebb6e19d494b6afc74caa695ccb3a29c15119a5870c79725104eca42761c",
+        "tris": 10000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 3.182877147960543,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 128
+      },
+      "tris": 1200,
+      "updated_at": "2026-12-25T01:23:00+00:00"
     },
     "personaje.base.cuerpo_comun": {
       "file": "arte/modelos/para_riggear/personaje.base.cuerpo_comun.glb",

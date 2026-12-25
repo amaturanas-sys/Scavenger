@@ -9,6 +9,7 @@
 #include "raymath.h"
 #include "rlgl.h"
 #include "sim/lang.h"
+#include "game/fx_game.h"
 #include "world/hearth.h"
 
 #define QG_STEP 2.0f // m: cada cuanto se apoya la cinta de una grieta en el suelo
@@ -137,6 +138,23 @@ static Color tiznado(Color luz, float k) {
     return ColorTint(luz, (Color){ (unsigned char)(255.0f * f), (unsigned char)(240.0f * f), (unsigned char)(228.0f * f), 255 });
 }
 
+// El tronco caido c: sus puntas, a lo largo de su X (de su largo, por su variante), sobre el suelo; devuelve su radio.
+static float tronco_de(const Terrain *t, const QuemadaCosa *c, Vector3 *a, Vector3 *b) {
+    float largo = 2.5f + 3.5f * (float)(c->variante & 15) / 15.0f, r = 0.16f + 0.14f * (float)(c->variante >> 5) / 7.0f;
+    float ux = cosf(c->yaw), uz = -sinf(c->yaw);
+    *a = (Vector3){ c->x - ux * 0.5f * largo, 0.0f, c->z - uz * 0.5f * largo }, *b = (Vector3){ c->x + ux * 0.5f * largo, 0.0f, c->z + uz * 0.5f * largo };
+    a->y = terrain_height(t, a->x, a->z) + 0.8f * r, b->y = terrain_height(t, b->x, b->z) + 0.7f * r;
+    return r;
+}
+
+// Una brasa en p (un rombo chico de lado s, de cara arriba) que titila a su ritmo h: del rojo oscuro al naranja.
+static void brasa(Vector3 p, float s, uint32_t h, float time) {
+    float f = sinf(time * (0.8f + 2.5f * (float)((h >> 24) & 15u) / 15.0f) + (float)(h % 628u) * 0.01f), b = (0.5f + 0.5f * f) * (0.5f + 0.5f * f);
+    rlColor4ub((unsigned char)(130.0f + 125.0f * b), (unsigned char)(28.0f + 150.0f * b), (unsigned char)(10.0f + 60.0f * b), 255);
+    rlVertex3f(p.x - s, p.y, p.z), rlVertex3f(p.x, p.y, p.z + s), rlVertex3f(p.x + s, p.y, p.z);
+    rlVertex3f(p.x - s, p.y, p.z), rlVertex3f(p.x + s, p.y, p.z), rlVertex3f(p.x, p.y, p.z - s);
+}
+
 // El estandarte: el asta inclinada, el travesaño y el paño roto que cuelga (quemado de abajo).
 static void estandarte(float x, float y, float z, float inclina, float rumbo, uint8_t variante, Color luz) {
     Vector3 d = { sinf(inclina) * cosf(rumbo), cosf(inclina), sinf(inclina) * sinf(rumbo) };
@@ -213,6 +231,13 @@ static void dibujar_mancha(Props *props, const Terrain *t, int s, Vector3 eye) {
         case QCOSA_ESTANDARTE:
             estandarte(c->x, y, c->z, c->inclina, c->rumbo, c->variante, tiznado(luz, 0.3f * k));
             break;
+        case QCOSA_TRONCO: { // echado, carbonizado, apenas hundido en la ceniza (sus brasas, en qg_draw_glow)
+            Vector3 a, b;
+            float r = tronco_de(t, c, &a, &b);
+            DrawCylinderEx(a, b, r, 0.8f * r, 7, ColorTint((Color){ 104, 88, 74, 255 }, luz)); // mas claro que la ceniza (sin luz propia)
+            DrawCylinderEx(Vector3Lerp(a, b, 0.35f), Vector3Lerp(a, b, 0.65f), 1.03f * r, 0.95f * r, 7, ColorTint((Color){ 64, 50, 42, 255 }, luz)); // lo carbonizado
+            break;
+        }
         default: break;
         }
     }
@@ -246,7 +271,7 @@ void qg_draw_world(Props *props, const Terrain *t, Vector3 eye) {
     }
 }
 
-void qg_draw_glow(Vector3 eye, float time) {
+void qg_draw_glow(const Terrain *t, Vector3 eye, float time) {
     static const Color COL[QG_COLS] = { { 30, 20, 17, 255 }, { 214, 62, 16, 255 }, { 255, 192, 70, 255 }, { 214, 62, 16, 255 }, { 30, 20, 17, 255 } };
     bool any = false;
     for (int s = 0; s < QG_CACHE; s++) any |= g_patch[s].used;
@@ -280,9 +305,50 @@ void qg_draw_glow(Vector3 eye, float time) {
             }
         }
     }
+    // Las brasas que guarda la ceniza: en una cuadricula fija, una de cada cinco celdas de lo negro, cerca; cada una titila a
+    // su ritmo, del rojo oscuro de la brasa al naranja.
+    bool cerca = false; // la camara, en el alcance de alguna mancha armada
+    for (int s = 0; s < QG_CACHE && !cerca; s++) {
+        float dx = g_patch[s].q.x - eye.x, dz = g_patch[s].q.z - eye.z, lejos = QUEMADA_ALCANCE(g_patch[s].q.r) + QG_BRASA_VIEW;
+        cerca = g_patch[s].used && dx * dx + dz * dz < lejos * lejos;
+    }
+    if (cerca && t && t->world && eye.y - terrain_height(t, eye.x, eye.z) < 3.0f * QG_BRASA_VIEW) {
+        int gx0 = (int)floorf((eye.x - QG_BRASA_VIEW) / QG_BRASA_PASO), gx1 = (int)floorf((eye.x + QG_BRASA_VIEW) / QG_BRASA_PASO);
+        int gz0 = (int)floorf((eye.z - QG_BRASA_VIEW) / QG_BRASA_PASO), gz1 = (int)floorf((eye.z + QG_BRASA_VIEW) / QG_BRASA_PASO);
+        for (int gz = gz0; gz <= gz1; gz++)
+            for (int gx = gx0; gx <= gx1; gx++) {
+                uint32_t h = mezcla((uint32_t)gx * 0x9E3779B1u ^ (uint32_t)gz * 0x85EBCA77u ^ 0xB4A5A5u);
+                if ((h & 0xFFu) > 51u) continue;
+                float x = ((float)gx + 0.15f + 0.7f * (float)((h >> 8) & 0xFFu) / 255.0f) * QG_BRASA_PASO;
+                float z = ((float)gz + 0.15f + 0.7f * (float)((h >> 16) & 0xFFu) / 255.0f) * QG_BRASA_PASO;
+                if ((x - eye.x) * (x - eye.x) + (z - eye.z) * (z - eye.z) > QG_BRASA_VIEW * QG_BRASA_VIEW || world_quemada(t->world, x, z, NULL) < 0.85f) continue;
+                brasa((Vector3){ x, terrain_height(t, x, z) + 0.04f, z }, 0.08f + 0.14f * (float)(h >> 28) / 15.0f, h, time);
+            }
+        // Y las de los troncos caidos: tres a lo largo de cada uno, por arriba.
+        for (int s = 0; s < QG_CACHE; s++)
+            for (int i = 0; g_patch[s].used && i < g_patch[s].q.cosas; i++) {
+                const QuemadaCosa *c = &g_patch[s].q.cosa[i];
+                if (c->kind != QCOSA_TRONCO || (c->x - eye.x) * (c->x - eye.x) + (c->z - eye.z) * (c->z - eye.z) > 4.0f * QG_BRASA_VIEW * QG_BRASA_VIEW) continue;
+                Vector3 a, b;
+                float r = tronco_de(t, c, &a, &b);
+                for (int k = 0; k < 3; k++) {
+                    Vector3 p = Vector3Lerp(a, b, 0.2f + 0.3f * (float)k);
+                    p.y += 0.9f * r;
+                    brasa(p, 0.06f + 0.4f * r * 0.3f, mezcla((uint32_t)i * 7u + (uint32_t)k + (uint32_t)s * 1000u), time);
+                }
+            }
+    }
     rlEnd();
     rlDrawRenderBatchActive();
     rlEnableBackfaceCulling();
+}
+
+void qg_draw_niebla(const Terrain *t, Vector3 eye, int w, int h) {
+    if (!t || !t->world) return;
+    float v = world_quemada(t->world, eye.x, eye.z, NULL);
+    if (v <= 0.0f) return;
+    float alto = Clamp(1.0f - (eye.y - terrain_height(t, eye.x, eye.z)) / QG_VELO_ALTO, 0.0f, 1.0f), a = QG_VELO * fminf(1.0f, v / 0.7f) * alto;
+    if (a > 0.01f) DrawRectangle(0, 0, w, h, (Color){ 84, 74, 68, (unsigned char)(255.0f * a) });
 }
 
 int qg_lights(Vector3 eye, Vector3 *pos, float *radius, int max) {
@@ -378,10 +444,36 @@ static void brutos(Combat *cb, const Player *p, const Terrain *t, float dt) {
     }
 }
 
+// Alrededor de at, mas cuanto mas arde ahi (en lo chamuscado, poco): chispas que saltan del suelo de lo negro, ceniza
+// encendida que cae y el humo bajo (assets/efectos.tsv). Al azar, cerca: no se gasta en lo que no se ve.
+static void ambiente(const Terrain *t, Vector3 at, float dt) {
+    static float chispa, copo, bocanada;
+    static uint32_t semilla = 0x5EED1u;
+    float v = world_quemada(t->world, at.x, at.z, NULL);
+    if (v <= 0.0f) {
+        chispa = copo = bocanada = 0.0f;
+        return;
+    }
+    float k = fminf(1.0f, v / 0.7f);
+    chispa += dt * QG_CHISPAS * k * k, copo += dt * QG_CENIZA * k, bocanada += dt * QG_NIEBLA * k;
+    for (int kind = 0; kind < 3; kind++) {
+        float *cuantos = kind == 0 ? &chispa : kind == 1 ? &copo : &bocanada, lejos = kind == 0 ? 22.0f : kind == 1 ? 30.0f : 35.0f;
+        for (; *cuantos >= 1.0f; *cuantos -= 1.0f) {
+            semilla = mezcla(semilla + 0x9E3779B9u);
+            float a = (float)(semilla & 0xFFFFu) / 65536.0f * 2.0f * PI, d = lejos * sqrtf((float)(semilla >> 16) / 65536.0f);
+            float x = at.x + cosf(a) * d, z = at.z + sinf(a) * d, y = terrain_height(t, x, z), alto = (float)(mezcla(semilla) & 0xFFu) / 255.0f;
+            if (kind == 0) {
+                if (world_quemada(t->world, x, z, NULL) >= 0.9f) fxg_fire("chispas_suelo", (Vector3){ x, y + 0.05f, z }, (Vector3){ 0.0f, 1.0f, 0.0f }, y);
+            } else if (kind == 1) fxg_fire("ceniza", (Vector3){ x, y + 3.0f + 8.0f * alto, z }, (Vector3){ 0.0f, -1.0f, 0.0f }, y);
+            else fxg_fire("humo_bajo", (Vector3){ x, y + 0.8f + 1.5f * alto, z }, (Vector3){ 0.0f, 1.0f, 0.0f }, y);
+        }
+    }
+}
+
 void qg_update(GameActions *ga, Combat *cb, Troop *troop, Player *p, const Terrain *t, float dt, char *log, size_t len) {
     static float tick, aviso;
     tick -= dt, aviso -= dt;
-    if (t && t->world) brutos(cb, p, t, dt);
+    if (t && t->world) brutos(cb, p, t, dt), ambiente(t, p->pos, dt);
     const Quemada *q = qg_mancha_en(p->pos.x, p->pos.z);
     float calor = q ? quemada_calor(q, p->pos.x, p->pos.z) : 0.0f, dmg;
     QuemaEfecto ef = quemada_quema(calor, cb->player.hp, cb->player.hp_max, cb->player.blood, &dmg);

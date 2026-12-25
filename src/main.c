@@ -1561,7 +1561,7 @@ int main(int argc, char **argv) {
     RenderTexture2D lowres = LoadRenderTexture(VIRTUAL_W, VIRTUAL_H);
     SetTextureFilter(lowres.texture, TEXTURE_FILTER_POINT); // pixeles nitidos al escalar
 
-    Terrain terrain;
+    static Terrain terrain; // unos 0,9 MB: fuera de la pila (la del hilo del juego es de 1 MB en Windows y en Android)
     terrain_init(&terrain, start_seed);
     if (g_decor_census) { // el decorado natural en todo el mundo (src/sim/decor.h), sin abrir la ventana del juego
         int per_kind[DECOR_KINDS], why[DECOR_CLASSES][5];
@@ -2447,6 +2447,7 @@ int main(int argc, char **argv) {
         if (!gallery_mode) { // la galeria se ve siempre de dia
             // Dentro de una nube (en una cumbre alta): niebla.
             clouds_draw_mist(clouds_mist(&terrain, cam.position, world_time, climate.clouds), VIRTUAL_W, VIRTUAL_H);
+            qg_draw_niebla(&terrain, cam.position, VIRTUAL_W, VIRTUAL_H); // y el humo de las tierras quemadas
             // Noche: se oscurece todo y se suman las estrellas, las llamas y el brillo de los fuegos.
             // Desde arriba, para ubicar una obra, se ve como de dia.
             sky_apply_tint(pg_active() ? (float)(clock_day(world_time) - 1) * GAME_SECONDS_PER_DAY + 400.0f : world_time, climate.clouds,
@@ -2455,7 +2456,7 @@ int main(int argc, char **argv) {
             sky_draw_stars(&sky, cam, world_time, climate.clouds);
             sky_draw_moon(cam, world_time, climate.clouds);
             hearth_draw_flames((float)GetTime(), climate.wind); // los fuegos encendidos de este cuadro
-            qg_draw_glow(cam.position, (float)GetTime());       // y las grietas de lava de las tierras quemadas
+            qg_draw_glow(&terrain, cam.position, (float)GetTime());       // y las grietas de lava de las tierras quemadas
             weather_draw(&weather, &climate, cam, (float)GetTime(), clock_light(world_time));
             EndMode3D();
             Vector3 light_pos[SKY_MAX_LIGHTS];

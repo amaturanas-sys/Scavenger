@@ -14,9 +14,22 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   región, el fuego que quema, los brutos con sus modelos y, antes, las laderas; ver [MUNDO.md](MUNDO.md), «Las tierras
   quemadas»):
   - **las manchas** (`SITE_QUEMADA`, `place_quemadas` en `src/sim/world.c`; `src/sim/quemadas.c`): una por región, de
-    300 a 600 m, lejos de los pueblos y del campamento, con la fortaleza derruida de su cultura ardiendo en el medio; el
-    suelo negro, sin pasto ni nieve; siete grietas de lava, hasta 24 focos que no se apagan y la quemadura (el jugador se
-    desmaya y despierta al borde; los de la tribu pueden morir);
+    300 a 600 m, lejos de los pueblos y del campamento, con la fortaleza derruida de su cultura ardiendo en el medio;
+    siete grietas de lava, hasta 40 focos que no se apagan y la quemadura (el jugador se desmaya y despierta al borde;
+    los de la tribu pueden morir);
+  - **lo que pidió el usuario el 25/12, con una vista de referencia más** (borde caótico, vegetación seca, suelo
+    chamuscado, fuego eterno):
+    - el borde a manchones (`world_quemada`): quemado del todo hasta 0,7 r − 30 m y, hasta 1,3 r, lenguas, manchones,
+      manchas sueltas e islas, con la orla de lo chamuscado (`QUEMADA_SECO`: el pasto seco, la tierra tostada);
+    - nada verde: el pasto seco (`FloraTuft.arid`) o carbonizado (`FloraTuft.quemada`); los árboles del terreno
+      (`quemada_arbol_terreno`), ninguno en lo quemado del todo (`QUEMADA_SIN_ARBOLES`), carbonizados o secos en el
+      borde; adentro, solo los retorcidos del usuario, según lo boscosa que es la región (hasta 64; el `Terrain` guarda
+      sus troncos);
+    - el suelo: las brasas de la ceniza (`qg_draw_glow`), los pedregales (`quemada_pedregal`, `A_ROCKY` en
+      `src/world/terrain.c`), los senderos (`QuemadaSendero`: el camino por la puerta, al pueblo y al torreón; el
+      `Terrain` los guarda para el color del suelo) y los troncos caídos (`QCOSA_TRONCO`, con sus brasas);
+    - el fuego: hasta 16 focos en el frente que arde (`frente`), chispas que saltan del suelo, ceniza encendida que cae
+      y el humo bajo (`ambiente`, tres efectos nuevos en `assets/efectos.tsv`) y el velo del humo (`qg_draw_niebla`);
   - **los módulos del usuario:** dieciséis mallas de Hunyuan3D con sus imágenes y, después, cuatro árboles con las
     suyas de Gemini (`arte/fuentes/quemadas`, con `quemadas.json`: qué imagen va con cada malla, por lo que se ve),
     pintados (`hunyuan_pintar.py --quemadas`) e importados (`tools/modelos/quemadas.py traer`, nuevo): once ruinas
@@ -25,9 +38,10 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
     escribe en `src/sim/quemadas.inc` (generado): la puerta, dos cajas con su paso libre; los árboles, su tronco; los
     campos, nada (se pisan, hundidos hasta su suelo). `ruinas()` los arma afuera del recinto: el arco de la muralla de
     afuera con la puerta en el medio y una torre en cada punta, el torreón del otro lado, el pueblo quemado, una torre
-    de vigía y los campos; ni sobre las grietas, ni en ladera, ni donde ronda un bruto (en seis mundos, 30 manchas: la
-    puerta en todas, y 29 con 8 ruinas o más). El `Terrain` guarda solo lo que choca (`QuemadaChoques`: cajas y
-    troncos), no las manchas enteras: vive en la pila de `main()` y ya pesa unos 917 KB;
+    de vigía y los campos; ni sobre las grietas, ni sobre un sendero, ni en ladera, ni donde ronda un bruto (en seis
+    mundos, 30 manchas: la puerta en todas y todas con 8 ruinas o más). El `Terrain` guarda solo lo que choca y los
+    senderos (`QuemadaChoques`), no las manchas enteras; pesa 926.608 bytes y ya no vive en la pila de `main()` (es
+    `static`: la pila del hilo del juego es de 1 MB en Windows y en Android);
   - **los caídos y lo tirado:** los dos caídos del usuario (`utileria.restos.*`), de la sangre fresca a lo carbonizado,
     lanzas clavadas en todos los ángulos, escudos, espadas, carretas volcadas y estandartes de jirones;
   - **los brutos** (`ENEMY_BRUTE`, al final de `EnemyKind`; los seis del usuario, `personaje.bruto.*`, con los clips del
@@ -36,9 +50,10 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
     minutos, lejos del jugador. Lo que le falta para volver no se guarda en la partida: al abrir el juego, todos de pie;
   - **los animales:** los que no son carroñeros rodean las manchas y salen de ellas (`FaunaCtx.burnt`); los carroñeros
     (el lobo, el perro salvaje, la hiena y el coyote), con hambre, comen de los caídos (`FaunaCtx.carrion`);
-  - **las pruebas:** `test_quemadas`, `test_quemadas_quema`, `test_quemadas_brutos`, `test_quemadas_ruinas` y
-    `test_quemadas_fauna`, nuevas; `--ir quemada-<región>` (y `-cerca`, `-bruto` y `-ruina-<n>`); las capturas
-    `quemadas_*`, nuevas;
+  - **las pruebas:** `test_quemadas`, `test_quemadas_quema`, `test_quemadas_brutos`, `test_quemadas_ruinas`,
+    `test_quemadas_fauna`, `test_quemadas_borde`, `test_quemadas_arboles`, `test_quemadas_pasto`,
+    `test_quemadas_senderos` y `test_quemadas_frente`, nuevas; `--ir quemada-<región>` (y `-cerca`, `-bruto` y
+    `-ruina-<n>`); las capturas `quemadas_*`, nuevas;
   - **Falta:** el tronco roto perdió en su malla la copa del árbol inclinado de su imagen (si el usuario manda otra); no
     hay zorro en el juego, así que no está entre los carroñeros; los caídos son los dos modelos del usuario, sin la
     gente del juego en la pose de morir.
@@ -223,7 +238,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
-- **2026-12-25 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (#217):** las tierras quemadas, el bioma nuevo: una mancha por región que arde para siempre, con la fortaleza derruida en el medio, las grietas de lava, los focos y la quemadura; los dieciséis módulos y los cuatro árboles del usuario, pintados e importados (`tools/modelos/quemadas.py`, `src/sim/quemadas.inc`) y armados alrededor (la muralla de afuera con su puerta, el torreón, el pueblo, las torres y los campos); los caídos y lo tirado; los brutos (`ENEMY_BRUTE`) atados a su mancha; los animales que la rodean y los carroñeros que comen de los caídos. Con el PR #216 (fusionado), la v0.21.0 y su release, que pidió el usuario. Falta: lo de «Ahora».
+- **2026-12-25 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (#217):** las tierras quemadas, el bioma nuevo: una mancha por región que arde para siempre, con la fortaleza derruida en el medio, las grietas de lava, los focos y la quemadura; los dieciséis módulos y los cuatro árboles del usuario, pintados e importados (`tools/modelos/quemadas.py`, `src/sim/quemadas.inc`) y armados alrededor (la muralla de afuera con su puerta, el torreón, el pueblo, las torres y los campos); los caídos y lo tirado; los brutos (`ENEMY_BRUTE`) atados a su mancha; los animales que la rodean y los carroñeros que comen de los caídos. Después, lo que pidió el 25/12: el borde a manchones, nada verde (solo los árboles retorcidos), las brasas, los pedregales, los senderos y los troncos caídos, y el fuego eterno con sus chispas, su ceniza y su humo. Con el PR #216 (fusionado), la v0.21.0 y su release, que pidió el usuario. Falta: lo de «Ahora».
 - **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los tramos de muralla para las laderas, con las siete mallas que llegaron (las escalonadas, los quiebres y la empalizada de ladera) y dos mejoradas (la empalizada y la torre de piedra, redonda): cada tramo sigue el suelo (`tramo`: rampas de hasta 20 %, la escalonada donde el suelo sube como ella, nada flota, el adarve sin cortes; `test_murallas_laderas`). Guardadas, sin usar, las fuentes del bioma de las tierras quemadas (vistas, brutos y caídos). Falta: la fusión, la versión y la release, con el OK del usuario; las pendientes de piedra y de adobe y los zócalos, cuando lleguen sus mallas; el bioma, en su PR.
 - **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** lo que pidió el usuario después: los prompts de Gemini de los tramos de muralla para las laderas (doce, en `docs/MODELOS_CIUDADES.md`, sección 6), las capitales y los fuertes en el lugar más llano (`flat_settle`; la de los fiordos, en lo más llano de la costa, sin promontorio) y la arquitectura alisada (`lowres.py --alisar`). Con los trece modelos, en un solo PR a `main`. Falta: la fusión, la versión y la release, con el OK del usuario; los tramos de las laderas, cuando lleguen.
 - **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los trece modelos de las ciudades del usuario (Gemini y Hunyuan3D), pintados e importados: la torre redonda, el torreón y la torre de la puerta de los fiordos, las terrazas de los fuertes de la estepa seca, y las casas, la carreta, el granero, el templo, dos palacios y el cuartel en lugar del kit, cada casa achicada para caber en su lote, sin PR. Falta: el PR y la versión, con el OK del usuario; los demás modelos de la lista.

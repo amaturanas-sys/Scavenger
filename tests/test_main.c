@@ -9021,6 +9021,207 @@ static void test_quemadas_ruinas(void) {
     free(text);
 }
 
+// El borde de las tierras quemadas, a manchones (world_quemada, como en las vistas del usuario): en la franja, a lo largo de
+// cada rumbo, lo negro va y viene (un borde liso cambiaria una sola vez); lo negro vuelve despues de un hueco (las lenguas
+// y las manchas sueltas de afuera) y hay islas sin quemar cerca de lo quemado del todo; lo chamuscado (de 0 a QUEMADA_SECO)
+// rodea lo negro. Pasado su alcance, nada.
+static void test_quemadas_borde(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    int manchas = 0, lisas = 0, sin_sueltas = 0, con_islas = 0, sin_secas = 0, raras = 0, afuera = 0;
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int k = 0; k < w->site_count; k++) {
+            const WorldSite *st = &w->sites[k];
+            if (st->kind != SITE_QUEMADA) continue;
+            manchas++;
+            float r = quemada_radio(w, k), lejos = QUEMADA_ALCANCE(r), adentro = r * (1.0f - QUEMADA_TORCIDO) - QUEMADA_BORDE;
+            int cambios = 0, sueltas = 0, islas = 0, secas = 0, negras = 0, muestras = 0;
+            for (int a = 0; a < 48; a++) {
+                float ca = cosf((float)a * 0.1309f), sa = sinf((float)a * 0.1309f);
+                bool era = true, salio = false, volvio = false;
+                for (float d = adentro; d <= lejos; d += 2.0f) {
+                    float v = world_quemada(w, st->x + ca * d, st->z + sa * d, NULL);
+                    bool negro = v > 0.7f;
+                    if (negro != era) cambios++, era = negro;
+                    if (v < 0.3f) salio = true;
+                    volvio = volvio || (salio && negro); // lo negro, otra vez, mas afuera de un hueco
+                    islas += (d - adentro) / (lejos - adentro) < 0.45f && v < 0.05f;
+                    secas += v > 0.05f && v < QUEMADA_SECO;
+                    negras += negro, muestras++;
+                }
+                sueltas += volvio;
+                for (float d = lejos + 0.5f; d < lejos + 30.0f; d += 3.0f) afuera += world_quemada(w, st->x + ca * d, st->z + sa * d, NULL) > 0.0f;
+            }
+            lisas += cambios < 48 * 3 / 2; // menos de uno y medio por rumbo
+            sin_sueltas += sueltas < 2;
+            con_islas += islas > 0;
+            sin_secas += secas * 100 < muestras * 15; // lo chamuscado, al menos el 15 % de la franja
+            raras += negras * 100 < muestras * 30 || negras * 100 > muestras * 75;
+        }
+    }
+    CHECK(manchas >= 6 * 4 + 3);
+    CHECK(lisas == 0 && sin_sueltas == 0 && con_islas * 3 >= manchas * 2 && sin_secas == 0 && raras == 0 && afuera == 0);
+}
+
+// Los arboles de las tierras quemadas: los del terreno (quemada_arbol_terreno), vivos lejos, secos en lo chamuscado,
+// carbonizados en el filo de lo negro y ninguno en lo quemado del todo; ahi solo estan los retorcidos de la mancha
+// (QCOSA_ARBOL), tantos como lo boscosa que es su region, separados, cada uno con su tronco que choca.
+static void test_quemadas_arboles(void) {
+    CHECK(quemada_arbol_terreno(0.0f, 0.5f) == QARBOL_VIVO && quemada_arbol_terreno(0.04f, 0.0f) == QARBOL_VIVO);
+    CHECK(quemada_arbol_terreno(0.2f, 0.0f) == QARBOL_SECO && quemada_arbol_terreno(0.2f, 1.0f) == QARBOL_VIVO);
+    CHECK(quemada_arbol_terreno(0.31f, 0.99f) == QARBOL_SECO && quemada_arbol_terreno(QUEMADA_SECO, 0.99f) == QARBOL_SECO);
+    CHECK(quemada_arbol_terreno(0.5f, 0.0f) == QARBOL_CARBON && quemada_arbol_terreno(0.5f, 1.0f) == QARBOL_CARBON);
+    CHECK(quemada_arbol_terreno(QUEMADA_SIN_ARBOLES, 0.5f) == QARBOL_NINGUNO && quemada_arbol_terreno(1.0f, 0.0f) == QARBOL_NINGUNO);
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    static Quemada q;
+    static QuemadaChoques ch;
+    int manchas = 0, pocos = 0, afuera = 0, juntos = 0, troncos = 0, sueltos = 0, por[REGION_COUNT] = { 0 }, de[REGION_COUNT] = { 0 };
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int k = 0; k < w->site_count; k++) {
+            if (!quemada_armar(w, k, &q)) continue;
+            manchas++;
+            int arboles = 0;
+            for (int c = 0; c < q.cosas; c++) {
+                const QuemadaCosa *a = &q.cosa[c];
+                if (a->kind != QCOSA_ARBOL) continue;
+                arboles++;
+                afuera += quemada_arbol_terreno(world_quemada(w, a->x, a->z, NULL), 0.0f) != QARBOL_NINGUNO; // donde no crecen los otros
+                for (int o = 0; o < c; o++) juntos += q.cosa[o].kind == QCOSA_ARBOL && hypotf(q.cosa[o].x - a->x, q.cosa[o].z - a->z) < QUEMADA_ARBOL_SEPARA - 0.01f;
+            }
+            quemada_choques(&q, &ch);
+            troncos += ch.troncos != arboles;
+            pocos += arboles < 8;
+            por[q.region] += arboles, de[q.region]++;
+            // En lo quemado del todo, ningun arbol del terreno (se mira a lo largo de unos rumbos).
+            for (int a = 0; a < 16; a++)
+                for (float d = 30.0f; d < QUEMADA_ALCANCE(q.r); d += 9.0f) {
+                    float x = q.x + cosf((float)a * 0.3927f) * d, z = q.z + sinf((float)a * 0.3927f) * d, v = world_quemada(w, x, z, NULL);
+                    if (v >= QUEMADA_SIN_ARBOLES) sueltos += quemada_arbol_terreno(v, (float)(a % 4) / 4.0f) != QARBOL_NINGUNO;
+                    else if (v > 0.3f) sueltos += quemada_arbol_terreno(v, 0.99f) == QARBOL_VIVO; // en lo chamuscado, ninguno vivo
+                }
+        }
+    }
+    CHECK(manchas >= 6 * 4 + 3 && pocos == 0 && afuera == 0 && juntos == 0 && troncos == 0 && sueltos == 0);
+    // El bosque, el mas lleno; la estepa y el desierto, los mas pelados (de media).
+    CHECK(de[REGION_FOREST] > 0 && de[REGION_STEPPE] > 0 && de[REGION_DESERT] > 0);
+    CHECK(por[REGION_FOREST] * de[REGION_STEPPE] > 2 * por[REGION_STEPPE] * de[REGION_FOREST]);
+    CHECK(por[REGION_FOREST] * de[REGION_DESERT] > 2 * por[REGION_DESERT] * de[REGION_FOREST]);
+}
+
+// El pasto de las tierras quemadas (flora_cell): en lo chamuscado, seco (FloraTuft.arid, como lo de la transicion al
+// desierto) y sin carbonizar; en lo negro, ralo y carbonizado (FloraTuft.quemada); donde arde del todo, nada; y ni flores
+// ni helechos desde lo chamuscado del todo. Afuera, como siempre.
+static void test_quemadas_pasto(void) {
+    const World *w = world_for_seed(1206u);
+    FloraTuft t[FLORA_PER_CELL];
+    int secas = 0, negras = 0, sanas = 0, verdes = 0, sin_carbon = 0, carbon_de_mas = 0, enteras = 0, flores = 0;
+    for (int k = 0; k < w->site_count; k++) {
+        const WorldSite *st = &w->sites[k];
+        if (st->kind != SITE_QUEMADA) continue;
+        float lejos = QUEMADA_ALCANCE(quemada_radio(w, k)) + 20.0f;
+        for (int a = 0; a < 24; a++)
+            for (float d = 40.0f; d < lejos; d += 3.0f) {
+                float x = st->x + cosf((float)a * 0.2618f) * d, z = st->z + sinf((float)a * 0.2618f) * d;
+                int gx = (int)floorf(x / FLORA_CELL), gz = (int)floorf(z / FLORA_CELL);
+                float v = world_quemada(w, ((float)gx + 0.5f) * FLORA_CELL, ((float)gz + 0.5f) * FLORA_CELL, NULL);
+                int n = flora_cell(w, w->seed, gx, gz, t);
+                if (v > 0.97f) {
+                    enteras += n > 0;
+                    continue;
+                }
+                for (int i = 0; i < n; i++) {
+                    float seco = fminf(v / QUEMADA_SECO, 1.0f);
+                    flores += v >= QUEMADA_SECO && (t[i].kind == FLORA_FLOWER || t[i].kind == FLORA_FERN);
+                    if (t[i].kind == FLORA_REED) continue; // los juncos de la orilla, con su color (no pasan por lo seco)
+                    verdes += (float)t[i].arid + 1.0f < seco * 255.0f; // lo chamuscado, seco
+                    if (v <= 0.0f) sanas++;
+                    else if (v <= QUEMADA_SECO) secas++, carbon_de_mas += t[i].quemada != 0;
+                    else negras++, sin_carbon += v > QUEMADA_SECO + 0.05f && t[i].quemada == 0;
+                }
+            }
+    }
+    CHECK(secas > 200 && negras > 20 && sanas > 200);
+    CHECK(verdes == 0 && sin_carbon == 0 && carbon_de_mas == 0 && enteras == 0 && flores == 0);
+}
+
+// Los senderos de las tierras quemadas (quemada_sendero): el camino cruza cada mancha por el medio de la puerta de la
+// muralla de afuera, de la fortaleza a pasado su alcance; los otros van de la fortaleza al pueblo y al torreon. Ninguno
+// pisa una ruina (salvo el camino, la puerta) y el terreno los guarda (quemada_choques). Y los pedregales (quemada_pedregal):
+// manchones de roca en lo negro, nada afuera de el.
+static void test_quemadas_senderos(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    static Quemada q;
+    static QuemadaChoques ch;
+    int manchas = 0, pocos = 0, por_la_puerta = 0, puertas = 0, cortos = 0, pisan = 0, guardados = 0, raros = 0;
+    int pedregal = 0, negro = 0, pedregal_fuera = 0;
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int k = 0; k < w->site_count; k++) {
+            if (!quemada_armar(w, k, &q)) continue;
+            manchas++;
+            pocos += q.senderos < 2;
+            const QuemadaSendero *camino = &q.sendero[0];
+            raros += camino->ancho != QUEMADA_CAMINO_ANCHO || camino->puntos < 3;
+            for (int s = 1; s < q.senderos; s++) raros += q.sendero[s].ancho != QUEMADA_SENDERO_ANCHO || q.sendero[s].puntos < 2;
+            float d0 = hypotf(camino->x[0] - q.x, camino->z[0] - q.z), d1 = hypotf(camino->x[camino->puntos - 1] - q.x, camino->z[camino->puntos - 1] - q.z);
+            cortos += fabsf(d0 - QUEMADA_FUERTE) > 0.5f || d1 < QUEMADA_ALCANCE(q.r);
+            for (int r = 0; r < q.ruinas; r++) {
+                const QuemadaRuina *ru = &q.ruina[r];
+                if (ru->kind == QRUINA_PORTAL) {
+                    puertas++;
+                    por_la_puerta += quemada_sendero(camino, 1, ru->x, ru->z) < -0.5f * QUEMADA_CAMINO_ANCHO + 0.05f; // por su medio
+                    continue;
+                }
+                pisan += quemada_sendero(q.sendero, q.senderos, ru->x, ru->z) < quemada_ruina_forma(ru->kind)->radio + 0.99f;
+            }
+            quemada_choques(&q, &ch);
+            guardados += ch.senderos != q.senderos || memcmp(ch.sendero, q.sendero, sizeof(QuemadaSendero) * (size_t)q.senderos) != 0;
+            // Los pedregales, por los rumbos.
+            for (int a = 0; a < 24; a++)
+                for (float d = 30.0f; d < QUEMADA_ALCANCE(q.r) + 10.0f; d += 5.0f) {
+                    float x = q.x + cosf((float)a * 0.2618f) * d, z = q.z + sinf((float)a * 0.2618f) * d, v = world_quemada(w, x, z, NULL);
+                    float p = quemada_pedregal(w, v, x, z);
+                    if (v > 0.9f) negro++, pedregal += p > 0.5f;
+                    else pedregal_fuera += v <= QUEMADA_SECO && p > 0.0f;
+                }
+        }
+    }
+    CHECK(manchas >= 6 * 4 + 3 && pocos == 0 && raros == 0 && cortos == 0 && pisan == 0 && guardados == 0);
+    CHECK(puertas >= manchas - 1 && por_la_puerta == puertas);
+    CHECK(pedregal * 100 > negro * 8 && pedregal * 100 < negro * 40 && pedregal_fuera == 0);
+}
+
+// El frente que arde (como en las vistas del usuario): en cada mancha, focos en el filo de lo negro, en lo quemado del todo
+// pero con lo sano a unos pasos; y los troncos caidos que dejo el incendio, echados y carbonizados, en lo quemado.
+static void test_quemadas_frente(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    static Quemada q;
+    int manchas = 0, sin_frente = 0, troncos = 0, malos = 0;
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int k = 0; k < w->site_count; k++) {
+            if (!quemada_armar(w, k, &q)) continue;
+            manchas++;
+            int filo = 0;
+            for (int f = 0; f < q.focos; f++) {
+                bool sano = false;
+                for (int a = 0; a < 8 && !sano; a++)
+                    sano = world_quemada(w, q.foco[f].x + cosf((float)a * 0.785f) * 8.5f, q.foco[f].z + sinf((float)a * 0.785f) * 8.5f, NULL) <= QUEMADA_SECO;
+                filo += sano && world_quemada(w, q.foco[f].x, q.foco[f].z, NULL) >= 0.9f;
+            }
+            sin_frente += filo < 8;
+            for (int c = 0; c < q.cosas; c++) {
+                const QuemadaCosa *t = &q.cosa[c];
+                if (t->kind != QCOSA_TRONCO) continue;
+                troncos++;
+                malos += fabsf(t->inclina - 1.5707963f) > 0.01f || t->quemado < 190 || world_quemada(w, t->x, t->z, NULL) < 0.5f;
+            }
+        }
+    }
+    CHECK(manchas >= 6 * 4 + 3 && sin_frente == 0 && troncos >= manchas * 6 && malos == 0);
+}
+
 // El nivel del mar en una ventana de la costa, cada 4 m: el mar de verdad es lo que queda bajo el nivel del mar y se
 // alcanza desde afuera del borde por celdas bajo el nivel del mar (tambien de esquina a esquina). dry: los m2 de fondo
 // que se alcanzan, bajo el nivel del mar y sin agua; isolated: los m2 de mar en un pozo que no se alcanza.
@@ -10045,6 +10246,11 @@ int main(void) {
     RUN(test_quemadas_brutos);
     RUN(test_quemadas_ruinas);
     RUN(test_quemadas_fauna);
+    RUN(test_quemadas_borde);
+    RUN(test_quemadas_arboles);
+    RUN(test_quemadas_pasto);
+    RUN(test_quemadas_senderos);
+    RUN(test_quemadas_frente);
     RUN(test_world_dry);
     RUN(test_hydro_basics);
     RUN(test_water_flows_down);

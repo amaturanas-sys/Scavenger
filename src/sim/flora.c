@@ -170,10 +170,12 @@ int flora_cell(const World *w, uint32_t seed, int gx, int gz, FloraTuft *out) {
         float above = lake ? y - wl : 99.0f;
         if (above < -0.5f) continue; // el agua honda
         if (sendero && k[REGION_FOREST] * world_trail(w, x0 + u * c, z0 + v * c) > 0.3f) continue; // la tierra pisada
-        if (quema > 0.0f && (float)(hash3(gx * FLORA_PER_CELL + i, gz, seed ^ 0xB0E5Au) & 0xFFFFu) / 65536.0f < quema) continue; // el borde de lo quemado
+        // Las tierras quemadas (src/sim/quemadas.h): en lo chamuscado, algo mas ralo; en lo negro, casi nada.
+        float seco = fminf(quema / QUEMADA_SECO, 1.0f), negro = clamp01((quema - QUEMADA_SECO) / (0.97f - QUEMADA_SECO));
+        if (quema > 0.0f && (float)(hash3(gx * FLORA_PER_CELL + i, gz, seed ^ 0xB0E5Au) & 0xFFFFu) / 65536.0f < 0.25f * seco + 0.75f * negro) continue;
         if (trodden < 1.0f) r /= fmaxf(trodden, 0.001f);
         bool marsh = y < SEA_LEVEL; // bajo el nivel del mar, aunque el relieve lo deje seco: pantano (v0.17.0)
-        float nw = marsh ? 1.0f : lake ? clamp01(1.0f - above / 2.5f) : 0.0f, arid = flora_arid(k, nw);
+        float nw = marsh ? 1.0f : lake ? clamp01(1.0f - above / 2.5f) : 0.0f, arid = fmaxf(flora_arid(k, nw), seco); // lo chamuscado, seco
         int kind = flora_pick_open(k, fmaxf(nw, clay), open, r); // la arcilla del desierto: algo de hierba seca
         if (kind < 0 || ((above < 0.0f || marsh) && kind != FLORA_REED)) continue; // en el agua baja y bajo el nivel del mar, solo juncos
         // Lo fresco, no en lo seco (la arcilla, que cuenta como agua para la hierba seca, no lo trae de vuelta).
@@ -190,6 +192,7 @@ int flora_cell(const World *w, uint32_t seed, int gx, int gz, FloraTuft *out) {
         t->forest = (unsigned char)(k[REGION_FOREST] * (1.0f - 0.8f * open) * 255.0f + 0.5f), t->high = (unsigned char)(k[REGION_HIGHLAND] * 255.0f + 0.5f);
         t->fjord = (unsigned char)(k[REGION_FJORD] * 255.0f + 0.5f), t->desert = (unsigned char)(k[REGION_DESERT] * 255.0f + 0.5f);
         t->arid = (unsigned char)(arid * 255.0f + 0.5f);
+        t->quemada = (unsigned char)(clamp01((quema - QUEMADA_SECO) / (1.0f - QUEMADA_SECO)) * 255.0f + 0.5f);
     }
     return n;
 }

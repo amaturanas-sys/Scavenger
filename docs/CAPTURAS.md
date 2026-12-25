@@ -309,11 +309,13 @@ verano (`--dia 11`, mundo 1206):
 | | |
 |---|---|
 | ![La mancha](capturas/quemadas_mancha.png) | **La mancha de la estepa, desde arriba** (`--ir quemada-estepa --dron 90 --camara 1.0`): la tierra negra, las grietas de lava en abanico desde la fortaleza que arde en el medio, y alrededor las ruinas: la muralla de afuera con su puerta, el torreón, el pueblo quemado y los campos. |
+| ![El borde](capturas/quemadas_borde.png) | **Su borde, a manchones** (`--ir quemada-estepa --dron 170 --camara 1.4`): las lenguas negras que entran en el pasto, las manchas sueltas y las islas, con la orla chamuscada del pasto seco, como en las vistas del usuario. |
 | ![De noche](capturas/quemadas_noche.png) | **De noche** (`--minuto 25 --ir quemada-estepa-cerca`): las grietas y los focos brillan, y la fortaleza arde. |
 | ![El pueblo](capturas/quemadas_pueblo.png) | **El pueblo quemado** (`--ir quemada-estepa-ruina-7`): el cuartel y las casas del usuario, tiznados, con una grieta entre ellos. |
 | ![El torreón](capturas/quemadas_torreon.png) | **El torreón** (`--ir quemada-estepa-ruina-6`): el de varios pisos, roto de un lado. |
 | ![Un campo](capturas/quemadas_campo.png) | **Un campo de caídos** (`--ir quemada-estepa-ruina-16`): el disco del usuario, hundido hasta su suelo, con los muertos y los escudos. |
-| ![Un bruto](capturas/quemadas_bruto.png) | **Un bruto** (`--ir quemada-bosque-bruto`): sale al cruce, de 2,7 m, entre los troncos negros y las grietas. |
+| ![Un bruto](capturas/quemadas_bruto.png) | **Un bruto** (`--ir quemada-bosque-bruto`): sale al cruce, de 2,7 m, entre los árboles retorcidos y las grietas. |
+| ![Las brasas](capturas/quemadas_brasas.png) | **Las brasas, de noche** (`--minuto 25 --ir quemada-bosque-cerca --vista media`): la ceniza guarda brasas que titilan, saltan chispas, cae ceniza encendida y el humo deja su velo; alrededor, los árboles retorcidos del usuario. |
 
 ### Las ciudadelas
 

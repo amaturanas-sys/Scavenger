@@ -57,12 +57,14 @@ Decisión: el port de Android replica la experiencia de PC y se juega con **tecl
 - [x] Los puertos y las naves mercantes (v0.18.11): cada pocos días una nave mercante llega a cada puerto y a cada muelle
   (`navega_mercante`); el puerto vende lo del mar y la nave suma lo de tierras lejanas (`MARKET_PUERTO`, `MARKET_NAVE`);
   sus marineros se contratan con plata y se unen a la tribu (`navega_marineros`, `src/game/trade_game.c`).
-- [x] Las tierras quemadas (v0.21.0): una mancha por región que arde para siempre (`SITE_QUEMADA`, `src/sim/quemadas.c`):
-  el suelo negro, las grietas de lava, los focos y la fortaleza que arde, las ruinas y los campos del usuario
-  (`estructura.quemada.*`, `mapa.quemada.*`, con su choque en `src/sim/quemadas.inc`), los caídos y lo tirado; la
-  quemadura; los brutos del usuario (`ENEMY_BRUTE`, `tools/modelos/brutos.py`) atados a su mancha; los animales que la
-  rodean y los carroñeros que comen de los caídos. Con lo del PR #216: las murallas en las laderas, las capitales y los
-  fuertes en llano, la arquitectura alisada y los modelos de las ciudades.
+- [x] Las tierras quemadas (v0.21.0): una mancha por región que arde para siempre (`SITE_QUEMADA`, `src/sim/quemadas.c`),
+  con el borde a manchones y la orla de lo chamuscado (`world_quemada`): el suelo negro con sus brasas, sus pedregales y
+  sus senderos; el pasto seco o quemado y, adentro, solo los árboles retorcidos del usuario; las grietas de lava, los
+  focos (también en el frente que arde), las chispas, la ceniza que cae y el velo del humo; la fortaleza que arde, las
+  ruinas y los campos del usuario (`estructura.quemada.*`, `mapa.quemada.*`, con su choque en `src/sim/quemadas.inc`),
+  los caídos y lo tirado; la quemadura; los brutos del usuario (`ENEMY_BRUTE`, `tools/modelos/brutos.py`) atados a su
+  mancha; los animales que la rodean y los carroñeros que comen de los caídos. Con lo del PR #216: las murallas en las
+  laderas, las capitales y los fuertes en llano, la arquitectura alisada y los modelos de las ciudades.
 - [x] Las ciudades por dentro y por fuera (v0.20.1): la gente de las ciudades y de los fuertes con los modelos de
   personajes (`folk` y `guard`, en `src/game/city_game.c`), los campos rehechos (`draw_field`: los surcos, el cultivo de
   cada región con su estación y la linde de cada región) y la capital de los fiordos en un promontorio de la costa, con

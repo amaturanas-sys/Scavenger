@@ -18,13 +18,19 @@
 #define QUEMADA_R_ESTEPA 210.0f // el de la estepa, hasta aca: es la region mas llena (el campamento, pueblos y tribus)
 #define QUEMADA_GRIETAS 7      // las grietas de una mancha, en abanico desde su fortaleza
 #define QUEMADA_TRAMOS 10      // los tramos (segmentos) de cada grieta
-#define QUEMADA_FOCOS 24       // los focos de fuego de una mancha
-#define QUEMADA_COSAS 192      // lo que hay tirado o clavado en una mancha
+#define QUEMADA_FOCOS 40       // los focos de fuego de una mancha (con los del frente que arde, en el filo de lo negro)
+#define QUEMADA_FRENTE 16      // de ellos, a lo sumo, los del frente
+#define QUEMADA_COSAS 256      // lo que hay tirado o clavado en una mancha (con sus arboles retorcidos)
 #define QUEMADA_BRUTOS 4       // los brutos de una mancha (de 2 a 4)
 #define QUEMADA_FUERTE 26.0f   // m: el radio de la fortaleza del medio (ahi no hay grietas ni cosas sueltas)
-#define QUEMADA_TORCIDO 0.3f   // cuanto tuerce el ruido el borde de una mancha (una fraccion de su radio, para cada lado)
-#define QUEMADA_BORDE 30.0f    // m: lo que tarda el suelo, hacia adentro del borde, en pasar de sano a quemado
+#define QUEMADA_TORCIDO 0.3f   // la franja del borde, de lo quemado del todo a lo sano: el radio, menos y mas esta fraccion
+#define QUEMADA_BORDE 30.0f    // m: y lo que queda, adentro de la franja, quemado del todo (world_quemada)
 #define QUEMADA_ALCANCE(r) ((r) * (1.0f + QUEMADA_TORCIDO)) // m: hasta donde llega lo quemado de una mancha de radio r
+// world_quemada, de 0 a QUEMADA_SECO: lo chamuscado (el pasto seco, el suelo marron); de ahi a 1, lo negro (la ceniza).
+#define QUEMADA_SECO 0.4f
+// Desde aca (world_quemada) no crecen los arboles del terreno: ahi solo estan los retorcidos de la mancha (QCOSA_ARBOL).
+#define QUEMADA_SIN_ARBOLES 0.6f
+#define QUEMADA_ARBOL_SEPARA 7.0f // m: entre dos arboles retorcidos de una mancha, al menos
 #define QUEMADA_BRUTO_MODELOS 6 // los brutos del usuario (bruto_modelo: de 0 a 5)
 // m: lo que queda entre lo quemado de una mancha (QUEMADA_ALCANCE) y lo demas del mundo (src/sim/world.c, place_ok)
 #define QUEMADA_LEJOS_CAPITAL 320.0f
@@ -45,6 +51,7 @@ typedef enum {
     QCOSA_CARRETA,          // rota, volcada
     QCOSA_ESTANDARTE,       // clavado y torcido
     QCOSA_ARBOL,            // un tronco seco y negro, en pie
+    QCOSA_TRONCO,           // un tronco caido y carbonizado, con sus brasas (lo que dejo el incendio; variante: su largo)
     QCOSA_KINDS
 } QuemadaCosaKind;
 
@@ -116,6 +123,24 @@ typedef struct {
 const QuemadaForma *quemada_ruina_forma(int kind);   // QuemadaRuinaKind
 const QuemadaForma *quemada_arbol_forma(int modelo); // el arbol muerto modelo (variante % QUEMADA_ARBOLES)
 
+// Los senderos de tierra pisada de una mancha: el camino que la cruza por la puerta de la muralla de afuera, de la
+// fortaleza a pasado su borde, y los que van de la fortaleza al pueblo quemado y al torreon. Serpentean un poco.
+#define QUEMADA_SENDEROS 3
+#define QUEMADA_SENDERO_PUNTOS 20 // los puntos de cada uno, de punta a punta
+#define QUEMADA_CAMINO_ANCHO 3.0f  // m: el camino que cruza la mancha
+#define QUEMADA_SENDERO_ANCHO 2.2f // m: los otros
+typedef struct {
+    int puntos;
+    float ancho; // m
+    float x[QUEMADA_SENDERO_PUNTOS], z[QUEMADA_SENDERO_PUNTOS];
+} QuemadaSendero;
+// La distancia de (x, z) al mas cercano de los n senderos, menos su medio ancho (negativa: en el; 1e9 si no hay ninguno).
+float quemada_sendero(const QuemadaSendero *s, int n, float x, float z);
+
+// Los pedregales de las tierras quemadas: cuanto es roca suelta y lajas (0..1) lo quemado (quema: world_quemada en (x, z)):
+// manchones de unos 50 m, solo en lo negro.
+float quemada_pedregal(const World *w, float quema, float x, float z);
+
 typedef struct {
     int sitio;     // el indice del sitio (SITE_QUEMADA) en el mundo
     float x, z, r; // el centro (la fortaleza) y el radio
@@ -131,6 +156,8 @@ typedef struct {
     uint8_t bruto_modelo[QUEMADA_BRUTOS];                    // cual de los brutos del usuario
     int ruinas;
     QuemadaRuina ruina[QUEMADA_RUINAS];
+    int senderos; // el primero, el camino que cruza por la puerta
+    QuemadaSendero sendero[QUEMADA_SENDEROS];
 } Quemada;
 
 // El radio de la mancha del sitio (de QUEMADA_R_MIN a QUEMADA_R_MAX; en la estepa, a QUEMADA_R_ESTEPA), de la semilla,
@@ -145,9 +172,9 @@ bool quemada_armar(const World *w, int sitio, Quemada *out);
 float quemada_calor(const Quemada *q, float x, float z);
 // La distancia de (x, z) a la grieta mas cercana de la mancha, menos su medio ancho (negativa: adentro).
 float quemada_grieta(const Quemada *q, float x, float z);
-// Lo que choca de una mancha, sin lo demas (la mancha entera pesa: el terreno, que vive en la pila de main, guarda solo
-// esto de cada una): sus ruinas y sus arboles muertos.
-#define QUEMADA_TRONCOS 24
+// Lo que el terreno guarda de una mancha, sin lo demas (la mancha entera pesa, y el terreno vive en la pila de main): lo que
+// choca (sus ruinas y sus arboles muertos) y sus senderos (el color del suelo).
+#define QUEMADA_TRONCOS 64 // los arboles retorcidos de una mancha, a lo sumo
 typedef struct {
     float x, z, yaw;
     uint8_t modelo; // cual de los QUEMADA_ARBOLES
@@ -158,8 +185,16 @@ typedef struct {
     QuemadaRuina ruina[QUEMADA_RUINAS];
     int troncos;
     QuemadaTronco tronco[QUEMADA_TRONCOS];
+    int senderos;
+    QuemadaSendero sendero[QUEMADA_SENDEROS];
 } QuemadaChoques;
 void quemada_choques(const Quemada *q, QuemadaChoques *out);
+
+// Que es de un arbol del terreno en las tierras quemadas (src/world/terrain.c), por lo quemado de su lugar (world_quemada)
+// y su azar [0, 1): vivo; seco (muerto, sin hojas: casi todos, en lo chamuscado); carbonizado (en el filo de lo negro); o
+// ninguno (en lo quemado del todo, desde QUEMADA_SIN_ARBOLES: ahi solo estan los retorcidos de la mancha, QCOSA_ARBOL).
+typedef enum { QARBOL_VIVO, QARBOL_SECO, QARBOL_CARBON, QARBOL_NINGUNO } QuemadaArbolTerreno;
+QuemadaArbolTerreno quemada_arbol_terreno(float quema, float azar);
 // Lo que choca cerca de (x, z) (hasta range m): las cajas de las ruinas y los troncos de los arboles muertos.
 int quemada_obstaculos(const QuemadaChoques *c, float x, float z, float range, SweepShape *out, int max);
 

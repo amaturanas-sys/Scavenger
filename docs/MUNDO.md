@@ -473,14 +473,28 @@ Para verlas desde arriba, `--ir ciudadela-<región>` (en el camino del centro a 
 
 Una por región (`SITE_QUEMADA`, al final de los sitios del mundo: `place_quemadas`, en `src/sim/world.c`): una mancha de
 300 a 600 m de ancho (en la estepa, hasta 420), lejos de las capitales, los pueblos, las tribus, las guaridas y el
-campamento, con el borde torcido por el ruido. Es un campo de batalla que arde para siempre. Todo sale de la semilla y
-del sitio (`src/sim/quemadas.c`): la misma mancha, siempre igual.
+campamento. Es un campo de batalla que arde para siempre. Todo sale de la semilla y del sitio (`src/sim/quemadas.c`): la
+misma mancha, siempre igual.
 
-- **El suelo** (`world_quemada`): tierra negra y ceniza, sin pasto, flores ni nieve; los árboles del terreno, troncos
-  negros sin copa; las rocas y las matas, tiznadas; en el mapa, una mancha oscura.
+- **El borde, a manchones** (`world_quemada`, como en las vistas del usuario, `arte/fuentes/mundo/quemadas`): quemada del
+  todo hasta 0,7 de su radio menos 30 m; de ahí a 1,3 de su radio, una franja donde lo negro va y viene: lenguas que
+  entran en lo sano y entrantes sanos (un ruido de unos 150 m), manchones torcidos de unos 40 m, manchas sueltas afuera e
+  islas sin quemar adentro (de 10 a 20 m), con los bordes deshilachados. Alrededor de lo negro, lo chamuscado (de 0 a
+  `QUEMADA_SECO`): el pasto seco y la tierra tostada. Pasado su alcance, nada. En el mapa, una mancha oscura con su orla.
+- **El suelo:** en lo negro, la tierra negra y la ceniza, con brasas que titilan (cerca de la cámara, de una cuadrícula
+  fija); los pedregales (`quemada_pedregal`: manchones de roca gris y tiznada de unos 50 m, con más piedras sueltas); y
+  los senderos de tierra pisada (`QuemadaSendero`): el camino que cruza la mancha por la puerta de la muralla de afuera,
+  de la fortaleza a pasado su borde, y los que van de la fortaleza al pueblo y al torreón (ninguno pisa una ruina).
+- **La vegetación, seca o quemada:** en lo chamuscado, el pasto seco, como el de la transición al desierto
+  (`FloraTuft.arid`), y algo más ralo; en lo negro, casi nada y carbonizado (`FloraTuft.quemada`); ni flores ni helechos.
+  De los árboles del terreno (`quemada_arbol_terreno`): en lo quemado del todo, ninguno; en el filo de lo negro,
+  carbonizados; en lo chamuscado, casi todos secos, sin hojas. Las rocas y las matas, tiznadas.
 - **En el medio, la fortaleza derruida de su cultura** (`muralla_sitio`), tiznada, que arde.
-- **El fuego:** siete grietas de lava en abanico desde la fortaleza, que brillan también de noche, y hasta 24 focos que
-  no se apagan (en la fortaleza, en las carretas y a lo largo de las grietas), con su humo y su luz de noche.
+- **El fuego, eterno:** siete grietas de lava en abanico desde la fortaleza, que brillan también de noche, y hasta 40
+  focos que no se apagan: en la fortaleza, en las carretas, a lo largo de las grietas y, hasta 16, en el frente que arde
+  (en el filo de lo negro, con lo sano a unos pasos), con su humo y su luz de noche. Alrededor de quien está adentro, más
+  cuanto más arde (`assets/efectos.tsv`): chispas que saltan del suelo, ceniza encendida que cae del cielo y el humo bajo;
+  y el humo deja un velo tenue sobre lo que se ve (`qg_draw_niebla`).
 - **Las ruinas,** los módulos del usuario (`estructura.quemada.*`; lo que choca de cada uno, en `src/sim/quemadas.inc`,
   de `tools/modelos/quemadas.py`), afuera del recinto del medio:
   - lo que queda de la muralla de afuera, en un arco: la puerta con su paso, los tramos rotos y una torre en cada punta;
@@ -489,10 +503,15 @@ del sitio (`src/sim/quemadas.c`): la misma mancha, siempre igual.
   - una torre de vigía suelta;
   - los campos (`mapa.quemada.campo_*`): discos de suelo con sus lanzas clavadas o sus muertos, hundidos hasta su suelo.
 
-  Ni sobre las grietas, ni en una ladera, ni donde empieza a rondar un bruto; lo tirado que caía debajo, se saca.
+  Ni sobre las grietas, ni sobre un sendero, ni en una ladera, ni donde empieza a rondar un bruto; lo tirado que caía
+  debajo, se saca.
 - **Lo tirado:** los caídos (los dos del usuario, `utileria.restos.*`, de la sangre fresca a lo carbonizado), lanzas
-  clavadas en todos los ángulos, escudos, espadas, carretas rotas, estandartes y los cinco árboles muertos del usuario
-  (`mapa.quemada.*`).
+  clavadas en todos los ángulos, escudos, espadas, carretas rotas, estandartes y los troncos caídos del incendio, echados
+  y carbonizados, con sus brasas.
+- **Los árboles retorcidos:** los cinco árboles muertos del usuario (`mapa.quemada.*`), los únicos de lo quemado: tantos
+  como lo boscosa que es su región (en una mancha de 200 m de radio, unos 52 en el bosque, 32 en los fiordos, 24 en el
+  altiplano, 16 en la estepa y 10 en el desierto; hasta 64), en toda ella, también en sus manchones, a 7 m entre sí como
+  mínimo, cada uno con su tronco que choca.
 - **Quema:** pisar una grieta o un foco quema cada 0,7 s. El jugador nunca muere: antes de quedar con menos del 30 % de
   su vida, se desmaya y despierta al borde de la mancha (moral −3). Los de la tribu pueden morir.
 - **Los brutos:** de 2 a 4 por mancha, gigantes de 2,7 m (los seis del usuario, `personaje.bruto.*`, con el esqueleto y
