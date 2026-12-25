@@ -55,8 +55,16 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
     `test_quemadas_senderos` y `test_quemadas_frente`, nuevas; `--ir quemada-<región>` (y `-cerca`, `-bruto` y
     `-ruina-<n>`); las capturas `quemadas_*`, nuevas;
   - **Falta:** el tronco roto perdió en su malla la copa del árbol inclinado de su imagen (si el usuario manda otra); no
-    hay zorro en el juego, así que no está entre los carroñeros; los caídos son los dos modelos del usuario, sin la
-    gente del juego en la pose de morir.
+    hay zorro en el juego, así que no está entre los carroñeros; los caídos son los dos modelos del usuario (los
+    soldados de la gente, en la rama nueva de abajo).
+- **Tierras quemadas más densas (en esta rama, sin versión todavía):** catorce grietas de lava (antes siete), hasta
+  56 focos y hasta 56 ruinas por mancha (antes 24), aldeas y campamentos derruidos, torres y tramos sueltos; hasta 256
+  árboles retorcidos (antes 64), a 5 m entre sí, y más troncos caídos; más refriegas, caídos y equipo tirado. Los
+  `QCOSA_CUERPO` son ahora soldados con las cinco mallas de guerreros de la gente (`personaje.gente.p48` a `p51` y
+  `p55`, en `quemada_soldado_id`), quietos en ocho posturas de los clips `morir`, `abatido` y `derribado`
+  (`quemada_postura`), dibujados con `props_draw_item_track` (`src/game/quemadas_game.c`); los dos caídos del usuario
+  siguen. Pruebas: `test_quemadas_cuerpos`, nueva, y umbrales de densidad en `test_quemadas_ruinas` y
+  `test_quemadas_arboles`; `sim_tests` pasa. **Falta:** compilar y mirar el juego (aquí no hay raylib ni cmake).
 - **Lo del PR #216** (fusionado el 24/12; sale con la v0.21.0): los trece modelos de las ciudades que subió el usuario el 24/12 (imágenes de Gemini y sus mallas de Hunyuan3D, sin color; ver
   [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md), «Lo que ya llegó»). Cada malla, pintada desde su imagen con Hunyuan3D-2
   Paint (`hunyuan_pintar.py --murallas` y `--ciudades`, nuevo) e importada con su textura de 256 px (los edificios,
@@ -238,6 +246,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-25 · Freebuff · `freebuff/f4f667bf17671bfd309433e3`:** las tierras quemadas más densas: catorce grietas, hasta 56 focos y hasta 56 ruinas (con aldeas y campamentos derruidos, torres y tramos sueltos), hasta 256 árboles retorcidos a 5 m y más troncos, refriegas y equipo tirado. Los `QCOSA_CUERPO` pasan a soldados con las cinco mallas de guerreros de la gente en ocho posturas quietas (`quemada_soldado_id`, `quemada_postura`, `props_draw_item_track`); siguen los dos caídos del usuario. `test_quemadas_cuerpos`, nueva, y umbrales de `test_quemadas_ruinas` y `test_quemadas_arboles`; `sim_tests`: 2.539.299 comprobaciones, 0 fallos; guardas: 0 errores. Falta: subir la rama, abrir el PR, ver el CI y mirar las capturas del juego.
 - **2026-12-25 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (#217):** las tierras quemadas, el bioma nuevo: una mancha por región que arde para siempre, con la fortaleza derruida en el medio, las grietas de lava, los focos y la quemadura; los dieciséis módulos y los cuatro árboles del usuario, pintados e importados (`tools/modelos/quemadas.py`, `src/sim/quemadas.inc`) y armados alrededor (la muralla de afuera con su puerta, el torreón, el pueblo, las torres y los campos); los caídos y lo tirado; los brutos (`ENEMY_BRUTE`) atados a su mancha; los animales que la rodean y los carroñeros que comen de los caídos. Después, lo que pidió el 25/12: el borde a manchones, nada verde (solo los árboles retorcidos), las brasas, los pedregales, los senderos y los troncos caídos, y el fuego eterno con sus chispas, su ceniza y su humo. Con el PR #216 (fusionado), la v0.21.0 y su release, que pidió el usuario. Falta: lo de «Ahora».
 - **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los tramos de muralla para las laderas, con las siete mallas que llegaron (las escalonadas, los quiebres y la empalizada de ladera) y dos mejoradas (la empalizada y la torre de piedra, redonda): cada tramo sigue el suelo (`tramo`: rampas de hasta 20 %, la escalonada donde el suelo sube como ella, nada flota, el adarve sin cortes; `test_murallas_laderas`). Guardadas, sin usar, las fuentes del bioma de las tierras quemadas (vistas, brutos y caídos). Falta: la fusión, la versión y la release, con el OK del usuario; las pendientes de piedra y de adobe y los zócalos, cuando lleguen sus mallas; el bioma, en su PR.
 - **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** lo que pidió el usuario después: los prompts de Gemini de los tramos de muralla para las laderas (doce, en `docs/MODELOS_CIUDADES.md`, sección 6), las capitales y los fuertes en el lugar más llano (`flat_settle`; la de los fiordos, en lo más llano de la costa, sin promontorio) y la arquitectura alisada (`lowres.py --alisar`). Con los trece modelos, en un solo PR a `main`. Falta: la fusión, la versión y la release, con el OK del usuario; los tramos de las laderas, cuando lleguen.

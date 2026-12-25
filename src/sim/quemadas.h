@@ -16,11 +16,11 @@
 #define QUEMADA_R_MIN 150.0f   // m: el radio de una mancha (de 300 a 600 m de ancho)
 #define QUEMADA_R_MAX 300.0f
 #define QUEMADA_R_ESTEPA 210.0f // el de la estepa, hasta aca: es la region mas llena (el campamento, pueblos y tribus)
-#define QUEMADA_GRIETAS 7      // las grietas de una mancha, en abanico desde su fortaleza
-#define QUEMADA_TRAMOS 10      // los tramos (segmentos) de cada grieta
-#define QUEMADA_FOCOS 40       // los focos de fuego de una mancha (con los del frente que arde, en el filo de lo negro)
-#define QUEMADA_FRENTE 16      // de ellos, a lo sumo, los del frente
-#define QUEMADA_COSAS 256      // lo que hay tirado o clavado en una mancha (con sus arboles retorcidos)
+#define QUEMADA_GRIETAS 14     // las grietas de una mancha, en abanico desde su fortaleza
+#define QUEMADA_TRAMOS 12      // los tramos (segmentos) de cada grieta
+#define QUEMADA_FOCOS 56       // los focos de fuego de una mancha (con los del frente que arde, en el filo de lo negro)
+#define QUEMADA_FRENTE 20      // de ellos, a lo sumo, los del frente
+#define QUEMADA_COSAS 640      // lo que hay tirado o clavado en una mancha (con sus arboles retorcidos)
 #define QUEMADA_BRUTOS 4       // los brutos de una mancha (de 2 a 4)
 #define QUEMADA_FUERTE 26.0f   // m: el radio de la fortaleza del medio (ahi no hay grietas ni cosas sueltas)
 #define QUEMADA_TORCIDO 0.3f   // la franja del borde, de lo quemado del todo a lo sano: el radio, menos y mas esta fraccion
@@ -30,7 +30,7 @@
 #define QUEMADA_SECO 0.4f
 // Desde aca (world_quemada) no crecen los arboles del terreno: ahi solo estan los retorcidos de la mancha (QCOSA_ARBOL).
 #define QUEMADA_SIN_ARBOLES 0.6f
-#define QUEMADA_ARBOL_SEPARA 7.0f // m: entre dos arboles retorcidos de una mancha, al menos
+#define QUEMADA_ARBOL_SEPARA 5.0f // m: entre dos arboles retorcidos de una mancha, al menos
 #define QUEMADA_BRUTO_MODELOS 6 // los brutos del usuario (bruto_modelo: de 0 a 5)
 // m: lo que queda entre lo quemado de una mancha (QUEMADA_ALCANCE) y lo demas del mundo (src/sim/world.c, place_ok)
 #define QUEMADA_LEJOS_CAPITAL 320.0f
@@ -44,7 +44,7 @@
 typedef enum {
     QCOSA_CAIDO_ESPALDAS,   // el caido de espaldas con su escudo roto (la malla del usuario)
     QCOSA_CAIDO_BOCA_ABAJO, // el caido boca abajo, quemado (la malla del usuario)
-    QCOSA_CUERPO,           // un cuerpo del juego en la pose de morir, con su equipo (variante: la persona)
+    QCOSA_CUERPO,           // un soldado de la gente, quieto en una postura (variante: el soldado; pose: la postura)
     QCOSA_LANZA,            // clavada, en cualquier angulo
     QCOSA_ESCUDO,           // tirado
     QCOSA_ESPADA,           // tirada o clavada
@@ -62,6 +62,7 @@ typedef struct {
     uint8_t kind;     // QuemadaCosaKind
     uint8_t variante; // cual de sus modelos, su tinte o su persona
     uint8_t quemado;  // 0 a 255: cuanto la tiznó el fuego (los caidos: de la sangre fresca a lo carbonizado)
+    uint8_t pose;     // QCOSA_CUERPO: cual de las posturas (quemada_postura)
 } QuemadaCosa;
 
 typedef struct {
@@ -97,8 +98,10 @@ typedef enum {
     QRUINA_CAMPO_HUESOS,
     QRUINA_KINDS
 } QuemadaRuinaKind;
-#define QUEMADA_RUINAS 24     // las ruinas de una mancha
+#define QUEMADA_RUINAS 56     // las ruinas de una mancha
 #define QUEMADA_ARBOLES 5     // los arboles muertos del usuario (QCOSA_ARBOL: su variante elige cual)
+#define QUEMADA_SOLDADOS 5    // los soldados de la gente: #48 a #51 y #55 (los de casco o armadura)
+#define QUEMADA_POSTURAS 8    // las posturas quietas de los soldados caidos
 #define QUEMADA_LIBRE 42.0f   // m: el recinto del medio y lo que lo rodea, sin ruinas (muralla_sitio: MURALLA_RECINTO)
 #define QUEMADA_LADERA 2.0f   // m: lo que puede subir el suelo bajo una ruina (los campos, la mitad)
 
@@ -122,6 +125,16 @@ typedef struct {
 } QuemadaForma;
 const QuemadaForma *quemada_ruina_forma(int kind);   // QuemadaRuinaKind
 const QuemadaForma *quemada_arbol_forma(int modelo); // el arbol muerto modelo (variante % QUEMADA_ARBOLES)
+
+// Los soldados caidos de las tierras quemadas: las mallas de la gente con casco o armadura (#48 a #51 y #55),
+// personaje.gente.pNN (tools/modelos/personajes.py), quietas en una postura de los clips del cuerpo comun.
+const char *quemada_soldado_id(int modelo); // 0..QUEMADA_SOLDADOS-1; fuera de eso, el primero
+typedef struct {
+    const char *clip; // el clip del cuerpo comun que se congela
+    float tiempo;     // s del clip: la postura queda quieta ahi
+    float sube;       // m: lo que se sube sobre el suelo
+} QuemadaPostura;
+const QuemadaPostura *quemada_postura(int postura); // 0..QUEMADA_POSTURAS-1; fuera de eso, la primera
 
 // Los senderos de tierra pisada de una mancha: el camino que la cruza por la puerta de la muralla de afuera, de la
 // fortaleza a pasado su borde, y los que van de la fortaleza al pueblo quemado y al torreon. Serpentean un poco.
@@ -174,7 +187,7 @@ float quemada_calor(const Quemada *q, float x, float z);
 float quemada_grieta(const Quemada *q, float x, float z);
 // Lo que el terreno guarda de una mancha, sin lo demas (la mancha entera pesa, y el terreno vive en la pila de main): lo que
 // choca (sus ruinas y sus arboles muertos) y sus senderos (el color del suelo).
-#define QUEMADA_TRONCOS 64 // los arboles retorcidos de una mancha, a lo sumo
+#define QUEMADA_TRONCOS 256 // los arboles retorcidos de una mancha, a lo sumo
 typedef struct {
     float x, z, yaw;
     uint8_t modelo; // cual de los QUEMADA_ARBOLES

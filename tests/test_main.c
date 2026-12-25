@@ -8805,6 +8805,55 @@ static void test_quemadas(void) {
     CHECK(site_is_ruin(SITE_QUEMADA) && site_name(SITE_QUEMADA)[0] != '?');
 }
 
+// Los soldados caidos de las tierras quemadas (QCOSA_CUERPO): las mallas de la gente con casco o armadura, cada una
+// en una de las posturas quietas de los clips del cuerpo comun. Muchos por mancha y de todas las mallas y posturas.
+static void test_quemadas_cuerpos(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    static Quemada q;
+    Inventory inv;
+    char *text = read_file(ESTEPA_SOURCE_DIR "/assets/inventario.tsv");
+    CHECK(text != NULL);
+    if (text) {
+        inventory_parse(&inv, text);
+        for (int k = 0; k < QUEMADA_SOLDADOS; k++) {
+            const InvItem *it = inventory_find(&inv, quemada_soldado_id(k));
+            CHECK(it != NULL && !strcmp(it->category, "personaje"));
+            for (int o = 0; o < k; o++) CHECK(strcmp(quemada_soldado_id(k), quemada_soldado_id(o)) != 0);
+        }
+        inventory_free(&inv);
+        free(text);
+    }
+    CHECK(!strcmp(quemada_soldado_id(-1), quemada_soldado_id(0)) && !strcmp(quemada_soldado_id(QUEMADA_SOLDADOS), quemada_soldado_id(0)));
+    for (int k = 0; k < QUEMADA_POSTURAS; k++) {
+        const QuemadaPostura *p = quemada_postura(k);
+        CHECK(p && p->clip[0] && p->tiempo > 0.0f && p->tiempo <= 4.5f && p->sube >= 0.0f && p->sube < 0.2f);
+        if (k > 0) CHECK(strcmp(p->clip, quemada_postura(k - 1)->clip) != 0 || p->tiempo != quemada_postura(k - 1)->tiempo);
+    }
+    CHECK(!strcmp(quemada_postura(-1)->clip, quemada_postura(0)->clip) && !strcmp(quemada_postura(QUEMADA_POSTURAS)->clip, quemada_postura(0)->clip));
+    int usados[QUEMADA_SOLDADOS] = { 0 }, posturas[QUEMADA_POSTURAS] = { 0 };
+    int manchas = 0, cuerpos = 0, caidos = 0, malos = 0;
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int k = 0; k < w->site_count; k++) {
+            if (!quemada_armar(w, k, &q)) continue;
+            manchas++;
+            for (int c = 0; c < q.cosas; c++) {
+                const QuemadaCosa *co = &q.cosa[c];
+                if (co->kind == QCOSA_CUERPO) {
+                    cuerpos++;
+                    if (co->variante >= QUEMADA_SOLDADOS || co->pose >= QUEMADA_POSTURAS) malos++;
+                    else usados[co->variante]++, posturas[co->pose]++;
+                } else if (co->kind == QCOSA_CAIDO_ESPALDAS || co->kind == QCOSA_CAIDO_BOCA_ABAJO) caidos++;
+            }
+        }
+    }
+    int ns = 0, np = 0;
+    for (int k = 0; k < QUEMADA_SOLDADOS; k++) ns += usados[k] > 0;
+    for (int k = 0; k < QUEMADA_POSTURAS; k++) np += posturas[k] > 0;
+    CHECK(manchas >= 6 * 4 + 3 && malos == 0 && ns == QUEMADA_SOLDADOS && np == QUEMADA_POSTURAS);
+    CHECK(cuerpos >= manchas * 60 && caidos >= manchas * 25); // densos: decenas de soldados y de caidos por mancha
+}
+
 // La quemadura de las brasas (quemada_quema): lejos o en el borde del calor, nada; sobre una grieta o en un foco, el daño
 // (de a poco en su borde); y el jugador nunca muere: si la quemadura lo dejaria con menos de QUEMADA_DESMAYO de su vida (o
 // ya perdio mucha sangre), se desmaya. Quemadura tras quemadura, nunca baja de ahi.
@@ -8994,7 +9043,7 @@ static void test_quemadas_ruinas(void) {
                 for (int c = 0; c < q.cosas; c++) debajo += hypotf(q.cosa[c].x - r->x, q.cosa[c].z - r->z) < f->radio;
             }
             portales += puertas > 0;
-            pocas += q.ruinas < 6;
+            pocas += q.ruinas < 40;
             quemada_choques(&q, &ch);
             SweepShape sh[64];
             for (int k = 0; k < q.ruinas; k++) { // en el medio de cada caja, se choca
@@ -9014,7 +9063,7 @@ static void test_quemadas_ruinas(void) {
             libres += quemada_obstaculos(&ch, q.x, q.z, 20.0f, sh, 64) == 0; // el recinto del medio: lo suyo es de la muralla
         }
     }
-    CHECK(manchas >= 12 && portales >= manchas - 1 && pocas <= 1);
+    CHECK(manchas >= 12 && portales >= manchas - 1 && pocas == 0);
     CHECK(adentro == 0 && pisadas == 0 && grietas == 0 && brutos == 0 && debajo == 0);
     CHECK(cajas > manchas * 6 && chocan == cajas && libres == manchas && troncos == arboles && troncos > 0);
     inventory_free(&inv);
@@ -9091,7 +9140,7 @@ static void test_quemadas_arboles(void) {
             }
             quemada_choques(&q, &ch);
             troncos += ch.troncos != arboles;
-            pocos += arboles < 8;
+            pocos += arboles < 20;
             por[q.region] += arboles, de[q.region]++;
             // En lo quemado del todo, ningun arbol del terreno (se mira a lo largo de unos rumbos).
             for (int a = 0; a < 16; a++)
@@ -10242,6 +10291,7 @@ int main(void) {
     RUN(test_ancient_towns_in_world);
     RUN(test_more_forts_in_world);
     RUN(test_quemadas);
+    RUN(test_quemadas_cuerpos);
     RUN(test_quemadas_quema);
     RUN(test_quemadas_brutos);
     RUN(test_quemadas_ruinas);
