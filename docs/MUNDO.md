@@ -469,6 +469,44 @@ Para verlos, `--ir campos` (el primero de la capital de la estepa) o `--ir campo
 Para verlas desde arriba, `--ir ciudadela-<región>` (en el camino del centro a la primera puerta) y
 `--ir fuerte-<región>` (en el medio del primer fuerte de esa región), con `--dron` y `--camara`.
 
+## Las tierras quemadas
+
+Una por región (`SITE_QUEMADA`, al final de los sitios del mundo: `place_quemadas`, en `src/sim/world.c`): una mancha de
+300 a 600 m de ancho (en la estepa, hasta 420), lejos de las capitales, los pueblos, las tribus, las guaridas y el
+campamento, con el borde torcido por el ruido. Es un campo de batalla que arde para siempre. Todo sale de la semilla y
+del sitio (`src/sim/quemadas.c`): la misma mancha, siempre igual.
+
+- **El suelo** (`world_quemada`): tierra negra y ceniza, sin pasto, flores ni nieve; los árboles del terreno, troncos
+  negros sin copa; las rocas y las matas, tiznadas; en el mapa, una mancha oscura.
+- **En el medio, la fortaleza derruida de su cultura** (`muralla_sitio`), tiznada, que arde.
+- **El fuego:** siete grietas de lava en abanico desde la fortaleza, que brillan también de noche, y hasta 24 focos que
+  no se apagan (en la fortaleza, en las carretas y a lo largo de las grietas), con su humo y su luz de noche.
+- **Las ruinas,** los módulos del usuario (`estructura.quemada.*`; lo que choca de cada uno, en `src/sim/quemadas.inc`,
+  de `tools/modelos/quemadas.py`), afuera del recinto del medio:
+  - lo que queda de la muralla de afuera, en un arco: la puerta con su paso, los tramos rotos y una torre en cada punta;
+  - el torreón, del otro lado;
+  - el pueblo quemado: el cuartel y las casas;
+  - una torre de vigía suelta;
+  - los campos (`mapa.quemada.campo_*`): discos de suelo con sus lanzas clavadas o sus muertos, hundidos hasta su suelo.
+
+  Ni sobre las grietas, ni en una ladera, ni donde empieza a rondar un bruto; lo tirado que caía debajo, se saca.
+- **Lo tirado:** los caídos (los dos del usuario, `utileria.restos.*`, de la sangre fresca a lo carbonizado), lanzas
+  clavadas en todos los ángulos, escudos, espadas, carretas rotas, estandartes y los cinco árboles muertos del usuario
+  (`mapa.quemada.*`).
+- **Quema:** pisar una grieta o un foco quema cada 0,7 s. El jugador nunca muere: antes de quedar con menos del 30 % de
+  su vida, se desmaya y despierta al borde de la mancha (moral −3). Los de la tribu pueden morir.
+- **Los brutos:** de 2 a 4 por mancha, gigantes de 2,7 m (los seis del usuario, `personaje.bruto.*`, con el esqueleto y
+  los clips del cuerpo gigante).
+  - Rondan, persiguen a quien entra y nunca salen de lo quemado: el que va tras alguien que salió se planta en el borde.
+  - Mucha vida (400), golpes lentos y pesados a puño limpio; no huyen, no sangran y no se les gana la espalda.
+  - Al vencido lo levanta otra vez su rabia a los 10 minutos, si el jugador no está a menos de 60 m de donde empezó.
+- **Los animales** las rodean y salen de ellas; los carroñeros (el lobo, el perro salvaje, la hiena y el coyote), con
+  hambre, entran a comer de los caídos.
+
+Para verlas: `--ir quemada-<región>` (adentro de su borde, mirando la fortaleza), `quemada-<región>-cerca` (a unos pasos
+de ella), `quemada-<región>-bruto` (junto a donde empieza a rondar su primer bruto) y `quemada-<región>-ruina-<n>` (junto
+a su ruina n), con `--dron` y `--camara`.
+
 ## Las colisiones
 
 Sin física: círculos, cápsulas y cajas en el suelo. El jugador (y su montura) chocan con ellos; la tropa, la escolta y
@@ -584,6 +622,8 @@ Sitios de `--ir`:
   (el primero), `fuerte-<región>` (en el medio del primero de esa región), `terrazas-estepa` (del lado de su puerta,
   mirando sus terrazas) y fortaleza; `casas-<región>` (en el medio de la primera aldea de esa región, mirando sus casas).
 - **Fuegos:** fogata (la del campamento, de cerca) y hoguera (pone una junto a ella).
+- **Las tierras quemadas:** `quemada-<región>`, `quemada-<región>-cerca`, `quemada-<región>-bruto` y
+  `quemada-<región>-ruina-<n>`.
 
 `--camara` fija la inclinación: 0,05 es casi de canto, con el cielo a la vista; 1,25 es desde arriba. `--rumbo` fija los grados: 0 sur, 90 este, 180 norte, 270 oeste. `--dron <m>` aleja la cámara (para ver una ciudad entera; con `--edificios`, la acerca o la aleja de las variantes), `--edificios tipo[:región]` muestra las variantes del kit de edificios y `--formaciones desierto|hielo|costa`, las de las formaciones del paisaje.
 

@@ -9,6 +9,7 @@
 #include "rlgl.h"
 #include "sim/animals.h"
 #include "sim/lang.h"
+#include "sim/quemadas.h"
 
 #define VIEW_N 255                       // vertices por lado (indices de 16 bits: n*n <= 65535)
 #define VIEW_VSCALE 4.0f                 // el relieve, exagerado desde la orbita
@@ -37,7 +38,7 @@ static Color world_color(const World *w, float x, float z, float h, float slope,
     if (slope > 0.6f) c = mixc(c, k[REGION_DESERT] > 0.5f ? (Color){ 172, 102, 70, 255 } : (Color){ 116, 112, 104, 255 }, (slope - 0.6f) * 2.0f);
     float line = snowline + 400.0f * k[REGION_DESERT]; // el desierto, sin nieve perpetua (el muro del cañon, en estratos)
     if (h > line) c = mixc(c, (Color){ 232, 238, 244, 255 }, Clamp((h - line) / 8.0f, 0.0f, 1.0f));
-    return c;
+    return mixc(c, (Color){ 52, 34, 28, 255 }, world_quemada(w, x, z, NULL)); // las tierras quemadas: negras y rojizas
 }
 
 // Lo que cubren la malla y el mapa: el borde fractal mas lejano y un margen (el muro, el hielo).
@@ -228,7 +229,7 @@ bool worldmap_export(const World *w, const char *path, int size, float snowline)
         { 176, 164, 96, 255 }, { 52, 92, 52, 255 }, { 142, 140, 112, 255 }, { 96, 122, 98, 255 }, { 214, 186, 130, 255 },
     };
     int ly = 12;
-    ImageDrawRectangle(&img, 8, 6, 250, 20 + REGION_COUNT * 16 + 98, (Color){ 12, 10, 8, 210 });
+    ImageDrawRectangle(&img, 8, 6, 250, 20 + REGION_COUNT * 16 + 114, (Color){ 12, 10, 8, 210 });
     ImageDrawText(&img, TextFormat(T("Mundo %u"), w->seed), 16, ly, fs + 4, (Color){ 255, 230, 150, 255 });
     ly += 22;
     for (int r = 0; r < REGION_COUNT; r++, ly += 16) {
@@ -250,6 +251,10 @@ bool worldmap_export(const World *w, const char *path, int size, float snowline)
     ImageDrawRectangle(&img, 17, ly + 2, 5, 6, (Color){ 150, 110, 70, 255 });
     ImageDrawRectangle(&img, 23, ly + 2, 5, 6, (Color){ 200, 200, 196, 255 });
     ImageDrawText(&img, T("ruina · estructura en uso"), 34, ly + 1, fs, (Color){ 235, 230, 220, 255 });
+    ly += 16;
+    ImageDrawRectangle(&img, 16, ly, 12, 12, (Color){ 52, 34, 28, 255 });
+    ImageDrawRectangle(&img, 19, ly + 5, 6, 2, (Color){ 230, 96, 30, 255 });
+    ImageDrawText(&img, T("tierra quemada"), 34, ly + 1, fs, (Color){ 235, 230, 220, 255 });
     bool ok = ExportImage(img, path);
     UnloadImage(img);
     return ok;

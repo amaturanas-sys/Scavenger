@@ -1,0 +1,193 @@
+// Las tierras quemadas (docs/MUNDO.md, «Las tierras quemadas»): manchas de un campo de batalla que arde para siempre, una
+// por region (SITE_QUEMADA, al final de los sitios del mundo), con la fortaleza derruida de su cultura en el medio
+// (muralla_sitio), grietas de lava que se abren en abanico desde ella, focos de fuego que no se apagan (ni con la lluvia),
+// los caidos con sus armas y sus escudos, lanzas clavadas en todos los angulos, carretas rotas, estandartes y los brutos
+// que las rondan. Todo sale de la semilla y del sitio: la misma mancha, siempre igual.
+// C puro: sin raylib. Lo dibuja src/game/quemadas_game.c.
+#ifndef ESTEPA_QUEMADAS_H
+#define ESTEPA_QUEMADAS_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "sweep.h"
+#include "world.h"
+
+#define QUEMADA_R_MIN 150.0f   // m: el radio de una mancha (de 300 a 600 m de ancho)
+#define QUEMADA_R_MAX 300.0f
+#define QUEMADA_R_ESTEPA 210.0f // el de la estepa, hasta aca: es la region mas llena (el campamento, pueblos y tribus)
+#define QUEMADA_GRIETAS 7      // las grietas de una mancha, en abanico desde su fortaleza
+#define QUEMADA_TRAMOS 10      // los tramos (segmentos) de cada grieta
+#define QUEMADA_FOCOS 24       // los focos de fuego de una mancha
+#define QUEMADA_COSAS 192      // lo que hay tirado o clavado en una mancha
+#define QUEMADA_BRUTOS 4       // los brutos de una mancha (de 2 a 4)
+#define QUEMADA_FUERTE 26.0f   // m: el radio de la fortaleza del medio (ahi no hay grietas ni cosas sueltas)
+#define QUEMADA_TORCIDO 0.3f   // cuanto tuerce el ruido el borde de una mancha (una fraccion de su radio, para cada lado)
+#define QUEMADA_BORDE 30.0f    // m: lo que tarda el suelo, hacia adentro del borde, en pasar de sano a quemado
+#define QUEMADA_ALCANCE(r) ((r) * (1.0f + QUEMADA_TORCIDO)) // m: hasta donde llega lo quemado de una mancha de radio r
+#define QUEMADA_BRUTO_MODELOS 6 // los brutos del usuario (bruto_modelo: de 0 a 5)
+// m: lo que queda entre lo quemado de una mancha (QUEMADA_ALCANCE) y lo demas del mundo (src/sim/world.c, place_ok)
+#define QUEMADA_LEJOS_CAPITAL 320.0f
+#define QUEMADA_LEJOS_PUEBLO 220.0f
+#define QUEMADA_LEJOS_TRIBU 160.0f
+#define QUEMADA_LEJOS_SITIO 50.0f       // los otros sitios y las guaridas (y entre dos manchas)
+#define QUEMADA_LEJOS_CAMPAMENTO 650.0f // del campamento del comienzo
+#define QUEMADA_LEJOS_BORDE 150.0f      // del borde del mundo (salvo la estepa, en el medio)
+
+// Lo que hay tirado o clavado. Los enums crecen al final.
+typedef enum {
+    QCOSA_CAIDO_ESPALDAS,   // el caido de espaldas con su escudo roto (la malla del usuario)
+    QCOSA_CAIDO_BOCA_ABAJO, // el caido boca abajo, quemado (la malla del usuario)
+    QCOSA_CUERPO,           // un cuerpo del juego en la pose de morir, con su equipo (variante: la persona)
+    QCOSA_LANZA,            // clavada, en cualquier angulo
+    QCOSA_ESCUDO,           // tirado
+    QCOSA_ESPADA,           // tirada o clavada
+    QCOSA_CARRETA,          // rota, volcada
+    QCOSA_ESTANDARTE,       // clavado y torcido
+    QCOSA_ARBOL,            // un tronco seco y negro, en pie
+    QCOSA_KINDS
+} QuemadaCosaKind;
+
+typedef struct {
+    float x, z, yaw;  // donde y hacia donde mira
+    float inclina;    // rad: cuanto se aparta de la vertical lo clavado (o cuanto se ladea lo tirado)
+    float rumbo;      // rad: hacia donde se inclina
+    uint8_t kind;     // QuemadaCosaKind
+    uint8_t variante; // cual de sus modelos, su tinte o su persona
+    uint8_t quemado;  // 0 a 255: cuanto la tiznó el fuego (los caidos: de la sangre fresca a lo carbonizado)
+} QuemadaCosa;
+
+typedef struct {
+    float x0, z0, x1, z1; // de punta a punta
+    float ancho;          // m: lo que se abre (las de cerca de la fortaleza, mas)
+} QuemadaTramo;
+
+typedef struct {
+    float x, z;
+    float alto; // m: lo alto de las llamas
+} QuemadaFoco;
+
+// Las ruinas: los modulos del usuario (estructura.quemada.*; los campos, mapa.quemada.campo_*), afuera del recinto del
+// medio (el que arma muralla_sitio): el torreon; lo que queda de la muralla de afuera, en un arco (su puerta, los tramos
+// rotos y una torre en cada punta); el pueblo quemado (el cuartel y las casas); una torre de vigia suelta; y los campos,
+// discos de suelo con sus lanzas o sus muertos. Ni sobre las grietas, ni donde empiezan a rondar los brutos, ni en una
+// ladera; lo tirado que caia debajo, se saca. Los enums crecen al final.
+typedef enum {
+    QRUINA_TORREON,
+    QRUINA_CUARTEL,
+    QRUINA_CASA,
+    QRUINA_CASA_2,
+    QRUINA_TORRE_ALTA, // con su brasero arriba
+    QRUINA_TORRE_VIGIA,
+    QRUINA_TORRE_REDONDA,
+    QRUINA_PORTAL,     // la puerta: dos torres y el arco roto; se pasa por su medio, a lo largo de su Z
+    QRUINA_MURO_BRECHA,
+    QRUINA_MURO_ADARVE,
+    QRUINA_MURO_ESCALERA,
+    QRUINA_CAMPO_LANZAS,
+    QRUINA_CAMPO_ESTANDARTE,
+    QRUINA_CAMPO_CAIDOS,
+    QRUINA_CAMPO_HUESOS,
+    QRUINA_KINDS
+} QuemadaRuinaKind;
+#define QUEMADA_RUINAS 24     // las ruinas de una mancha
+#define QUEMADA_ARBOLES 5     // los arboles muertos del usuario (QCOSA_ARBOL: su variante elige cual)
+#define QUEMADA_LIBRE 42.0f   // m: el recinto del medio y lo que lo rodea, sin ruinas (muralla_sitio: MURALLA_RECINTO)
+#define QUEMADA_LADERA 2.0f   // m: lo que puede subir el suelo bajo una ruina (los campos, la mitad)
+
+typedef struct {
+    float x, z, yaw; // su origen (el medio de su base) y su giro: su X en el mundo, (cos yaw, -sin yaw)
+    uint8_t kind;    // QuemadaRuinaKind
+} QuemadaRuina;
+
+// Lo que choca de cada modulo (src/sim/quemadas.inc, generado por tools/modelos/quemadas.py de su modelo): hasta dos
+// cajas en su marco (su medio y su medio lado, en su X y en su Z) de lo que esta a la altura del cuerpo (la puerta, sus
+// dos torres; los arboles, su tronco; los campos, nada: se pisan); de los campos, el alto de su suelo sobre su base (el
+// juego los hunde eso); y hasta donde llega cada uno desde su origen, en la planta.
+typedef struct {
+    float cx, cz, hx, hz;
+} QuemadaCaja;
+typedef struct {
+    const char *id;
+    int cajas;
+    QuemadaCaja caja[2];
+    float hundir, radio;
+} QuemadaForma;
+const QuemadaForma *quemada_ruina_forma(int kind);   // QuemadaRuinaKind
+const QuemadaForma *quemada_arbol_forma(int modelo); // el arbol muerto modelo (variante % QUEMADA_ARBOLES)
+
+typedef struct {
+    int sitio;     // el indice del sitio (SITE_QUEMADA) en el mundo
+    float x, z, r; // el centro (la fortaleza) y el radio
+    Region region;
+    int tramos;
+    QuemadaTramo tramo[QUEMADA_GRIETAS * QUEMADA_TRAMOS];
+    int focos;
+    QuemadaFoco foco[QUEMADA_FOCOS];
+    int cosas;
+    QuemadaCosa cosa[QUEMADA_COSAS];
+    int brutos;
+    float bruto_x[QUEMADA_BRUTOS], bruto_z[QUEMADA_BRUTOS]; // donde empieza a rondar cada bruto
+    uint8_t bruto_modelo[QUEMADA_BRUTOS];                    // cual de los brutos del usuario
+    int ruinas;
+    QuemadaRuina ruina[QUEMADA_RUINAS];
+} Quemada;
+
+// El radio de la mancha del sitio (de QUEMADA_R_MIN a QUEMADA_R_MAX; en la estepa, a QUEMADA_R_ESTEPA), de la semilla,
+// del sitio y de su region.
+float quemada_radio(const World *w, int sitio);
+// Cuanto esta quemado el suelo en (x, z): 1 adentro de una mancha, 0 afuera, y en el medio en su borde (torcido por el
+// ruido, que no sea un circulo). El indice de la mancha (su sitio), en *sitio, si no es NULL (-1 afuera).
+float world_quemada(const World *w, float x, float z, int *sitio);
+// La mancha del sitio (SITE_QUEMADA): sus grietas, sus focos, lo que hay tirado y sus brutos. false si no es una.
+bool quemada_armar(const World *w, int sitio, Quemada *out);
+// Cuanto quema estar parado en (x, z): 1 sobre una grieta o en un foco, 0 lejos (de a poco en su borde).
+float quemada_calor(const Quemada *q, float x, float z);
+// La distancia de (x, z) a la grieta mas cercana de la mancha, menos su medio ancho (negativa: adentro).
+float quemada_grieta(const Quemada *q, float x, float z);
+// Lo que choca de una mancha, sin lo demas (la mancha entera pesa: el terreno, que vive en la pila de main, guarda solo
+// esto de cada una): sus ruinas y sus arboles muertos.
+#define QUEMADA_TRONCOS 24
+typedef struct {
+    float x, z, yaw;
+    uint8_t modelo; // cual de los QUEMADA_ARBOLES
+} QuemadaTronco;
+typedef struct {
+    float x, z, alcance; // el medio de la mancha y hasta donde llega lo quemado
+    int ruinas;
+    QuemadaRuina ruina[QUEMADA_RUINAS];
+    int troncos;
+    QuemadaTronco tronco[QUEMADA_TRONCOS];
+} QuemadaChoques;
+void quemada_choques(const Quemada *q, QuemadaChoques *out);
+// Lo que choca cerca de (x, z) (hasta range m): las cajas de las ruinas y los troncos de los arboles muertos.
+int quemada_obstaculos(const QuemadaChoques *c, float x, float z, float range, SweepShape *out, int max);
+
+// Los brutos (en el combate, ENEMY_BRUTE: src/game/quemadas_game.c los pone): rondan hasta QUEMADA_BRUTO_RONDA m de donde
+// empiezan y persiguen a quien entra, sin salir nunca de lo quemado del todo (quemada_atar): el que va hacia afuera se
+// planta en el borde. Al vencido lo levanta otra vez su rabia a los QUEMADA_BRUTO_VUELVE s, donde empezo a rondar, si el
+// jugador esta a mas de QUEMADA_BRUTO_LEJOS m de ahi.
+#define QUEMADA_BRUTO_RONDA 80.0f
+#define QUEMADA_BRUTO_DENTRO 0.9f
+#define QUEMADA_BRUTO_VUELVE 600.0f
+#define QUEMADA_BRUTO_LEJOS 60.0f
+// El id del inventario del bruto modelo (de 0 a QUEMADA_BRUTO_MODELOS - 1, bruto_modelo): personaje.bruto.*.
+const char *quemada_bruto_id(int modelo);
+// (x, z), atado a la mancha de medio (cx, cz): si cae afuera de lo quemado del todo (world_quemada de menos de
+// QUEMADA_BRUTO_DENTRO), el punto mas lejos del medio, hacia (x, z), que sigue adentro.
+void quemada_atar(const World *w, float cx, float cz, float *x, float *z);
+
+// La quemadura de las brasas: cada QUEMADA_TICK s sobre una grieta o en un foco (quemada_calor de mas de
+// QUEMADA_CALOR_MIN), QUEMADA_DMG de vida por el calor. El jugador nunca muere: si con ese daño su vida bajaria de
+// QUEMADA_DESMAYO de la maxima (o ya perdio mucha sangre), se desmaya (y despierta al borde de la mancha). Los de la tribu
+// no se desmayan: pueden morir.
+#define QUEMADA_TICK 0.7f
+#define QUEMADA_DMG 6.0f
+#define QUEMADA_CALOR_MIN 0.3f
+#define QUEMADA_DESMAYO 0.3f
+#define QUEMADA_SANGRE_MIN 0.4f
+typedef enum { QUEMA_NADA, QUEMA_DANO, QUEMA_DESMAYO } QuemaEfecto;
+// Lo que le hace una quemadura al jugador con esa vida (de hp_max) y esa sangre ([0, 1]); el daño, en *dmg.
+QuemaEfecto quemada_quema(float calor, float hp, float hp_max, float blood, float *dmg);
+
+#endif

@@ -75,6 +75,8 @@ bool species_is_prey(Species s) {
     return c == CLASS_MOUNT || c == CLASS_PREY || c == CLASS_LIVESTOCK;
 }
 
+bool species_carrion(Species s) { return s == SPECIES_WOLF || s == SPECIES_DOG || s == SPECIES_HYENA || s == SPECIES_COYOTE; }
+
 int species_find(const char *name) {
     if (!name || !name[0]) return -1;
     for (int s = 0; s < SPECIES_COUNT; s++) {
@@ -287,20 +289,46 @@ static bool seek_drink(Animal *a, const FaunaCtx *c, float dt) {
     return true;
 }
 
-// Elige un destino al azar en su territorio; los que pastan a veces se quedan quietos.
-static void wander(Animal *a, Rng *rng, float radius, float dt) {
+// Las tierras quemadas (FaunaCtx.burnt): las rodea todo animal de tierra salvaje que no sea carroñero.
+static bool avoids_burnt(const Animal *a, const FaunaCtx *c) {
+    return c && c->burnt && a->state == ANIMAL_WILD && !SPECIES[a->species].flier && !species_carrion(a->species);
+}
+
+// Adentro de una tierra quemada: el destino, hacia donde menos quema (a 30 m, en ocho rumbos). false si no esta adentro.
+static bool leave_burnt(Animal *a, const FaunaCtx *c) {
+    if (!avoids_burnt(a, c) || c->burnt(c->water_ud, a->x, a->z) <= FAUNA_BURNT_AVOID) return false;
+    float best = 2.0f;
+    for (int k = 0; k < 8; k++) {
+        float ang = (float)k * 0.785398f, x = a->x + cosf(ang) * 30.0f, z = a->z + sinf(ang) * 30.0f, b = c->burnt(c->water_ud, x, z);
+        if (b < best) best = b, a->tx = x, a->tz = z;
+    }
+    return true;
+}
+
+// Elige un destino al azar en su territorio; los que pastan a veces se quedan quietos. Los que rodean las tierras quemadas
+// no eligen uno adentro (prueban otro; si no, se quedan), y si estan adentro, salen.
+static void wander(Animal *a, const FaunaCtx *c, Rng *rng, float radius, float dt) {
     const SpeciesDef *d = &SPECIES[a->species];
     a->timer -= dt;
     if (a->timer <= 0.0f) {
-        if (!d->flier && rng_float(rng) < 0.4f) {
-            a->tx = a->x; // pastar en el sitio
-            a->tz = a->z;
+        if (leave_burnt(a, c)) {
+            a->timer = 3.0f;
         } else {
-            float ang = rng_float(rng) * 6.2831853f, r = rng_float(rng) * radius;
-            a->tx = a->home_x + cosf(ang) * r;
-            a->tz = a->home_z + sinf(ang) * r;
+            if (!d->flier && rng_float(rng) < 0.4f) {
+                a->tx = a->x; // pastar en el sitio
+                a->tz = a->z;
+            } else {
+                float ang = rng_float(rng) * 6.2831853f, r = rng_float(rng) * radius;
+                a->tx = a->home_x + cosf(ang) * r;
+                a->tz = a->home_z + sinf(ang) * r;
+                for (int k = 0; k < 4 && avoids_burnt(a, c) && c->burnt(c->water_ud, a->tx, a->tz) > FAUNA_BURNT_AVOID; k++) {
+                    ang = rng_float(rng) * 6.2831853f, r = rng_float(rng) * radius;
+                    a->tx = a->home_x + cosf(ang) * r, a->tz = a->home_z + sinf(ang) * r;
+                }
+                if (avoids_burnt(a, c) && c->burnt(c->water_ud, a->tx, a->tz) > FAUNA_BURNT_AVOID) a->tx = a->x, a->tz = a->z;
+            }
+            a->timer = 4.0f + rng_float(rng) * 6.0f;
         }
-        a->timer = 4.0f + rng_float(rng) * 6.0f;
     }
     move_towards(a, a->tx, a->tz, d->walk, dt);
 }
@@ -723,7 +751,7 @@ static void update_wild_bird(Animal *a, int i, Animal *all, int n, const FaunaCt
     }
     a->mode = MODE_GRAZE;
     clear_target(a);
-    if (!keep_with_group(a, i, all, n, dt)) wander(a, rng, 30.0f, dt);
+    if (!keep_with_group(a, i, all, n, dt)) wander(a, c, rng, 30.0f, dt);
 }
 
 static void update_wild(Animal *a, int i, Animal *all, int n, const FaunaCtx *c, Rng *rng, float dt, FaunaEvents *ev) {
@@ -750,7 +778,7 @@ static void update_wild(Animal *a, int i, Animal *all, int n, const FaunaCtx *c,
         if (seek_drink(a, c, dt)) return;
         a->mode = MODE_GRAZE;
         clear_target(a);
-        if (!keep_with_group(a, i, all, n, dt)) wander(a, rng, WANDER_RADIUS, dt);
+        if (!keep_with_group(a, i, all, n, dt)) wander(a, c, rng, WANDER_RADIUS, dt);
         start_rivalry(a, i, all, n);
         return;
     }
@@ -792,6 +820,15 @@ static void update_wild(Animal *a, int i, Animal *all, int n, const FaunaCtx *c,
         }
     }
     if (!target_valid(a, all, n, c, d->sense)) clear_target(a);
+    // El carroñero con hambre y sin presa: a los caidos de las tierras quemadas, a comer (como de una presa).
+    float cx, cz;
+    if (a->tkind == TGT_NONE && species_carrion(a->species) && a->hunger > FAUNA_CARRION_HUNGER && c->carrion &&
+        c->carrion(c->water_ud, a->x, a->z, FAUNA_CARRION_RANGE, &cx, &cz)) {
+        a->mode = MODE_STALK;
+        move_towards(a, cx, cz, d->walk * 1.5f, dt);
+        if (dist_xz(a->x, a->z, cx, cz) < 1.5f) a->mode = MODE_EAT, a->timer = EAT_SECONDS, a->hunger = 0.0f;
+        return;
+    }
     if (a->tkind != TGT_NONE && d->leash > 0.0f) { // no se aleja de su guarida
         float tx, tz;
         target_pos(a, all, c, &tx, &tz);
@@ -805,7 +842,7 @@ static void update_wild(Animal *a, int i, Animal *all, int n, const FaunaCtx *c,
     if (seek_drink(a, c, dt)) return;
     a->mode = MODE_GRAZE;
     float radius = d->leash > 0.0f ? d->leash * 0.5f : d->flier ? 30.0f : WANDER_RADIUS;
-    if (!keep_with_group(a, i, all, n, dt)) wander(a, rng, radius, dt);
+    if (!keep_with_group(a, i, all, n, dt)) wander(a, c, rng, radius, dt);
     start_rivalry(a, i, all, n);
 }
 
@@ -877,7 +914,7 @@ static void update_tamed(Animal *a, int i, Animal *all, int n, const FaunaCtx *c
             }
             return;
         }
-        if (!keep_with_group(a, i, all, n, dt)) wander(a, rng, 10.0f, dt);
+        if (!keep_with_group(a, i, all, n, dt)) wander(a, c, rng, 10.0f, dt);
         return;
     }
     // Domados: siguen al jugador si esta cerca (en marcha, desde mas lejos); si no, pastan en el campamento.
@@ -888,7 +925,7 @@ static void update_tamed(Animal *a, int i, Animal *all, int n, const FaunaCtx *c
         return;
     }
     a->mode = MODE_GRAZE;
-    if (dp >= FOLLOW_RANGE) wander(a, rng, WANDER_RADIUS, dt);
+    if (dp >= FOLLOW_RANGE) wander(a, c, rng, WANDER_RADIUS, dt);
 }
 
 static void update_bird_alt(Animal *a, float dt) {
@@ -1004,7 +1041,7 @@ void fauna_update_each(Animal *all, int n, const FaunaCtx *c, void (*current)(vo
 
 void animal_update(Animal *a, float dt, float px, float pz, Rng *rng) {
     FaunaHuman h = { px, pz, false, false, false, false };
-    FaunaCtx c = { &h, 1, px, pz, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL };
+    FaunaCtx c = { &h, 1, px, pz, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL };
     fauna_update(a, 1, &c, rng, dt, NULL);
 }
 

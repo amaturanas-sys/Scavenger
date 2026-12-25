@@ -124,7 +124,8 @@ bool muralla_capital(const World *w, int idx, Muralla *out);
 // El recinto de un sitio del mundo: el de un fuerte (SITE_FORT), entero, de MURALLA_RECINTO entre sus torres, con su
 // porton adelante (su +X) y una escalera atras (los de la estepa seca, con dos terrazas atras, mirando a la puerta); el
 // de una fortaleza derruida (SITE_RUINED_FORT), el mismo recinto roto (las grandes) o una torre con un pedazo de muro
-// (las chicas): piezas hundidas, inclinadas o caidas. false si el sitio no es uno de esos.
+// (las chicas): piezas hundidas, inclinadas o caidas; el de una tierra quemada (SITE_QUEMADA), el recinto roto de las
+// grandes, que arde en el medio de su mancha. false si el sitio no es uno de esos.
 #define MURALLA_RECINTO 22.0f
 bool muralla_sitio(const World *w, int site, Muralla *out);
 

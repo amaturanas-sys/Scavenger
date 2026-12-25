@@ -74,6 +74,12 @@ Brazales (par) ritual del culto	Cult ritual bracers (pair)
 Brazalete de bronce	Bronze bracelet
 Brazalete de oro	Gold bracelet
 Brazalete de plata	Silver bracelet
+Bruto de las tierras quemadas (coraza de bronce)	Brute of the burned lands (bronze cuirass)
+Bruto de las tierras quemadas (el de la hoja)	Brute of the burned lands (the one from the sheet)
+Bruto de las tierras quemadas (piel de hiena)	Brute of the burned lands (hyena hide)
+Bruto de las tierras quemadas (piel de hiena, variante 2)	Brute of the burned lands (hyena hide, variant 2)
+Bruto de las tierras quemadas (piel de jabali)	Brute of the burned lands (boar hide)
+Bruto de las tierras quemadas (puas)	Brute of the burned lands (spikes)
 Bufanda / velo contra la arena	Sand scarf / veil
 Buitre	Vulture
 Burro (variante 2)	Donkey (variant 2)
@@ -86,6 +92,10 @@ Caldero	Cauldron
 Camello bactriano (variante 2)	Bactrian camel (variant 2)
 Campamento abandonado del padre	Father's abandoned camp
 Campesino	Peasant
+Campo de caídos (tierras quemadas)	Field of the fallen (burned lands)
+Campo de huesos (tierras quemadas)	Field of bones (burned lands)
+Campo de lanzas clavadas (tierras quemadas)	Field of planted spears (burned lands)
+Campo de lanzas con su estandarte (tierras quemadas)	Field of spears with its banner (burned lands)
 Canoa de pieles	Hide canoe
 Carbón vegetal	Charcoal
 Carne fresca	Fresh meat
@@ -100,6 +110,8 @@ Carruaje imperial	Imperial carriage
 Casa campesina	Peasant house
 Casa de adobe con patio	Adobe courtyard house
 Casa de piedra con techo de lajas	Stone house with slate roof
+Casa en ruinas (tierras quemadas)	Ruined house (burned lands)
+Casa en ruinas, la otra (tierras quemadas)	Ruined house, the other one (burned lands)
 Casa larga de los fiordos	Fjord longhouse
 Casa larga de piedra con techo de pasto	Stone longhouse with turf roof
 Casa urbana de dos plantas	Two-storey town house
@@ -110,6 +122,8 @@ Casco de oro del padre	Father's gold helmet
 Casco ritual del culto	Cult ritual helmet
 Catapulta	Catapult
 Cazador del bosque	Forest hunter
+Caído boca abajo (quemado)	Fallen face down (burned)
+Caído de espaldas (con su escudo roto)	Fallen on his back (with his broken shield)
 Cañón de campaña	Field cannon
 Cenizas de una estructura	Ashes of a structure
 Cerveza	Beer
@@ -137,6 +151,7 @@ Cuartel	Barracks
 Cuartel de adobe	Adobe barracks
 Cuartel de madera	Timber barracks
 Cuartel de piedra	Stone barracks
+Cuartel en ruinas (tierras quemadas)	Ruined barracks (burned lands)
 Cuchillo de hueso y hierro	Bone and iron knife
 Cuero	Leather
 Cuerpo base: adulto común	Base body: common adult
@@ -436,6 +451,9 @@ Mosquete de mecha	Matchlock musket
 Mosquetero	Musketeer
 Mosquito (nube)	Mosquito (cloud)
 Muralla modular	Modular city wall
+Muro con brecha (tierras quemadas)	Breached wall (burned lands)
+Muro con el cadalso roto (tierras quemadas)	Wall with its broken hoarding (burned lands)
+Muro con su escalera (tierras quemadas)	Wall with its stairs (burned lands)
 Muro de adobe corto	Short adobe wall
 Muro de adobe de la muralla	Adobe city wall
 Muro de adobe en pendiente	Sloped adobe wall
@@ -575,6 +593,7 @@ Prisionero	Prisoner
 Protagonista ({NOMBRE})	Protagonist ({NOMBRE})
 Puente de piedra y madera	Stone and timber bridge
 Puerta de la ciudad	City gate
+Puerta de la fortaleza en ruinas (tierras quemadas)	Ruined fortress gate (burned lands)
 Puntas de flecha de hierro	Iron arrowheads
 Puntas de hueso	Bone points
 Rampa de piedra	Stone ramp
@@ -643,12 +662,16 @@ Tendones	Sinew
 Terraza de adobe con su escalera	Adobe terrace with stairs
 Tienda ligera de viaje	Light travel tent
 Tinajas	Storage jars
+Torre alta con brasero (tierras quemadas)	Tall tower with a brazier (burned lands)
 Torre de adobe	Adobe tower
 Torre de asedio	Siege tower
 Torre de la puerta	Gatehouse tower
 Torre de madera	Wooden tower
 Torre de piedra	Stone tower
+Torre de vigía (tierras quemadas)	Watchtower (burned lands)
 Torre redonda de piedra	Round stone tower
+Torre redonda en ruinas (tierras quemadas)	Ruined round tower (burned lands)
+Torreón en ruinas (tierras quemadas)	Ruined keep (burned lands)
 Torreón redondo	Round keep
 Tramo de puente	Bridge span
 Tramo de río modular	Modular river section
@@ -658,6 +681,7 @@ Trepa (gancho con cuerda)	Grapple (hook and rope)
 Trinchera	Trench
 Trineo	Sled
 Tronco	Log
+Tronco roto (tierras quemadas)	Broken trunk (burned lands)
 Troncos	Logs
 Trozo de mapa	Map fragment
 Tumba helada del padre	Father's frozen tomb
@@ -692,6 +716,10 @@ Zócalo del muro de adobe	Adobe wall footing
 Zócalo del muro de piedra	Stone wall footing
 Águila (cetrería)	Eagle (falconry)
 Ámbar	Amber
+Árbol muerto (tierras quemadas)	Dead tree (burned lands)
+Árbol muerto curvo (tierras quemadas)	Curved dead tree (burned lands)
+Árbol muerto hueco (tierras quemadas)	Hollow dead tree (burned lands)
+Árbol muerto retorcido (tierras quemadas)	Twisted dead tree (burned lands)
 Íbice (variante 2)	Ibex (variant 2)
 Ídolo del culto	Cult idol
 # --- src/game/actions_game.c
@@ -1647,6 +1675,9 @@ una yurta	a yurt
 caminando	walking
 corriendo	running
 en sigilo	sneaking
+# --- src/game/quemadas_game.c
+Las brasas te vencieron: despiertas al borde de la tierra quemada (moral -3).	The embers overcame you: you wake at the edge of the burned land (morale -3).
+¡Te quemas! Sal de las brasas.	You are burning! Get off the embers.
 # --- src/game/save_game.c
 Ese hueco está vacío.	That slot is empty.
 La partida es de otra versión del juego y no se puede cargar.	That save is from another game version and can't be loaded.
@@ -2457,6 +2488,7 @@ Arquero bandido	Bandit archer
 Arquero del reino	Kingdom archer
 Ballestero	Crossbowman
 Bandido	Bandit
+Bruto	Brute
 Captor del culto	Cult captor
 Carro de guerra	War chariot
 Fanático del culto	Cult fanatic
@@ -2771,6 +2803,7 @@ una ciudad enterrada en la arena	a city buried in the sand
 una fortaleza en ruinas	a ruined fortress
 una hilera de balbales	a row of balbals
 una piedra de ciervos	a deer stone
+una tierra quemada	a burned land
 una torre de vigía	a watchtower
 # --- src/world/gallery.c
 GALERIA  %d objetos  |  %d con modelo  |  %d pendientes	GALLERY  %d objects  |  %d with model  |  %d pending
@@ -2782,4 +2815,5 @@ campamento	camp
 capital · aldea	capital · village
 guarida de fieras	beast den
 ruina · estructura en uso	ruin · structure in use
+tierra quemada	burned land
 tribu rival · neutral · amiga	rival · neutral · friendly tribe

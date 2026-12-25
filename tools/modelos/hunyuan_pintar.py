@@ -21,6 +21,7 @@ Y despues:
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --puentes [--repintar | --solo pila]       # a puentes/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --murallas [--repintar | --solo torre_adobe]  # a murallas/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --ciudades [--repintar | --solo salon_jarl]   # a ciudades/pintadas
+  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --quemadas [--repintar | --solo bruto_hiena]  # a quemadas/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --malla M.glb --imagen I.png [--mascara K.png] --salida S.glb
 
 Los animales que salieron de una imagen de costado (los de la ficha de animales.py y los de MEJORES de rigs.py, sin
@@ -309,6 +310,7 @@ NAVES = os.path.join(ROOT, "arte", "fuentes", "naves")
 PUENTES = os.path.join(ROOT, "arte", "fuentes", "puentes")
 MURALLAS = os.path.join(ROOT, "arte", "fuentes", "murallas")
 CIUDADES = os.path.join(ROOT, "arte", "fuentes", "ciudades")
+QUEMADAS = os.path.join(ROOT, "arte", "fuentes", "quemadas")
 
 
 def personas():
@@ -333,6 +335,35 @@ def trabajos_fuente(fuente, repintar=False, solo=(), carpeta=None):
         mascara_fondo(img, base + "_mascara.png")
         out.append((os.path.join(fuente, "modelos", archivo), sin_verde(img, base + "_sin_verde.png"), base + "_mascara.png",
                     salida))
+    return out
+
+
+def trabajos_quemadas(repintar=False, solo=(), carpeta=None):
+    """Los brutos, los caidos, las ruinas, los campos y los arboles de las tierras quemadas (QUEMADAS), como
+    trabajos_fuente, pero cada malla desde la imagen que dice quemadas.json (dos mallas salieron de la misma) y, si
+    lleva recorte (x0, y0, x1, y1, en fracciones), solo ese pedazo: de la hoja de tres vistas, la de frente."""
+    import json
+    from PIL import Image
+    with open(os.path.join(QUEMADAS, "quemadas.json"), encoding="utf-8") as fh:
+        info = json.load(fh)
+    out = []
+    for archivo in sorted(os.listdir(os.path.join(QUEMADAS, "modelos"))):
+        nombre = os.path.splitext(archivo)[0]
+        salida = os.path.join(QUEMADAS, "pintadas", archivo)
+        if (solo and nombre not in solo) or (os.path.exists(salida) and not (repintar or solo)):
+            continue
+        if not info.get(nombre, {}).get("imagen"):  # todavia sin su imagen (los modulos llegaron antes)
+            continue
+        img = os.path.join(QUEMADAS, "imagenes", info[nombre]["imagen"])
+        base = os.path.join(carpeta or os.path.join(ROOT, "build", "pintar"), "quemadas_" + nombre)
+        if "recorte" in info[nombre]:
+            im = Image.open(img).convert("RGB")
+            x0, y0, x1, y1 = info[nombre]["recorte"]
+            os.makedirs(os.path.dirname(base), exist_ok=True)
+            im.crop((round(x0 * im.width), round(y0 * im.height), round(x1 * im.width), round(y1 * im.height))).save(base + "_recorte.png")
+            img = base + "_recorte.png"
+        mascara_fondo(img, base + "_mascara.png")
+        out.append((os.path.join(QUEMADAS, "modelos", archivo), img, base + "_mascara.png", salida))
     return out
 
 
@@ -372,12 +403,15 @@ def main():
                     help="las piezas de las murallas de arte/fuentes/murallas que aun no tienen pintada (desde su imagen)")
     ap.add_argument("--ciudades", action="store_true",
                     help="las casas, los palacios y los talleres de arte/fuentes/ciudades que aun no tienen pintada (desde su imagen)")
+    ap.add_argument("--quemadas", action="store_true",
+                    help="los brutos, los caidos, las ruinas, los campos y los arboles de arte/fuentes/quemadas que aun no "
+                         "tienen pintada (desde su imagen)")
     ap.add_argument("--puentes", action="store_true",
                     help="los puentes y sus modulos de arte/fuentes/puentes que aun no tienen pintada (desde su imagen)")
     ap.add_argument("--repintar", action="store_true",
-                    help="con --animales, --naves, --puentes, --murallas o --ciudades, tambien los ya pintados")
+                    help="con --animales, --naves, --puentes, --murallas, --ciudades o --quemadas, tambien los ya pintados")
     ap.add_argument("--solo", nargs="+", default=[],
-                    help="con --animales, --naves, --puentes, --murallas o --ciudades, solo estas mallas (sin .glb), aunque ya esten")
+                    help="con --animales, --naves, --puentes, --murallas, --ciudades o --quemadas, solo estas mallas (sin .glb), aunque ya esten")
     ap.add_argument("--malla")
     ap.add_argument("--imagen")
     ap.add_argument("--mascara")
@@ -388,6 +422,9 @@ def main():
         return 0
     if a.animales:
         pintar(trabajos_animales(a.repintar, a.solo))
+        return 0
+    if a.quemadas:
+        pintar(trabajos_quemadas(a.repintar, a.solo))
         return 0
     if a.naves or a.puentes or a.murallas or a.ciudades:
         fuente = NAVES if a.naves else PUENTES if a.puentes else MURALLAS if a.murallas else CIUDADES

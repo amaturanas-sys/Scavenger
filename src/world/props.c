@@ -729,19 +729,22 @@ static int person_number(const InvItem *it) {
     return n >= 1 && n <= GENTE_MALLAS ? n : 0;
 }
 
-// El cuerpo de la clase de la persona, el que trae sus clips; NULL si it no es una persona. Los dos cuerpos se buscan una
-// vez por inventario (se pide varias veces por persona en cada cuadro).
+// El cuerpo de la clase de la persona, el que trae sus clips; NULL si it no es una persona. Los brutos de las tierras
+// quemadas (personaje.bruto.*, de tools/modelos/brutos.py) son de la clase del gigante: su esqueleto, a 2,7 m. Los tres
+// cuerpos se buscan una vez por inventario (se pide varias veces por persona en cada cuadro).
 static const InvItem *person_class(Props *p, const InvItem *it) {
     static const Inventory *de;
-    static const InvItem *clase[2];
+    static const InvItem *clase[3];
     int n = person_number(it);
-    if (!n || !p->inv) return NULL;
+    bool bruto = it && !strncmp(it->id, "personaje.bruto.", 16);
+    if ((!n && !bruto) || !p->inv) return NULL;
     if (de != p->inv) {
         clase[0] = inventory_find(p->inv, "personaje.base.cuerpo_comun");
         clase[1] = inventory_find(p->inv, "personaje.base.cuerpo_mujer");
+        clase[2] = inventory_find(p->inv, "personaje.base.cuerpo_gigante");
         de = p->inv;
     }
-    return clase[gente_malla(n).mujer ? 1 : 0];
+    return bruto ? clase[2] : clase[gente_malla(n).mujer ? 1 : 0];
 }
 
 // La pose de la persona pm con la pose pose (de bones huesos: track_pose) de su clase cm, en g_person_pose. false si

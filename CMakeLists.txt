@@ -79,6 +79,7 @@ add_library(estepa_sim STATIC
   src/sim/ancient.c
   src/sim/buildkit.c
   src/sim/murallas.c
+  src/sim/quemadas.c
   src/sim/sonido.c
   src/sim/pose.c
   src/sim/skin.c
@@ -176,6 +177,7 @@ if(ESTEPA_BUILD_GAME)
     src/game/fx_game.c
     src/game/nav_game.c
     src/game/botes_game.c
+    src/game/quemadas_game.c
     src/world/props.c
     src/world/perf.c
     src/world/model_light.c

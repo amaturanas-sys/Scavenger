@@ -1587,6 +1587,12 @@ static void draw_leaves(Props *props, const InvItem *izq, const InvItem *der, co
 // Las piezas de una muralla (src/sim/murallas.h), todas modelos; las rotas (las de una fortaleza derruida), hundidas,
 // inclinadas y gastadas. Los portones, con sus hojas: las de una capital (c), como su puerta;
 // las de un fuerte (c NULL), abiertas.
+// La fortaleza de una tierra quemada (SITE_QUEMADA, src/sim/quemadas.h): sus piezas rotas, tiznadas por el fuego que no se
+// apaga (en vez de solo gastadas). Lo pone el que dibuja las murallas de los sitios, para la que toca.
+static bool g_pieces_burnt;
+#define PIECES_WORN ((Color){ 176, 168, 156, 255 })
+#define PIECES_BURNT ((Color){ 92, 80, 72, 255 })
+
 static void draw_pieces(const GameActions *ga, Props *props, const Muralla *m, const City *c, int idx, bool war, float time) {
     static const InvItem *items[MURALLA_MODULOS];
     static const Inventory *loaded;
@@ -1596,7 +1602,7 @@ static void draw_pieces(const GameActions *ga, Props *props, const Muralla *m, c
     }
     for (int k = 0; m && k < m->piezas; k++) {
         const MurallaPieza *q = &m->pieza[k];
-        if (q->roto) props_set_tint((Color){ 176, 168, 156, 255 }); // gastada
+        if (q->roto) props_set_tint(g_pieces_burnt ? PIECES_BURNT : PIECES_WORN); // gastada (o tiznada)
         const InvItem *it = items[q->modulo];
         if (!it) {
             props_set_tint(WHITE);
@@ -1969,7 +1975,9 @@ void ct_draw_world(const GameActions *ga, Props *props, const Terrain *t, const 
     for (int i = 0; i < t->murallas; i++) { // los fuertes, con su guarnicion, y las fortalezas derruidas
         const Muralla *m = &t->muralla[i];
         if (m->sitio < 0 || dist_xz(m->x, m->z, p->pos.x, p->pos.z) > CITY_DRAW) continue;
+        g_pieces_burnt = w->sites[m->sitio].kind == SITE_QUEMADA;
         draw_pieces(ga, props, m, NULL, 0, false, time);
+        g_pieces_burnt = false;
         if (w->sites[m->sitio].kind != SITE_FORT || dist_xz(m->x, m->z, p->pos.x, p->pos.z) > FOLK_DRAW + MURALLA_RECINTO) continue;
         draw_sentries(m, 5, time);
         for (int k = 0; k < m->piezas; k++) { // dos de guardia a la puerta, afuera

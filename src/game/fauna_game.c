@@ -4,6 +4,7 @@
 #include "game/camp_game.h"
 #include "game/fx_game.h"
 #include "game/inventory_game.h"
+#include "game/quemadas_game.h"
 
 #define FODDER_ID "utileria.consumible.forraje"
 #define WATER_ID "utileria.consumible.agua"
@@ -129,6 +130,18 @@ static float water_depth_cb(void *ud, float x, float z) {
 static float ice_cb(void *ud, float x, float z) {
     const Terrain *t = ud;
     return terrain_water(t, x, z) > terrain_height(t, x, z) + WADE_ANKLE && !on_deck(t, x, z) ? terrain_ice(t, x, z) : 0.0f;
+}
+
+// Las tierras quemadas (src/sim/quemadas.h): lo quemado del mundo, y los caidos de las manchas que estan armadas cerca
+// (src/game/quemadas_game.c), que es donde andan los animales.
+static float burnt_cb(void *ud, float x, float z) {
+    const Terrain *t = ud;
+    return t->world ? world_quemada(t->world, x, z, NULL) : 0.0f;
+}
+
+static bool carrion_cb(void *ud, float x, float z, float range, float *cx, float *cz) {
+    (void)ud;
+    return qg_caido_cerca(x, z, range, cx, cz);
 }
 
 static int free_slot(GameActions *ga) {
@@ -801,7 +814,8 @@ void fg_update(GameActions *ga, Combat *cb, Player *p, Troop *troop, const Terra
     }
     g_ref_count = n;
     bool caravan = ga_marching(ga) >= 0; // la tribu migra: el rebaño va con ella (src/sim/camps.h)
-    FaunaCtx ctx = { hu, n, p->pos.x, p->pos.z, p->moving && ga->mounted < 0, 0.0f, 0.0f, night, water_depth_cb, (void *)t, ga->grass, caravan, ice_cb };
+    FaunaCtx ctx = { hu, n, p->pos.x, p->pos.z, p->moving && ga->mounted < 0, 0.0f, 0.0f, night, water_depth_cb, (void *)t, ga->grass, caravan, ice_cb,
+                     burnt_cb, carrion_cb };
     // El agua la decide la fauna (src/sim/animals.c): vadean hasta su talla, cruzan nadando un rio al huir, al
     // perseguir o siguiendo a la tribu, rodean los lagos y pueden romper el hielo.
     FaunaEvents ev = { .n = 0 };

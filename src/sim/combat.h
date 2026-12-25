@@ -54,6 +54,8 @@ typedef enum {
     ENEMY_CHARIOT,        // carro de guerra: dos caballos, conductor y arquero; rapido en el llano
     ENEMY_BEAST,          // la fiera de la guarida de una cueva (D8, docs/PLAN_CUEVAS_GRANDES.md): su nombre y sus numeros
                           // salen de su especie (src/sim/animals.h); solo pelea adentro
+    ENEMY_BRUTE,          // el bruto de las tierras quemadas (src/sim/quemadas.h): un guerrero gigante, muerto y poseido;
+                          // mucha vida, golpes lentos y pesados a puño limpio, no huye ni sale de su mancha
     ENEMY_COUNT
 } EnemyKind;
 

@@ -301,6 +301,20 @@ Las murallas de las capitales, los fuertes y las fortalezas derruidas, con las p
 | ![La escalonada](capturas/murallas_escalonada.png) | **La escalonada** (`--semilla 31337 --ir escalonada-fiordos`): en la ladera de la capital de los fiordos, el muro de piedra sube de la torre redonda en rampa y, donde el suelo sube como ella, en la escalonada con sus quiebres: el adarve, sin cortes. |
 | ![La empalizada de ladera](capturas/murallas_ladera.png) | **La empalizada de ladera** (`--ir ladera-estepa`): la empalizada entre dos torres de madera, que sube con el suelo. |
 
+### Las tierras quemadas
+
+Un campo de batalla que arde para siempre, una mancha por región ([MUNDO.md](MUNDO.md), «Las tierras quemadas»), en
+verano (`--dia 11`, mundo 1206):
+
+| | |
+|---|---|
+| ![La mancha](capturas/quemadas_mancha.png) | **La mancha de la estepa, desde arriba** (`--ir quemada-estepa --dron 90 --camara 1.0`): la tierra negra, las grietas de lava en abanico desde la fortaleza que arde en el medio, y alrededor las ruinas: la muralla de afuera con su puerta, el torreón, el pueblo quemado y los campos. |
+| ![De noche](capturas/quemadas_noche.png) | **De noche** (`--minuto 25 --ir quemada-estepa-cerca`): las grietas y los focos brillan, y la fortaleza arde. |
+| ![El pueblo](capturas/quemadas_pueblo.png) | **El pueblo quemado** (`--ir quemada-estepa-ruina-7`): el cuartel y las casas del usuario, tiznados, con una grieta entre ellos. |
+| ![El torreón](capturas/quemadas_torreon.png) | **El torreón** (`--ir quemada-estepa-ruina-6`): el de varios pisos, roto de un lado. |
+| ![Un campo](capturas/quemadas_campo.png) | **Un campo de caídos** (`--ir quemada-estepa-ruina-16`): el disco del usuario, hundido hasta su suelo, con los muertos y los escudos. |
+| ![Un bruto](capturas/quemadas_bruto.png) | **Un bruto** (`--ir quemada-bosque-bruto`): sale al cruce, de 2,7 m, entre los troncos negros y las grietas. |
+
 ### Las ciudadelas
 
 Las capitales y los fuertes de cada cultura, desde arriba, con las seis vistas aéreas del usuario como referencia

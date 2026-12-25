@@ -274,6 +274,27 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las tierras quemadas (v0.21.0), el bioma nuevo, con los modelos del usuario:
+- **Una por región:** un campo de batalla que arde para siempre. La tierra negra y la ceniza, sin pasto ni nieve;
+  grietas de lava que brillan de noche; focos de fuego que no se apagan, y la fortaleza derruida de su cultura ardiendo
+  en el medio. Alrededor, las ruinas del usuario (la puerta y los tramos de la muralla de afuera, el torreón, el pueblo
+  quemado y sus torres) y sus campos de lanzas y de muertos.
+- **Pisar las brasas quema:** el jugador se desmaya antes de morir y despierta al borde; los de la tribu pueden morir.
+- **Los brutos:** gigantes muertos y poseídos de 2,7 m (los seis del usuario, con el esqueleto y los clips del cuerpo
+  gigante) que rondan cada mancha, persiguen a quien entra y nunca salen de lo quemado. Mucha vida, golpes lentos y
+  pesados; su rabia los levanta otra vez.
+- **Los caídos y lo tirado:** los muertos del usuario, de la sangre fresca a lo carbonizado, lanzas clavadas en todos
+  los ángulos, escudos, espadas, carretas rotas, estandartes y los cinco árboles muertos del usuario.
+- **Los animales** rodean las tierras quemadas; los carroñeros (el lobo, el perro salvaje, la hiena y el coyote), con
+  hambre, entran a comer de los caídos.
+- **Lo del PR #216:** las murallas en las laderas (rampas, escalonadas y quiebres, con el adarve que sube), las capitales
+  y los fuertes en el lugar más llano, la arquitectura alisada (lo rugoso, en la textura) y los modelos de las ciudades
+  del usuario (las torres y el torreón de los fiordos, las terrazas de la estepa seca, las casas, los palacios, el
+  granero, el templo y el cuartel).
+
+Pruebas: `--ir quemada-<región>` (y `-cerca`, `-bruto`, `-ruina-<n>`); `test_quemadas`, `test_quemadas_quema`,
+`test_quemadas_brutos`, `test_quemadas_ruinas` y `test_quemadas_fauna`, nuevas, en `sim_tests`.
+
 Las ciudades por dentro y por fuera (v0.20.1):
 - **La gente de las ciudades, con los modelos de personajes:** la de la plaza (unos charlan en ronda y otros van y
   vienen), el escriba del palacio, los labradores de los campos y la guardia del palacio, de las puertas, del adarve y

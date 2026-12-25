@@ -10,6 +10,7 @@
 #include "hydro.h"
 #include "lang.h"
 #include "noise.h"
+#include "quemadas.h"
 #include "rng.h"
 
 #define PI_F 3.14159265f
@@ -1531,6 +1532,20 @@ static bool place_ok_at(const World *w, PlaceKind kind, int idx, float x, float 
             if (o != idx && near_any(x, z, w->sites[o].x, w->sites[o].z, 160.0f)) return false;
         for (int o = 0; o < w->tribe_count; o++)
             if (near_any(x, z, w->tribes[o].x, w->tribes[o].z, 120.0f)) return false;
+        if (st->kind == SITE_QUEMADA) { // la mancha entera (src/sim/quemadas.h), lejos de la gente y de lo demas
+            float r = QUEMADA_ALCANCE(quemada_radio(w, idx));
+            home = r + QUEMADA_LEJOS_CAMPAMENTO;
+            for (int o = 0; o < w->settlement_count; o++)
+                if (near_any(x, z, w->settlements[o].x, w->settlements[o].z, r + (w->settlements[o].kind == SETTLE_CAPITAL ? QUEMADA_LEJOS_CAPITAL : QUEMADA_LEJOS_PUEBLO))) return false;
+            for (int o = 0; o < w->tribe_count; o++)
+                if (near_any(x, z, w->tribes[o].x, w->tribes[o].z, r + QUEMADA_LEJOS_TRIBU)) return false;
+            for (int o = 0; o < w->den_count; o++)
+                if (near_any(x, z, w->dens[o].x, w->dens[o].z, r + QUEMADA_LEJOS_SITIO)) return false;
+            for (int o = 0; o < w->site_count; o++) // los otros sitios, afuera; las otras manchas, sin tocarse
+                if (o != idx && near_any(x, z, w->sites[o].x, w->sites[o].z, r + (w->sites[o].kind == SITE_QUEMADA ? QUEMADA_ALCANCE(quemada_radio(w, o)) + QUEMADA_LEJOS_SITIO : QUEMADA_LEJOS_SITIO))) return false;
+            if (rg != REGION_STEPPE && world_edge_distance(w, x, z) < r + QUEMADA_LEJOS_BORDE) return false;
+            if (!world_footprint_dry(w, x, z, 0.5f * r, false)) return false; // lo de adentro, casi todo en seco
+        }
         break;
     }
     default:
@@ -1755,6 +1770,27 @@ static void place_garrison_forts(World *w) {
             if (!place_ok(w, PLACE_SITE, w->site_count, x, z)) continue;
             flat_settle(w, PLACE_SITE, w->site_count, &st->x, &st->z, WORLD_FLAT_FORT, WORLD_FOOT_FORT);
             w->site_count++, made++;
+        }
+}
+
+// Las tierras quemadas (src/sim/quemadas.h): una por region, despues de todo lo demas y con su propio azar, como los
+// fuertes (lo que ya estaba queda con sus lugares y sus indices, que las partidas guardan como vistos). La mancha entera,
+// lejos de los pueblos, del campamento, de las tribus, de las guaridas y de los otros sitios (place_ok); la fortaleza del
+// medio, en lo mas llano cerca (flat_settle). Sin lugar, una menos.
+static void place_quemadas(World *w) {
+    Rng rng;
+    rng_seed(&rng, w->seed ^ 0x0BA2E5F1u);
+    for (int rg = 0; rg < REGION_COUNT && w->site_count < SITES_MAX; rg++)
+        for (int k = 0; k < 120; k++) {
+            float x, z;
+            if (!find_spot(w, &rng, (Region)rg, 300.0f, &x, &z)) continue;
+            WorldSite *st = &w->sites[w->site_count];
+            st->x = x, st->z = z, st->region = (Region)rg, st->kind = SITE_QUEMADA;
+            st->yaw = rng_float(&rng) * 2.0f * PI_F;
+            if (!place_ok(w, PLACE_SITE, w->site_count, x, z)) continue;
+            flat_settle(w, PLACE_SITE, w->site_count, &st->x, &st->z, WORLD_FLAT_FORT, WORLD_FOOT_FORT);
+            w->site_count++;
+            break;
         }
 }
 
@@ -2134,17 +2170,19 @@ void world_generate(World *w, uint32_t seed) {
     make_canal_piers(w);
     widen_rivers(w); // y los rios de la v0.18.10
     place_garrison_forts(w); // y los fuertes, con el agua ya como queda
+    place_quemadas(w);       // y las tierras quemadas, al final de todo
 }
 
 const char *site_name(SiteKind k) {
     static const char *N[SITE_KINDS] = { N_("un kurgán"), N_("una hilera de balbales"), N_("una piedra de ciervos"),
                                          N_("una fortaleza en ruinas"), N_("una ciudad enterrada en la arena"), N_("rocas grabadas"),
                                          N_("un caravasar"), N_("una torre de vigía"), N_("un ovoo"), N_("un pozo"), N_("un embarcadero"),
-                                         N_("los vestigios de un asentamiento antiguo"), N_("un fuerte con su guarnición") };
+                                         N_("los vestigios de un asentamiento antiguo"), N_("un fuerte con su guarnición"),
+                                         N_("una tierra quemada") };
     return (unsigned)k < SITE_KINDS ? N[k] : "?";
 }
 
-bool site_is_ruin(SiteKind k) { return k <= SITE_PETROGLYPHS || k == SITE_ANCIENT_TOWN; }
+bool site_is_ruin(SiteKind k) { return k <= SITE_PETROGLYPHS || k == SITE_ANCIENT_TOWN || k == SITE_QUEMADA; }
 
 const World *world_for_seed(uint32_t seed) {
     static World cache[2];

@@ -259,6 +259,15 @@ shot murallas_ruina 90 --dia 11 --minuto 7 --ir fortaleza --dron 42 --camara 0.8
 # fiordos (en el mundo 31337: en el de siempre, el suelo no sube como ella) y la empalizada de ladera de la estepa.
 shot murallas_escalonada 90 --semilla 31337 --dia 11 --minuto 7 --ir escalonada-fiordos --dron 6 --camara 0.12
 shot murallas_ladera 90 --dia 11 --minuto 7 --ir ladera-estepa --dron 6 --camara 0.12
+# Las tierras quemadas (docs/MUNDO.md, «Las tierras quemadas»): la mancha de la estepa desde arriba (la fortaleza que arde,
+# las grietas y las ruinas), de noche (las grietas brillan), el pueblo quemado, el torreon, un campo de caidos y un bruto
+# que sale al cruce (en el bosque).
+shot quemadas_mancha 120 --dia 11 --minuto 7 --ir quemada-estepa --dron 90 --camara 1.0
+shot quemadas_noche 120 --dia 11 --minuto 25 --ir quemada-estepa-cerca --dron 30 --camara 0.45
+shot quemadas_pueblo 90 --dia 11 --minuto 7 --ir quemada-estepa-ruina-7 --dron 30 --camara 0.5
+shot quemadas_torreon 90 --dia 11 --minuto 7 --ir quemada-estepa-ruina-6 --dron 26 --camara 0.35
+shot quemadas_campo 90 --dia 11 --minuto 7 --ir quemada-estepa-ruina-16 --dron 14 --camara 0.6
+shot quemadas_bruto 90 --dia 11 --minuto 7 --ir quemada-bosque-bruto --vista media
 # Las ciudadelas (docs/PLAN_CIUDADELAS.md): cada capital desde arriba, para compararla con su vista
 # (arte/fuentes/mundo/ciudadelas); un fuerte de la estepa seca y las escaleras derechas del bosque.
 for r in estepa bosque altiplano fiordos desierto; do

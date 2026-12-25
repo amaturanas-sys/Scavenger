@@ -54,6 +54,7 @@
 #include "game/city_game.h"
 #include "game/apparel_game.h"
 #include "game/botes_game.h"
+#include "game/quemadas_game.h"
 #include "game/water_game.h"
 #include "game/world_game.h"
 #include "game/title_menu.h"
@@ -72,6 +73,7 @@
 #include "sim/loadout.h"
 #include "sim/memory_map.h"
 #include "sim/navega.h"
+#include "sim/quemadas.h"
 #include "sim/troop.h"
 #include "ui/minimap.h"
 #include "ui/icons.h"
@@ -927,6 +929,26 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
         city_line_gate_mid(&m->linea, 0, &mx, &mz, &ox, &oz);
         if (terrazas) x = m->x + mx * 0.15f, z = m->z + mz * 0.15f, lx = m->x - mx * 0.4f, lz = m->z - mz * 0.4f, ok = true;
         else x = m->x + mx * 0.3f, z = m->z + mz * 0.3f, lx = m->x + mx, lz = m->z + mz, ok = true;
+    }
+    for (int i = 0; i < w->site_count && !ok; i++) { // quemada-<region>: la tierra quemada de esa region (src/sim/quemadas.h),
+        // adentro de su borde, mirando la fortaleza que arde en el medio; quemada-<region>-cerca: a unos pasos de ella;
+        // quemada-<region>-bruto: a unos pasos de donde empieza a rondar su primer bruto, mirandolo; quemada-<region>-ruina-<n>:
+        // a unos pasos de su ruina n (desde el lado del medio de la mancha), mirandola
+        const WorldSite *st = &w->sites[i];
+        if (st->kind != SITE_QUEMADA || strncmp(what, "quemada-", 8) || (unsigned)st->region >= REGION_COUNT) continue;
+        size_t n = strlen(REG[st->region]);
+        int cual = -1;
+        bool bruto = what[8 + n] && !strcmp(what + 8 + n, "-bruto"), ruina = what[8 + n] && sscanf(what + 8 + n, "-ruina-%d", &cual) == 1;
+        if (strncmp(what + 8, REG[st->region], n) || (what[8 + n] && strcmp(what + 8 + n, "-cerca") && !bruto && !ruina)) continue;
+        static Quemada q; // grande: fuera de la pila
+        if ((bruto || ruina) && quemada_armar(w, i, &q) && (bruto ? q.brutos > 0 : cual >= 0 && cual < q.ruinas)) {
+            float bx = bruto ? q.bruto_x[0] : q.ruina[cual].x, bz = bruto ? q.bruto_z[0] : q.ruina[cual].z, dx = st->x - bx, dz = st->z - bz;
+            float l = fmaxf(sqrtf(dx * dx + dz * dz), 1.0f), lejos = bruto ? 9.0f : quemada_ruina_forma(q.ruina[cual].kind)->radio + 12.0f;
+            x = bx + dx / l * lejos, z = bz + dz / l * lejos, lx = bx, lz = bz, ok = true;
+            continue;
+        }
+        float d = what[8 + n] ? 45.0f : 0.6f * quemada_radio(w, i);
+        x = st->x + cosf(st->yaw) * d, z = st->z + sinf(st->yaw) * d, lx = st->x, lz = st->z, ok = true;
     }
     for (size_t k = 0; k < sizeof(SITE_PLACES) / sizeof(SITE_PLACES[0]) && !ok; k++) // una estructura: a unos pasos, mirandola
         for (int i = 0; i < w->site_count && !ok; i++)
@@ -2147,6 +2169,7 @@ int main(int argc, char **argv) {
             if (!gallery_mode && !cave)
                 dz_update(&g_dz, &g_climate, &camp, &g_actions, &g_props, &troop, &g_combat, &player, &terrain, world_time,
                           dt, log, sizeof(log));
+            if (!gallery_mode && !cave) qg_update(&g_actions, &g_combat, &troop, &player, &terrain, dt, log, sizeof(log)); // las brasas queman
             if (start_aim && !gallery_mode) { // prueba: arco tenso, para ver la curva de la mira
                 snprintf(g_actions.hands.right.id, sizeof(g_actions.hands.right.id), "arma.distancia.arco_compuesto");
                 g_actions.hands.right.kind = INV_HANDS_TWO;
@@ -2391,6 +2414,7 @@ int main(int argc, char **argv) {
         perf_begin(PERF_PLACES);
         if (!gallery_mode) wd_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime());
         if (!gallery_mode) ct_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime(), world_time); // las ciudades y aldeas
+        if (!gallery_mode) qg_draw_world(&g_props, &terrain, player.pos); // las tierras quemadas: sus focos arden
         perf_end(PERF_PLACES);
         if (!gallery_mode) dg_draw_world(&terrain); // calaveras y huesos donde murio el jugador
         perf_begin(PERF_PEOPLE); // las naves de los embarcaderos, con sus remeros y el pescador
@@ -2431,6 +2455,7 @@ int main(int argc, char **argv) {
             sky_draw_stars(&sky, cam, world_time, climate.clouds);
             sky_draw_moon(cam, world_time, climate.clouds);
             hearth_draw_flames((float)GetTime(), climate.wind); // los fuegos encendidos de este cuadro
+            qg_draw_glow(cam.position, (float)GetTime());       // y las grietas de lava de las tierras quemadas
             weather_draw(&weather, &climate, cam, (float)GetTime(), clock_light(world_time));
             EndMode3D();
             Vector3 light_pos[SKY_MAX_LIGHTS];
@@ -2441,6 +2466,7 @@ int main(int argc, char **argv) {
             int lights = 1 + ga_lights(&g_actions, &g_props, &troop, &player, clock_is_night(world_time), light_pos + 1, light_radius + 1,
                                        SKY_MAX_LIGHTS - 1);
             lights += wd_cave_lights(&terrain, &player, light_pos + lights, light_radius + lights, SKY_MAX_LIGHTS - lights); // las bocas habitadas
+            lights += qg_lights(player.pos, light_pos + lights, light_radius + lights, SKY_MAX_LIGHTS - lights); // las tierras quemadas
             sky_draw_lights(cam, light_pos, light_radius, lights, world_time, (float)GetTime(), VIRTUAL_W, VIRTUAL_H);
             weather_draw_screen(&weather, &climate, VIRTUAL_W, VIRTUAL_H);
             cb_draw_overlay(&g_combat, &g_actions, &troop, cam, VIRTUAL_W, VIRTUAL_H);

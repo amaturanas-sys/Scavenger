@@ -5,6 +5,7 @@
 
 #include "sim/city.h"
 #include "sim/noise.h"
+#include "sim/quemadas.h"
 
 static float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
@@ -130,6 +131,8 @@ int flora_cell(const World *w, uint32_t seed, int gx, int gz, FloraTuft *out) {
     if (r_camp < FLORA_CAMP_R) return 0;
     float edge = world_edge_distance(w, mx, mz);
     if (edge < 20.0f || cleared(w, mx, mz)) return 0;
+    float quema = world_quemada(w, mx, mz, NULL); // las tierras quemadas (src/sim/quemadas.h): ni pasto ni flores
+    if (quema > 0.97f) return 0;
     float k[REGION_COUNT];
     world_region_weights_soft(w, mx, mz, k); // las transiciones de lo que se ve
     if (k[REGION_HIGHLAND] > 0.5f && edge < 150.0f) return 0;     // el muro de hielo del altiplano
@@ -167,6 +170,7 @@ int flora_cell(const World *w, uint32_t seed, int gx, int gz, FloraTuft *out) {
         float above = lake ? y - wl : 99.0f;
         if (above < -0.5f) continue; // el agua honda
         if (sendero && k[REGION_FOREST] * world_trail(w, x0 + u * c, z0 + v * c) > 0.3f) continue; // la tierra pisada
+        if (quema > 0.0f && (float)(hash3(gx * FLORA_PER_CELL + i, gz, seed ^ 0xB0E5Au) & 0xFFFFu) / 65536.0f < quema) continue; // el borde de lo quemado
         if (trodden < 1.0f) r /= fmaxf(trodden, 0.001f);
         bool marsh = y < SEA_LEVEL; // bajo el nivel del mar, aunque el relieve lo deje seco: pantano (v0.17.0)
         float nw = marsh ? 1.0f : lake ? clamp01(1.0f - above / 2.5f) : 0.0f, arid = flora_arid(k, nw);

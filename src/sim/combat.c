@@ -73,6 +73,9 @@ const EnemyDef *enemy_def(EnemyKind k) {
                             "arma.larga.lanza", NULL, 0.0f, true }, // dos caballos, el conductor y el arquero (vida: la de los dos)
         // La fiera de la guarida (D8): estos numeros son los de una fiera mediana; el juego pone los de su especie.
         [ENEMY_BEAST] = { N_("Fiera"), "animal.salvaje.oso", true, 120.0f, 16.0f, 1.6f, 1.4f, 6.0f, 22.0f, WOUND_BITE, 0.0f, NULL, { NULL }, NULL, NULL, 0.0f },
+        // El bruto de las tierras quemadas: el modelo es el primero de los del usuario; el juego pone el de cada uno
+        // (quemada_bruto_id). Sin armadura que se le quite: la suya es parte de su cuerpo.
+        [ENEMY_BRUTE] = { N_("Bruto"), "personaje.bruto.hoja", false, 400.0f, 30.0f, 2.6f, 2.4f, 3.0f, 30.0f, WOUND_BRUISE, 0.0f, NULL, { NULL }, NULL, NULL, 0.0f },
     };
     return &defs[(unsigned)k < ENEMY_COUNT ? k : 0];
 }
@@ -186,6 +189,11 @@ int enemy_loot(EnemyKind k, bool armed, bool shield, Rng *rng, LootItem *out, in
         if (rng_float(rng) < 0.6f) add(out, &n, max, "proyectil.flecha.comun", 4 + rng_range(rng, 8), 1.0f);
         if (rng_float(rng) < 0.3f) add(out, &n, max, "utileria.consumible.vino", 1, 1.0f);
         if (rng_float(rng) < 0.15f) add(out, &n, max, "accesorio.amuleto.caballo", 1, 1.0f);
+        break;
+    case ENEMY_BRUTE: // el bronce de sus escamas, sus huesos y, alguna vez, oro de la batalla en que murio
+        if (rng_float(rng) < 0.7f) add(out, &n, max, "utileria.material.bronce", 1 + rng_range(rng, 3), 1.0f);
+        if (rng_float(rng) < 0.5f) add(out, &n, max, "utileria.material.hueso", 2 + rng_range(rng, 3), 1.0f);
+        if (rng_float(rng) < 0.15f) add(out, &n, max, "utileria.material.oro", 1, 1.0f);
         break;
     case ENEMY_RIDER:
         if (rng_float(rng) < 0.6f) add(out, &n, max, "utileria.consumible.carne_seca", 2, 1.0f);
