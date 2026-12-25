@@ -2426,6 +2426,35 @@
       "tris": 2198,
       "updated_at": "2026-12-25T00:33:14+00:00"
     },
+    "estructura.quemada.torre_alta": {
+      "file": "assets/models/estructura/quemada/torre_alta.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.quemada.torre_alta.glb",
+        "sha256": "0617914c1bf630741e8ab8c231402bd702e6281d63371169103433db3274c1ee",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 8.281515595664617,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.25
+      },
+      "tris": 1800,
+      "updated_at": "2026-12-25T00:44:41+00:00"
+    },
     "estructura.taller.cuartel_adobe": {
       "file": "assets/models/estructura/taller/cuartel_adobe.glb",
       "category": "estructura",

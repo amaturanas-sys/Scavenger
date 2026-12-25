@@ -3,7 +3,7 @@
 > Generado por `tools/assets/inventario.py doc` a partir de [`assets/inventario.tsv`](../assets/inventario.tsv).
 > No editar a mano: edita el TSV y regenera.
 
-**906 objetos** · 501 con modelo · 405 pendientes.
+**906 objetos** · 502 con modelo · 404 pendientes.
 
 Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego lo carga solo y, mientras falte, dibuja un marcador con sus medidas. Convenciones de importación: [assets/models/README.md](../assets/models/README.md).
 
@@ -12,7 +12,7 @@ Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego
 | Categoría | Total | Pendiente | Kiln | Importado | Refinado |
 |---|---|---|---|---|---|
 | [Mapa: terreno, vegetación, agua e hitos](#mapa) | 180 | 35 | 0 | 145 | 0 |
-| [Estructuras](#estructura) | 175 | 66 | 1 | 108 | 0 |
+| [Estructuras](#estructura) | 175 | 65 | 1 | 109 | 0 |
 | [Vehículos](#vehiculo) | 14 | 9 | 0 | 5 | 0 |
 | [Animales](#animal) | 56 | 18 | 0 | 38 | 0 |
 | [Armas](#arma) | 44 | 36 | 0 | 8 | 0 |
@@ -351,7 +351,7 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `estructura.quemada.cuartel` | Cuartel en ruinas (tierras quemadas) | 10.36x6.24x17.55 | 2500 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` `material:piedra` | Las tierras quemadas (src/sim/quemadas.h): el cuartel largo, sin techo, con sus pesebres. La malla del usuario (Hunyuan3D, hy3d-model_55, arte/fuentes/quemadas), pintada desde su imagen (hunyuan_pintar.py --quemadas). |
 | `estructura.quemada.casa_ruina` | Casa en ruinas (tierras quemadas) | 9.69x5.00x10.67 | 2000 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` `material:piedra` | Las tierras quemadas (src/sim/quemadas.h): la casa de piedra con su puerta y media armazon del techo. La malla del usuario (Hunyuan3D, hy3d-model_48, arte/fuentes/quemadas), pintada desde su imagen (hunyuan_pintar.py --quemadas). |
 | `estructura.quemada.casa_ruina_2` | Casa en ruinas, la otra (tierras quemadas) | 10.60x5.50x10.69 | 2000 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` `material:piedra` | Las tierras quemadas (src/sim/quemadas.h): la casa con la armazon del techo a dos aguas y sus tabiques. La malla del usuario (Hunyuan3D, hy3d-model_52, arte/fuentes/quemadas), pintada desde su imagen (hunyuan_pintar.py --quemadas). |
-| `estructura.quemada.torre_alta` | Torre alta con brasero (tierras quemadas) | 7.76x16.00x7.83 | 1800 | pendiente | `rig:ninguno` `formato:modelo` `uso:decorado` `material:piedra` | Las tierras quemadas (src/sim/quemadas.h): la torre cuadrada alta, con la plataforma quemada y el brasero arriba. La malla del usuario (Hunyuan3D, hy3d-model_53, arte/fuentes/quemadas), pintada desde su imagen (hunyuan_pintar.py --quemadas). |
+| `estructura.quemada.torre_alta` | Torre alta con brasero (tierras quemadas) | 7.76x16.00x7.83 | 1800 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` `material:piedra` | Las tierras quemadas (src/sim/quemadas.h): la torre cuadrada alta, con la plataforma quemada y el brasero arriba. La malla del usuario (Hunyuan3D, hy3d-model_53, arte/fuentes/quemadas), pintada desde su imagen (hunyuan_pintar.py --quemadas). |
 | `estructura.quemada.torre_vigia` | Torre de vigía (tierras quemadas) | 8.03x12.00x8.06 | 1800 | pendiente | `rig:ninguno` `formato:modelo` `uso:decorado` `material:piedra` | Las tierras quemadas (src/sim/quemadas.h): la torre de piedra con el mirador de troncos encima. La malla del usuario (Hunyuan3D, hy3d-model_47, arte/fuentes/quemadas), pintada desde su imagen (hunyuan_pintar.py --quemadas). |
 | `estructura.quemada.torre_redonda` | Torre redonda en ruinas (tierras quemadas) | 12.18x12.00x12.29 | 2000 | pendiente | `rig:ninguno` `formato:modelo` `uso:decorado` `material:piedra` | Las tierras quemadas (src/sim/quemadas.h): la torre redonda abierta de un lado, con su mirador de madera. La malla del usuario (Hunyuan3D, hy3d-model_50, arte/fuentes/quemadas), pintada desde su imagen (hunyuan_pintar.py --quemadas). |
 | `estructura.quemada.portal` | Puerta de la fortaleza en ruinas (tierras quemadas) | 9.52x10.00x15.72 | 2200 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` `material:piedra` | Las tierras quemadas (src/sim/quemadas.h): la puerta: dos torres almenadas, el arco roto y las hojas rotas. La malla del usuario (Hunyuan3D, hy3d-model_49, arte/fuentes/quemadas), pintada desde su imagen (hunyuan_pintar.py --quemadas). |
