@@ -20,6 +20,8 @@
 #include "../src/sim/economy.h"
 #include "../src/sim/champion.h"
 #include "../src/sim/climate.h"
+#include "../src/sim/corriente.h"
+#include "../src/sim/flotacion.h"
 #include "../src/sim/hazards.h"
 #include "../src/sim/health.h"
 #include "../src/sim/combat.h"
@@ -8458,6 +8460,151 @@ static void test_river_flow(void) {
     CHECK(!world_river_flow(w, -1, 0.0f, &dx, &dz, NULL) && !world_river_flow(w, w->river_count, 0.0f, &dx, &dz, NULL));
 }
 
+// La corriente del agua (src/sim/corriente.h): en los rios va aguas abajo por el cauce y nunca pasa de CORRIENTE_MAX;
+// en los lagos y el mar es una deriva leve; en un cauce seco o helado no corre; en tierra firme no hay.
+static void test_water_current(void) {
+    static const uint32_t SEEDS[] = { 42u, 1206u, 7u };
+    for (int si = 0; si < 3; si++) {
+        const World *w = world_for_seed(SEEDS[si]);
+        WaterSeason summer = test_season(11.2f, SEEDS[si]), winter = test_season(26.2f, SEEDS[si]);
+        int river_pts = 0, frozen_pts = 0, dry_bad = 0;
+        for (int i = 0; i < w->river_count; i++) {
+            const River *rv = &w->rivers[i];
+            for (int k = 0; k + 1 < rv->n; k += 3) {
+                float x = 0.5f * (rv->x[k] + rv->x[k + 1]), z = 0.5f * (rv->z[k] + rv->z[k + 1]);
+                float dx = rv->x[k + 1] - rv->x[k], dz = rv->z[k + 1] - rv->z[k], l = sqrtf(dx * dx + dz * dz);
+                if (l < 0.5f) continue;
+                float vx = 0.0f, vz = 0.0f;
+                bool hay = corriente_en_punto(w, x, z, &summer, &vx, &vz);
+                WaterNow n;
+                world_water_now(w, x, z, &summer, &n);
+                if (n.kind == WATER_RIVER && n.river == i) {
+                    CHECK(hay && (vx * dx + vz * dz) / l > 0.0f); // aguas abajo
+                    float v = sqrtf(vx * vx + vz * vz);
+                    CHECK(v > 0.05f && v <= CORRIENTE_MAX + 1e-3f);
+                    river_pts++;
+                }
+                // Con helado, el cauce no corre; seco, tampoco (aunque quede un charco: el agua no corre).
+                ChannelState st = world_channel_state(w, i, &winter);
+                if (st != CHANNEL_WET) {
+                    float wx = 1.0f, wz = 1.0f;
+                    bool h2 = corriente_en_punto(w, x, z, &winter, &wx, &wz);
+                    world_water_now(w, x, z, &winter, &n);
+                    if (n.kind == WATER_RIVER && n.river == i) { // su agua (no un lago o el mar que pase por ahi)
+                        if (h2) dry_bad++;
+                        else CHECK(wx == 0.0f && wz == 0.0f);
+                        if (st == CHANNEL_FROZEN && hazard_ice_walkable(n.ice)) frozen_pts++;
+                    }
+                }
+            }
+        }
+        CHECK(river_pts > 100 && frozen_pts > 20 && dry_bad == 0);
+        // Los lagos: una deriva leve (0,11 m/s), no la corriente de un rio.
+        int lakes = 0;
+        for (int l = 0; l < w->lake_count; l++) {
+            const Lake *lk = &w->lakes[l];
+            WaterNow n;
+            float lv = world_water_now(w, lk->x, lk->z, &summer, &n);
+            if (n.kind != WATER_LAKE || n.ice > 0.0f || lv < -1e8f) continue;
+            float vx = 0.0f, vz = 0.0f;
+            CHECK(corriente_en_punto(w, lk->x, lk->z, &summer, &vx, &vz));
+            CHECK(sqrtf(vx * vx + vz * vz) <= 0.21f);
+            lakes++;
+        }
+        CHECK(lakes > 3);
+        // En tierra firme (un asentamiento), no hay corriente.
+        if (w->settlement_count > 0) {
+            float vx = 1.0f, vz = 1.0f;
+            CHECK(!corriente_en_punto(w, w->settlements[0].x, w->settlements[0].z, &summer, &vx, &vz) && vx == 0.0f && vz == 0.0f);
+        }
+    }
+}
+
+// La flotacion (src/sim/flotacion.h): una caja flota en su calado (Arquimedes: masa / (rho * eslora * manga)), se
+// escora con una superficie ladeada, vuelve a su sitio desde el aire o del fondo sin saltos ni NaN, duerme quieta y
+// despierta si el agua sube; la corriente la arrastra.
+static float test_agua_plana(const void *ud, float x, float z) {
+    (void)x, (void)z;
+    return *(const float *)ud;
+}
+static float test_agua_ladeada(const void *ud, float x, float z) {
+    (void)z;
+    return *(const float *)ud + 0.01f * x; // con yaw 0, estribor es -x: su agua queda 0,01 rad mas baja
+}
+
+static void test_buoyancy_equilibrium(void) {
+    const float largo = 8.0f, manga = 2.5f, alto = 1.2f, masa = FLOTA_RHO * largo * manga * 0.3f; // calado 0,3 m
+    float agua = 10.0f;
+    Flota f;
+    // Soltada honda (quilla en 8,2): sube, se mece y queda a flote en 10 - 0,3, sin oscilaciones que crezcan.
+    flota_init(&f, 0.0f, 0.0f, 8.2f, 0.0f, largo, manga, alto, masa);
+    float maxv = 0.0f;
+    for (int i = 0; i < 60 * 20; i++) {
+        flota_paso(&f, test_agua_plana, &agua, 0.0f, 0.0f, 1.0f / 60.0f);
+        if (i >= 60 * 17) maxv = fmaxf(maxv, fabsf(f.vy)); // ya asentada: ni oscilaciones que crezcan
+        CHECK(isfinite(f.y) && isfinite(f.cabeceo) && isfinite(f.escora));
+    }
+    CHECK(fabsf(f.calado - 0.3f) < 1e-4f);
+    CHECK(fabsf(f.y - (agua - f.calado)) < 0.005f);
+    CHECK(fabsf(f.cabeceo) < 1e-3f && fabsf(f.escora) < 1e-3f);
+    CHECK(maxv < 0.05f);
+    CHECK(f.dormido);
+    CHECK(!flota_paso(&f, test_agua_plana, &agua, 0.0f, 0.0f, 1.0f / 60.0f)); // dormida no hace nada
+    // El agua sube 0,2 m: despierta y sube con ella.
+    agua = 10.2f;
+    for (int i = 0; i < 60 * 8; i++) flota_paso(&f, test_agua_plana, &agua, 0.0f, 0.0f, 1.0f / 60.0f);
+    CHECK(fabsf(f.y - (agua - f.calado)) < 0.01f);
+
+    // Superficie ladeada: la caja se escora con ella (estribor abajo: escora +0,01) y la proa queda igual.
+    agua = 10.0f;
+    flota_init(&f, 0.0f, 0.0f, 9.0f, 0.0f, largo, manga, alto, masa);
+    for (int i = 0; i < 60 * 20; i++) flota_paso(&f, test_agua_ladeada, &agua, 0.0f, 0.0f, 1.0f / 60.0f);
+    CHECK(fabsf(f.escora - 0.01f) < 0.002f && fabsf(f.cabeceo) < 0.002f);
+    CHECK(fabsf(flota_altura(&f, 0.0f, 0.5f * manga) - (agua - 0.01f * 0.5f * manga - f.calado)) < 0.03f);
+
+    // Desde el aire: cae, salpica y queda a flote. Desde el fondo: sube. Un paso grande (0,1 s) no la revienta.
+    flota_init(&f, 0.0f, 0.0f, agua + 0.6f, 0.0f, largo, manga, alto, masa);
+    for (int i = 0; i < 60 * 15; i++) flota_paso(&f, test_agua_plana, &agua, 0.0f, 0.0f, 1.0f / 60.0f);
+    CHECK(isfinite(f.y) && fabsf(f.y - (agua - f.calado)) < 0.01f && f.y < agua);
+    flota_init(&f, 0.0f, 0.0f, agua - 2.0f, 0.0f, largo, manga, alto, masa);
+    for (int i = 0; i < 60 * 15; i++) flota_paso(&f, test_agua_plana, &agua, 0.0f, 0.0f, 1.0f / 60.0f);
+    CHECK(isfinite(f.y) && fabsf(f.y - (agua - f.calado)) < 0.01f && f.y < agua);
+    flota_init(&f, 0.0f, 0.0f, agua - 1.0f, 0.0f, largo, manga, alto, masa);
+    for (int i = 0; i < 300; i++) flota_paso(&f, test_agua_plana, &agua, 0.0f, 0.0f, 0.1f);
+    CHECK(isfinite(f.y) && fabsf(f.y - (agua - f.calado)) < 0.02f);
+
+    // La corriente la arrastra a la velocidad del agua (sumergida hasta su calado): 10 s a (0,8, -0,6).
+    flota_init(&f, 0.0f, 0.0f, agua - 0.3f, 0.0f, largo, manga, alto, masa);
+    for (int i = 0; i < 60 * 10; i++) flota_paso(&f, test_agua_plana, &agua, 0.8f, -0.6f, 1.0f / 60.0f);
+    CHECK(fabsf(f.x - 8.0f) < 0.3f && fabsf(f.z + 6.0f) < 0.3f && !f.dormido);
+}
+
+// Las cascadas, sin rendijas (src/sim/world.h, world_fall_curtain): la cortina tapa toda la caida (de la cresta al
+// pie) y su punta de abajo llega al agua que la recibe o pasa de ella: nunca queda el acantilado a la vista.
+static void test_waterfall_no_gap(void) {
+    static const uint32_t SEEDS[] = { 42u, 1206u, 7u };
+    int checked = 0;
+    for (int si = 0; si < 3; si++) {
+        const World *w = world_for_seed(SEEDS[si]);
+        WaterSeason s = test_season(11.2f, SEEDS[si]); // verano: todos los cauces llevan agua
+        CHECK(w->fall_count > 0);
+        for (int i = 0; i < w->fall_count; i++) {
+            const Waterfall *f = &w->falls[i];
+            if (f->river < 0 || world_channel_state(w, f->river, &s) != CHANNEL_WET) continue;
+            float top = 0.0f, bot = 0.0f;
+            world_fall_curtain(w, f, &s, &top, &bot);
+            CHECK(top > bot && top - bot >= 3.0f - 0.01f && top - bot >= f->top - f->bottom - 0.01f);
+            WaterNow n;
+            float arriba = world_water_now(w, f->x, f->z, &s, &n);
+            if (arriba > -1e8f && n.kind == WATER_RIVER) CHECK(top >= arriba - 0.05f); // la cresta cubre el agua de arriba
+            float pie = world_water_now(w, f->bx, f->bz, &s, &n);
+            CHECK(pie < -1e8f || bot <= pie + 0.05f); // el pie llega al agua que la recibe (o pasa de ella)
+            checked++;
+        }
+    }
+    CHECK(checked > 20);
+}
+
 static void test_water_seasons(void) {
     // El clima del agua: el glaciar suelta agua en verano y nada con helada; el mar se hiela al final del
     // invierno y sigue helado al empezar la primavera; los tempanos llegan antes y se van despues; el frente
@@ -10654,6 +10801,9 @@ int main(void) {
     RUN(test_water_flows_down);
     RUN(test_water_seasons);
     RUN(test_river_flow);
+    RUN(test_water_current);
+    RUN(test_buoyancy_equilibrium);
+    RUN(test_waterfall_no_gap);
     RUN(test_borders_and_sequelae);
     RUN(test_sea_level);
     RUN(test_transitions);

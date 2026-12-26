@@ -11,7 +11,16 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   Windows. Antes, la v0.23.0 (las armas de la gente, la segunda de las tres partes del pedido del 25/12, desde
   `claude/scavenger-meal-prep-3f4kri`) y la v0.22.0 (las monturas y los corrales, PR #220, con lo del PR #218 de
   Freebuff), publicadas el 26/12 con su release.
-- **Abierto:** nada; el PR #219 quedó fusionado con la v0.24.0.
+- **Abierto:** el PR de `freebuff/agua-fisica` (la física del agua: corrientes, flotación y cascadas sin rendijas),
+  con el CI y a la espera del OK del usuario; ver [AGUA.md](AGUA.md), «La física del agua».
+- **La física del agua (Freebuff, `freebuff/agua-fisica`), según las instrucciones del usuario:** `src/sim/corriente.h`
+  (la corriente de los ríos y la deriva del viento, la misma que mueve la textura del agua; arrastra al jugador, a la
+  tribu y a los enemigos al vadear o nadar), `src/sim/flotacion.h` (flotación multi-marca: Arquímedes, cabeceo,
+  escora, amortiguación, el arrastre de la corriente y el sueño; las naves se mecen con las olas del shader) y
+  `world_fall_curtain` (la cortina de las cascadas llega al agua que las recibe, sin rendijas). Pruebas nuevas:
+  `test_water_current`, `test_buoyancy_equilibrium` y `test_waterfall_no_gap`. Los sistemas de agua de bloques y de
+  malla gruesa de las instrucciones (CA, SWE por tuberías, chunks) no aplican: el mundo es analítico y no corre
+  agua en tiempo real.
 - **El pedido del 25/12, en tres partes** (animales → combate → texturas; un PR y una versión por parte, con la fusión
   y la release de cada una con el CI verde). Lo que contestó el usuario a las cuatro preguntas:
   1. el jugador también puede quedar desarmado si un enemigo le para bien el golpe;
@@ -331,6 +340,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 ## Registro
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
+
+- **2026-12-26 · Freebuff · `freebuff/agua-fisica`:** la física del agua según las instrucciones del usuario (física del agua en `src/sim/`, sin raylib): la corriente (`corriente.c`, hasta 1,4 m/s aguas abajo por el cauce, la deriva leve del viento en lagos y mar, quieta en lo seco y en lo helado; la usa también la textura del shader) arrastra al jugador, a la tribu y a los enemigos al vadear o nadar; la flotación multi-marca (`flotacion.c`: Arquímedes por cuatro marcas, cabeceo, escora, amortiguación, sueño y arrastre) hace mecerse a las naves con las olas del shader; la cortina de las cascadas (`world_fall_curtain`) llega al agua que las recibe, sin rendijas. Pruebas nuevas en `tests/test_main.c`: `test_water_current`, `test_buoyancy_equilibrium` y `test_waterfall_no_gap` (sim_tests compila sin avisos con `-Wall -Wextra -Wpedantic` y pasa en local). **Falta:** el CI (Linux, Windows y Android), revisar las capturas del agua en el CI o en el PC y la fusión con el OK del usuario. Sigue: la parte 3 del pedido del 25/12, las texturas (v0.25.0), y los tres modelos que genera el usuario.
 
 - **2026-12-26 · Freebuff · `freebuff/agua-estilizada` (#219):** el agua estilizada: en el shader del agua (`src/world/terrain.c`) la hondura mezcla de un turquesa claro y transparente en la orilla al teal oscuro y opaco en lo hondo (el mar conserva su `sea_tint`), dos capas de caústicas cruzan despacio en lo bajo (el hielo las apaga) y las cascadas tienen la cortina azul y traslúcida con jirones verticales de espuma en dos capas, banda y óvalo de espuma en la cresta, banda corta y óvalo de espuma texturada al pie, y anillos blancos anchos que se abren aguas abajo (la helada, quieta y sin espuma ni anillos). Revisado con GLSL 330 y GLSL ES 100 y capturas de `--ir meandro`, `desborde`, `mar`, `rapidos`, `cascada-pie` (semilla 522315) y `--sin-shader`. Con la v0.24.0 y su release, que pidió el usuario. Sigue: la parte 3 del pedido del 25/12, las texturas (v0.25.0), y los tres modelos que genera el usuario.
 - **2026-12-26 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la parte 2 del pedido del 25/12, las armas de la gente: los enemigos y la tribu con sus armas y sus escudos a la vista (guardados en paz, en la mano al pelear; la tribu, según su oficio), con el suplente de lo que no tiene modelo (también en las manos del jugador); la parada perfecta, que desarma; los enemigos y la escolta que paran y desarman, también al jugador, y el arma que cae y se recoge; los brutos con sus armas grandes, a los que la parada no les hace nada; las armas largas que se levantan con F. Con la v0.23.0 y su release. Falta: la parte 3 (las texturas) y los tres modelos que genera el usuario, en «Ahora».

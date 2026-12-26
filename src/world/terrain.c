@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "../sim/city.h"
+#include "../sim/corriente.h"
 #include "../sim/decor.h"
 #include "../sim/hazards.h"
 #include "../sim/noise.h"
@@ -176,6 +177,30 @@ bool terrain_deep_water(const Terrain *t, float x, float z, float depth) {
     WaterNow n;
     float w = world_water_now(t->world, x, z, &s, &n);
     return w > terrain_height(t, x, z) + depth && !hazard_ice_walkable(n.ice);
+}
+
+// La corriente del agua en (x, z) en la estacion de ahora (m/s): la misma que mueve la textura del shader
+// (src/sim/corriente.h). false (0, 0) en seco, en un cauce seco, sobre el hielo que aguanta o sin agua.
+bool terrain_current(const Terrain *t, float x, float z, float *vx, float *vz) {
+    if (vx) *vx = 0.0f;
+    if (vz) *vz = 0.0f;
+    if (!t || !t->world) return false;
+    WaterSeason s = look_season(&t->look);
+    return corriente_en_punto(t->world, x, z, &s, vx, vz);
+}
+
+// La corriente arrastra a quien esta en el agua (vadeando o nadando) en dt segundos: no en seco, ni sobre el hielo
+// que aguanta, ni sobre un tablero (puente o muelle) o el fondo de un cauce seco. Vadeando, las piernas la frenan a
+// la mitad de lo que tira en lo hondo.
+void terrain_water_push(const Terrain *t, float *x, float *z, float y, float dt) {
+    if (!t || !x || !z || !t->world || !(dt > 0.0f)) return;
+    if (terrain_deck(t, *x, *z, y) > -1e8f) return; // sobre un tablero, en seco
+    WaterStep ws = terrain_water_step(t, *x, *z);
+    if (ws != WSTEP_WADE && ws != WSTEP_SWIM) return; // en seco, o sobre el hielo que aguanta
+    float vx, vz;
+    if (!terrain_current(t, *x, *z, &vx, &vz)) return;
+    float k = (ws == WSTEP_SWIM ? 1.0f : 0.55f) * fminf(dt, 0.1f);
+    *x += vx * k, *z += vz * k;
 }
 
 static Color mixc(Color a, Color b, float k) {
@@ -1288,24 +1313,12 @@ static void mesh_water(const Terrain *t, Chunk *ch) {
             lv[j][i] = world_water_resolve(w, wb, ox + i * cell, oz + j * cell, s, &n);
             wk[j][i] = (unsigned char)n.kind, ice[j][i] = n.ice;
             dry[j][i] = n.kind == WATER_RIVER && world_river_share(w, n.river, s) < WORLD_DRY_SHARE; // un charco
-            // La corriente que se ve: aguas abajo, mas rapida en lo empinado y en los arroyos, y mas lenta con
-            // poca agua. Los lagos, el canal y el mar, una deriva leve (con el viento del oeste).
+            // La corriente que se ve es la misma que arrastra a quien vadea o nada (src/sim/corriente.h): aguas abajo
+            // por el cauce, mas rapida en lo empinado y en los arroyos, y mas lenta con poca agua y en lo bajo; en
+            // los lagos, el canal y el mar, la deriva leve del viento. Un cauce seco (charco) o helado, quieto.
             flow[j][i][0] = flow[j][i][1] = 0.0f;
             if (!shaded || n.kind == WATER_NONE || dry[j][i]) continue;
-            if (n.kind != WATER_RIVER || n.river < 0) {
-                float drift = n.kind == WATER_SEA ? 0.2f : 0.11f;
-                flow[j][i][0] = drift * 0.86f, flow[j][i][1] = drift * 0.5f;
-                continue;
-            }
-            float along = 0.0f, dx, dz, slope;
-            for (int k = 0; k < WATER_RIVERS_HERE; k++)
-                if (wb->river[k] == n.river) along = wb->river_along[k];
-            if (!world_river_flow(w, n.river, along, &dx, &dz, &slope)) continue;
-            const River *rv = &w->rivers[n.river];
-            float base = rv->kind == RIVER_CREEK ? 0.9f : rv->kind == RIVER_BRAIDED ? 0.75f : rv->kind == RIVER_TRIBUTARY ? 0.6f : 0.45f;
-            float full = Clamp(world_river_share(w, n.river, s) / WORLD_FULL_SHARE, 0.0f, 1.0f);
-            float v = Clamp(base + 30.0f * slope, 0.3f, 2.2f) * (0.45f + 0.55f * full);
-            flow[j][i][0] = dx * v, flow[j][i][1] = dz * v;
+            corriente_en(w, wb, &n, s, &flow[j][i][0], &flow[j][i][1]);
         }
     // Los colores del agua (con el brillo de las ondas a la mitad: ver terrain_draw_water) y del hielo.
     const Color lake = { 52, 96, 128, 200 }, river = { 62, 112, 140, 200 }, sea = { 36, 72, 104, 228 }, glacial = { 84, 168, 178, 210 };
@@ -2693,9 +2706,9 @@ void terrain_draw_falls(const Terrain *t, float time) {
             // Su rio: con poca agua, una cortina angosta; helado, de hielo y quieto, sin espuma ni bruma.
             float full = f->river >= 0 ? Clamp(world_river_share(w, f->river, season) / WORLD_FULL_SHARE, 0.0f, 1.0f) : 1.0f;
             float frozen = f->river >= 0 ? world_river_ice(w, f->river, season) : 0.0f;
-            float lift = f->river >= 0 ? world_river_offset(w, f->river, season) : 0.5f * season->flood;
             float ax = cosf(f->yaw), az = -sinf(f->yaw), hw = (f->width * 0.5f + 0.5f) * (0.35f + 0.65f * full); // a lo ancho de la caida
-            float top = f->top + lift + 0.05f, bot = f->bottom + lift + 0.05f;
+            float top, bot;
+            world_fall_curtain(w, f, season, &top, &bot); // de la cresta al agua que la recibe, sin rendijas
             float drop = f->top - f->bottom;
             float slide = fract1(time * (0.9f + 0.15f * Clamp(drop / 10.0f, 0.0f, 1.0f)));
             float v0 = frozen > 0.5f ? 0.0f : -slide, v1 = v0 + (top - bot) / 5.0f;

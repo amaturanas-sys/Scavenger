@@ -6,6 +6,7 @@
 #include "game/world_game.h"
 #include "raymath.h"
 #include "sim/body.h"
+#include "sim/flotacion.h"
 #include "sim/gente.h"
 #include "sim/navega.h"
 #include "world/body_draw.h"
@@ -46,6 +47,8 @@ typedef struct {
     NavegaMercante mercante;          // la nave mercante (navega_mercante), una sola vez
     MercanteEstado estado;            // como estaba en el ultimo cuadro dibujado
     AnimTrack mgente[BG_GENTE_MAX];   // sus remeros y el mercader
+    Flota flota_b, flota_m;           // su flotacion (src/sim/flotacion.h): cabeceo, escora y quilla
+    bool flota_b_lista, flota_m_lista;
 } BGEntrada;
 
 static BGEntrada g_ent[BG_MAX_PUESTOS];
@@ -137,10 +140,15 @@ static void dibujar_pescador(const NavegaEstado *e, float time) {
     }
 }
 
-// Del marco de la nave (x hacia la proa, y arriba y z hacia estribor, desde el centro de su base) al mundo.
+// Del marco de la nave (x hacia la proa, y arriba y z hacia estribor, desde el centro de su base) al mundo, con su
+// cabeceo (proa arriba, sobre su Z) y su escora (estribor abajo, sobre su X), como su matriz.
 static Vector3 en_nave(const NavegaEstado *e, float x, float y, float z) {
+    float ce = cosf(e->escora), se = sinf(e->escora);
+    float y1 = y * ce - z * se, z1 = y * se + z * ce;
+    float cc = cosf(e->cabeceo), sc = sinf(e->cabeceo);
+    float x2 = x * cc - y1 * sc, y2 = x * sc + y1 * cc;
     float fx = sinf(e->bote_yaw), fz = cosf(e->bote_yaw); // la proa; estribor, (-fz, fx)
-    return (Vector3){ e->bote_x + fx * x - fz * z, e->bote_y + y, e->bote_z + fz * x + fx * z };
+    return (Vector3){ e->bote_x + fx * x2 - fz * z1, e->bote_y + y2, e->bote_z + fz * x2 + fx * z1 };
 }
 
 // La base de un objeto en la mano: su +Y a lo largo de y, su +X lo mas cerca de x y su origen en at (como held_frame,
@@ -218,14 +226,12 @@ static void dibujar_nave(Props *props, AnimTrack *tracks, uint32_t seed, GenteRo
         if (gente && !e->varada) dibujar_pescador(e, time);
         return;
     }
-    if (e->varada) { // su X (la proa) ladeada sobre si misma, levantada y despues girada como siempre
-        Matrix m = MatrixMultiply(MatrixMultiply(MatrixRotateX(e->escora), MatrixRotateZ(e->cabeceo)),
-                                  MatrixRotate((Vector3){ 0.0f, 1.0f, 0.0f }, e->bote_yaw - PI / 2.0f));
-        props_draw_item_matrix(props, nave, MatrixMultiply(m, MatrixTranslate(e->bote_x, e->bote_y, e->bote_z)));
-        return;
-    }
-    props_draw_item(props, nave, (Vector3){ e->bote_x, e->bote_y, e->bote_z }, e->bote_yaw - PI / 2.0f, 1.0f);
-    if (!gente) return;
+    // Su X (la proa) ladeada sobre si misma (la escora, y el cabeceo), y despues el rumbo: varada en el hielo o
+    // flotando (la flotacion le da el cabeceo, la escora y la quilla).
+    Matrix m = MatrixMultiply(MatrixMultiply(MatrixRotateX(e->escora), MatrixRotateZ(e->cabeceo)),
+                              MatrixRotate((Vector3){ 0.0f, 1.0f, 0.0f }, e->bote_yaw - PI / 2.0f));
+    props_draw_item_matrix(props, nave, MatrixMultiply(m, MatrixTranslate(e->bote_x, e->bote_y, e->bote_z)));
+    if (e->varada || !gente) return;
     Region region = world_region(w, e->bote_x, e->bote_z);
     unsigned capas[GENTE_CAPAS];
     bool tinte = false;
@@ -259,6 +265,47 @@ static void dibujar_nave(Props *props, AnimTrack *tracks, uint32_t seed, GenteRo
     else dibujar_pescador(e, time);
 }
 
+// La superficie que siente una nave en (x, z): la del agua de la estacion, mas las olas chicas del shader (amp: 0,035
+// en lagos y rios; 0,10 en el mar). Sin agua ahi, el suelo.
+typedef struct {
+    const Terrain *t;
+    float time, amp;
+} BGAgua;
+
+static float bg_agua(const void *ud, float x, float z) {
+    const BGAgua *a = ud;
+    float wv = terrain_water(a->t, x, z);
+    if (wv < -1e8f) return terrain_height(a->t, x, z);
+    return wv + flota_ola(x, z, a->time, a->amp);
+}
+
+// La flotacion de una nave (src/sim/flotacion.h): una caja de su eslora, manga, puntal y masa; sus cuatro marcas (las
+// esquinas de la planta) empujan segun lo que se hunden (Arquimedes) y el agua la frena. Pone en la nave su quilla,
+// su cabeceo (proa arriba) y su escora (estribor abajo). Amarrada o remando por su rumbo: sin arrastre de corriente.
+static void flotar_nave(Flota *fl, bool *lista, const Terrain *t, const World *w, float time, NavegaEstado *e) {
+    if (e->varada) return;
+    const NaveForma *f = navega_forma(e->nave);
+    if (!f) return;
+    WaterSeason s = terrain_season(t);
+    WaterNow n;
+    float wl = world_water_now(w, e->bote_x, e->bote_z, &s, &n);
+    if (wl < -1e8f || n.kind == WATER_NONE) return;
+    if (!*lista) {
+        float masa = FLOTA_RHO * f->largo * f->manga * f->calado;
+        flota_init(fl, e->bote_x, e->bote_z, wl - f->calado, e->bote_yaw, f->largo, f->manga, f->calado + 0.9f, masa);
+        *lista = true;
+    }
+    fl->x = e->bote_x, fl->z = e->bote_z, fl->yaw = e->bote_yaw;
+    BGAgua ag = { t, time, n.kind == WATER_SEA ? 0.10f : 0.035f };
+    float dt = GetFrameTime();
+    if (!(dt > 0.0f)) dt = 0.016f;
+    if (dt > 0.1f) dt = 0.1f;
+    flota_paso(fl, bg_agua, &ag, 0.0f, 0.0f, dt);
+    float dy = fl->y - e->bote_y;
+    e->bote_y = fl->y, e->cabeceo = fl->cabeceo, e->escora = fl->escora;
+    if (e->en_bote) e->hombre_y += dy; // el pescador, sentado en el bote; en el muelle no se mueve
+}
+
 // El puesto de la entrada (una sola vez: si no hay donde amarrar, no se vuelve a buscar) y su nave, si esta cerca. La nave
 // flota en el agua de la estacion (la crecida de los lagos y los rios, o el hielo: terrain_water); navega la pone en la del
 // cauce lleno, sin crecida. Con el amarre helado, varada (navega_varar).
@@ -278,6 +325,7 @@ static void dibujar_puesto(Props *props, const Terrain *t, BGEntrada *e, const N
         es.bote_y += ahora - lleno;
         if (es.en_bote) es.hombre_y += ahora - lleno;
     }
+    flotar_nave(&e->flota_b, &e->flota_b_lista, t, w, time, &es);
     float dx = es.bote_x - g_px, dz = es.bote_z - g_pz;
     dibujar_nave(props, e->gente, e->puesto.seed, GENTE_CIUDADANO, &es, w, time, dx * dx + dz * dz < BG_GENTE * BG_GENTE);
     // La mercante: si viene hoy y el amarre no esta helado, como la nave del lugar, con el mercader al timon.
@@ -292,6 +340,7 @@ static void dibujar_puesto(Props *props, const Terrain *t, BGEntrada *e, const N
                         .remando = ms->remando, .nave = e->mercante.nave };
     ahora = terrain_water(t, ms->x, ms->z), lleno = world_water(w, ms->x, ms->z, 0.0f, NULL);
     if (ahora > -1e8f && lleno > -1e8f) me.bote_y += ahora - lleno;
+    flotar_nave(&e->flota_m, &e->flota_m_lista, t, w, time, &me);
     dx = ms->x - g_px, dz = ms->z - g_pz;
     dibujar_nave(props, e->mgente, e->mercante.semilla, GENTE_COMERCIANTE, &me, w, time, dx * dx + dz * dz < BG_GENTE * BG_GENTE);
 }

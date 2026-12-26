@@ -529,3 +529,41 @@ lo largo y su medio ancho, y el tope de los soportes (`src/sim/puentes.inc`, gen
   `puente-canal-tablero`, `puente-arroyo` y `puente-arroyo-tablero` (`--ir puente` también va al de un arroyo), y
   `--ver estructura.puente.pila_alta` o `estructura.puente.cimiento` ([GUIA_IA.md](GUIA_IA.md), sección 7;
   [CAPTURAS.md](CAPTURAS.md), «Los puentes»).
+
+## La física del agua: corrientes y flotación
+
+Dos sistemas nuevos en `src/sim/` (C puro, sin raylib y con arreglos fijos) salen de las instrucciones del usuario
+sobre la física del agua (diciembre de 2026): la **corriente** que arrastra a lo que está en el agua y la
+**flotación** de los cuerpos rígidos.
+
+1. **La corriente** (`src/sim/corriente.h`, `corriente_en` y `corriente_en_punto`):
+   - en los ríos, aguas abajo por su cauce (`world_river_flow`), más rápida en lo empinado y en los arroyos y más
+     lenta con poca agua y en lo bajo; como mucho, `CORRIENTE_MAX` (1,4 m/s);
+   - en los lagos, el canal y el mar, la deriva leve del viento (0,11 y 0,2 m/s);
+   - un cauce seco (un charco) o helado (el hielo que aguanta) no corre, y en tierra firme no hay corriente;
+   - **es la misma para el shader y para la física**: la textura del agua (`mesh_water`, `src/world/terrain.c`) se
+     mueve con ella, y `terrain_water_push` arrastra aguas abajo al jugador, a la tribu y a los enemigos cuando
+     vadean (a la mitad) o nadan (enteros). En seco, sobre el hielo o sobre un puente o un muelle, no los mueve.
+2. **La flotación** (`src/sim/flotacion.h`): un cuerpo flotante (`Flota`) es una caja con su eslora, manga, puntal y
+   masa. Se hunden cuatro marcas (las esquinas de la planta) y cada una empuja hacia arriba lo que se hunde
+   (Arquímedes: densidad × g × área × lo sumergido, así lo que pesa más se hunde más y lo que flote queda en su
+   calado). Las marcas de proa y popa dan el cabeceo; las de estribor y babor, la escora. El agua la frena (una
+   fracción de la amortiguación crítica), la corriente la arrastra y, cuando queda quieta, se duerme: no gasta nada
+   hasta que la superficie cambia.
+   - **Las naves** (`flotar_nave` y `bg_agua` en `src/game/botes_game.c`) flotan con ella: la superficie es la del
+     agua de la estación más las olas chicas que mueve el shader (`flota_ola`: 0,035 m en lagos y ríos, 0,10 m en el
+     mar), así la nave se mece, cabecea y se escora con el agua, y los remeros y el pescador siguen su postura
+     (`en_nave`). Varada en el hielo, sigue torcida como antes.
+3. **Las cascadas, sin rendijas** (`world_fall_curtain` en `src/sim/world.h`): la cortina tapa toda la caída, de la
+   cresta al pie, y su punta de abajo llega al agua que la recibe (o pasa de ella), también en crecida y cuando la
+   recibe un lago o el mar. La usan el dibujo (`terrain_draw_falls`, `src/world/terrain.c`) y su prueba.
+
+**Las pruebas** (`tests/test_main.c`):
+- `test_water_current`: en cada tramo de río (tres mundos) la corriente va aguas abajo y no pasa de `CORRIENTE_MAX`;
+  un cauce helado o seco no corre; los lagos solo tienen la deriva leve; en tierra firme no hay;
+- `test_buoyancy_equilibrium`: una caja de 8 × 2,5 m y 6 t queda a flote en su calado (0,3 m) sin oscilaciones que
+  crezcan, duerme quieta y despierta si el agua sube 0,2 m; una superficie ladeada la escora con ella (0,01 rad);
+  desde el aire o del fondo queda a flote, sin NaN, también con pasos de 0,1 s; la corriente la arrastra a la
+  velocidad del agua;
+- `test_waterfall_no_gap`: en tres mundos y en verano, cada cascada con agua tiene su cortina de la cresta al pie y
+  su pie llega al agua que la recibe o pasa de ella.
