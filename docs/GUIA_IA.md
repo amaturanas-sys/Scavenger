@@ -375,6 +375,7 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | El agua | `--ir lago`, `desborde`, `cascada`, `meandro`, `trenzado`, `arroyo`, `rapidos` |
 | El decorado de OpenGameArt | `--ir muelle` (el primero, de pueblo en pueblo; `--ir puente`, el puente de un arroyo, que desde la v0.18.10 es el del usuario); `--sin-decorado`, para comparar antes y después; `--censo-decorado`: cuántos hay de cada modelo en el mundo entero y por qué se descarta cada candidato (`docs/MUNDO.md`) |
 | Las naves y sus remeros | `--ir bote` (la nave del primer puerto, de atrás) o `--ir bote-lado` (de costado, desde el agua), donde esté a esa hora: con `--minuto 0.8`, sale a remo; con `--minuto 1.6`, va de camino; con `--minuto 6`, pesca (los remos quietos y la caña); con `--minuto 20`, amarrada y sin gente; con `--dia 26`, varada en el mar helado, ladeada y sin nadie. Con `--vista media`. La nave de un muelle, con `--ir muelle` (`docs/AGUA.md`, «Las naves») |
+| Las monturas y los corrales | `--ir corral` (a 9 m del primer corral de la capital de la estepa, mirándolo: sus tres monturas) o `--ir corral-<región>`; `--comerciar caravana` (la caravana, con sus camellos y la escolta a caballo); `--comerciar monturas` (las monturas en venta en una tribu) y `--comerciar montura-comprada` (compra la primera: queda a tu lado, ensillada); `--corral`: un corral delante del jugador, con la tranquera hacia él, y seis animales de la tribu que lo siguen (con `--tecla f 30`, entran; con otra `F`, salen; con `--pos -250 120 --rumbo 0`, en un llano sin nada alrededor). Con `--dia 11 --minuto 7` (`docs/GDD.md`, «Fauna») |
 | Las naves mercantes | `--ir mercante` (la del primer puerto, desde el agua de su ruta: con `--dia 8 --minuto 0.75`, llega; con `--minuto 7`, amarrada); el comercio en el puerto, con `--comerciar puerto` (con la nave, el día 8; sin ella, el 9), `--comerciar marineros` (la lista para contratar), `--comerciar contratar` (contrata al primero) y `--comerciar muelle` (el primer muelle: con la nave, los días 8 y 13). Con `--vista media` (`docs/AGUA.md`, «Las naves mercantes») |
 | El bosque desde arriba | `--ir claro` (el borde de un claro), `--ir sendero` (un sendero en un claro), `--ir lago-bosque` (la orilla del lago del bosque) y `--ir curva` (la curva de río más cerrada del bosque), con `--dron 60` a `300` y `--camara 1.2` para verlo desde arriba. Ver `docs/MUNDO.md`, «El bosque desde arriba». |
 | Las murallas de piezas | `--ir muralla-<región>` (afuera, frente a la primera puerta y su antemuro), `--ir adarve-<región>` (arriba del muro de la primera escalera, mirando hacia la torre más cercana) `--ir torre-<región>` (en la puerta de la tercera torre: F sube) y `--ir torreon-fiordos` (en la puerta del torreón), `--ir escalonada-<región>` y `--ir ladera-<región>` (a 20 m, de frente, la primera escalonada o empalizada de ladera de su muralla, si la hay: la escalonada, en los fiordos de `--semilla 31337`), con la región como en `capital-<región>`; `--ir terrazas-estepa` (las terrazas de un fuerte de la estepa seca) y `--ir casas-<región>` (en el medio de una aldea, mirando sus casas); `--ir fuerte` y `--ir fortaleza` (un fuerte con su guarnición y una fortaleza derruida). Ver `docs/MUNDO.md`, «Las murallas». |
@@ -657,7 +658,11 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     y su humo, sus ruinas, sus campos, sus caídos y sus brutos, la quemadura, y los animales que la rodean o comen de
     sus muertos (`src/sim/quemadas.c`,
     `src/game/quemadas_game.c`, `ENEMY_BRUTE`; [MUNDO.md](MUNDO.md), «Las tierras quemadas»); con ella, las murallas en
-    las laderas, las capitales en llano, la arquitectura alisada y los modelos de las ciudades del PR #216.
+    las laderas, las capitales en llano, la arquitectura alisada y los modelos de las ciudades del PR #216;
+  - las monturas y los corrales (v0.22.0): las monturas con sus modelos y sus razas en las ciudades, las tribus, las
+    caravanas, los carros y los jinetes que parten; comprarlas por plata (la opción «Monturas»); y los corrales del
+    campamento, que guardan a los animales de la tribu de los depredadores y de deambular (`MountBreed`,
+    `market_mounts`, `AnimalPen`, `fg_set_pens`; [GDD.md](GDD.md), «Fauna» y «Valor, comercio, caravanas y saqueo»).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -699,7 +704,7 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     gente que navega (v0.18.8), las naves con sus remeros (v0.18.9), los puentes del usuario con las naves en el hielo
     (v0.18.10), los puertos con las naves mercantes (v0.18.11), la pila alta con sus cimientos (v0.18.12), las
     murallas de piezas (v0.19.0), el bosque desde arriba (v0.19.1), las ciudadelas del mundo (v0.20.0), las ciudades
-    por dentro y por fuera (v0.20.1) y las tierras quemadas (v0.21.0).
+    por dentro y por fuera (v0.20.1), las tierras quemadas (v0.21.0) y las monturas y los corrales (v0.22.0).
 
 ## 10. Cómo informar al usuario
 

@@ -377,6 +377,20 @@ La gente de las ciudades y de los fuertes, con los modelos de personajes, y los 
 | ![El rastrojo](capturas/campos_rastrojo.png) | **Segado** (`--ir campos --dia 19`): el rastrojo y las gavillas paradas en tresnales. |
 | ![Arrasado](capturas/campos_arrasado.png) | **Arrasado** (`--ir campos --comerciar campos`): la tierra negra con ceniza y los tallos quemados, y la guardia que sale a defenderlos. |
 
+### Las monturas y los corrales (v0.22.0)
+
+Las monturas con sus modelos, comprarlas y los corrales del campamento ([GDD.md](GDD.md), «Fauna» y «Valor, comercio,
+caravanas y saqueo»), mundo 1206, en verano:
+
+| | |
+|---|---|
+| ![El corral de una capital](capturas/monturas_corral.png) | **El corral de una capital** (`--ir corral --dron 7 --camara 0.45`): sus tres caballos, quietos o pastando, de la raza de su región (la mitad, de guerra). |
+| ![El corral del desierto](capturas/monturas_corral_desierto.png) | **En el desierto** (`--ir corral-desierto --dron 7 --camara 0.45`): camellos. |
+| ![La caravana](capturas/monturas_caravana.png) | **La caravana** (`--comerciar caravana`): los camellos cargados, el mercader a pie y los jinetes de la escolta, con los modelos de los caballos y de las personas. |
+| ![Las monturas en venta](capturas/monturas_mercado.png) | **Las monturas en venta** (`--comerciar monturas`): las del día en un campamento de una tribu, con su precio en plata, lo que corren y lo que cargan; atrás, las dos ensilladas y atadas del campamento. |
+| ![La montura comprada](capturas/monturas_comprada.png) | **La comprada** (`--comerciar montura-comprada`): ya es de la tribu, con su silla, y sigue al jugador. |
+| ![Los encerrados](capturas/corral_encerrados.png) | **El corral del campamento** (`--corral --pos -250 120 --rumbo 0 --tecla f 30 --camara 0.9`, 600 cuadros): con `F` en la tranquera, los seis animales que seguían al jugador entraron; adentro pastan y no salen. |
+
 ### El bosque desde arriba
 
 El bosque con las seis vistas aéreas del usuario como referencia ([MUNDO.md](MUNDO.md), «El bosque desde arriba»;

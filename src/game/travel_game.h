@@ -18,8 +18,8 @@ void trv_update(GameActions *ga, Troop *troop, const MemoryMap *mem, const Playe
                 float dt, char *log, size_t len);
 // ¿Esta de viaje (no se ve ni se le pueden dar ordenes)?
 bool trv_away(const Member *m);
-// La escolta que parte, a caballo si el jugador iba montado. Dentro de BeginMode3D.
-void trv_draw_world(const GameActions *ga, const Troop *troop, float time);
+// La escolta que parte a caballo (si el jugador iba montado), con su montura y en la silla. Dentro de BeginMode3D.
+void trv_draw_world(const GameActions *ga, Props *props, const Troop *troop, float time);
 int trv_count(const GameActions *ga); // viajes en curso
 
 #endif

@@ -49,6 +49,7 @@
 #define GA_NEWS 4  // informes que recuerda cada campamento
 #define GA_ICE_HOLES 6 // agujeros para pescar en el hielo
 #define NAVE_CONTRATOS 8 // visitas de naves mercantes que recuerda la partida (lo contratado de cada una)
+#define MONTURAS_VENTAS 8 // mercados (y dias) que recuerda la partida: las monturas que ya te vendieron alli
 #define GA_CAVES 56    // las cuevas del mundo (CAVES_MAX de src/sim/world.h; src/game/cave_game.c lo comprueba)
 #define ICE_PICK_ID "utileria.herramienta.picahielo"
 #define ICE_HOLE_RADIUS 0.9f // m: el agujero para pescar (quien lo pisa cae al agua)
@@ -216,6 +217,10 @@ typedef struct {
     // nunca 0), cada una en el lugar visita % NAVE_CONTRATOS, con un bit por marinero.
     uint32_t nave_visita[NAVE_CONTRATOS];
     uint8_t nave_contratados[NAVE_CONTRATOS];
+    // Las monturas vendidas (v0.22.0, src/game/trade_game.c): de los ultimos mercados y dias (una visita: el mercado y el
+    // dia, nunca 0), cada una en el lugar visita % MONTURAS_VENTAS, con un bit por montura de la oferta.
+    uint32_t monturas_visita[MONTURAS_VENTAS];
+    uint8_t monturas_vendidas[MONTURAS_VENTAS];
     // La migracion (src/game/camp_game.c): las yurtas del campamento inicial (src/world/camp.h), que
     // no son objetos del mundo; las cuenta main cada cuadro, para cargarlas al levantarlo.
     int start_yurts;
@@ -320,6 +325,12 @@ const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteR
 // La persona #numero (personaje.gente.pNN), si tiene modelo; si no, NULL. Para las que no salen en el reparto: el remero
 // de las naves (GENTE_REMERO, src/game/botes_game.c).
 const InvItem *ga_person_numero(Props *props, const Inventory *inv, int numero);
+// Una persona a caballo, sin ser de la simulacion (la escolta de una caravana, los de la tribu que parten): la que le
+// toca por su id, su papel, su region y su sexo (ga_person; si no hay, el cuerpo estandar), con la pelvis en seat (el
+// asiento de su montura: fg_draw_deco_mount) y el clip del jinete (jinete_idle, jinete_paso o jinete_galope). yaw: hacia
+// donde mira (0 = +Z); track: el arranque de su clip. false si no hay modelo.
+bool ga_draw_rider(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer, Vector3 seat,
+                   float yaw, const char *clip, float time, AnimTrack *track);
 // La armadura del jugador (la de Combat), para dibujarla sobre el modelo del protagonista.
 void ga_set_player_armor(const Armor *armor);
 // --patron (prueba, con --ver <cuerpo>): el equipo del patron (arte/fuentes/patron) sobre ese cuerpo, a cada lado del

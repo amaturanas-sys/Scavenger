@@ -626,7 +626,9 @@ static void finish_action(GameActions *ga, Props *props, const Terrain *t, const
         char who[48];
         snprintf(who, sizeof(who), "%s", T(sd->name));
         if (who[0] >= 'A' && who[0] <= 'Z') who[0] = (char)(who[0] - 'A' + 'a');
-        switch (animal_lasso(an, &ga->rng, ga->mounted >= 0 ? 0.1f : 0.0f, 0.0f, 0.0f)) {
+        float hx, hz; // domado, su casa: el campamento mas cercano (antes, siempre el inicial)
+        fg_home_camp(ga, an->x, an->z, &hx, &hz);
+        switch (animal_lasso(an, &ga->rng, ga->mounted >= 0 ? 0.1f : 0.0f, hx, hz)) {
         case TAME_OK:
             if (an->state == ANIMAL_BOUND)
                 snprintf(log, len, T("¡Atrapaste al %s con el lazo! Dale carne (F) antes de que se suelte."), who);
@@ -1111,6 +1113,11 @@ void ga_update(GameActions *ga, Props *props, const Terrain *t, Player *p, Troop
                         dist2d(p->pos, (Vector3){ ga->animals[i].x, 0, ga->animals[i].z }) < SADDLE_RANGE)
                         a = i;
                 if (a >= 0) {
+                    if (ga->animals[a].penned) { // sale del corral montado: ya no vuelve a el solo
+                        float hx, hz;
+                        fg_home_camp(ga, ga->animals[a].x, ga->animals[a].z, &hx, &hz);
+                        animal_pen_out(&ga->animals[a], hx, hz);
+                    }
                     ga->mounted = a;
                     ga->animals[a].ridden = true;
                     snprintf(log, log_len, T("Montaste el %s (%s)."), T(species_def(ga->animals[a].species)->name), fg_traits_text(&ga->animals[a]));
@@ -1485,6 +1492,7 @@ void ga_draw_world(GameActions *ga, Props *props, const Terrain *t, const Troop 
         const Npc *n = &ga->npcs[i];
         if (m->status != STATUS_ACTIVE || n->member_id != m->id) continue;
         if (ga_away(ga, m) && n->leave_t >= 14.0f) continue; // ya se perdio en el horizonte
+        if (m->journey > 0 && ga->journeys[m->journey - 1].mode == TRAVEL_MOUNTED) continue; // parte a caballo: trv_draw_world
         if (n->sheltered || dist2d(n->pos, p->pos) > 150.0f) continue; // escondido en una yurta, o lejos (no se ve)
         float s = m->champion >= 0 ? troop->champions[m->champion].stats.size : 1.0f;
         bool working = n->project >= 0 && n->project < ga->project_count &&
@@ -1707,6 +1715,24 @@ const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteR
         return it;
     }
     return NULL;
+}
+
+bool ga_draw_rider(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer, Vector3 seat,
+                   float yaw, const char *clip, float time, AnimTrack *track) {
+    unsigned capas[GENTE_CAPAS];
+    bool tinte = false;
+    const InvItem *it = ga_person(props, inv, id, rol, region, mujer, capas, &tinte);
+    if (!it) it = inventory_find(inv, "personaje.base.cuerpo_comun");
+    if (!it || !props_has_model(props, it)) return false;
+    // La pelvis en el asiento (como el jinete enemigo en src/game/combat_game.c): donde queda con este clip, fundido.
+    float my = yaw - PI / 2.0f;
+    AnimTrack now = anim_track_next(track, clip, time);
+    Vector3 pelvis, at = seat;
+    if (props_bone_point(props, it, (Vector3){ 0.0f, 0.0f, 0.0f }, my, &now, time, "pelvis", &pelvis)) at = Vector3Subtract(seat, pelvis);
+    props_set_colors(tinte ? capas : NULL);
+    props_draw_item_track(props, it, at, my, clip, time, 0.0f, track);
+    props_set_colors(NULL);
+    return true;
 }
 
 void ga_draw_patron_demo(Props *props, const Inventory *inv, const char *body_id, Vector3 pos, float time) {

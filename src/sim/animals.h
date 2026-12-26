@@ -174,7 +174,27 @@ typedef struct {
     float foal;           // dias que le faltan para ser adulto (0: adulto); el potro no se monta
     float pregnant;       // dias que le faltan para parir (0: no esta preñada)
     float sunk;           // s que le quedan forcejeando en el agua helada (cayo por el hielo, v0.11.2); 0: no
+    // La raza (v0.22.0): la de la montura comprada (MountBreed + 1, con su modelo); 0, la de su especie (el modelo de su
+    // especie o su variante _2, por su hueco). En cero en las partidas viejas.
+    unsigned char breed;
+    // Encerrado en un corral (v0.22.0, AnimalPen): el que tiene adentro su casa (home_x, home_z: el medio del corral). En
+    // cero en las partidas viejas.
+    bool penned;
 } Animal;
+
+// Los corrales (v0.22.0, el que se construye en el campamento: BUILD_CORRAL): el rectangulo de su cerca en el suelo, su
+// medio, su giro (como el del modelo: lo local (u, v) queda en (x + u cos yaw + v sin yaw, z - u sin yaw + v cos yaw)) y
+// la mitad de su largo (u) y de su ancho (v), en m. La tranquera, en el medio del lado +u. Un animal de la tribu encerrado
+// (Animal.penned) no sale: pasta adentro, bebe del bebedero, no sigue al jugador ni huye, y los cazadores no lo cazan.
+typedef struct {
+    float x, z, yaw;
+    float hl, hw;
+} AnimalPen;
+#define PEN_MAX 8       // corrales a la vez
+#define PEN_MARGIN 0.8f // m de la cerca adentro: lo que no pisan los encerrados
+#define PEN_GATE 1.0f   // m de la mitad de la tranquera (los postes, a 1 m del medio del lado: buildkit.c, corral)
+#define PEN_FENCE 0.12f // m de la mitad del grueso de la cerca, para chocar con ella
+#define PEN_WALLS 5     // los tramos de la cerca: atras, los dos costados y los dos de la tranquera
 
 // Personas cerca de la fauna (jugador, tribu, enemigos). El indice 0 suele ser el jugador.
 typedef struct {
@@ -205,6 +225,9 @@ typedef struct {
     // salen de ellas; los carroñeros (species_carrion), con hambre, entran a comer de los caidos.
     float (*burnt)(void *ud, float x, float z);
     bool (*carrion)(void *ud, float x, float z, float range, float *cx, float *cz);
+    // Los corrales (v0.22.0): los encerrados quedan adentro del suyo. NULL: ninguno.
+    const AnimalPen *pens;
+    int pen_count;
 } FaunaCtx;
 
 typedef enum {
@@ -249,7 +272,56 @@ float species_mass(const SpeciesDef *d);
 // Busca una especie por el final de su id ("lobo", "caballo_estepario"); -1 si no.
 int species_find(const char *name);
 
+// Las razas de las monturas: los modelos de cada especie que se monta (animal.montura.* en assets/inventario.tsv). Tres
+// caballos de la estepa y el de guerra, mas alto y mas caro; los dos camellos bactrianos y el dromedario del desierto; la
+// mula y los dos burros. Las monturas de adorno (los corrales de las ciudades, los campamentos de las tribus, las
+// caravanas y los carros: fg_draw_deco_mount en src/game/fauna_game.c) eligen la suya por el lugar y la region
+// (mount_breed_for). Crecen al final.
+typedef enum {
+    BREED_STEPPE,
+    BREED_STEPPE_2,
+    BREED_STEPPE_3,
+    BREED_WARHORSE,
+    BREED_BACTRIAN,
+    BREED_BACTRIAN_2,
+    BREED_DROMEDARY,
+    BREED_MULE,
+    BREED_DONKEY,
+    BREED_DONKEY_2,
+    BREED_COUNT
+} MountBreed;
+typedef struct {
+    Species species;
+    const char *model; // el id del inventario
+    const char *name;  // UTF-8, para traducir (N_)
+    float value;       // plata que vale, mansa y con su silla (el precio en el mercado sale de aqui: src/sim/trade.h)
+} BreedDef;
+const BreedDef *breed_def(MountBreed b); // NULL si no es una raza
+// Donde esta una montura de adorno: en una capital, en una aldea, en un campamento de tribu, en la escolta de una
+// caravana, cargando en ella o tirando del carro de un ejercito.
+typedef enum { MPLACE_CAPITAL, MPLACE_VILLAGE, MPLACE_TRIBE, MPLACE_ESCORT, MPLACE_CARAVAN, MPLACE_ARMY } MountPlace;
+// La raza de una montura de adorno en la region (Region de src/sim/world.h) y el lugar, siempre la misma para el mismo
+// id. La carga de las caravanas va en camellos; en el desierto hay camellos y dromedarios. En las capitales y los
+// ejercitos, la mitad son caballos de guerra; en las aldeas, la mitad, mulas y burros.
+MountBreed mount_breed_for(int region, MountPlace place, uint32_t id);
+
 void animal_init(Animal *a, Species s, float x, float z);
+
+// El corral de pens (n) que tiene adentro a (x, z), a margin m o mas de su cerca (negativo: hasta -margin m afuera); -1 si
+// ninguno.
+int animal_pen_at(const AnimalPen *pens, int n, float x, float z, float margin);
+// Donde esta la tranquera de un corral: el medio del lado +u, sobre la cerca.
+void animal_pen_gate(const AnimalPen *pen, float *x, float *z);
+// Encerrar un animal de la tribu (domado o ensillado, sin jinete) en el corral: su casa pasa a ser el medio del corral, y
+// entra (por la tranquera, si viene de afuera). false si no es de la tribu o lo montan.
+bool animal_pen_in(Animal *a, const AnimalPen *pen);
+// Sacarlo del corral: vuelve a seguir al jugador; su casa, (home_x, home_z) (el campamento).
+void animal_pen_out(Animal *a, float home_x, float home_z);
+// Cuantos animales caben en un corral: uno cada 8 m2 (12 en el de 10 x 10 m).
+int animal_pen_room(const AnimalPen *pen);
+// Los tramos de la cerca, para chocar con ella: el medio de cada uno (x, z, en el mundo) y la mitad de su largo a lo
+// largo de u y de v (con el grueso de la cerca, PEN_FENCE). La tranquera (PEN_GATE) queda abierta. Devuelve cuantos.
+int animal_pen_walls(const AnimalPen *pen, float out[PEN_WALLS][4]);
 
 // Toda la fauna a la vez (las relaciones entre animales necesitan verlos a todos).
 // events puede ser NULL.

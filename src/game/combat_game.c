@@ -3653,16 +3653,24 @@ static void draw_pavise_on(Vector3 pos, float yaw, bool raised) {
     rlPopMatrix();
 }
 
-// El carro de guerra: dos caballos lado a lado, la lanza del tiro y el yugo, la caja de mimbre sobre
-// dos ruedas que giran con la marcha, el conductor delante y el arquero detras.
-static void draw_chariot(const Enemy *e, int i, float time) {
+// El carro de guerra: dos caballos lado a lado (los de un ejercito: src/sim/animals.h, mount_breed_for, con su marcha; sin
+// modelo, los de capsulas), la lanza del tiro y el yugo, la caja de mimbre sobre dos ruedas que giran con la marcha, el
+// conductor delante y el arquero detras.
+static void draw_chariot(Props *props, const GameActions *ga, const Enemy *e, int i, float time) {
     static const Color WOOD = { 112, 80, 50, 255 }, DARK = { 66, 46, 32, 255 }, WICKER = { 156, 122, 74, 255 };
     bool hit = e->hit_anim > 0.0f;
     float y = e->ride_yaw;
     Vector3 f = { sinf(y), 0.0f, cosf(y) }, r = { cosf(y), 0.0f, -sinf(y) }, pos = e->pos;
-    for (int k = -1; k <= 1; k += 2)
-        cb_draw_horse((Vector3){ pos.x + f.x * 2.4f + r.x * 0.6f * (float)k, pos.y, pos.z + f.z * 2.4f + r.z * 0.6f * (float)k }, y, e->speed,
-                      time + (float)k * 0.4f, hit);
+    Color light = props_get_tint();
+    if (hit) props_set_tint(ColorTint(light, (Color){ 255, 214, 204, 255 })); // el golpe
+    for (int k = -1; k <= 1; k += 2) {
+        Vector3 h = { pos.x + f.x * 2.4f + r.x * 0.6f * (float)k, pos.y, pos.z + f.z * 2.4f + r.z * 0.6f * (float)k };
+        uint32_t id = (uint32_t)(i + 1) * 0x51ED27u ^ (uint32_t)(k + 2) * 0x9E3779B1u;
+        const char *gait = e->speed > 0.2f ? anim_quadruped_fight(e->speed, false, false, false) : "idle";
+        if (!fg_draw_deco_mount(props, ga->inv, id, mount_breed_for(REGION_STEPPE, MPLACE_ARMY, id), h, y, gait, e->speed, time, false, NULL))
+            cb_draw_horse(h, y, e->speed, time + (float)k * 0.4f, hit);
+    }
+    props_set_tint(light);
     Vector3 pole0 = { pos.x + f.x * 0.5f, pos.y + 0.7f, pos.z + f.z * 0.5f }, pole1 = { pos.x + f.x * 3.1f, pos.y + 1.2f, pos.z + f.z * 3.1f };
     DrawCylinderEx(pole0, pole1, 0.05f, 0.05f, 4, WOOD);
     DrawCylinderEx((Vector3){ pole1.x - r.x * 0.8f, pole1.y + 0.05f, pole1.z - r.z * 0.8f },
@@ -3744,7 +3752,7 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             continue;
         }
         if (e->kind == ENEMY_CHARIOT) { // el carro, sus caballos y los dos que van en el
-            draw_chariot(e, i, time + (float)i);
+            draw_chariot(props, ga, e, i, time + (float)i);
             continue;
         }
         Vector3 at = e->pos;

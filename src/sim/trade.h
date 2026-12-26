@@ -12,6 +12,7 @@
 
 #include <stdbool.h>
 
+#include "animals.h"
 #include "economy.h"
 #include "world.h"
 
@@ -38,6 +39,18 @@ typedef enum {
 } MarketKind;
 // Lo que vende un mercado: lo suyo y lo de su region, sin repetir. Devuelve cuantos (hasta max).
 int market_goods(MarketKind k, Region r, const char **out, int max);
+
+// Las monturas que vende un mercado (v0.22.0): las de lo que se ve alli (mount_breed_for en src/sim/animals.h). Las
+// tribus, las aldeas y las capitales, caballos de la estepa (las capitales, tambien de guerra; las aldeas, mulas y
+// burros); las caravanas y los caravasares, camellos y dromedarios; en el desierto, camellos en todos. De 1 a
+// MOUNT_OFFER_MAX por dia, siempre las mismas para el mismo mercado (key) y dia. Los puertos y las naves no venden
+// animales: 0.
+#define MOUNT_OFFER_MAX 4
+int market_mounts(MarketKind k, Region r, uint32_t key, int day, MountBreed out[MOUNT_OFFER_MAX]);
+// Lo que cuesta comprar una montura en la region: el valor de su raza (BreedDef.value), mas barato donde abunda (el
+// caballo en la estepa, el camello y el burro en el desierto) y mas caro donde escasea, con lo del mercader
+// (TRADE_BUY_MARKUP). 0 si no es una raza.
+int mount_price(MountBreed b, Region r);
 
 // ---------------------------------------------------------------- caravanas
 #define CARAVANS_MAX 4

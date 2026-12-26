@@ -1,6 +1,13 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: las tierras quemadas
+## Novedades: las monturas y los corrales
+
+- **Las monturas, con sus modelos:** en los corrales de las ciudades, atadas en los campamentos de las tribus, en las caravanas (los camellos cargados y los jinetes de la escolta), en los carros de guerra y bajo los tuyos que parten a caballo. Cada lugar tiene las razas de su región: el caballo estepario, el caballo de guerra, el camello, el dromedario, la mula y el burro.
+- **Comprar monturas:** en los campamentos de las tribus, las aldeas, las capitales, los caravasares y las caravanas, la opción «Monturas»: de una a cuatro por día, por plata. El caballo es barato en la estepa; el camello, en el desierto. Llegan mansas y ensilladas, y te siguen.
+- **Los corrales del campamento:** con F en la tranquera, las monturas y el ganado que te siguen entran, hasta doce; con F otra vez, o Mayús+F, salen. Adentro pastan, beben del bebedero, no se alejan y los depredadores no los cazan. La cerca no se atraviesa; la tranquera, sí.
+- **Un arreglo:** el animal que domas tiene su casa en el campamento más cercano, y no siempre en el primero.
+
+## De la v0.21.0: las tierras quemadas
 
 - **Un bioma nuevo, uno por región:** un campo de batalla que arde para siempre. La tierra negra y la ceniza, que guarda brasas, con pedregales y senderos; grietas de lava que brillan de noche, y la fortaleza derruida de su cultura ardiendo en el medio. Alrededor, ruinas: la puerta y los tramos rotos de la muralla de afuera, el torreón, el pueblo quemado y sus torres, y campos de lanzas clavadas y de muertos.
 - **Su borde, a manchones:** lenguas negras que se meten en el pasto, manchas sueltas e islas sin quemar, con la orla del pasto seco.

@@ -84,7 +84,6 @@ Bufanda / velo contra la arena	Sand scarf / veil
 Buitre	Vulture
 Burro (variante 2)	Donkey (variant 2)
 Burócrata	Bureaucrat
-Caballo de guerra	Warhorse
 Caballo estepario (variante 2)	Steppe horse (variant 2)
 Caballo estepario (variante 3)	Steppe horse (variant 3)
 Cadalso de ejecución pública	Public execution scaffold
@@ -182,7 +181,6 @@ Downroad 4X4 Bend 01B	Downroad 4X4 Bend 01B
 Downroad 4X4 Bend 01C	Downroad 4X4 Bend 01C
 Downroad 4X4 Bend 01D	Downroad 4X4 Bend 01D
 Downroad 4X4 Bend 01E	Downroad 4X4 Bend 01E
-Dromedario	Dromedary
 Duna	Dune
 Ea01 Env Branch 01	Ea01 Env Branch 01
 Ea01 Env Branch 02	Ea01 Env Branch 02
@@ -1388,6 +1386,7 @@ Abatiste: %s. F para despiezarlo.	You brought down: %s. F to butcher it.
 Aparecen cerca: %s.	Nearby: %s.
 Cerca de ti, un cazador (%s) abate a su presa (%s).	Near you, a hunter (%s) takes its prey (%s).
 Colmena: enciende la antorcha (humo) antes de tomar la miel	Beehive: light your torch (smoke) before taking honey
+Corral lleno · Mayús+F: sacar los %d de adentro	Pen full · Shift+F: let out the %d inside
 Cortas hierba alta: +%d forraje para los animales.	You cut tall grass: +%d fodder for the animals.
 Das de beber al %s.	You give the %s water.
 Das de comer al %s.	You feed the %s.
@@ -1401,8 +1400,11 @@ El %s se fue: pasó demasiada hambre y vuelve a ser salvaje.	The %s left: it wen
 El %s se fue: pasó demasiada sed y vuelve a ser salvaje.	The %s left: it was too thirsty and goes wild again.
 El %s tiene hambre: necesitas carne, o déjalo cazar.	The %s is hungry: you need meat, or let it hunt.
 El %s tiene hambre: necesitas forraje (corta hierba alta con F), o llévalo a pastar.	The %s is hungry: you need fodder (cut tall grass with F), or take it to graze.
+El corral está lleno (Mayús+F: sacar a los de adentro).	The pen is full (Shift+F: let out the ones inside).
 El hielo se rompe bajo un %s: forcejea en el agua.	The ice breaks under a %s: it struggles in the water.
 El humo calma a las abejas: tomas miel (+2).	Smoke calms the bees: you take honey (+2).
+Encierras %d animales en el corral: ahí no los cazan ni se alejan.	You pen %d animals: in there nothing hunts them and they don't wander off.
+Encierras %d animales en el corral: ya no caben más.	You pen %d animals: there's no room for more.
 Esta colmena ya no tiene miel hoy.	This hive has no more honey today.
 Este animal no da leche (Mayús+F: sacrificar).	This animal gives no milk (Shift+F: slaughter).
 F: dar carne al %s (tiene hambre)	F: give meat to the %s (hungry)
@@ -1410,7 +1412,10 @@ F: dar de beber al %s (tiene sed)	F: give water to the %s (thirsty)
 F: dar de comer al %s atado (%.0f s)	F: feed the tied %s (%.0f s)
 F: dar forraje al %s (tiene hambre)	F: give fodder to the %s (hungry)
 F: despiezar (%s)	F: butcher (%s)
+F: encerrar %d animales en el corral	F: pen %d animals
+F: encerrar %d animales · Mayús+F: sacar los %d de adentro	F: pen %d animals · Shift+F: let out the %d inside
 F: ordeñar · Mayús+F: sacrificar (%s)	F: milk · Shift+F: slaughter (%s)
+F: sacar los %d animales del corral	F: let the %d animals out of the pen
 F: tomar miel (el humo calma a las abejas)	F: take honey (the smoke calms the bees)
 Hieres al %s: %s.	You wound the %s: %s.
 La cría de %s ya es adulta.	The young %s is grown.
@@ -1428,9 +1433,11 @@ No te cabe más forraje.	No room for more fodder.
 Ordeñas la %s: +%d leche.	You milk the %s: +%d milk.
 Quedó preñada una hembra de %s: pare en %.0f días.	A %s female is with young: due in %.0f days.
 Rivales (%s) pelean por el territorio: el perdedor se retira.	Rivals (%s) fight for territory: the loser retreats.
+Sacas %d animales del corral: te siguen.	You let %d animals out of the pen: they follow you.
 Sacrificas	You slaughter
 Se soltó del lazo sin comer: %s. ¡Cuidado!	Broke free of the lasso unfed: %s. Careful!
 Te pican: %s.%s	Stung by: %s.%s
+Trae animales de la tribu contigo y pulsa F en la tranquera para encerrarlos.	Bring the tribe's animals with you and press F at the gate to pen them.
 Tu %s caza: %s.	Your %s hunts: %s.
 Tu montura está agotada: no galopa hasta recobrar el aliento.	Your mount is spent: it won't gallop until it gets its wind back.
 Tu montura recobró el aliento.	Your mount got its wind back.
@@ -1976,8 +1983,10 @@ en silencio	muted
 %d de plata	%d silver
 %d de plata cada uno · llevas %d%s	%d silver each · you carry %d%s
 %d de plata · %s	%d silver · %s
+%d de plata · corre ×%.1f · carga %d kg	%d silver · speed ×%.1f · carries %d kg
 %d de plata%s	%d silver%s
 %s, marinero, se une a la tribu por %d de plata.	%s, a sailor, joins the tribe for %d silver.
+%s, por %d de plata: ya es de la tribu, con su silla, y te sigue.	%s, for %d silver: it belongs to the tribe now, saddled, and follows you.
 Asaltar la caravana	Raid the caravan
 Aún quedan guerreros de los %s en pie: no puedes saquear.	Warriors of the %s are still standing: you can't plunder.
 Cae la escolta: la carga queda en el suelo (%d de plata y más). F: tomarla.	The escort falls: the cargo lies on the ground (%d silver and more). F: take it.
@@ -2008,11 +2017,14 @@ La tribu está llena: %s se queda en la nave.	The tribe is full: %s stays on the
 Llevas %d de plata. Cada uno pide lo suyo para unirse a la tribu.	You carry %d silver. Each one asks their own price to join the tribe.
 Llevas %d de plata. Enter o clic: compras uno; con Mayús, cinco.	You carry %d silver. Enter or click: buy one; with Shift, five.
 Llevas %d de plata. Enter o clic: vendes uno; con Mayús, todos.	You carry %d silver. Enter or click: sell one; with Shift, all.
+Llevas %d de plata. Mansas y ensilladas: te siguen y se montan.	You carry %d silver. Tame and saddled: they follow you and can be ridden.
 Llevas %d de plata; lo que cargas vale %d aquí.\nEn las tierras del %s, lo que abunda vale menos y lo que escasea, más. %s	You carry %d silver; your goods are worth %d here.\nIn the lands of the %s, what abounds is cheaper and what is scarce, dearer. %s
 Lo que llevas encima, en las alforjas, la carreta o las mochilas de la escolta: te pagan en plata.	What you carry on you, in the saddlebags, the cart or your escort's packs: they pay in silver.
 Lo suyo, a pagar en plata.	Their goods, paid in silver.
 Los %s	The %s
 Los campos de %s ya están arrasados: no queda nada que llevarse.	The fields of %s are already ravaged: nothing left to take.
+Mansas y ensilladas: te siguen y se montan.	Tame and saddled: they follow you and can be ridden.
+Monturas	Mounts
 Más (%d/%d)	More (%d/%d)
 No comercian con quien les arrasó los campos.	They don't trade with whoever ravaged their fields.
 No comercian con quien no paga el tributo al kan.	They don't trade with whoever withholds tribute from the khan.
@@ -2020,6 +2032,7 @@ No te alcanza: %s pide %d de plata y llevas %d.	Not enough: %s asks %d silver an
 No te alcanza: cuesta %d de plata y llevas %d.	Not enough: it costs %d silver and you carry %d.
 No te alcanza: el tributo es de %d de plata y llevas %d.	Not enough: the tribute is %d silver and you carry %d.
 No te alcanza: la paz cuesta %d de plata y llevas %d.	Not enough: peace costs %d silver and you carry %d.
+No te cabe otro animal: ya tienes demasiados.	No room for another animal: you already have too many.
 Pagar el tributo (%d de plata)	Pay the tribute (%d silver)
 Pagar la paz (%d de plata)	Pay for peace (%d silver)
 Pagas el tributo al %s: %d de plata. La relación sube (+%d).	You pay the tribute to the %s: %d silver. Your standing rises (+%d).
@@ -2040,6 +2053,7 @@ Una nave mercante amarrada: seda, especias y vino de tierras lejanas. Un mariner
 Vender	Sell
 Vendes %d × %s por %d de plata.	You sell %d × %s for %d silver.
 Ya pagaste el de esta estación.	You already paid this season's.
+Ya te vendieron las de hoy.	They already sold you today's.
 ambicioso	ambitious
 compasivo	merciful
 devoto	devout
@@ -2291,6 +2305,7 @@ Araña	Spider
 Becerro	Calf
 Buey	Ox
 Burro	Donkey
+Caballo de guerra	Warhorse
 Caballo estepario	Steppe horse
 Cabra	Goat
 Camello bactriano	Bactrian camel
@@ -2298,6 +2313,7 @@ Ciervo	Deer
 Cocodrilo	Crocodile
 Coyote	Coyote
 Cuervo	Crow
+Dromedario	Dromedary
 Elefante	Elephant
 Escorpión	Scorpion
 Gacela	Gazelle

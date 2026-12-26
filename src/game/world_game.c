@@ -1,4 +1,5 @@
 #include "game/world_game.h"
+#include "game/fauna_game.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -641,8 +642,9 @@ int wd_cave_lights(const Terrain *t, const Player *p, Vector3 *pos, float *radiu
 
 // Un campamento de tribu: yurtas (o las casas de su region) en corro, la del jefe mas grande, el
 // estandarte del color de su actitud (rojo rival, crudo neutral, azul amiga), fogata, gente y
-// caballos. Los de la estepa (y los nomadas del desierto) tienen carretas; los demas, un granero.
-static void draw_tribe(const Terrain *t, const TribeCamp *tc, int idx, float time) {
+// sus monturas ensilladas, atadas (src/sim/animals.h, mount_breed_for: en el desierto, camellos y dromedarios). Los de la
+// estepa (y los nomadas del desierto) tienen carretas; los demas, un granero.
+static void draw_tribe(Props *props, const Terrain *t, const TribeCamp *tc, int idx, float time) {
     static const Color BANNER[TRIBE_ATTITUDES] = { { 168, 36, 32, 255 }, { 214, 206, 186, 255 }, { 52, 98, 176, 255 } };
     float ground = terrain_height(t, tc->x, tc->z);
     Region rg = tc->region == REGION_DESERT ? REGION_STEPPE : tc->region;
@@ -666,9 +668,13 @@ static void draw_tribe(const Terrain *t, const TribeCamp *tc, int idx, float tim
         BodyColors bc = { { 200, 160, 120, 255 }, k == 0 ? BANNER[tc->attitude] : folk_color(tc->region, k), { 84, 64, 46, 255 } };
         body_draw(&pose, pos, a + PI, bc, NULL);
     }
-    for (int k = 0; k < 2; k++) { // caballos atados, adentro del corro
+    for (int k = 0; k < 2; k++) { // las monturas atadas, adentro del corro (sin modelo, los caballos de capsulas)
         float x = tc->x - 4.0f + (float)k * 2.5f, z = tc->z + 6.5f;
-        cb_draw_horse((Vector3){ x, terrain_height(t, x, z), z }, 0.3f * (float)k, 0.0f, time + k, false);
+        Vector3 at = { x, terrain_height(t, x, z), z };
+        uint32_t id = (uint32_t)idx * 2654435761u ^ (uint32_t)(k + 1) * 0x85EBCA6Bu ^ 0x7A1B5u;
+        MountBreed breed = mount_breed_for(tc->region, MPLACE_TRIBE, id);
+        if (!props || !fg_draw_deco_mount(props, props->inv, id, breed, at, 0.3f * (float)k, fg_deco_rest_clip(id, time), 0.0f, time, true, NULL))
+            cb_draw_horse(at, 0.3f * (float)k, 0.0f, time + k, false);
     }
 }
 
@@ -711,7 +717,7 @@ void wd_draw_world(const GameActions *ga, Props *props, const Terrain *t, const 
         if (d < DEN_DRAW) draw_cave(t, &w->caves[i], time, d < 70.0f);
     }
     for (int i = 0; i < w->tribe_count; i++)
-        if (dist_xz(w->tribes[i].x, w->tribes[i].z, p->pos.x, p->pos.z) < TRIBE_DRAW) draw_tribe(t, &w->tribes[i], i, time);
+        if (dist_xz(w->tribes[i].x, w->tribes[i].z, p->pos.x, p->pos.z) < TRIBE_DRAW) draw_tribe(props, t, &w->tribes[i], i, time);
     for (int i = 0; i < w->site_count; i++)
         if (dist_xz(w->sites[i].x, w->sites[i].z, p->pos.x, p->pos.z) < SITE_DRAW) draw_site(props, t, &w->sites[i], i);
 }
