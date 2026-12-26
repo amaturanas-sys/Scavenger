@@ -1,0 +1,212 @@
+diff --git a/docs/AGUA.md b/docs/AGUA.md
+index 9662719..fdf42f0 100644
+--- a/docs/AGUA.md
++++ b/docs/AGUA.md
+@@ -251,10 +251,17 @@ respiran y la malla de espuma); `--sin-shader` lo muestra.
+    - alrededor de quien está en el agua: el jugador, la tribu, los enemigos y los animales que vadean o nadan
+      (hasta ocho, los más cercanos, `wg_ripples`), un anillo que se abre y se cierra, más fuerte si se mueven;
+    - hecha de jirones de burbujas (`assets/terrain/espuma.png`, de `tools/assets/texturas_terreno.py`).
+-6. **Las cascadas:** la cortina tiene la textura de las ondas y baja (unos 5 m/s). Al pie, además de la espuma,
+-   una bruma de motas blandas que suben, se abren y se desvanecen, más en las caídas altas y anchas. Helada, la
++6. **Las cascadas:** la cortina tiene la textura de las ondas y baja (unos 5 m/s), más rápida y estirada cuanto
++   más alta es la caída; en la cresta y al pie, bandas de espuma (`assets/terrain/espuma.png`) que tapan la junta
++   entre el río y la cortina, y al pie unos anillos que se abren y se van aguas abajo. Además de la espuma, una
++   bruma de motas blandas que suben, se abren y se desvanecen, más en las caídas altas y anchas. Helada, la
+    cortina queda quieta, sin espuma ni bruma.
+-7. **Para Android:**
++7. **El agua estilizada** (en el shader del agua y sin simulación): la hondura tiñe el agua —clara y transparente
++   junto a la orilla, con el lecho a la vista; teal oscuro y opaca en lo hondo— y, en lo bajo, dos capas de
++   caústicas cruzan despacio sobre el lecho (con el tiempo que vuelve a empezar cada 120 s, sin saltos). El
++   mar conserva su color por hondura (`sea_tint`) y el hielo apaga las caústicas, la espuma y las olas. La espuma
++   de la orilla, las rocas, los rápidos y de quien está en el agua sigue jirones que laten.
++8. **Para Android:**
+    - las cuentas van respecto de un origen cerca del jugador (el chunk donde está), así los números entran en
+      `mediump`. Las ondas caben justas en 48 m y el tiempo de los vértices vuelve a empezar cada 120 s: al
+      cambiar de chunk o de vuelta, nada salta;
+diff --git a/docs/RELEVO.md b/docs/RELEVO.md
+index 0a4a214..cc43fa4 100644
+--- a/docs/RELEVO.md
++++ b/docs/RELEVO.md
+@@ -57,6 +57,11 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
+   - **Falta:** el tronco roto perdió en su malla la copa del árbol inclinado de su imagen (si el usuario manda otra); no
+     hay zorro en el juego, así que no está entre los carroñeros; los caídos son los dos modelos del usuario (los
+     soldados de la gente, en la rama nueva de abajo).
++- **El agua estilizada (2026-12-26, `freebuff/agua-estilizada`):** en el shader del agua (`src/world/terrain.c`): la
++  hondura mezcla de un turquesa claro y transparente en la orilla (se ve el lecho) a un teal oscuro y opaco en lo hondo
++  (el mar conserva su `sea_tint`), dos capas de caústicas cruzan despacio en lo bajo y la espuma sigue jirones que laten;
++  las cascadas bajan la textura estirada y más rápida cuanto más altas, con bandas de espuma en la cresta y al pie y
++  anillos que se abren aguas abajo. Sin cambios en la simulación ni en las partidas guardadas.
+ - **Tierras quemadas más densas (PR #218):** catorce grietas de lava (antes siete), hasta
+   56 focos y hasta 56 ruinas por mancha (antes 24), aldeas y campamentos derruidos, torres y tramos sueltos; hasta 256
+   árboles retorcidos (antes 64), a 5 m entre sí, y más troncos caídos; más refriegas, caídos y equipo tirado. Los
+@@ -246,6 +251,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
+ 
+ Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
+ 
++- **2026-12-26 · Freebuff · `freebuff/agua-estilizada`:** el agua estilizada según las instrucciones del usuario: en el shader del agua (`src/world/terrain.c`) la hondura mezcla de un turquesa claro y transparente en la orilla a un teal oscuro y opaco en lo hondo, con dos capas de caústicas que cruzan despacio en lo bajo y la espuma de siempre; las cascadas bajan la textura estirada y más rápida cuanto más altas, con bandas de espuma en la cresta y al pie y anillos que se abren aguas abajo. `terrain.c` compila sin avisos y el shader pasa GLSL 330 y GLSL ES 100 (glslang). Falta: subir la rama, el PR, el CI y mirar las capturas del juego.
+ - **2026-12-25 · Freebuff · `freebuff/f4f667bf17671bfd309433e3`:** las tierras quemadas más densas: catorce grietas, hasta 56 focos y hasta 56 ruinas (con aldeas y campamentos derruidos, torres y tramos sueltos), hasta 256 árboles retorcidos a 5 m y más troncos, refriegas y equipo tirado. Los `QCOSA_CUERPO` pasan a soldados con las cinco mallas de guerreros de la gente en ocho posturas quietas (`quemada_soldado_id`, `quemada_postura`, `props_draw_item_track`); siguen los dos caídos del usuario. `test_quemadas_cuerpos`, nueva, y umbrales de `test_quemadas_ruinas` y `test_quemadas_arboles`; `sim_tests`: 2.539.299 comprobaciones, 0 fallos; guardas: 0 errores. Falta: subir la rama, abrir el PR, ver el CI y mirar las capturas del juego.
+ - **2026-12-25 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (#217):** las tierras quemadas, el bioma nuevo: una mancha por región que arde para siempre, con la fortaleza derruida en el medio, las grietas de lava, los focos y la quemadura; los dieciséis módulos y los cuatro árboles del usuario, pintados e importados (`tools/modelos/quemadas.py`, `src/sim/quemadas.inc`) y armados alrededor (la muralla de afuera con su puerta, el torreón, el pueblo, las torres y los campos); los caídos y lo tirado; los brutos (`ENEMY_BRUTE`) atados a su mancha; los animales que la rodean y los carroñeros que comen de los caídos. Después, lo que pidió el 25/12: el borde a manchones, nada verde (solo los árboles retorcidos), las brasas, los pedregales, los senderos y los troncos caídos, y el fuego eterno con sus chispas, su ceniza y su humo. Con el PR #216 (fusionado), la v0.21.0 y su release, que pidió el usuario. Falta: lo de «Ahora».
+ - **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los tramos de muralla para las laderas, con las siete mallas que llegaron (las escalonadas, los quiebres y la empalizada de ladera) y dos mejoradas (la empalizada y la torre de piedra, redonda): cada tramo sigue el suelo (`tramo`: rampas de hasta 20 %, la escalonada donde el suelo sube como ella, nada flota, el adarve sin cortes; `test_murallas_laderas`). Guardadas, sin usar, las fuentes del bioma de las tierras quemadas (vistas, brutos y caídos). Falta: la fusión, la versión y la release, con el OK del usuario; las pendientes de piedra y de adobe y los zócalos, cuando lleguen sus mallas; el bioma, en su PR.
+diff --git a/src/world/terrain.c b/src/world/terrain.c
+index 7c08d44..a93ea3a 100644
+--- a/src/world/terrain.c
++++ b/src/world/terrain.c
+@@ -738,6 +738,7 @@ static bool g_water_tex_tried;
+     "VARY vec4 vColor;\n" \
+     "VARY vec4 vInfo;\n" \
+     "VARY float vGust;\n" \
++    "VARY float vTime;\n" \
+     "    const float K1 = 0.1308997;\n" \
+     "const float W1 = 0.0523599;\n" \
+     "void main() {\n" \
+@@ -759,6 +760,7 @@ static bool g_water_tex_tried;
+     "    vColor = vertexColor;\n" \
+     "    vInfo = vec4(depth + lift, vertexTexCoord.y, sea, vertexNormal.y);\n" \
+     "    vGust = 0.07 * sin(rel.x * K1 * 2.0 + rel.y * K1 - t * W1 * 8.0) * (1.0 - river) * calm;\n" \
++    "    vTime = t;\n" \
+     "    gl_Position = mvp * vec4(p, 1.0);\n" \
+     "}\n"
+ #define WATER_GLSL_FS \
+@@ -773,6 +775,7 @@ static bool g_water_tex_tried;
+     "VARY vec4 vColor;\n" \
+     "VARY vec4 vInfo;\n" \
+     "VARY float vGust;\n" \
++    "VARY float vTime;\n" \
+     "void main() {\n" \
+     "    vec2 uv = vRel / 6.0;\n" \
+     "    vec2 fuv = vRel / 12.0;\n" \
+@@ -789,7 +792,14 @@ static bool g_water_tex_tried;
+     "    float noise = mix(na, nb, blend);\n" \
+     "    float sea = vInfo.z;\n" \
+     "    float ice = vInfo.w;\n" \
+-    "    float shore = vInfo.y < 0.0 ? 0.0 : 1.0 - smoothstep(0.0, mix(0.3, 1.1, sea), vInfo.x);\n" \
++    "    float depth = max(vInfo.x, 0.0);\n" \
++    "    float maxDepth = mix(3.2, 8.0, sea);\n" /* la hondura: clara y transparente junto a la orilla (se ve el lecho); teal oscuro y opaca en lo hondo */ \
++    "    float dk = smoothstep(0.0, maxDepth, depth);\n" \
++    "    vec3 shallowC = mix(vColor.rgb, vec3(0.36, 0.70, 0.72), 0.55) + vec3(0.05, 0.07, 0.04);\n" \
++    "    vec3 deepC = vColor.rgb * mix(0.70, 0.86, sea);\n" \
++    "    vec3 base = mix(shallowC, deepC, dk);\n" \
++    "    float alpha = mix(0.42, 0.94, smoothstep(0.0, maxDepth * 0.6, depth));\n" \
++    "    float shore = vInfo.x < 0.0 ? 0.0 : 1.0 - smoothstep(0.0, mix(0.3, 1.1, sea), depth);\n" \
+     "    float foam = shore * smoothstep(0.62 - 0.32 * shore, 0.8, noise + 0.12 * uPulse.x * (0.4 + sea));\n" \
+     "    foam = max(foam, max(vInfo.y, 0.0) * smoothstep(0.42, 0.72, noise));\n" \
+     "    for (int i = 0; i < 8; i++) {\n" \
+@@ -800,9 +810,19 @@ static bool g_water_tex_tried;
+     "        foam = max(foam, b.w * max(ring, 0.6 * inner) * smoothstep(0.25, 0.55, noise + 0.2));\n" \
+     "    }\n" \
+     "    foam *= 1.0 - clamp(ice * 2.0, 0.0, 1.0);\n" \
+-    "    vec3 col = vColor.rgb * shade + glint * 0.16 * (1.0 - ice);\n" \
++    /* Los causticos: dos capas de celdas que cruzan despacio en lo bajo (la luz del sol en el lecho); el tiempo */ \
++    /* vuelve a empezar cada 120 s (W1) y las vueltas son enteras ahi, asi que no saltan. */ \
++    "    float shallow = (1.0 - smoothstep(0.35, 1.8, depth)) * step(0.0, vInfo.x) * (1.0 - ice);\n" \
++    "    float tt = vTime / 120.0;\n" \
++    "    vec2 cuv = vRel / 5.0;\n" \
++    "    float ca = TEX(texture1, cuv + vec2(4.0, 2.0) * tt).r;\n" \
++    "    float cb = TEX(texture1, cuv * 1.35 + vec2(0.31, 0.17) + vec2(-3.0, 5.0) * tt).r;\n" \
++    "    float caus = smoothstep(0.72, 0.95, min(ca, cb));\n" \
++    "    vec3 col = base * shade + glint * 0.16 * (1.0 - ice);\n" \
++    "    col += vec3(1.0, 0.95, 0.78) * caus * shallow * 0.20 * (0.65 + 0.35 * ripple);\n" \
+     "    col = mix(col, vec3(0.96, 0.98, 1.0), foam * 0.92);\n" \
+-    "    FRAG = vec4(col, mix(vColor.a, 0.96, foam)) * colDiffuse;\n" \
++    "    float outA = mix(mix(alpha, vColor.a, ice), 0.96, foam);\n" \
++    "    FRAG = vec4(col, outA) * colDiffuse;\n" \
+     "}\n"
+ static const char WATER_VS_330[] = "#version 330\n#define ATTR in\n#define VARY out\n" WATER_GLSL_VS;
+ static const char WATER_FS_330[] = "#version 330\n#define VARY in\n#define TEX texture\n#define FRAG finalColor\nout vec4 finalColor;\n" WATER_GLSL_FS;
+@@ -2665,7 +2685,6 @@ void terrain_draw_falls(const Terrain *t, float time) {
+     rlDisableBackfaceCulling(); // la cortina se ve de los dos lados
+     if (g_water_tex.id) rlSetTexture(g_water_tex.id);
+     rlBegin(RL_QUADS);
+-    float slide = fract1(time * 0.9f); // la textura baja 0,9 vueltas por segundo (5 m/s): se repite sin saltos
+     for (int n = 0; n < nn; n++) {
+         int i = near[n];
+         const Waterfall *f = &w->falls[i];
+@@ -2675,7 +2694,11 @@ void terrain_draw_falls(const Terrain *t, float time) {
+         float lift = f->river >= 0 ? world_river_offset(w, f->river, season) : 0.5f * season->flood;
+         float ax = cosf(f->yaw), az = -sinf(f->yaw), hw = (f->width * 0.5f + 0.5f) * (0.35f + 0.65f * full); // a lo ancho de la caida
+         float top = f->top + lift + 0.05f, bot = f->bottom + lift + 0.05f;
+-        float v0 = frozen > 0.5f ? 0.0f : -slide, v1 = v0 + (top - bot) / 6.0f;
++        float drop = f->top - f->bottom;
++        // La textura baja aguas abajo, mas rapida en las caidas altas (0,9 vueltas por segundo: unos 5 m/s) y
++        // estirada a lo largo de la caida, asi se leen como jirones que caen. Se repite sin saltos.
++        float slide = fract1(time * (0.9f + 0.15f * Clamp(drop / 10.0f, 0.0f, 1.0f)));
++        float v0 = frozen > 0.5f ? 0.0f : -slide, v1 = v0 + (top - bot) / 5.0f;
+         for (int s = 0; s < 4; s++) { // cuatro tiras, cada una con su brillo que baja
+             float u0 = -1.0f + 0.5f * (float)s, u1 = u0 + 0.5f;
+             Color c = mixc(sheet, shine, 0.35f * (0.5f + 0.5f * sinf(time * 6.0f + (float)s * 1.7f + (float)i)));
+@@ -2692,6 +2715,42 @@ void terrain_draw_falls(const Terrain *t, float time) {
+     }
+     rlEnd();
+     rlSetTexture(0);
++    // La espuma que tapa las juntas: una banda en la cresta (donde el rio se vuelve cortina) y otra al pie
++    // (donde la cortina choca con el agua). Sigue la cortina, un poco hacia afuera y arriba para no pelear con ella.
++    if (g_foam_tex.id) {
++        rlSetTexture(g_foam_tex.id);
++        rlBegin(RL_QUADS);
++        float fslide = fract1(time * 0.55f);
++        for (int n = 0; n < nn; n++) {
++            int i = near[n];
++            const Waterfall *f = &w->falls[i];
++            float full = f->river >= 0 ? Clamp(world_river_share(w, f->river, season) / WORLD_FULL_SHARE, 0.0f, 1.0f) : 1.0f;
++            float frozen = f->river >= 0 ? world_river_ice(w, f->river, season) : 0.0f;
++            if (frozen > 0.5f) continue;
++            float lift = f->river >= 0 ? world_river_offset(w, f->river, season) : 0.5f * season->flood;
++            float ax = cosf(f->yaw), az = -sinf(f->yaw), hw = (f->width * 0.5f + 0.5f) * (0.35f + 0.65f * full);
++            float dx = sinf(f->yaw), dz = cosf(f->yaw); // aguas abajo
++            float top = f->top + lift + 0.08f, bot = f->bottom + lift + 0.05f, drop = f->top - f->bottom;
++            if (drop < 0.2f) continue;
++            unsigned char ca = (unsigned char)(215.0f * (0.62f + 0.38f * sinf(time * 4.0f + (float)i)) * (0.45f + 0.55f * full));
++            float lx = f->bx - f->x, lz = f->bz - f->z;
++            for (int band = 0; band < 2; band++) { // 0: la cresta, 1: el pie
++                float h = band == 0 ? 0.45f + 0.12f * fminf(drop, 5.0f) : 0.7f + 0.2f * fminf(hw, 6.0f);
++                float k0 = band == 0 ? 0.0f : fmaxf(0.0f, 1.0f - h / drop);
++                float k1 = band == 0 ? fminf(1.0f, h / drop) : 1.0f;
++                float x0 = f->x + lx * k0 + dx * 0.06f, z0 = f->z + lz * k0 + dz * 0.06f, y0 = top + (bot - top) * k0;
++                float x1 = f->x + lx * k1 + dx * 0.06f, z1 = f->z + lz * k1 + dz * 0.06f, y1 = top + (bot - top) * k1;
++                float u0 = 0.0f, u1 = hw / 1.6f, vv0 = fract1(-fslide * (band == 0 ? 1.0f : 1.5f) + (float)i * 0.31f), vv1 = vv0 + h / 1.6f;
++                rlColor4ub(250, 252, 255, ca);
++                rlTexCoord2f(u0, vv0), rlVertex3f(x0 - ax * hw, y0, z0 - az * hw);
++                rlTexCoord2f(u0, vv1), rlVertex3f(x1 - ax * hw, y1, z1 - az * hw);
++                rlTexCoord2f(u1, vv1), rlVertex3f(x1 + ax * hw, y1, z1 + az * hw);
++                rlTexCoord2f(u1, vv0), rlVertex3f(x0 + ax * hw, y0, z0 + az * hw);
++            }
++        }
++        rlEnd();
++        rlSetTexture(0);
++    }
+     rlBegin(RL_TRIANGLES);
+     for (int n = 0; n < nn; n++) {
+         int i = near[n];
+@@ -2701,6 +2760,7 @@ void terrain_draw_falls(const Terrain *t, float time) {
+         if (frozen > 0.5f) continue;
+         float lift = f->river >= 0 ? world_river_offset(w, f->river, season) : 0.5f * season->flood;
+         float hw = (f->width * 0.5f + 0.5f) * (0.35f + 0.65f * full), bot = f->bottom + lift + 0.05f;
++        float dx = sinf(f->yaw), dz = cosf(f->yaw); // aguas abajo
+         // La espuma al pie: un abanico blanco que late.
+         unsigned char alpha = (unsigned char)(200.0f * (0.6f + 0.4f * sinf(time * 3.0f + (float)i)) * (1.0f - frozen));
+         float r = hw * 1.6f;
+@@ -2711,6 +2771,24 @@ void terrain_draw_falls(const Terrain *t, float time) {
+             rlVertex3f(f->bx + cosf(a0) * r, bot + 0.06f, f->bz + sinf(a0) * r);
+             rlVertex3f(f->bx + cosf(a1) * r, bot + 0.06f, f->bz + sinf(a1) * r);
+         }
++        // Los anillos al pie: arcos que se abren y se van aguas abajo (las ondas de la caida al chocar).
++        float cx = f->bx + dx * hw * 0.5f, cz = f->bz + dz * hw * 0.5f;
++        for (int k = 0; k < 3; k++) {
++            float age = fract1(time * 0.32f + (float)k / 3.0f + (float)i * 0.21f);
++            float r0 = 0.4f + hw * (0.6f + 1.9f * age), r1 = r0 + 0.16f + 0.3f * age;
++            unsigned char ra = (unsigned char)(120.0f * (1.0f - age) * (1.0f - age) * (0.5f + 0.5f * full));
++            if (ra == 0) continue;
++            for (int s = 0; s < 14; s++) {
++                float a0 = (float)s / 14.0f * 2.0f * PI, a1 = (float)(s + 1) / 14.0f * 2.0f * PI;
++                rlColor4ub(240, 248, 255, ra);
++                rlVertex3f(cx + cosf(a0) * r0, bot + 0.07f, cz + sinf(a0) * r0);
++                rlVertex3f(cx + cosf(a1) * r0, bot + 0.07f, cz + sinf(a1) * r0);
++                rlVertex3f(cx + cosf(a1) * r1, bot + 0.07f, cz + sinf(a1) * r1);
++                rlVertex3f(cx + cosf(a0) * r0, bot + 0.07f, cz + sinf(a0) * r0);
++                rlVertex3f(cx + cosf(a1) * r1, bot + 0.07f, cz + sinf(a1) * r1);
++                rlVertex3f(cx + cosf(a0) * r1, bot + 0.07f, cz + sinf(a0) * r1);
++            }
++        }
+     }
+     rlEnd();
+     // La bruma al pie: motas blandas que suben, se abren y se desvanecen (de cara a la camara, sin tapar lo de
