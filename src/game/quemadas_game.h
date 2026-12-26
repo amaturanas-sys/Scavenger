@@ -20,7 +20,7 @@
 #define QG_CACHE 2         // las manchas armadas a la vez (las mas cercanas)
 #define QG_NEAR 420.0f     // m: desde esto mas su alcance se arma una mancha
 #define QG_FIRE_VIEW 320.0f // m: hasta aca arden sus focos (los mas cercanos)
-#define QG_FIRES 22        // los focos de un cuadro (las llamas de hearth.h son de todos: FIRE_MAX)
+#define QG_FIRES 30        // los focos de un cuadro (las llamas de hearth.h son de todos: FIRE_MAX)
 #define QG_CRACK_VIEW 230.0f // m: hasta aca se dibujan las grietas
 #define QG_BRUTO_CERCA 140.0f // m: a esto de su casa, el bruto entra al combate (lo saca, como a todos, DESPAWN_DIST: 160)
 #define QG_RUINA_VIEW 420.0f // m: hasta aca se dibujan las ruinas y los campos (mas lo que ocupan)

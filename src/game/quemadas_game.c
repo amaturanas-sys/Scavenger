@@ -94,7 +94,7 @@ static void cercanas(const Terrain *t, Vector3 eye) {
 // Los modelos de cada cosa, buscados una vez por inventario.
 static struct {
     const Inventory *de;
-    const InvItem *ruina[QRUINA_KINDS], *arbol[QUEMADA_ARBOLES], *caido[2], *lanza, *espada, *escudo[4], *carreta;
+    const InvItem *ruina[QRUINA_KINDS], *arbol[QUEMADA_ARBOLES], *caido[2], *soldado[QUEMADA_SOLDADOS], *lanza, *espada, *escudo[4], *carreta;
 } g_m;
 
 static void modelos(Props *props) {
@@ -102,6 +102,7 @@ static void modelos(Props *props) {
     g_m.de = props->inv;
     for (int k = 0; k < QRUINA_KINDS; k++) g_m.ruina[k] = inventory_find(props->inv, quemada_ruina_forma(k)->id);
     for (int k = 0; k < QUEMADA_ARBOLES; k++) g_m.arbol[k] = inventory_find(props->inv, quemada_arbol_forma(k)->id);
+    for (int k = 0; k < QUEMADA_SOLDADOS; k++) g_m.soldado[k] = inventory_find(props->inv, quemada_soldado_id(k));
     g_m.caido[0] = inventory_find(props->inv, "utileria.restos.caido_espaldas");
     g_m.caido[1] = inventory_find(props->inv, "utileria.restos.caido_boca_abajo");
     g_m.lanza = inventory_find(props->inv, "arma.larga.lanza");
@@ -124,6 +125,20 @@ static void poner_en(Props *props, const InvItem *it, float x, float y, float z,
 
 static void poner(Props *props, const InvItem *it, float x, float y, float z, float yaw, float inclina, float rumbo, float hundido) {
     poner_en(props, it, x, y, z, MatrixIdentity(), yaw, inclina, rumbo, hundido);
+}
+
+// Los soldados caidos (QCOSA_CUERPO) son las mallas de la gente: cada una lleva los clips del cuerpo comun y cada
+// postura guarda su track (el clip congelado en su tiempo), uno por soldado y postura. El cuerpo no se mueve: su
+// tiempo es siempre 0 y el arranque del clip, negativo.
+static AnimTrack g_cuerpo_track[QUEMADA_SOLDADOS][QUEMADA_POSTURAS];
+
+static void soldado_caido(Props *props, const QuemadaCosa *c, Vector3 pos) {
+    int s = c->variante % QUEMADA_SOLDADOS, po = c->pose % QUEMADA_POSTURAS;
+    const QuemadaPostura *post = quemada_postura(po);
+    if (!g_m.soldado[s] || !props_has_model(props, g_m.soldado[s])) return;
+    AnimTrack *tr = &g_cuerpo_track[s][po];
+    if (!tr->clip) tr->clip = post->clip, tr->start = -post->tiempo, tr->rate = 1.0f;
+    props_draw_item_track(props, g_m.soldado[s], (Vector3){ pos.x, pos.y + post->sube, pos.z }, c->yaw, post->clip, 0.0f, 0.0f, tr);
 }
 
 // Lo que baja el origen de it hasta su punta de abajo (el regaton de la lanza: su origen es el agarre).
@@ -200,13 +215,15 @@ static void dibujar_mancha(Props *props, const Terrain *t, int s, Vector3 eye) {
             poner(props, g_m.arbol[c->variante % QUEMADA_ARBOLES], c->x, y, c->z, c->yaw, c->inclina, c->rumbo, 0.15f);
             break;
         case QCOSA_CAIDO_ESPALDAS:
-        case QCOSA_CAIDO_BOCA_ABAJO:
-        case QCOSA_CUERPO: { // los caidos: los dos del usuario, de la sangre fresca a lo carbonizado
-            int m = c->kind == QCOSA_CUERPO ? c->variante & 1 : c->kind == QCOSA_CAIDO_BOCA_ABAJO;
+        case QCOSA_CAIDO_BOCA_ABAJO: { // los dos caidos del usuario, de la sangre fresca a lo carbonizado
             props_set_tint(tiznado(luz, k));
-            poner(props, g_m.caido[m], c->x, y, c->z, c->yaw, 0.0f, 0.0f, 0.02f);
+            poner(props, g_m.caido[c->kind == QCOSA_CAIDO_BOCA_ABAJO], c->x, y, c->z, c->yaw, 0.0f, 0.0f, 0.02f);
             break;
         }
+        case QCOSA_CUERPO: // un soldado de la gente, quieto en su postura
+            props_set_tint(tiznado(luz, k));
+            soldado_caido(props, c, (Vector3){ c->x, y, c->z });
+            break;
         case QCOSA_LANZA: // clavada: el regaton en el suelo (su origen es el agarre), la punta arriba
             props_set_tint(tiznado(luz, 0.5f * k));
             poner(props, g_m.lanza, c->x, y, c->z, c->yaw, c->inclina, c->rumbo, hasta_el_pie(props, g_m.lanza) + QG_CLAVADA);
