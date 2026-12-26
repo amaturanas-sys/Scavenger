@@ -1,0 +1,73 @@
+name: Capturas del agua
+
+on:
+  push:
+    branches: [freebuff/capturas-agua]
+
+permissions:
+  contents: write
+
+jobs:
+  agua:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar el cambio
+        run: git apply --whitespace=nowarn agua.patch
+      - name: Dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+            libxi-dev libgl1-mesa-dev libgl1-mesa-dri libegl1 libgles2 xvfb ninja-build
+      - name: Compilar
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Capturas
+        run: |
+          mkdir -p cap
+          cd build
+          export LIBGL_ALWAYS_SOFTWARE=1
+          run() { name=$1; shift; xvfb-run -a -s "-screen 0 1280x720x24" ./estepa --screenshot "../cap/$name.png" --frames 60 "$@" > "../cap/$name.log" 2>&1 || true; }
+          run meandro --dia 11 --minuto 7 --ir meandro --camara 0.3
+          run corriente --dia 11 --minuto 7 --ir meandro --trampa nado --camara 0.35
+          run mar --dia 11 --minuto 7 --ir mar --dron 6 --camara 0.45
+          run desborde --dia 11 --minuto 7 --ir desborde --camara 0.3
+          run lago --dia 11 --minuto 7 --ir lago --dron 30 --camara 0.45
+          run rapidos --dia 11 --minuto 7 --ir rapidos --camara 0.3
+          run cascada --dia 11 --minuto 7 --ir cascada-pie --camara 0.12
+          run cascada_lejos --dia 11 --minuto 7 --ir cascada --camara 0.12
+          run arroyo --dia 11 --minuto 7 --ir arroyo --camara 0.3
+          run invierno_lago --dia 25 --minuto 7 --ir lago --dron 30 --camara 0.45
+          run respaldo --dia 11 --minuto 7 --ir mar --dron 6 --camara 0.45 --sin-shader
+          run titulo --frames 60
+          grep -H "el agua con su shader" ../cap/*.log || true
+      - name: Shader ES 100
+        run: |
+          cmake -S . -B build-es2 -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENGL_VERSION="ES 2.0" -DESTEPA_BUILD_TESTS=OFF \
+            -DFETCHCONTENT_SOURCE_DIR_RAYLIB="$PWD/build/_deps/raylib-src"
+          cmake --build build-es2 --target estepa
+          cd build-es2
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ./estepa --screenshot ../cap/es2_meandro.png --frames 60 --dia 11 --minuto 7 --ir meandro > ../cap/es2.log 2>&1 || true
+          grep "OpenGL ES\|el agua con su shader" ../cap/es2.log || true
+      - name: Sim tests y guardas
+        run: |
+          ./build/sim_tests | tail -2
+          python3 tools/ci/guardas.py --base origin/main
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capturas_agua
+          path: cap
+      - name: Publicar la rama
+        run: |
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B freebuff/agua-estilizada origin/main
+          git add docs/AGUA.md docs/RELEVO.md src/world/terrain.c
+          git commit -m "Agua estilizada: hondura, causticas y cascadas con espuma
+
+El shader del agua mezcla de un turquesa claro y transparente en la orilla a un teal oscuro y opaco en lo hondo, con dos capas de causticas en lo bajo; las cascadas bajan la textura estirada y mas rapida cuanto mas altas, con bandas de espuma en la cresta y al pie y anillos aguas abajo.
+
+Agente: Freebuff"
+          git push origin freebuff/agua-estilizada
