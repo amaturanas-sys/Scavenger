@@ -25,7 +25,7 @@
 #define GRIETA_VUELVE 0.3f    // y cuanto vuelve a su rumbo (que no de la vuelta)
 #define FUERA_GRIETA 1.2f    // m: lo tirado, a esto del borde de una grieta (ni adentro ni encima)
 #define REFRIEGA_ANCHO 7.0f  // m: lo que se desparrama lo de una refriega alrededor de su medio
-#define RESERVA 124          // lugares de cosas guardados para lo suelto (carretas, estandartes, lanzas, troncos y los arboles)
+#define RESERVA 340          // lugares de cosas guardados para lo suelto (carretas, estandartes, lanzas, troncos, cuerpos y los arboles)
 #define DENTRO_GRIETA 0.95f  // las grietas, los focos y los brutos, en lo quemado del todo (world_quemada)
 #define DENTRO_COSA 0.6f     // lo tirado, tambien en el borde
 #define RUINA_SEPARA 2.0f    // m: lo que queda entre dos ruinas (de lo que ocupa una a lo que ocupa la otra)
@@ -118,11 +118,18 @@ static QuemadaCosa *cosa(const World *w, Rng *rng, Quemada *q, QuemadaCosaKind k
     float dx = x - q->x, dz = z - q->z;
     if (dx * dx + dz * dz < QUEMADA_FUERTE * QUEMADA_FUERTE || quemada_grieta(q, x, z) < FUERA_GRIETA || !dentro(w, x, z, DENTRO_COSA)) return NULL;
     QuemadaCosa *c = &q->cosa[q->cosas++];
-    c->x = x, c->z = z, c->kind = (uint8_t)kind;
+    c->x = x, c->z = z, c->kind = (uint8_t)kind, c->pose = 0;
     c->yaw = rng_float(rng) * 2.0f * PI_F, c->rumbo = rng_float(rng) * 2.0f * PI_F;
     c->variante = (uint8_t)(rng_next(rng) >> 24);
     c->quemado = (uint8_t)(rng_next(rng) >> 24);
     switch (kind) {
+    case QCOSA_CUERPO: { // un soldado caido: su malla y su postura, de un solo azar
+        uint32_t az = rng_next(rng);
+        c->variante = (uint8_t)(az % QUEMADA_SOLDADOS);
+        c->pose = (uint8_t)((az / QUEMADA_SOLDADOS) % QUEMADA_POSTURAS);
+        c->inclina = 0.0f;
+        break;
+    }
     case QCOSA_LANZA: c->inclina = 0.08f + 0.95f * rng_float(rng); break; // de casi derecha a unos 60 grados
     case QCOSA_ESTANDARTE: c->inclina = 0.05f + 0.4f * rng_float(rng); break;
     case QCOSA_ESPADA: c->inclina = rng_float(rng) < 0.4f ? 0.1f + 0.35f * rng_float(rng) : 0.5f * PI_F; break; // clavada o tirada
@@ -143,6 +150,22 @@ const QuemadaForma *quemada_ruina_forma(int kind) {
 const QuemadaForma *quemada_arbol_forma(int modelo) {
     _Static_assert(sizeof(QUEMADA_ARBOL_FORMAS) / sizeof(QUEMADA_ARBOL_FORMAS[0]) == QUEMADA_ARBOLES, "una forma por arbol");
     return &QUEMADA_ARBOL_FORMAS[modelo >= 0 ? modelo % QUEMADA_ARBOLES : 0];
+}
+
+const char *quemada_soldado_id(int modelo) {
+    static const char *const ID[QUEMADA_SOLDADOS] = { "personaje.gente.p48", "personaje.gente.p49", "personaje.gente.p50", "personaje.gente.p51",
+                                                       "personaje.gente.p55" };
+    return ID[modelo >= 0 && modelo < QUEMADA_SOLDADOS ? modelo : 0];
+}
+
+const QuemadaPostura *quemada_postura(int postura) {
+    // El morir termina tendido (3,9 s); sus cuadros cercanos son el cuerpo cayendo y asentandose. Abatido y derribado
+    // quedan de rodillas o derrumbados. El giro y el tinte los pone cada cosa.
+    static const QuemadaPostura P[QUEMADA_POSTURAS] = {
+        { "morir", 4.50f, 0.03f }, { "morir", 3.92f, 0.03f }, { "morir", 3.78f, 0.04f }, { "morir", 3.66f, 0.05f },
+        { "morir", 3.52f, 0.05f }, { "morir", 3.32f, 0.04f }, { "abatido", 0.45f, 0.02f }, { "derribado", 0.45f, 0.02f },
+    };
+    return &P[postura >= 0 && postura < QUEMADA_POSTURAS ? postura : 0];
 }
 
 // ¿Cabe la ruina kind en (x, z)? Afuera del recinto del medio; lejos de las grietas, de donde empiezan a rondar los brutos
@@ -173,7 +196,7 @@ static bool poner(const World *w, Quemada *q, int kind, float x, float z, float 
 // La ruina kind en algun lugar cerca de (x, z) (hasta abre m), girada a yaw (o al azar, si yaw < -9); tras unas vueltas,
 // nada.
 static bool poner_cerca(const World *w, Rng *rng, Quemada *q, int kind, float x, float z, float abre, float yaw) {
-    for (int k = 0; k < 16; k++) {
+    for (int k = 0; k < 24; k++) {
         float a = rng_float(rng) * 2.0f * PI_F, d = k ? abre * sqrtf(rng_float(rng)) : 0.0f, y = yaw < -9.0f ? rng_float(rng) * 2.0f * PI_F : yaw;
         if (poner(w, q, kind, x + cosf(a) * d, z + sinf(a) * d, y)) return true;
     }
@@ -263,22 +286,8 @@ static void ruinas(const World *w, Quemada *q) {
         sendero(&rng, s, q->x + cx * (ra + ry), q->z + cz * (ra + ry), q->x + cx * lejos, q->z + cz * lejos, QUEMADA_CAMINO_ANCHO, SENDERO_SERPENTEA);
     }
     static const QuemadaRuinaKind MUROS[3] = { QRUINA_MURO_BRECHA, QRUINA_MURO_ADARVE, QRUINA_MURO_ESCALERA };
-    for (int lado = -1; lado <= 1; lado += 2) {
-        float a = at + (float)lado * (quemada_ruina_forma(QRUINA_PORTAL)->radio + ARCO_PASO) / ra;
-        int tramos = 2 + rng_range(&rng, 2);
-        for (int k = 0; k < tramos; k++) {
-            int kind = MUROS[rng_range(&rng, 3)];
-            float r = quemada_ruina_forma(kind)->radio;
-            a += (float)lado * r / ra;
-            if (rng_float(&rng) < 0.8f) poner(w, q, kind, q->x + cosf(a) * ra, q->z + sinf(a) * ra, -(a + 0.5f * PI_F)); // o se cayo
-            a += (float)lado * (r + ARCO_PASO * (1.0f + rng_float(&rng))) / ra;
-        }
-        int torre = lado < 0 ? QRUINA_TORRE_REDONDA : QRUINA_TORRE_ALTA;
-        a += (float)lado * quemada_ruina_forma(torre)->radio / ra;
-        poner_cerca(w, &rng, q, torre, q->x + cosf(a) * ra, q->z + sinf(a) * ra, 6.0f, -9.5f);
-    }
     // El torreon, del otro lado del medio; el pueblo quemado (el cuartel y las casas, sobre una calle), a un costado; la torre
-    // de vigia, lejos, en otro.
+    // de vigia, lejos, en otro. Antes que los demas tramos de la muralla de afuera, para que sus senderos no los pisen.
     float rt = fmaxf(QUEMADA_LIBRE + 16.0f, (0.3f + 0.15f * rng_float(&rng)) * q->r), atr = a0 + PI_F + 0.5f * (rng_float(&rng) - 0.5f);
     if (poner_cerca(w, &rng, q, QRUINA_TORREON, q->x + cosf(atr) * rt, q->z + sinf(atr) * rt, 20.0f, -9.5f)) { // su sendero, hasta su pie
         const QuemadaRuina *t = &q->ruina[q->ruinas - 1];
@@ -298,16 +307,55 @@ static void ruinas(const World *w, Quemada *q) {
         if (!sendero_libre(q, s)) memset(s, 0, sizeof(*s)), q->senderos--;
     }
     static const QuemadaRuinaKind PUEBLO[] = { QRUINA_CUARTEL, QRUINA_CASA, QRUINA_CASA_2, QRUINA_CASA, QRUINA_CASA_2 };
-    for (int k = 0, n = 3 + rng_range(&rng, 3); k < n; k++)
-        poner_cerca(w, &rng, q, PUEBLO[k], px, pz, PUEBLO_ANCHO, calle + 0.5f * PI_F * (float)rng_range(&rng, 4));
+    for (int k = 0, n = 6 + rng_range(&rng, 4); k < n; k++)
+        poner_cerca(w, &rng, q, PUEBLO[k % 5], px, pz, PUEBLO_ANCHO, calle + 0.5f * PI_F * (float)rng_range(&rng, 4));
+    // Lo que queda de la muralla de afuera, en un arco: los tramos a los lados (su X, a lo largo del arco), con lo que se
+    // cayo entre ellos, y una torre en cada punta. Despues de los senderos, que no los pisen.
+    for (int lado = -1; lado <= 1; lado += 2) {
+        float a = at + (float)lado * (quemada_ruina_forma(QRUINA_PORTAL)->radio + ARCO_PASO) / ra;
+        int tramos = 3 + rng_range(&rng, 3);
+        for (int k = 0; k < tramos; k++) {
+            int kind = MUROS[rng_range(&rng, 3)];
+            float r = quemada_ruina_forma(kind)->radio;
+            a += (float)lado * r / ra;
+            if (rng_float(&rng) < 0.8f) poner(w, q, kind, q->x + cosf(a) * ra, q->z + sinf(a) * ra, -(a + 0.5f * PI_F)); // o se cayo
+            a += (float)lado * (r + ARCO_PASO * (1.0f + rng_float(&rng))) / ra;
+        }
+        int torre = lado < 0 ? QRUINA_TORRE_REDONDA : QRUINA_TORRE_ALTA;
+        a += (float)lado * quemada_ruina_forma(torre)->radio / ra;
+        poner_cerca(w, &rng, q, torre, q->x + cosf(a) * ra, q->z + sinf(a) * ra, 6.0f, -9.5f);
+    }
+    // Aldeas y campamentos derruidos: grupos de casas alrededor de otro medio, por toda la mancha.
+    for (int a = 0, n = 4 + rng_range(&rng, 3); a < n; a++) {
+        float aa = rng_float(&rng) * 2.0f * PI_F, rr = (0.3f + 0.55f * rng_float(&rng)) * q->r;
+        float cx = q->x + cosf(aa) * rr, cz = q->z + sinf(aa) * rr, ccalle = rng_float(&rng) * PI_F;
+        for (int k = 0, m = 3 + rng_range(&rng, 2); k < m; k++)
+            poner_cerca(w, &rng, q, PUEBLO[k % 5], cx, cz, 19.0f, ccalle + 0.5f * PI_F * (float)rng_range(&rng, 4));
+    }
     float av = ap + PI_F + 0.6f * (rng_float(&rng) - 0.5f), rv = (0.7f + 0.2f * rng_float(&rng)) * q->r;
     poner_cerca(w, &rng, q, QRUINA_TORRE_VIGIA, q->x + cosf(av) * rv, q->z + sinf(av) * rv, 25.0f, -9.5f);
-    // Los campos: de cada clase, uno o dos, sueltos por la mancha.
+    // Torres y tramos de muralla sueltos, por los costados de la mancha.
+    static const QuemadaRuinaKind TORRES[3] = { QRUINA_TORRE_VIGIA, QRUINA_TORRE_ALTA, QRUINA_TORRE_REDONDA };
+    for (int k = 0; k < 5; k++) {
+        float a = rng_float(&rng) * 2.0f * PI_F, rr = (0.42f + 0.48f * rng_float(&rng)) * q->r;
+        poner_cerca(w, &rng, q, TORRES[k % 3], q->x + cosf(a) * rr, q->z + sinf(a) * rr, 28.0f, -9.5f);
+    }
+    for (int k = 0; k < 10; k++) {
+        float a = rng_float(&rng) * 2.0f * PI_F, rr = (0.35f + 0.55f * rng_float(&rng)) * q->r;
+        poner_cerca(w, &rng, q, MUROS[k % 3], q->x + cosf(a) * rr, q->z + sinf(a) * rr, 24.0f, rng_float(&rng) * 2.0f * PI_F);
+    }
+    // Los campos: de cada clase, dos o tres, sueltos por la mancha.
     for (int c = QRUINA_CAMPO_LANZAS; c <= QRUINA_CAMPO_HUESOS; c++)
-        for (int k = 0, n = 1 + rng_range(&rng, 2); k < n; k++) {
+        for (int k = 0, n = 2 + rng_range(&rng, 2); k < n; k++) {
             float a = rng_float(&rng) * 2.0f * PI_F, rr = (0.2f + 0.7f * sqrtf(rng_float(&rng))) * q->r;
             poner_cerca(w, &rng, q, c, q->x + cosf(a) * rr, q->z + sinf(a) * rr, 30.0f, -9.5f);
         }
+    // Si aun quedan pocas, mas casas y tramos sueltos por toda la mancha, hasta llenarla.
+    for (int k = 0; k < 32 && q->ruinas < QUEMADA_RUINAS - 12; k++) {
+        static const QuemadaRuinaKind SUELTAS[6] = { QRUINA_CASA, QRUINA_CASA_2, QRUINA_MURO_BRECHA, QRUINA_CASA, QRUINA_MURO_ADARVE, QRUINA_TORRE_VIGIA };
+        float a = rng_float(&rng) * 2.0f * PI_F, rr = (0.28f + 0.62f * sqrtf(rng_float(&rng))) * q->r;
+        poner_cerca(w, &rng, q, SUELTAS[k % 6], q->x + cosf(a) * rr, q->z + sinf(a) * rr, 28.0f, -9.5f);
+    }
     // Lo tirado (y los arboles) que quedo debajo de una ruina, afuera.
     int n = 0;
     for (int i = 0; i < q->cosas; i++) {
@@ -331,7 +379,7 @@ bool quemada_armar(const World *w, int sitio, Quemada *out) {
     for (int g = 0; g < QUEMADA_GRIETAS; g++) {
         float rumbo = a0 + ((float)g + 0.7f * (rng_float(&rng) - 0.5f)) * (2.0f * PI_F / (float)QUEMADA_GRIETAS), a = rumbo;
         float largo = out->r * (0.55f + 0.35f * rng_float(&rng)), paso = (largo - QUEMADA_FUERTE) / (float)QUEMADA_TRAMOS;
-        float px = out->x + cosf(a) * (QUEMADA_FUERTE - 4.0f), pz = out->z + sinf(a) * (QUEMADA_FUERTE - 4.0f), ancho = 1.6f + 1.2f * rng_float(&rng);
+        float px = out->x + cosf(a) * (QUEMADA_FUERTE - 4.0f), pz = out->z + sinf(a) * (QUEMADA_FUERTE - 4.0f), ancho = 1.7f + 1.2f * rng_float(&rng);
         for (int k = 0; k < QUEMADA_TRAMOS; k++) {
             a += GRIETA_SERPENTEA * (rng_float(&rng) - 0.5f) + GRIETA_VUELVE * (rumbo - a);
             float nx = px + cosf(a) * paso, nz = pz + sinf(a) * paso;
@@ -343,25 +391,27 @@ bool quemada_armar(const World *w, int sitio, Quemada *out) {
         }
     }
     // Las refriegas: donde cayeron juntos los caidos, con sus lanzas, sus escudos y sus espadas.
-    int refriegas = 12 + rng_range(&rng, 5);
+    int refriegas = 20 + rng_range(&rng, 7);
     for (int c = 0; c < refriegas && out->cosas < QUEMADA_COSAS - RESERVA; c++) {
         float cx, cz;
         if (!punto(w, &rng, out, 0.15f, 0.9f, &cx, &cz)) continue;
-        for (int k = 0, n = 7 + rng_range(&rng, 8); k < n && out->cosas < QUEMADA_COSAS - RESERVA; k++) {
+        for (int k = 0, n = 9 + rng_range(&rng, 7); k < n && out->cosas < QUEMADA_COSAS - RESERVA; k++) {
             float u = rng_float(&rng), a = rng_float(&rng) * 2.0f * PI_F, rr = REFRIEGA_ANCHO * sqrtf(rng_float(&rng));
-            QuemadaCosaKind kind = u < 0.15f ? QCOSA_CAIDO_ESPALDAS
-                                 : u < 0.30f ? QCOSA_CAIDO_BOCA_ABAJO
-                                 : u < 0.45f ? QCOSA_CUERPO
-                                 : u < 0.68f ? QCOSA_LANZA
-                                 : u < 0.84f ? QCOSA_ESCUDO
+            QuemadaCosaKind kind = u < 0.12f ? QCOSA_CAIDO_ESPALDAS
+                                 : u < 0.24f ? QCOSA_CAIDO_BOCA_ABAJO
+                                 : u < 0.58f ? QCOSA_CUERPO
+                                 : u < 0.76f ? QCOSA_LANZA
+                                 : u < 0.90f ? QCOSA_ESCUDO
                                              : QCOSA_ESPADA;
             cosa(w, &rng, out, kind, cx + cosf(a) * rr, cz + sinf(a) * rr);
         }
     }
-    // Lo suelto: carretas rotas, estandartes, lanzas clavadas por todos lados y troncos secos.
+    // Lo suelto: carretas rotas, estandartes, lanzas clavadas por todos lados, troncos secos y mas caidos.
     static const struct { QuemadaCosaKind kind; int min, extra; float r0, r1; } SUELTO[] = {
-        { QCOSA_CARRETA, 3, 3, 0.2f, 0.8f }, { QCOSA_ESTANDARTE, 5, 4, 0.15f, 0.85f },
-        { QCOSA_LANZA, 18, 8, 0.1f, 0.95f },  { QCOSA_TRONCO, 8, 8, 0.15f, 1.2f },
+        { QCOSA_CARRETA, 5, 3, 0.2f, 0.8f }, { QCOSA_ESTANDARTE, 8, 4, 0.15f, 0.85f },
+        { QCOSA_LANZA, 40, 16, 0.1f, 0.95f }, { QCOSA_TRONCO, 24, 16, 0.15f, 1.2f },
+        { QCOSA_CUERPO, 22, 14, 0.1f, 1.0f }, { QCOSA_ESCUDO, 16, 10, 0.1f, 1.0f },
+        { QCOSA_ESPADA, 12, 8, 0.1f, 0.95f },
     };
     for (size_t s = 0; s < sizeof(SUELTO) / sizeof(SUELTO[0]); s++)
         for (int k = 0, n = SUELTO[s].min + rng_range(&rng, SUELTO[s].extra + 1); k < n; k++) {
@@ -370,9 +420,9 @@ bool quemada_armar(const World *w, int sitio, Quemada *out) {
         }
     // Los arboles retorcidos del usuario: en lo quemado no crece otra cosa (los del terreno, ahi no: quemada_arbol_terreno).
     // Tantos como lo boscosa que es su region (los de una mancha de 200 m de radio), en toda ella, tambien en sus manchones.
-    static const float ARBOLES_REGION[REGION_COUNT] = { 16.0f, 52.0f, 24.0f, 32.0f, 10.0f };
-    int arboles = (int)(ARBOLES_REGION[out->region] * (out->r / 200.0f) * (out->r / 200.0f)) + rng_range(&rng, 5);
-    for (int k = 0, puestos = 0; k < 3 * arboles && puestos < arboles && puestos < QUEMADA_TRONCOS; k++) {
+    static const float ARBOLES_REGION[REGION_COUNT] = { 38.0f, 100.0f, 58.0f, 76.0f, 26.0f };
+    int arboles = (int)(ARBOLES_REGION[out->region] * (out->r / 200.0f) * (out->r / 200.0f)) + rng_range(&rng, 7);
+    for (int k = 0, puestos = 0; k < 5 * arboles && puestos < arboles && puestos < QUEMADA_TRONCOS; k++) {
         float x, z;
         if (!punto(w, &rng, out, 0.15f, 1.0f + QUEMADA_TORCIDO, &x, &z)) continue;
         bool junto = false;

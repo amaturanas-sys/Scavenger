@@ -490,8 +490,8 @@ misma mancha, siempre igual.
   De los árboles del terreno (`quemada_arbol_terreno`): en lo quemado del todo, ninguno; en el filo de lo negro,
   carbonizados; en lo chamuscado, casi todos secos, sin hojas. Las rocas y las matas, tiznadas.
 - **En el medio, la fortaleza derruida de su cultura** (`muralla_sitio`), tiznada, que arde.
-- **El fuego, eterno:** siete grietas de lava en abanico desde la fortaleza, que brillan también de noche, y hasta 40
-  focos que no se apagan: en la fortaleza, en las carretas, a lo largo de las grietas y, hasta 16, en el frente que arde
+- **El fuego, eterno:** catorce grietas de lava en abanico desde la fortaleza, que brillan también de noche, y hasta 56
+  focos que no se apagan: en la fortaleza, en las carretas, a lo largo de las grietas y, hasta 20, en el frente que arde
   (en el filo de lo negro, con lo sano a unos pasos), con su humo y su luz de noche. Alrededor de quien está adentro, más
   cuanto más arde (`assets/efectos.tsv`): chispas que saltan del suelo, ceniza encendida que cae del cielo y el humo bajo;
   y el humo deja un velo tenue sobre lo que se ve (`qg_draw_niebla`).
@@ -500,17 +500,21 @@ misma mancha, siempre igual.
   - lo que queda de la muralla de afuera, en un arco: la puerta con su paso, los tramos rotos y una torre en cada punta;
   - el torreón, del otro lado;
   - el pueblo quemado: el cuartel y las casas;
-  - una torre de vigía suelta;
+  - varias aldeas y campamentos derruidos (de 4 a 6 grupos de 3 a 4 casas) por toda la mancha;
+  - torres de vigía, torres altas y redondas, y tramos de muralla sueltos;
   - los campos (`mapa.quemada.campo_*`): discos de suelo con sus lanzas clavadas o sus muertos, hundidos hasta su suelo.
 
-  Ni sobre las grietas, ni sobre un sendero, ni en una ladera, ni donde empieza a rondar un bruto; lo tirado que caía
-  debajo, se saca.
+  Hasta 56 ruinas por mancha (en seis mundos, 44 o más en todas); ni sobre las grietas, ni sobre un sendero, ni en una
+  ladera, ni donde empieza a rondar un bruto; lo tirado que caía debajo, se saca.
 - **Lo tirado:** los caídos (los dos del usuario, `utileria.restos.*`, de la sangre fresca a lo carbonizado), lanzas
   clavadas en todos los ángulos, escudos, espadas, carretas rotas, estandartes y los troncos caídos del incendio, echados
-  y carbonizados, con sus brasas.
+  y carbonizados, con sus brasas. Además, **soldados caídos** con las cinco mallas de guerreros de la gente
+  (`personaje.gente.p48` a `p51` y `p55`, `quemada_soldado_id`), quietos en ocho posturas (`quemada_postura`): los
+  cuadros de `morir` mientras cae y queda tendido, y `abatido` y `derribado` de rodillas o derrumbados. El giro y el
+  tinte los pone cada uno. Son decenas por mancha, además de los dos caídos del usuario.
 - **Los árboles retorcidos:** los cinco árboles muertos del usuario (`mapa.quemada.*`), los únicos de lo quemado: tantos
-  como lo boscosa que es su región (en una mancha de 200 m de radio, unos 52 en el bosque, 32 en los fiordos, 24 en el
-  altiplano, 16 en la estepa y 10 en el desierto; hasta 64), en toda ella, también en sus manchones, a 7 m entre sí como
+  como lo boscosa que es su región (en una mancha de 200 m de radio, unos 100 en el bosque, 76 en los fiordos, 58 en el
+  altiplano, 38 en la estepa y 26 en el desierto; hasta 256), en toda ella, también en sus manchones, a 5 m entre sí como
   mínimo, cada uno con su tronco que choca.
 - **Quema:** pisar una grieta o un foco quema cada 0,7 s. El jugador nunca muere: antes de quedar con menos del 30 % de
   su vida, se desmaya y despierta al borde de la mancha (moral −3). Los de la tribu pueden morir.
