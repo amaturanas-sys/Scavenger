@@ -70,7 +70,8 @@ Decisión: el port de Android replica la experiencia de PC y se juega con **tecl
   (`fg_draw_deco_mount`, `ga_draw_rider`); comprarlas por plata en las tribus, las aldeas, las capitales, los
   caravasares y las caravanas (`market_mounts`, `mount_price`, la opción «Monturas»); y los corrales del campamento
   (`AnimalPen`, `Animal.penned`): F en la tranquera encierra o saca a los animales de la tribu, que adentro pastan,
-  beben, no se alejan y no los cazan, con la cerca que choca (`animal_pen_walls`).
+  beben, no se alejan y no los cazan, con la cerca que choca (`animal_pen_walls`). Con lo del PR #218: las tierras
+  quemadas más densas y los soldados caídos en sus posturas (`quemada_soldado_id`, `quemada_postura`).
 - [x] Las ciudades por dentro y por fuera (v0.20.1): la gente de las ciudades y de los fuertes con los modelos de
   personajes (`folk` y `guard`, en `src/game/city_game.c`), los campos rehechos (`draw_field`: los surcos, el cultivo de
   cada región con su estación y la linde de cada región) y la capital de los fiordos en un promontorio de la costa, con

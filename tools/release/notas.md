@@ -6,6 +6,7 @@ Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la t
 - **Comprar monturas:** en los campamentos de las tribus, las aldeas, las capitales, los caravasares y las caravanas, la opción «Monturas»: de una a cuatro por día, por plata. El caballo es barato en la estepa; el camello, en el desierto. Llegan mansas y ensilladas, y te siguen.
 - **Los corrales del campamento:** con F en la tranquera, las monturas y el ganado que te siguen entran, hasta doce; con F otra vez, o Mayús+F, salen. Adentro pastan, beben del bebedero, no se alejan y los depredadores no los cazan. La cerca no se atraviesa; la tranquera, sí.
 - **Un arreglo:** el animal que domas tiene su casa en el campamento más cercano, y no siempre en el primero.
+- **Las tierras quemadas, más densas:** el doble de grietas, más fuegos y más ruinas (también aldeas y campamentos derruidos), muchos más árboles retorcidos y troncos caídos, y los soldados caídos, con la ropa y el equipo de la gente, tendidos en sus posturas.
 
 ## De la v0.21.0: las tierras quemadas
 

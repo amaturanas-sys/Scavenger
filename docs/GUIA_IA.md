@@ -662,7 +662,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
   - las monturas y los corrales (v0.22.0): las monturas con sus modelos y sus razas en las ciudades, las tribus, las
     caravanas, los carros y los jinetes que parten; comprarlas por plata (la opción «Monturas»); y los corrales del
     campamento, que guardan a los animales de la tribu de los depredadores y de deambular (`MountBreed`,
-    `market_mounts`, `AnimalPen`, `fg_set_pens`; [GDD.md](GDD.md), «Fauna» y «Valor, comercio, caravanas y saqueo»).
+    `market_mounts`, `AnimalPen`, `fg_set_pens`; [GDD.md](GDD.md), «Fauna» y «Valor, comercio, caravanas y saqueo»);
+    con ella, lo del PR #218: las tierras quemadas más densas y los soldados caídos en sus posturas.
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;

@@ -8,8 +8,9 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 ## Ahora
 
 - **La versión:** v0.22.0, las monturas y los corrales: la primera de las tres partes del pedido del 25/12, cada una con
-  su PR y su versión, como eligió el usuario (desde `claude/scavenger-meal-prep-3f4kri`). Antes, la v0.21.0 (las tierras
-  quemadas, PR #217), publicada el 25/12 con el APK y el ZIP de Windows.
+  su PR y su versión, como eligió el usuario (desde `claude/scavenger-meal-prep-3f4kri`). Sale también lo del PR #218 de
+  Freebuff (las tierras quemadas más densas; abajo), que entró a `main` sin versión, con un commit de fusión en lugar
+  del squash. Antes, la v0.21.0 (las tierras quemadas, PR #217), publicada el 25/12 con el APK y el ZIP de Windows.
 - **El pedido del 25/12, en tres partes** (animales → combate → texturas; un PR y una versión por parte, con la fusión
   y la release de cada una con el CI verde). Lo que contestó el usuario a las cuatro preguntas:
   1. el jugador también puede quedar desarmado si un enemigo le para bien el golpe;
@@ -103,7 +104,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   - **Falta:** el tronco roto perdió en su malla la copa del árbol inclinado de su imagen (si el usuario manda otra); no
     hay zorro en el juego, así que no está entre los carroñeros; los caídos son los dos modelos del usuario (los
     soldados de la gente, en la rama nueva de abajo).
-- **Tierras quemadas más densas (PR #218):** catorce grietas de lava (antes siete), hasta
+- **Tierras quemadas más densas (PR #218, sale con la v0.22.0):** catorce grietas de lava (antes siete), hasta
   56 focos y hasta 56 ruinas por mancha (antes 24), aldeas y campamentos derruidos, torres y tramos sueltos; hasta 256
   árboles retorcidos (antes 64), a 5 m entre sí, y más troncos caídos; más refriegas, caídos y equipo tirado. Los
   `QCOSA_CUERPO` son ahora soldados con las cinco mallas de guerreros de la gente (`personaje.gente.p48` a `p51` y

@@ -311,6 +311,9 @@ Las monturas y los corrales (v0.22.0):
   cerca choca y la tranquera se cruza.
 - **Un arreglo:** el animal domado con el lazo o con carne tiene su casa en el campamento más cercano (antes, siempre
   en el inicial).
+- **Lo del PR #218 (de Freebuff):** las tierras quemadas más densas (el doble de grietas, hasta 56 focos y 56 ruinas,
+  con aldeas y campamentos derruidos; hasta 256 árboles retorcidos y más troncos caídos) y los soldados caídos, con las
+  mallas de los guerreros de la gente en ocho posturas quietas.
 
 Pruebas: `--ir quemada-<región>` (y `-cerca`, `-bruto`, `-ruina-<n>`); `test_quemadas`, `test_quemadas_quema`,
 `test_quemadas_brutos`, `test_quemadas_ruinas`, `test_quemadas_fauna`, `test_quemadas_borde`, `test_quemadas_arboles`,
