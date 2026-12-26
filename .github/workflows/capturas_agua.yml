@@ -67,9 +67,5 @@ jobs:
           git fetch origin main
           git checkout -B freebuff/agua-estilizada origin/main
           git add docs/AGUA.md docs/RELEVO.md src/world/terrain.c
-          git commit -m "Agua estilizada: hondura, causticas y cascadas con espuma
-
-El shader del agua mezcla de un turquesa claro y transparente en la orilla a un teal oscuro y opaco en lo hondo, con dos capas de causticas en lo bajo; las cascadas bajan la textura estirada y mas rapida cuanto mas altas, con bandas de espuma en la cresta y al pie y anillos aguas abajo.
-
-Agente: Freebuff"
+          git commit -m "Agua estilizada: hondura, causticas y cascadas con espuma" -m "El shader del agua mezcla de un turquesa claro y transparente en la orilla a un teal oscuro y opaco en lo hondo; las cascadas bajan la textura estirada y mas rapida cuanto mas altas, con bandas de espuma en la cresta y al pie y anillos aguas abajo." -m "Agente: Freebuff"
           git push origin freebuff/agua-estilizada
