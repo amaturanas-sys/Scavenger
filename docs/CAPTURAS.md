@@ -314,7 +314,7 @@ verano (`--dia 11`, mundo 1206):
 | ![El pueblo](capturas/quemadas_pueblo.png) | **El pueblo quemado** (`--ir quemada-estepa-ruina-7`): el cuartel y las casas del usuario, tiznados, con un árbol retorcido entre ellos. |
 | ![El torreón](capturas/quemadas_torreon.png) | **El torreón** (`--ir quemada-estepa-ruina-6`): el de varios pisos, roto de un lado. |
 | ![Un campo](capturas/quemadas_campo.png) | **Un campo de caídos** (`--ir quemada-estepa-ruina-16`): al fondo, el disco del usuario con sus muertos, hundido hasta su suelo en el filo de lo negro, donde empieza el pasto seco; a la izquierda, una casa quemada, y detrás del jugador se acerca un bruto. |
-| ![Un bruto](capturas/quemadas_bruto.png) | **Un bruto** (`--ir quemada-bosque-bruto`): sale al cruce, de 2,7 m, entre los árboles retorcidos, las piedras de un pedregal y las grietas. |
+| ![Un bruto](capturas/quemadas_bruto.png) | **Un bruto** (`--ir quemada-bosque-bruto`): sale al cruce, de 2,7 m, entre los árboles retorcidos, las piedras de un pedregal y las grietas, con su hacha grande (desde la v0.23.0): el corte ya sangra en la barra del jugador. |
 | ![Las brasas](capturas/quemadas_brasas.png) | **Las brasas, de noche** (`--minuto 25 --ir quemada-bosque-cerca --vista media`): la ceniza guarda brasas que titilan, saltan chispas, cae ceniza encendida y el humo deja su velo; alrededor, los árboles retorcidos del usuario. |
 
 ### Las ciudadelas
@@ -390,6 +390,22 @@ caravanas y saqueo»), mundo 1206, en verano:
 | ![Las monturas en venta](capturas/monturas_mercado.png) | **Las monturas en venta** (`--comerciar monturas`): las del día en un campamento de una tribu, con su precio en plata, lo que corren y lo que cargan; atrás, las dos ensilladas y atadas del campamento. |
 | ![La montura comprada](capturas/monturas_comprada.png) | **La comprada** (`--comerciar montura-comprada`): ya es de la tribu, con su silla, y sigue al jugador. |
 | ![Los encerrados](capturas/corral_encerrados.png) | **El corral del campamento** (`--corral --pos -250 120 --rumbo 0 --tecla f 30 --camara 0.9`, 600 cuadros): con `F` en la tranquera, los seis animales que seguían al jugador entraron; adentro pastan y no salen. |
+
+### Las armas de la gente (v0.23.0)
+
+Los enemigos y la escolta con sus armas y escudos, la parada perfecta y los brutos armados ([GDD.md](GDD.md), «Salud,
+heridas y combate»), mundo 1206, en verano, en la estepa abierta (`--pos 400 400 --rumbo 0`; la prueba `--armas`, en el
+cuadro 6):
+
+| | |
+|---|---|
+| ![En guardia](capturas/armas_pelea.png) | **En guardia** (`--armas pelea --vista media`): un bandido, un soldado y un infante pesado, de frente, con el arma en la mano y el escudo embrazado; el escudo de mimbre del jugador, con el modelo del de cuero mientras no llega el suyo. |
+| ![El bruto armado](capturas/armas_bruto.png) | **El bruto armado** (`--armas bruto --giro-camara 60 --vista media`): el de bronce, con su alabarda a dos manos, a ×1,6 de su tamaño. |
+| ![Las armas tiradas](capturas/armas_suelo.png) | **Las armas tiradas** (`--armas suelo --vista cerca --camara 1.0`): el escudo, de cara al cielo, y el sable, la lanza y la alabarda, tendidos sobre su canto; `F` los levanta. |
+| ![La parada perfecta](capturas/armas_perfecta.png) | **La parada perfecta** (`--armas perfecta --vista media`, 12 cuadros): el jugador para el golpe del bandido a 40 ms de caer, y el bandido suelta el arma; le queda el escudo. |
+| ![Desarmado](capturas/armas_desarmado.png) | **El jugador, desarmado** (`--armas desarmado --vista media`): el sable cayó a sus pies; la barra dice «solo escudo» y no lo empuña hasta recogerlo con `F`. |
+| ![La escolta pelea](capturas/armas_escolta.png) | **La escolta pelea con las suyas** (`--escolta atacar --armas pelea --vista media`, 120 cuadros): cada uno con el arma de su oficio en la mano. |
+| ![Lo guardado](capturas/armas_guardadas.png) | **En paz, guardadas** (`--escolta seguir --giro-camara 180 --vista cerca`): el escudo a la espalda y las armas al cinto. |
 
 ### El bosque desde arriba
 

@@ -7,10 +7,11 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.22.0, las monturas y los corrales: la primera de las tres partes del pedido del 25/12, cada una con
-  su PR y su versión, como eligió el usuario (desde `claude/scavenger-meal-prep-3f4kri`). Sale también lo del PR #218 de
-  Freebuff (las tierras quemadas más densas; abajo), que entró a `main` sin versión, con un commit de fusión en lugar
-  del squash. Antes, la v0.21.0 (las tierras quemadas, PR #217), publicada el 25/12 con el APK y el ZIP de Windows.
+- **La versión:** v0.23.0, las armas de la gente: la segunda de las tres partes del pedido del 25/12, cada una con su
+  PR y su versión, como eligió el usuario (desde `claude/scavenger-meal-prep-3f4kri`). Antes, la v0.22.0 (las monturas y
+  los corrales, PR #220, con lo del PR #218 de Freebuff), publicada el 26/12 con el APK y el ZIP de Windows.
+- **Abierto, de Freebuff:** el PR #219 (`freebuff/agua-estilizada`, «Agua estilizada: hondura, cáusticas y cascadas
+  con espuma»), sin tocar: espera su turno y el OK del usuario.
 - **El pedido del 25/12, en tres partes** (animales → combate → texturas; un PR y una versión por parte, con la fusión
   y la release de cada una con el CI verde). Lo que contestó el usuario a las cuatro preguntas:
   1. el jugador también puede quedar desarmado si un enemigo le para bien el golpe;
@@ -48,15 +49,43 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
     y `mundo_caravasar`, rehecha (se ve un jinete de la escolta);
   - **Falta:** la gente de las tribus y la tripulación de los carros siguen siendo cápsulas (no se pidió); los
     animales no chocan con la cerca de afuera (rodean el corral para entrar, y adentro no salen).
-- **Lo que sigue: la parte 2, el combate** (la v0.23.0): los aliados y los enemigos con sus armas y escudos (envainados y
-  colgados en paz, en la mano al pelear; el escudo para); la calidad de la parada (una muy buena desarma al que golpeó:
-  el arma cae al suelo, y lo levanta o pelea a puño; también al jugador); los NPC se paran entre ellos; los brutos, con
-  maza, hacha, espada larga y alabarda a escala ×1,6, a dos manos, y no afectados por la parada; y el arreglo de las
-  armas largas que no se levantan con F (`props_takeable`, de 1,2 m o menos). Después, **la parte 3, las texturas**
-  (la v0.24.0): la ficha de las 80 figuras de frente, de lado y de espaldas, antes y después; los arreglos de
-  `personajes.py` (lo que no se ve, del color de la ropa; las manos del tono de la cara; el color sin correr el tono;
-  la piel solo en la cara, el cuello y las manos; sin triángulos sueltos ni dados vuelta); rearmar las 68 personas sin
-  volver a pintar, y la textura de 256 px de los brutos, con el oscurecido corregido.
+- **Lo de la v0.23.0: las armas de la gente** (la parte 2; ver [GDD.md](GDD.md), «Salud, heridas y combate», y
+  [MUNDO.md](MUNDO.md), «Las tierras quemadas»):
+  - **las armas a la vista** (`ga_draw_npc_gear`, en `src/game/actions_game.c`): los enemigos y los de la tribu, en paz,
+    con todo guardado (el arma al cinto o, la larga, cruzada a la espalda; el escudo y el arco, a la espalda) y, al
+    pelear, con el arma en la mano (la lanza, de punta) y el escudo embrazado. La tribu, según su oficio y su id
+    (`squad_arms`, en `src/sim/squad.c`); los enemigos, las de su tipo (`EnemyDef`). Lo que no tiene modelo se ve con su
+    suplente (`inv_stand_in`, `ga_gear_shown`): el mimbre como el cuero, el pavés como el de láminas, la guja como la
+    alabarda, los sables y las lanzas de metal como los de siempre, y lo mismo en las manos del jugador;
+  - **la parada perfecta** (`melee_parry_quality`, `melee_parry_perfect`, `PARRY_PERFECT` 0,7: los últimos 75 ms):
+    desarma, sea cual sea la parada; el rombo, blanco y ×1,5. El arma sale despedida 2,2 m atrás y a un costado
+    (`drop_away`), y el desarmado, pasado el tambaleo, va a recogerla si está a menos de 8 m (`REARM_RANGE`);
+  - **las paradas de la gente** (`melee_npc_parry`, `enemy_parry_skill`; la destreza de la tribu, en `squad_arms`):
+    el enemigo para tu golpe de arma con un 70 % de su destreza (`PARRY_VS_PLAYER`) y, con calidad de 0,9 o más, te
+    lo hace soltar (`player_drop_weapon`: cae a tus pies, la barra no lo empuña hasta recogerlo con F o tener otro,
+    `GameActions.pl_dropped`); la escolta y los enemigos se paran entre ellos y, con 0,8 o más, desarman
+    (`Npc.disarmed`; pasada la pelea, el de la tribu la recoge o saca otra). El escudo de la escolta se levanta el 40 %
+    de las veces contra el golpe que le llega;
+  - **los brutos** (`quemada_bruto_arma`, `QUEMADA_BRUTO_ESCALA` 1,6): la espada larga, el hacha, la maza o la
+    alabarda, a dos manos; el mismo daño (30), pero cortan (la maza golpea). La parada no les hace nada
+    (`player_parry`: quedas expuesto, como a destiempo), el rombo no se enciende (`cb_parry_cue`), la tribu no los
+    para y ellos no paran;
+  - **las armas tiradas** (`draw_lying`, en `src/world/props.c`): tendidas, el arma sobre su canto y el escudo de cara
+    al cielo; F levanta las armas y los escudos de hasta 5 m (`item_takeable`), y los de hasta 3 m van atados a la
+    mochila o a las alforjas aunque pasen de su medida (`item_strapped`); la pica y la lanza pesada, en brazos;
+  - **las pruebas:** `test_parada_calidad`, `test_paradas_npc`, `test_armas_gente` y `test_armas_largas`, nuevas;
+    `--armas pelea|bruto|suelo|perfecta|lanza|desarmado`; las capturas `armas_*`, nuevas, y `quemadas_bruto`,
+    rehecha (el bruto, con su hacha);
+  - **un arreglo de los documentos:** en el README, la sección de la v0.22.0 había quedado en medio de la de la
+    v0.21.0 (entre sus puntos y sus pruebas); va arriba, con sus pruebas;
+  - **Falta:** los modelos del escudo de mimbre, el pavés y la guja (los genera el usuario con los prompts que le
+    pasé; cuando lleguen, se ven solos: el suplente es solo para lo que no tiene modelo); la gente de las ciudades y de
+    las tribus sigue con lo de antes (la guardia, con la lanza en la mano).
+- **Lo que sigue: la parte 3, las texturas** (la v0.24.0): la ficha de las 80 figuras de frente, de lado y de
+  espaldas, antes y después; los arreglos de `personajes.py` (lo que no se ve, del color de la ropa; las manos del tono
+  de la cara; el color sin correr el tono; la piel solo en la cara, el cuello y las manos; sin triángulos sueltos ni
+  dados vuelta); rearmar las 68 personas sin volver a pintar, y la textura de 256 px de los brutos, con el oscurecido
+  corregido.
 - **Lo de la v0.21.0: las tierras quemadas,** el bioma que pidió el usuario el 24/12 (lo que eligió: una mancha por
   región, el fuego que quema, los brutos con sus modelos y, antes, las laderas; ver [MUNDO.md](MUNDO.md), «Las tierras
   quemadas»):
@@ -293,6 +322,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-26 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la parte 2 del pedido del 25/12, las armas de la gente: los enemigos y la tribu con sus armas y sus escudos a la vista (guardados en paz, en la mano al pelear; la tribu, según su oficio), con el suplente de lo que no tiene modelo (también en las manos del jugador); la parada perfecta, que desarma; los enemigos y la escolta que paran y desarman, también al jugador, y el arma que cae y se recoge; los brutos con sus armas grandes, a los que la parada no les hace nada; las armas largas que se levantan con F. Con la v0.23.0 y su release. Falta: la parte 3 (las texturas) y los tres modelos que genera el usuario, en «Ahora».
 - **2026-12-26 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la parte 1 del pedido del 25/12, las monturas y los corrales: las monturas con sus modelos y sus razas en las ciudades, las tribus, las caravanas, los carros y los jinetes que parten; comprarlas por plata en las tribus, las aldeas, las capitales, los caravasares y las caravanas; los corrales del campamento (F en la tranquera encierra o saca; adentro pastan, beben, no se alejan y no los cazan; la cerca choca); y la casa del domado en el campamento más cercano. Con la v0.22.0 y su release. Falta: las partes 2 (el combate) y 3 (las texturas), en «Ahora».
 - **2026-12-25 · Freebuff · `freebuff/f4f667bf17671bfd309433e3`:** las tierras quemadas más densas: catorce grietas, hasta 56 focos y hasta 56 ruinas (con aldeas y campamentos derruidos, torres y tramos sueltos), hasta 256 árboles retorcidos a 5 m y más troncos, refriegas y equipo tirado. Los `QCOSA_CUERPO` pasan a soldados con las cinco mallas de guerreros de la gente en ocho posturas quietas (`quemada_soldado_id`, `quemada_postura`, `props_draw_item_track`); siguen los dos caídos del usuario. `test_quemadas_cuerpos`, nueva, y umbrales de `test_quemadas_ruinas` y `test_quemadas_arboles`; `sim_tests`: 2.539.299 comprobaciones, 0 fallos; guardas: 0 errores. Falta: subir la rama, abrir el PR, ver el CI y mirar las capturas del juego.
 - **2026-12-25 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (#217):** las tierras quemadas, el bioma nuevo: una mancha por región que arde para siempre, con la fortaleza derruida en el medio, las grietas de lava, los focos y la quemadura; los dieciséis módulos y los cuatro árboles del usuario, pintados e importados (`tools/modelos/quemadas.py`, `src/sim/quemadas.inc`) y armados alrededor (la muralla de afuera con su puerta, el torreón, el pueblo, las torres y los campos); los caídos y lo tirado; los brutos (`ENEMY_BRUTE`) atados a su mancha; los animales que la rodean y los carroñeros que comen de los caídos. Después, lo que pidió el 25/12: el borde a manchones, nada verde (solo los árboles retorcidos), las brasas, los pedregales, los senderos y los troncos caídos, y el fuego eterno con sus chispas, su ceniza y su humo. Con el PR #216 (fusionado), la v0.21.0 y su release, que pidió el usuario. Falta: lo de «Ahora».

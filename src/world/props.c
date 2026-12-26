@@ -12,6 +12,7 @@
 #include "sim/ik.h"
 #include "sim/pose.h"
 #include "sim/skin.h"
+#include "sim/storage.h"
 #include "model_light.h"
 #include "raymath.h"
 #include "rlgl.h"
@@ -61,7 +62,7 @@ void props_remove(Props *p, int index) {
     p->items[index] = p->items[--p->count];
 }
 
-bool props_takeable(const InvItem *item) { return fmaxf(fmaxf(item->w, item->h), item->l) <= 1.2f && !item->texture; }
+bool props_takeable(const InvItem *item) { return item_takeable(item); } // y las armas largas (src/sim/storage.h)
 
 int props_nearest(const Props *p, Vector3 from, float radius, bool takeable_only) {
     int best = -1;
@@ -1089,10 +1090,26 @@ bool props_is_fire(const InvItem *item, float *scale) {
     return true;
 }
 
+// Un arma o un escudo en el suelo (v0.23.0: el que se le cae a alguien, el que se deja), tendido: el arma, con la hoja
+// (su +Y) a lo largo de yaw y apoyada en su canto; el escudo, de cara al cielo (su +X arriba). false si no es uno de ellos
+// o no tiene modelo (la caja del inventario, como antes).
+static bool draw_lying(Props *p, const InvItem *it, Vector3 pos, float yaw) {
+    bool weapon = !strncmp(it->id, "arma.", 5), shield = !strncmp(it->id, "escudo.", 7);
+    BoundingBox b;
+    if ((!weapon && !shield) || !props_model_box(p, it, &b)) return false;
+    // De costado: el arma gira -90 grados sobre su Z (+Y pasa a +X) y lo mas bajo queda en -max.x; el escudo, +90 (+X
+    // pasa a +Y) y lo mas bajo, min.x. Se sube eso, y un poco.
+    Matrix m = weapon ? MatrixMultiply(MatrixRotateZ(-0.5f * PI), MatrixTranslate(0.0f, b.max.x + 0.01f, 0.0f))
+                      : MatrixMultiply(MatrixRotateZ(0.5f * PI), MatrixTranslate(0.0f, -b.min.x + 0.01f, 0.0f));
+    m = MatrixMultiply(MatrixMultiply(m, MatrixRotateY(yaw)), MatrixTranslate(pos.x, pos.y, pos.z));
+    return props_draw_item_matrix(p, it, m);
+}
+
 void props_draw(Props *p) {
     for (int i = 0; i < p->count; i++) {
         const InvItem *it = p->items[i].item;
         if (props_is_fire(it, NULL) && !props_has_model(p, it)) continue; // los dibuja hearth.c
+        if (!p->items[i].flying && draw_lying(p, it, p->items[i].pos, p->items[i].yaw)) continue;
         props_draw_item(p, it, p->items[i].pos, p->items[i].yaw, 1.0f);
     }
 }

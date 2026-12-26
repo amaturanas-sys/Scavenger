@@ -173,6 +173,7 @@ int ig_store(GameActions *ga, const Props *props, const Player *p, const char *i
     static const int order[] = { 1, 0 };
     for (int o = 0; o < 2 && stored < n; o++) stored += put_into(ga, &c[order[o]], id, n - stored, condition, 0);
     for (int i = 2; i < k && stored < n; i++) stored += put_into(ga, &c[i], id, n - stored, condition, 0);
+    if (stored > 0 && id && !strcmp(ga->pl_dropped, id)) ga->pl_dropped[0] = '\0'; // recogio la que se le cayo (u otra)
     return stored;
 }
 

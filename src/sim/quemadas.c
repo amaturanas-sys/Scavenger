@@ -538,6 +538,12 @@ const char *quemada_bruto_id(int modelo) {
     return ID[modelo >= 0 && modelo < QUEMADA_BRUTO_MODELOS ? modelo : 0];
 }
 
+const char *quemada_bruto_arma(int modelo) {
+    static const char *const ARMA[QUEMADA_BRUTO_MODELOS] = { "arma.larga.espada_larga", "arma.corta.hacha_mano", "arma.larga.espada_larga",
+                                                             "arma.larga.alabarda",     "arma.corta.maza",       "arma.corta.hacha_mano" };
+    return ARMA[modelo >= 0 && modelo < QUEMADA_BRUTO_MODELOS ? modelo : 0];
+}
+
 void quemada_atar(const World *w, float cx, float cz, float *x, float *z) {
     if (world_quemada(w, *x, *z, NULL) >= QUEMADA_BRUTO_DENTRO) return;
     float adentro = 0.0f, afuera = 1.0f; // lo que va del medio a (x, z): hasta donde sigue adentro, desde donde ya no

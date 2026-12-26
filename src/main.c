@@ -1381,6 +1381,7 @@ int main(int argc, char **argv) {
     const char *start_hare = NULL;    // --liebre paso|galope: una liebre que cruza de lado delante de la camara (fg_test_hare)
     const char *start_effect = NULL;  // --efecto <nombre>: ese efecto de assets/efectos.tsv delante del jugador, cada 15 cuadros
     bool start_clash = false;         // --choque: un bandido y el jugador golpean a la vez (cb_test_clash); la foto, en el choque
+    const char *start_arms = NULL;    // --armas pelea|bruto|suelo|perfecta|lanza|desarmado: las armas de la gente (cb_test_arms)
     int start_fall = -1;              // --caida <cuadro>: un jinete viene al galope y en ese cuadro cae herido de muerte
     bool start_forge = false;         // --forja: la forja movil, hierro, carbon y un sable fragil empuñado; pica la veta y hace puntas
     const char *start_migrate = NULL; // --migrar: marcha (levanta el campamento inicial y camina) o plantar (y lo planta a 170 m)
@@ -1520,6 +1521,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--liebre") && i + 1 < argc) start_hare = argv[++i];
         else if (!strcmp(argv[i], "--efecto") && i + 1 < argc) start_effect = argv[++i];
         else if (!strcmp(argv[i], "--choque")) start_clash = true;
+        else if (!strcmp(argv[i], "--armas") && i + 1 < argc) start_arms = argv[++i];
         else if (!strcmp(argv[i], "--caida") && i + 1 < argc) start_fall = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--forja")) start_forge = true; // con --ir veta, la pica
         else if (!strcmp(argv[i], "--migrar") && i + 1 < argc) start_migrate = argv[++i];
@@ -1934,6 +1936,11 @@ int main(int argc, char **argv) {
         if (start_ride && frame == 6) { // prueba: a caballo (la lanza en ristre, el disparo parto o la montura agotada)
             rig.yaw = player.yaw + start_cam_turn * DEG2RAD; // --giro-camara: de lado, para ver la silla y el jinete
             cb_test_ride(&g_combat, &g_actions, &player, &terrain, start_ride, log, sizeof(log));
+        }
+        if (start_arms && frame == 6) { // prueba: las armas de la gente (src/game/combat_game.c, cb_test_arms)
+            rig.yaw = player.yaw + start_cam_turn * DEG2RAD;
+            cb_test_arms(&g_combat, &g_actions, &player, &terrain, &g_props, start_arms, log, sizeof(log));
+            start_arms = NULL;
         }
         if (start_clash && frame == 6) { // prueba: el choque de aceros (--giro-camara 90: de costado, los dos a la vista)
             rig.yaw = player.yaw + start_cam_turn * DEG2RAD;

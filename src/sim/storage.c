@@ -20,6 +20,16 @@ bool item_storable(const InvItem *it) {
     return fmaxf(it->w, fmaxf(it->h, it->l)) <= 3.0f;
 }
 
+static bool weapon_or_shield(const char *id) { return starts(id, "arma.") || starts(id, "escudo."); }
+
+bool item_strapped(const InvItem *it) { return it && weapon_or_shield(it->id) && item_storable(it); }
+
+bool item_takeable(const InvItem *it) {
+    if (!it || it->texture) return false;
+    float big = fmaxf(fmaxf(it->w, it->h), it->l);
+    return big <= 1.2f || (weapon_or_shield(it->id) && big <= 5.0f);
+}
+
 float item_kg(const InvItem *it) {
     if (!it) return 1.0f;
     const char *id = it->id;
@@ -124,7 +134,8 @@ int bag_add(Bag *b, const Inventory *inv, const char *id, int n, float condition
 int bag_add_var(Bag *b, const Inventory *inv, const char *id, int n, float condition, unsigned short var) {
     const InvItem *it = inventory_find(inv, id);
     if (!it || n <= 0 || !item_storable(it)) return 0;
-    if (fmaxf(it->w, fmaxf(it->h, it->l)) > b->max_size) return 0; // no cabe
+    bool strap = item_strapped(it) && (b->kind == BAG_BACKPACK || b->kind == BAG_MOUNT); // la lanza, atada por fuera
+    if (fmaxf(it->w, fmaxf(it->h, it->l)) > b->max_size && !strap) return 0; // no cabe
     float kg = item_kg(it), free_kg = b->cap_kg - bag_kg(b, inv);
     int fits = kg > 0.0f ? (int)floorf(free_kg / kg + 1e-4f) : n;
     if (fits < n) n = fits;

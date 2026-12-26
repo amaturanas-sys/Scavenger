@@ -241,6 +241,11 @@ bool cb_test_ride(Combat *cb, GameActions *ga, Player *p, const Terrain *t, cons
 // saltaron las chispas (0: todavia no), para la foto.
 void cb_test_clash(Combat *cb, GameActions *ga, Player *p, const Terrain *t);
 int cb_test_clash_seen(void);
+// Prueba (--armas, v0.23.0): pelea, un bandido, un soldado y un infante pesado en guardia delante del jugador; bruto, un
+// bruto con su alabarda; suelo, un sable, una lanza, un escudo y una alabarda tirados delante; perfecta, un bandido cuyo
+// golpe el jugador para a 40 ms de caer (suelta el arma); lanza, una lanza a 1 m (F la levanta); desarmado, el sable se
+// le cae al jugador (F lo recoge; hasta entonces, la barra no lo empuña).
+void cb_test_arms(Combat *cb, GameActions *ga, Player *p, const Terrain *t, Props *props, const char *how, char *log, size_t len);
 // Prueba (--caida): un jinete enemigo viene al galope desde 16 m (kill false) y, despues (kill true), cae herido de
 // muerte: de la silla al suelo, y su caballo se encabrita sin el.
 void cb_test_fall(Combat *cb, const Player *p, const Terrain *t, bool kill);

@@ -10300,6 +10300,163 @@ static void test_corrales_encierro(void) {
     CHECK(sqrtf((a[1].x - hu.x) * (a[1].x - hu.x) + (a[1].z - hu.z) * (a[1].z - hu.z)) < 6.0f);
 }
 
+// ---------------------------------------------------------------- las armas de la gente (v0.23.0)
+// El GLB del id del inventario (assets/models/<categoria>/<sub>/<nombre>.glb): si existe.
+static bool glb_exists(const char *id) {
+    char path[512], tail[INV_ID_LEN];
+    snprintf(tail, sizeof(tail), "%s", id);
+    for (char *c = tail; *c; c++)
+        if (*c == '.') *c = '/';
+    snprintf(path, sizeof(path), "%s/assets/models/%s.glb", ESTEPA_SOURCE_DIR, tail);
+    FILE *f = fopen(path, "rb");
+    if (f) fclose(f);
+    return f != NULL;
+}
+
+// La calidad de la parada (src/sim/melee.h): de 0 al abrirse la ventana a 1 en el golpe; fuera, 0. La perfecta (los
+// ultimos 75 ms) desarma al que golpeo, si estaba armado y la parada entro.
+static void test_parada_calidad(void) {
+    CHECK(melee_parry_quality(0.0f) == 0.0f && melee_parry_quality(PARRY_WINDOW + 0.01f) == 0.0f && melee_parry_quality(0.3f) == 0.0f);
+    CHECK(melee_parry_quality(PARRY_WINDOW) < 0.01f);
+    CHECK(melee_parry_quality(0.01f) > 0.95f && melee_parry_quality(0.01f) <= 1.0f);
+    CHECK(melee_parry_quality(0.07f) >= PARRY_PERFECT && melee_parry_quality(0.08f) < PARRY_PERFECT); // 75 ms
+    float last = 1.0f;
+    for (int k = 1; k <= 25; k++) { // cuanto mas cerca del golpe, mejor
+        float q = melee_parry_quality(0.01f * (float)k);
+        CHECK(q <= last);
+        last = q;
+    }
+    Fighter armed = { 0 }, bare = { 0 };
+    armed.armed = true;
+    MeleeResult r = { 0 };
+    r.landed = true;
+    melee_parry_perfect(&r, &armed, 0.9f);
+    CHECK(r.disarmed);
+    r.disarmed = false;
+    melee_parry_perfect(&r, &armed, 0.5f); // buena, no perfecta: no desarma
+    CHECK(!r.disarmed);
+    melee_parry_perfect(&r, &bare, 0.95f); // sin arma, nada que soltar
+    CHECK(!r.disarmed);
+    r.landed = false; // la llave que no entro
+    melee_parry_perfect(&r, &armed, 0.95f);
+    CHECK(!r.disarmed);
+}
+
+// Las paradas de la gente (melee_npc_parry): solo el golpe de arma que se ve venir de frente, con un arma en la mano, de
+// pie y sin desequilibrio; tantas como su destreza; los jinetes, las fieras y los brutos nunca paran.
+static void test_paradas_npc(void) {
+    Rng r;
+    rng_seed(&r, 77);
+    Fighter f = { 0 };
+    f.armed = true, f.facing = 1.0f;
+    CHECK(melee_npc_parry(&f, MOVE_LIGHT, 1.0f, &r) > 0.0f && melee_npc_parry(&f, MOVE_HEAVY, 1.0f, &r) > 0.0f);
+    CHECK(melee_npc_parry(&f, MOVE_GRAPPLE, 1.0f, &r) == 0.0f && melee_npc_parry(&f, MOVE_KICK, 1.0f, &r) == 0.0f);
+    CHECK(melee_npc_parry(&f, MOVE_LIGHT, 0.0f, &r) == 0.0f);
+    Fighter g = f;
+    g.armed = false;
+    CHECK(melee_npc_parry(&g, MOVE_LIGHT, 1.0f, &r) == 0.0f); // a puño no para un sable
+    g = f, g.staggered = true;
+    CHECK(melee_npc_parry(&g, MOVE_LIGHT, 1.0f, &r) == 0.0f);
+    g = f, g.down = true;
+    CHECK(melee_npc_parry(&g, MOVE_LIGHT, 1.0f, &r) == 0.0f);
+    g = f, g.attacking = true;
+    CHECK(melee_npc_parry(&g, MOVE_LIGHT, 1.0f, &r) == 0.0f);
+    g = f, g.facing = -0.5f; // de espaldas
+    CHECK(melee_npc_parry(&g, MOVE_LIGHT, 1.0f, &r) == 0.0f);
+    int parried = 0, disarms = 0, n = 20000;
+    float lo = 2.0f, hi = -1.0f;
+    for (int i = 0; i < n; i++) {
+        float q = melee_npc_parry(&f, MOVE_LIGHT, 0.3f, &r);
+        if (q <= 0.0f) continue;
+        parried++;
+        disarms += q >= NPC_PARRY_DISARM;
+        lo = fminf(lo, q), hi = fmaxf(hi, q);
+    }
+    CHECK(parried > n * 27 / 100 && parried < n * 33 / 100); // tantas como su destreza
+    CHECK(disarms > parried * 15 / 100 && disarms < parried * 25 / 100 && lo > 0.0f && hi <= 1.0f);
+    // La destreza de cada tipo.
+    CHECK(enemy_parry_skill(ENEMY_SOLDIER) > enemy_parry_skill(ENEMY_BANDIT) && enemy_parry_skill(ENEMY_BANDIT) > enemy_parry_skill(ENEMY_ARCHER));
+    CHECK(enemy_parry_skill(ENEMY_ARCHER) > 0.0f && enemy_parry_skill(ENEMY_HEAVY_INFANTRY) > 0.0f);
+    CHECK(enemy_parry_skill(ENEMY_RIDER) == 0.0f && enemy_parry_skill(ENEMY_HORSE_ARCHER) == 0.0f && enemy_parry_skill(ENEMY_CHARIOT) == 0.0f);
+    CHECK(enemy_parry_skill(ENEMY_BEAST) == 0.0f && enemy_parry_skill(ENEMY_BRUTE) == 0.0f);
+    for (int k = 0; k < ENEMY_COUNT; k++) CHECK(enemy_parry_skill((EnemyKind)k) >= 0.0f && enemy_parry_skill((EnemyKind)k) < 0.5f);
+}
+
+// Las armas de la tribu por oficio (squad_arms) y las de los brutos (quemada_bruto_arma): todas en el inventario; los de
+// las armas, con escudo; los campeones, la guja a dos manos; los brutos, una grande de cuerpo a cuerpo con su modelo. Lo
+// que todavia no tiene modelo se ve como su suplente (inv_stand_in), que si lo tiene.
+static void test_armas_gente(void) {
+    Inventory inv;
+    char *text = read_file(ESTEPA_SOURCE_DIR "/assets/inventario.tsv");
+    CHECK(text != NULL);
+    if (!text) return;
+    inventory_parse(&inv, text);
+    for (int role = 0; role < ROLE_COUNT; role++)
+        for (int id = 1; id <= 6; id++) {
+            SquadArms a = squad_arms((Role)role, false, id), b = squad_arms((Role)role, false, id);
+            CHECK(a.weapon && inventory_find(&inv, a.weapon) && a.weapon == b.weapon && a.shield == b.shield); // siempre lo mismo
+            CHECK(!a.shield || inventory_find(&inv, a.shield)->hands == INV_HANDS_SHIELD);
+            CHECK(a.parry > 0.0f && a.parry < 0.5f);
+            bool arms = role == ROLE_SOLDIER || role == ROLE_GUARD || role == ROLE_LIEUTENANT;
+            CHECK((a.shield != NULL) == arms); // el escudo, solo el oficio de las armas
+            CHECK(weapon_stats(a.weapon).damage > weapon_stats("").damage); // nadie a puño
+        }
+    SquadArms champ = squad_arms(ROLE_NONE, true, 3), cook = squad_arms(ROLE_COOK, false, 3), soldier = squad_arms(ROLE_SOLDIER, false, 3);
+    CHECK(!strcmp(champ.weapon, "arma.larga.guja") && inventory_find(&inv, champ.weapon)->hands == INV_HANDS_TWO && !champ.shield);
+    CHECK(champ.parry > soldier.parry && soldier.parry > cook.parry);
+    // Los brutos: su arma grande, a dos manos y a x1,6; la base de su tipo, sin arma (test_quemadas_brutos).
+    CHECK(fabsf(QUEMADA_BRUTO_ESCALA - 1.6f) < 1e-6f);
+    int kinds = 0;
+    const char *seen[QUEMADA_BRUTO_MODELOS];
+    for (int m = 0; m < QUEMADA_BRUTO_MODELOS; m++) {
+        const char *w = quemada_bruto_arma(m);
+        const InvItem *it = w ? inventory_find(&inv, w) : NULL;
+        CHECK(it != NULL && !strncmp(w, "arma.", 5) && strncmp(w, "arma.distancia.", 15) != 0 && glb_exists(w));
+        CHECK(weapon_stats(w).damage >= 20.0f); // de las grandes: la maza, el hacha, la espada larga, la alabarda
+        bool fresh = true;
+        for (int k = 0; k < kinds; k++) fresh &= strcmp(seen[k], w) != 0;
+        if (fresh) seen[kinds++] = w;
+    }
+    CHECK(kinds == 4 && quemada_bruto_arma(-1) == quemada_bruto_arma(0));
+    // Los suplentes: lo que falta, con uno de su clase que tiene modelo.
+    static const char *const MISSING[] = { "escudo.mano.mimbre", "escudo.grande.paves", "arma.larga.guja", "arma.corta.daga_anillo",
+                                           "arma.corta.sable_acero", "arma.larga.lanza_bronce", "arma.corta.akinakes", "arma.distancia.arco_compuesto" };
+    for (size_t i = 0; i < sizeof(MISSING) / sizeof(MISSING[0]); i++) {
+        const char *s = inv_stand_in(MISSING[i]);
+        CHECK(s && inventory_find(&inv, s) && glb_exists(s) && !strncmp(s, MISSING[i], 5)); // de la misma clase (arma o escudo)
+    }
+    CHECK(inv_stand_in("arma.corta.sable") == NULL && inv_stand_in("utileria.objeto.vela") == NULL && inv_stand_in(NULL) == NULL);
+    inventory_free(&inv);
+    free(text);
+}
+
+// Las armas largas (src/sim/storage.h): se levantan del suelo con F hasta 5 m (las demas cosas, hasta 1,2 m) y la lanza,
+// la guja, la alabarda y el paves van atados a la mochila; la pica (4,5 m) no se guarda: se lleva en brazos.
+static void test_armas_largas(void) {
+    Inventory inv;
+    char *text = read_file(ESTEPA_SOURCE_DIR "/assets/inventario.tsv");
+    CHECK(text != NULL);
+    if (!text) return;
+    inventory_parse(&inv, text);
+    const InvItem *lanza = inventory_find(&inv, "arma.larga.lanza"), *pica = inventory_find(&inv, "arma.larga.pica");
+    const InvItem *paves = inventory_find(&inv, "escudo.grande.paves"), *troncos = inventory_find(&inv, "utileria.material.troncos");
+    const InvItem *hierba = inventory_find(&inv, "mapa.vegetacion.hierba_alta"), *sable = inventory_find(&inv, "arma.corta.sable");
+    CHECK(lanza && pica && paves && troncos && hierba && sable);
+    if (!lanza || !pica || !paves || !troncos || !hierba || !sable) return;
+    CHECK(item_takeable(lanza) && item_takeable(pica) && item_takeable(paves) && item_takeable(sable));
+    CHECK(!item_takeable(troncos) && !item_takeable(hierba)); // lo grande que no es un arma, no
+    CHECK(item_strapped(lanza) && item_strapped(paves) && !item_strapped(pica) && !item_strapped(troncos));
+    Bag pack, pockets;
+    bag_init(&pack, BAG_BACKPACK, 0.0f);
+    bag_init(&pockets, BAG_POCKETS, 0.0f);
+    CHECK(bag_add(&pack, &inv, "arma.larga.lanza", 1, 1.0f) == 1 && bag_add(&pack, &inv, "arma.larga.alabarda", 1, 1.0f) == 1);
+    CHECK(bag_add(&pack, &inv, "arma.larga.pica", 1, 1.0f) == 0); // ni atada
+    CHECK(bag_add(&pack, &inv, "utileria.material.troncos", 1, 1.0f) == 0); // un tronco sigue sin entrar
+    CHECK(bag_add(&pockets, &inv, "arma.larga.lanza", 1, 1.0f) == 0); // en los bolsillos, no
+    inventory_free(&inv);
+    free(text);
+}
+
 int main(void) {
     RUN(test_recruit_and_roles);
     RUN(test_progress_levels);
@@ -10504,6 +10661,10 @@ int main(void) {
     RUN(test_monturas_mercado);
     RUN(test_corrales_cerca);
     RUN(test_corrales_encierro);
+    RUN(test_parada_calidad);
+    RUN(test_paradas_npc);
+    RUN(test_armas_gente);
+    RUN(test_armas_largas);
     printf("\n%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }

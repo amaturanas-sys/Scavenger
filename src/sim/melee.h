@@ -139,6 +139,21 @@ bool melee_parry_in_window(float windup_left);
 // Un parry a tiempo de me contra foe (el que golpeaba): el resultado es para foe. Un agarre que
 // no entra deja expuesto al que para (attacker_staggered).
 MeleeResult melee_parry(ParryKind k, const Fighter *me, const Fighter *foe, Rng *rng);
+// La calidad de la parada (v0.23.0): de 0, al abrirse la ventana (PARRY_WINDOW s antes del golpe), a 1, en el instante
+// del golpe; fuera de la ventana, 0. Una parada perfecta (PARRY_PERFECT o mas: los ultimos 75 ms) desarma al que golpeo,
+// sea cual sea la parada (melee_parry_perfect), y el rombo dorado se aviva en ella.
+#define PARRY_PERFECT 0.7f
+float melee_parry_quality(float windup_left);
+// Lo que suma una parada perfecta (quality de PARRY_PERFECT o mas) a lo que dio melee_parry: el rival armado suelta el
+// arma, salvo que la llave no haya entrado (r->landed en false).
+void melee_parry_perfect(MeleeResult *r, const Fighter *foe, float quality);
+// Las paradas de la gente (v0.23.0): un enemigo o uno de la tribu para el golpe de arma (ligero o pesado) que ve venir
+// de frente, con la probabilidad skill (su destreza: enemy_parry_skill, squad_arms), si tiene un arma en la mano y esta
+// de pie, sin desequilibrio y sin estar en mitad de un golpe. Devuelve la calidad de la parada (de 0,01 a 1), o 0 si no
+// paro. Con NPC_PARRY_DISARM o mas, el que golpeo suelta el arma; si no, queda desequilibrado. Los golpes de un bruto no
+// se paran (no le hace nada la parada): el juego ni lo intenta.
+#define NPC_PARRY_DISARM 0.8f
+float melee_npc_parry(const Fighter *def, MeleeMove incoming, float skill, Rng *rng);
 
 // El choque de aceros: los dos golpean a la vez. Un golpe (ligero o pesado) con arma contra el golpe con arma de un
 // rival al que le quedan CLASH_WINDOW s o menos para caer (la misma ventana que el parry) no entra: las hojas chocan,

@@ -54,3 +54,22 @@ bool squad_villager_alarm(float vx, float vz, float cx, float cz, const TargetCa
             return true;
     return false;
 }
+
+SquadArms squad_arms(Role role, bool champion, int id) {
+    static const char *const SHIELDS[3] = { "escudo.mano.cuero", "escudo.mano.umbo", "escudo.mano.lamina" };
+    unsigned h = (unsigned)id * 2654435761u;
+    h ^= h >> 15;
+    if (champion) return (SquadArms){ "arma.larga.guja", NULL, 0.45f };
+    switch (role) {
+    case ROLE_SOLDIER: return h & 1u ? (SquadArms){ "arma.corta.sable", SHIELDS[1 + (h >> 1) % 2u], 0.33f }
+                                     : (SquadArms){ "arma.larga.lanza", SHIELDS[(h >> 1) % 3u], 0.33f };
+    case ROLE_GUARD: return (SquadArms){ "arma.larga.lanza", SHIELDS[(h >> 1) % 3u], 0.3f };
+    case ROLE_LIEUTENANT: return (SquadArms){ "arma.larga.espada_larga", "escudo.mano.umbo", 0.38f };
+    case ROLE_HUNTER:
+    case ROLE_SCOUT: return (SquadArms){ "arma.corta.hacha_mano", NULL, 0.2f };
+    case ROLE_BUILDER: return (SquadArms){ "arma.corta.hacha_mano", NULL, 0.15f };
+    case ROLE_SMITH: return (SquadArms){ "arma.corta.maza", NULL, 0.18f };
+    case ROLE_HERDER: return (SquadArms){ "arma.larga.lanza", NULL, 0.15f };
+    default: return (SquadArms){ "arma.corta.daga", NULL, 0.1f };
+    }
+}

@@ -89,6 +89,9 @@ typedef struct {
     bool sheltered;    // escondido en una yurta o tienda (no se ve ni se le ataca)
     Vector3 hide_at;   // donde se esconde
     float sunk;        // s que le quedan en el agua helada (rompio el hielo: no se mueve hasta que lo saquen, v0.11.2)
+    // Desarmado (v0.23.0): una parada muy buena le hizo soltar su arma (squad_arms), que quedo en el suelo; va a recogerla o
+    // pelea a puño. En cero, armado.
+    bool disarmed;
 } Npc;
 
 typedef struct {
@@ -261,6 +264,9 @@ typedef struct {
     // Los escondites (D10): un bit por cueva (el i de World.caves): su pared falsa ya se rompio y el nicho se vacio. Una
     // partida vieja empieza con todos cerrados.
     uint64_t cave_hideouts;
+    // El arma que se le cayo al jugador (v0.23.0, una parada muy buena de un enemigo: src/game/combat_game.c): hasta que la
+    // recoja (o consiga otra), no la empuña aunque sea del equipo de siempre. Vacio: ninguna.
+    char pl_dropped[INV_ID_LEN];
 } GameActions;
 
 void ga_init(GameActions *ga, const Inventory *inv, Props *props, const Terrain *t, unsigned seed);
@@ -316,6 +322,15 @@ void ga_draw_gear(Props *props, const Inventory *inv, const InvItem *body, Vecto
 // aljaba, ni lo enfundado: su ropa es la de su malla.
 void ga_draw_wielded(Props *props, const InvItem *body, Vector3 pos, float yaw, const AnimTrack *track, float time,
                      const InvItem *right, const InvItem *left, Color light);
+// Las armas de la gente (v0.23.0): el arma (weapon) y el escudo (shield) de un enemigo o de uno de la tribu, en la mano al
+// pelear (out: el arma en su mano, el escudo embrazado) o guardados en paz (el arma al cinto o, la larga, cruzada a la
+// espalda; el escudo a la espalda). Lo que no tiene modelo, con su suplente (ga_gear_shown). scale agranda el arma en la
+// mano (el bruto: QUEMADA_BRUTO_ESCALA). NULL: nada.
+void ga_draw_npc_gear(Props *props, const Inventory *inv, const InvItem *body, Vector3 pos, float yaw, const AnimTrack *track,
+                      float time, const char *weapon, const char *shield, bool out, float scale, Color light);
+// La pieza que se ve (y la que cae al suelo) por la de id: la suya si tiene modelo; si no, su suplente con modelo
+// (inv_stand_in, src/sim/inventory.h); si tampoco, la suya.
+const char *ga_gear_shown(Props *props, const Inventory *inv, const char *id);
 // La persona (src/sim/gente.h: personaje.gente.pNN) que le toca a alguien por su id, su papel, su region y su sexo, con
 // sus colores en capas (*tinte false: los de su imagen). Si esa todavia no tiene modelo, otra de las que le tocan que lo
 // tenga; si ninguna, NULL: se dibuja el cuerpo de su clase, como antes. Lo puesto no va sobre la gente (su ropa es la de
