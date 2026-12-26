@@ -1,6 +1,13 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: las armas de la gente
+## Novedades: el agua estilizada
+
+- **La hondura tiñe el agua:** clara y transparente junto a la orilla, con el lecho a la vista, y teal oscuro y opaca en lo hondo; el mar conserva su color de siempre.
+- **Las caústicas:** dos capas cruzan despacio sobre el lecho en lo bajo, en ríos, lagos y mar; el hielo las apaga.
+- **Las cascadas, con su espuma:** la cortina es azul y traslúcida, con jirones verticales de espuma en dos capas que bajan más rápido cuanto más alta es la caída; en la cresta, una banda de espuma en la cortina y un óvalo de espuma sobre el agua antes del borde; al pie, una banda corta, un óvalo de espuma texturada sobre el agua y anillos blancos anchos que se abren aguas abajo. La cascada helada sigue quieta, sin espuma ni anillos.
+- **Lo de siempre sigue:** la espuma de las orillas, las rocas, los rápidos y de quien está en el agua; el shader va en GLSL ES 100 en Android y tiene su respaldo sin shader (`--sin-shader`). Sin cambios en la simulación ni en las partidas guardadas.
+
+## De la v0.23.0: las armas de la gente
 
 - **Las armas a la vista:** los enemigos y los tuyos llevan sus armas y sus escudos. En paz, guardados: el arma al cinto o, la larga, cruzada a la espalda, y el escudo y el arco a la espalda. Al pelear, el arma en la mano y el escudo embrazado. Cada uno de la tribu, la de su oficio: la guja los grandes guerreros, el sable o la lanza con escudo los soldados, el hacha los cazadores, la maza el herrero, la daga los demás.
 - **La parada perfecta:** en el último instante antes del golpe, el rombo se vuelve blanco y más grande; parar ahí además desarma al rival. Su arma sale despedida y, pasado el tambaleo, va a buscarla o pelea a puño.
