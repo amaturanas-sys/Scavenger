@@ -57,14 +57,14 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   - **Falta:** el tronco roto perdió en su malla la copa del árbol inclinado de su imagen (si el usuario manda otra); no
     hay zorro en el juego, así que no está entre los carroñeros; los caídos son los dos modelos del usuario (los
     soldados de la gente, en la rama nueva de abajo).
-- **Tierras quemadas más densas (en esta rama, sin versión todavía):** catorce grietas de lava (antes siete), hasta
+- **Tierras quemadas más densas (PR #218):** catorce grietas de lava (antes siete), hasta
   56 focos y hasta 56 ruinas por mancha (antes 24), aldeas y campamentos derruidos, torres y tramos sueltos; hasta 256
   árboles retorcidos (antes 64), a 5 m entre sí, y más troncos caídos; más refriegas, caídos y equipo tirado. Los
   `QCOSA_CUERPO` son ahora soldados con las cinco mallas de guerreros de la gente (`personaje.gente.p48` a `p51` y
   `p55`, en `quemada_soldado_id`), quietos en ocho posturas de los clips `morir`, `abatido` y `derribado`
   (`quemada_postura`), dibujados con `props_draw_item_track` (`src/game/quemadas_game.c`); los dos caídos del usuario
   siguen. Pruebas: `test_quemadas_cuerpos`, nueva, y umbrales de densidad en `test_quemadas_ruinas` y
-  `test_quemadas_arboles`; `sim_tests` pasa. **Falta:** compilar y mirar el juego (aquí no hay raylib ni cmake).
+  `test_quemadas_arboles`; `sim_tests` pasa. **Hecho:** PR #218 subido a `freebuff/f4f667bf17671bfd309433e3` con el CI en verde (Linux, Windows y Android; Linux compiló el juego e hizo las capturas) y las capturas de las tierras quemadas revisadas (densidad y soldados caídos en posturas, sin problemas visuales); no hay versión todavía.
 - **Lo del PR #216** (fusionado el 24/12; sale con la v0.21.0): los trece modelos de las ciudades que subió el usuario el 24/12 (imágenes de Gemini y sus mallas de Hunyuan3D, sin color; ver
   [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md), «Lo que ya llegó»). Cada malla, pintada desde su imagen con Hunyuan3D-2
   Paint (`hunyuan_pintar.py --murallas` y `--ciudades`, nuevo) e importada con su textura de 256 px (los edificios,
