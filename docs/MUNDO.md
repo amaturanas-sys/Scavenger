@@ -220,7 +220,8 @@ mirar si los vecinos están cargados.
 - **Lo hecho por el hombre, solo donde tiene sentido (`decor_layout`):**
   - en las afueras de los pueblos: tramos de cerca a lo largo del borde de los campos, un carro, un banco,
     barriles y tablas;
-  - junto a los campamentos de las tribus: un corral, un carro y barriles;
+  - junto a los campamentos de las tribus: un corral, un carro y barriles; desde la v0.22.0, adentro del corro, también
+    dos monturas ensilladas y atadas, con sus modelos, de la raza de su región (en el desierto, a veces camellos);
   - alrededor de las ruinas: restos (tablas, una cerca caída, barriles, a veces un carro o un cofre);
   - un puente sobre un arroyo, a menos de 220 m de cada pueblo, fuera de sus campos y de los demás lugares:
     - desde la v0.18.10, el del usuario (`decor_bridge_creek`): el completo, de una pieza, con el arco sobre el cauce y
@@ -383,7 +384,9 @@ mueven. Es convexa: de adentro a adentro se va derecho.
   con su puerta al centro y el fogón en la plaza; en las demás capitales, las casas van sueltas por el recinto (en el
   desierto, en fila entre los dos muros), lejos del muro, de sus escaleras, del palacio y de los barrios, y fuera de los
   caminos del centro a cada puerta. Crecen del centro hacia afuera con la gente. El templo del fuego queda en las
-  aldeas (en las ciudadelas, entre sus casas sueltas, no cabe). Los campos y los corrales, afuera, como antes.
+  aldeas (en las ciudadelas, entre sus casas sueltas, no cabe). Los campos y los corrales, afuera, como antes. Desde la
+  v0.22.0, en cada corral, sus monturas con sus modelos (`draw_corral`): tres en las capitales (la mitad, caballos de
+  guerra; en el desierto, camellos) y dos en las aldeas (la mitad, mulas y burros), quietas o pastando.
 - **Los edificios, modelos** (`CITY_MODELS`, `draw_building` en `src/game/city_game.c`): en las capitales y en las
   aldeas, cada tipo de edificio de una cultura que ya tiene su modelo (de las imágenes de Gemini del usuario; ver
   [MODELOS_CIUDADES.md](MODELOS_CIUDADES.md)) va en lugar del kit de vóxeles, con su puerta hacia la calle y hundido

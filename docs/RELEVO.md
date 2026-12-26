@@ -7,9 +7,56 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.21.0, las tierras quemadas, con lo del PR #216: su PR (#217, desde
-  `claude/scavenger-meal-prep-3f4kri`) y su release, que pidió el usuario («fusiona y publica después del bioma»).
-  Antes, la v0.20.1 (las ciudades por dentro y por fuera, PR #215), publicada el 24/12 con el APK y el ZIP de Windows.
+- **La versión:** v0.22.0, las monturas y los corrales: la primera de las tres partes del pedido del 25/12, cada una con
+  su PR y su versión, como eligió el usuario (desde `claude/scavenger-meal-prep-3f4kri`). Sale también lo del PR #218 de
+  Freebuff (las tierras quemadas más densas; abajo), que entró a `main` sin versión, con un commit de fusión en lugar
+  del squash. Antes, la v0.21.0 (las tierras quemadas, PR #217), publicada el 25/12 con el APK y el ZIP de Windows.
+- **El pedido del 25/12, en tres partes** (animales → combate → texturas; un PR y una versión por parte, con la fusión
+  y la release de cada una con el CI verde). Lo que contestó el usuario a las cuatro preguntas:
+  1. el jugador también puede quedar desarmado si un enemigo le para bien el golpe;
+  2. los brutos no son afectados por la parada (no se tambalean, no se abren y no sueltan el arma; su golpe entra como
+     si la parada fuera a destiempo, y el rombo dorado no se enciende con ellos);
+  3. los modelos que faltan (el escudo de mimbre `escudo.mano.mimbre`, el pavés `escudo.grande.paves` y la guja
+     `arma.larga.guja`) los genera él con los prompts que le pasé; mientras, los NPC usan las armas que tienen modelo;
+  4. un PR y una versión por parte.
+- **Lo de la v0.22.0: las monturas y los corrales** (la parte 1; ver [GDD.md](GDD.md), «Fauna» y «Valor, comercio,
+  caravanas y saqueo»):
+  - **las razas** (`MountBreed`, `breed_def`, `mount_breed_for` en `src/sim/animals.c`): el caballo estepario (tres),
+    el de guerra, el camello bactriano (dos), el dromedario, la mula y el burro (dos), cada una con su modelo del
+    inventario; la del lugar sale de su id (la misma siempre): las caravanas en camellos, la mitad de guerra en las
+    capitales y los ejércitos, la mitad mulas y burros en las aldeas, camellos en el desierto;
+  - **las monturas con sus modelos** (`fg_draw_deco_mount`, con su AnimTrack por id, y `ga_draw_rider`, el jinete con
+    la pelvis en el asiento): en los corrales de las ciudades (`draw_corral`), atadas en las tribus (`draw_tribe`), en
+    las caravanas (los camellos, el mercader con su persona y la escolta a caballo), en los carros de guerra
+    (`draw_chariot`) y bajo los de la tribu que parten a caballo (`trv_draw_world`); las cápsulas quedan de respaldo;
+  - **comprarlas** (`market_mounts`, `mount_price` en `src/sim/trade.c`; la opción «Monturas» en
+    `src/game/trade_game.c`): de 1 a 4 por día en las tribus, las aldeas, las capitales, los caravasares y las
+    caravanas; la comprada sale mansa y ensillada (`Animal.breed`), con la casa en el campamento más cercano, y la
+    misma visita no la vuelve a ofrecer (`GameActions.monturas_visita` y `monturas_vendidas`);
+  - **los corrales** (`AnimalPen`, `Animal.penned`, `animal_pen_*` en `src/sim/animals.c`; `fg_set_pens` y la
+    tranquera en `src/game/fauna_game.c`): los del campamento, leídos de los props en cada cuadro; F en la tranquera
+    encierra a las monturas y al ganado que andan con el jugador (hasta 12), que rodean la cerca y entran por ella;
+    F otra vez (o Mayús+F) los saca. Adentro pastan, beben, no siguen al jugador ni huyen y los cazadores no los cazan
+    (`pick_target`, `target_valid`). La cerca choca con el jugador, tramo a tramo (`animal_pen_walls`, en
+    `collide_player`), y deja de ser una obra para la cámara; la tranquera se cruza. Montar uno lo saca; el que se
+    vuelve salvaje salta la cerca; sin el corral, quedan sueltos;
+  - **un arreglo:** el lazo y la carne le daban al domado la casa del campamento inicial; ahora, la del más cercano
+    (`fg_home_camp`);
+  - **las pruebas:** `test_monturas_razas`, `test_monturas_mercado`, `test_corrales_cerca` y `test_corrales_encierro`,
+    nuevas (las de la fauna llevan los dos campos nuevos de `FaunaCtx`); `--ir corral` y `corral-<región>`,
+    `--comerciar monturas` y `montura-comprada`, y `--corral`; las capturas `monturas_*` y `corral_encerrados`, nuevas,
+    y `mundo_caravasar`, rehecha (se ve un jinete de la escolta);
+  - **Falta:** la gente de las tribus y la tripulación de los carros siguen siendo cápsulas (no se pidió); los
+    animales no chocan con la cerca de afuera (rodean el corral para entrar, y adentro no salen).
+- **Lo que sigue: la parte 2, el combate** (la v0.23.0): los aliados y los enemigos con sus armas y escudos (envainados y
+  colgados en paz, en la mano al pelear; el escudo para); la calidad de la parada (una muy buena desarma al que golpeó:
+  el arma cae al suelo, y lo levanta o pelea a puño; también al jugador); los NPC se paran entre ellos; los brutos, con
+  maza, hacha, espada larga y alabarda a escala ×1,6, a dos manos, y no afectados por la parada; y el arreglo de las
+  armas largas que no se levantan con F (`props_takeable`, de 1,2 m o menos). Después, **la parte 3, las texturas**
+  (la v0.24.0): la ficha de las 80 figuras de frente, de lado y de espaldas, antes y después; los arreglos de
+  `personajes.py` (lo que no se ve, del color de la ropa; las manos del tono de la cara; el color sin correr el tono;
+  la piel solo en la cara, el cuello y las manos; sin triángulos sueltos ni dados vuelta); rearmar las 68 personas sin
+  volver a pintar, y la textura de 256 px de los brutos, con el oscurecido corregido.
 - **Lo de la v0.21.0: las tierras quemadas,** el bioma que pidió el usuario el 24/12 (lo que eligió: una mancha por
   región, el fuego que quema, los brutos con sus modelos y, antes, las laderas; ver [MUNDO.md](MUNDO.md), «Las tierras
   quemadas»):
@@ -57,7 +104,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   - **Falta:** el tronco roto perdió en su malla la copa del árbol inclinado de su imagen (si el usuario manda otra); no
     hay zorro en el juego, así que no está entre los carroñeros; los caídos son los dos modelos del usuario (los
     soldados de la gente, en la rama nueva de abajo).
-- **Tierras quemadas más densas (PR #218):** catorce grietas de lava (antes siete), hasta
+- **Tierras quemadas más densas (PR #218, sale con la v0.22.0):** catorce grietas de lava (antes siete), hasta
   56 focos y hasta 56 ruinas por mancha (antes 24), aldeas y campamentos derruidos, torres y tramos sueltos; hasta 256
   árboles retorcidos (antes 64), a 5 m entre sí, y más troncos caídos; más refriegas, caídos y equipo tirado. Los
   `QCOSA_CUERPO` son ahora soldados con las cinco mallas de guerreros de la gente (`personaje.gente.p48` a `p51` y
@@ -246,6 +293,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-26 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la parte 1 del pedido del 25/12, las monturas y los corrales: las monturas con sus modelos y sus razas en las ciudades, las tribus, las caravanas, los carros y los jinetes que parten; comprarlas por plata en las tribus, las aldeas, las capitales, los caravasares y las caravanas; los corrales del campamento (F en la tranquera encierra o saca; adentro pastan, beben, no se alejan y no los cazan; la cerca choca); y la casa del domado en el campamento más cercano. Con la v0.22.0 y su release. Falta: las partes 2 (el combate) y 3 (las texturas), en «Ahora».
 - **2026-12-25 · Freebuff · `freebuff/f4f667bf17671bfd309433e3`:** las tierras quemadas más densas: catorce grietas, hasta 56 focos y hasta 56 ruinas (con aldeas y campamentos derruidos, torres y tramos sueltos), hasta 256 árboles retorcidos a 5 m y más troncos, refriegas y equipo tirado. Los `QCOSA_CUERPO` pasan a soldados con las cinco mallas de guerreros de la gente en ocho posturas quietas (`quemada_soldado_id`, `quemada_postura`, `props_draw_item_track`); siguen los dos caídos del usuario. `test_quemadas_cuerpos`, nueva, y umbrales de `test_quemadas_ruinas` y `test_quemadas_arboles`; `sim_tests`: 2.539.299 comprobaciones, 0 fallos; guardas: 0 errores. Falta: subir la rama, abrir el PR, ver el CI y mirar las capturas del juego.
 - **2026-12-25 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (#217):** las tierras quemadas, el bioma nuevo: una mancha por región que arde para siempre, con la fortaleza derruida en el medio, las grietas de lava, los focos y la quemadura; los dieciséis módulos y los cuatro árboles del usuario, pintados e importados (`tools/modelos/quemadas.py`, `src/sim/quemadas.inc`) y armados alrededor (la muralla de afuera con su puerta, el torreón, el pueblo, las torres y los campos); los caídos y lo tirado; los brutos (`ENEMY_BRUTE`) atados a su mancha; los animales que la rodean y los carroñeros que comen de los caídos. Después, lo que pidió el 25/12: el borde a manchones, nada verde (solo los árboles retorcidos), las brasas, los pedregales, los senderos y los troncos caídos, y el fuego eterno con sus chispas, su ceniza y su humo. Con el PR #216 (fusionado), la v0.21.0 y su release, que pidió el usuario. Falta: lo de «Ahora».
 - **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los tramos de muralla para las laderas, con las siete mallas que llegaron (las escalonadas, los quiebres y la empalizada de ladera) y dos mejoradas (la empalizada y la torre de piedra, redonda): cada tramo sigue el suelo (`tramo`: rampas de hasta 20 %, la escalonada donde el suelo sube como ella, nada flota, el adarve sin cortes; `test_murallas_laderas`). Guardadas, sin usar, las fuentes del bioma de las tierras quemadas (vistas, brutos y caídos). Falta: la fusión, la versión y la release, con el OK del usuario; las pendientes de piedra y de adobe y los zócalos, cuando lleguen sus mallas; el bioma, en su PR.

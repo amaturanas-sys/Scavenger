@@ -30,6 +30,9 @@
 #include "world/monturas.inc" // el asiento en la silla y la holgura del jinete (tools/modelos/jinete.py)
 
 #define SADDLE_ID "accesorio.arreo.silla_montar"
+#define CORRAL_ID "estructura.campamento.corral"
+#define GATE_REACH 3.0f // m de la tranquera del corral: F encierra o saca
+#define PEN_CALL 18.0f  // m del jugador: los de la tribu que entran con el al corral
 
 #define POP_TARGET 30        // animales salvajes vivos alrededor del jugador (hasta GA_MAX_ANIMALS con los de la tribu)
 #define POP_RADIUS 200.0f
@@ -297,6 +300,37 @@ void fg_test_hare(GameActions *ga, float px, float pz, float cam_yaw, const char
     a->x = x0 + sx * done, a->z = z0 + sz * done, a->yaw = atan2f(sx, sz);
     a->tx = a->x + sx, a->tz = a->z + sz;
     a->speed = v, a->fleeing = run, a->mode = run ? MODE_FLEE : MODE_GRAZE, a->alert = 0.0f;
+}
+
+// Prueba (--corral): un corral delante del jugador, con la tranquera a 2,5 m y hacia el, y seis animales de la tribu
+// que lo siguen (dos caballos, uno ensillado; un camello y tres ovejas). Con --tecla f 30 entran; con otra F, salen.
+void fg_test_corral(GameActions *ga, Props *props, const Terrain *t, const Player *p) {
+    float fx = sinf(p->yaw), fz = cosf(p->yaw), sx = fz, sz = -fx;
+    const InvItem *it = props->inv ? inventory_find(props->inv, CORRAL_ID) : NULL;
+    float reach = (it ? it->l * 0.5f : 5.0f) + 2.5f, cx = p->pos.x + fx * reach, cz = p->pos.z + fz * reach;
+    props_add(props, CORRAL_ID, (Vector3){ cx, terrain_height(t, cx, cz), cz }, p->yaw + PI * 0.5f); // su +u, hacia el jugador
+    fg_set_pens(props);
+    static const struct {
+        Species s;
+        float back, side;
+        int breed; // MountBreed + 1, o 0
+        bool saddle;
+    } AT[] = { { SPECIES_HORSE, 3.0f, -2.0f, BREED_STEPPE + 1, true }, { SPECIES_HORSE, 4.5f, 1.5f, BREED_STEPPE_2 + 1, false },
+               { SPECIES_CAMEL, 7.0f, -1.0f, BREED_BACTRIAN + 1, false }, { SPECIES_SHEEP, 2.5f, 2.5f, 0, false },
+               { SPECIES_SHEEP, 3.5f, 3.5f, 0, false }, { SPECIES_SHEEP, 5.5f, 3.0f, 0, false } };
+    for (int k = 0; k < (int)(sizeof(AT) / sizeof(AT[0])); k++) {
+        float x = p->pos.x - fx * AT[k].back + sx * AT[k].side, z = p->pos.z - fz * AT[k].back + sz * AT[k].side;
+        int i = fg_spawn_one(ga, AT[k].s, x, z, p->yaw);
+        if (i < 0) continue;
+        Animal *a = &ga->animals[i];
+        a->state = AT[k].saddle ? ANIMAL_SADDLED : ANIMAL_TAMED;
+        a->mode = MODE_FOLLOW;
+        a->breed = (unsigned char)AT[k].breed;
+        a->hunger = a->thirst = 0.1f;
+        a->alert = a->fear_humans = 0.0f;
+        fg_home_camp(ga, x, z, &a->home_x, &a->home_z);
+        a->tx = a->home_x, a->tz = a->home_z;
+    }
 }
 
 // ------------------------------------------------------------------ combate
@@ -610,6 +644,86 @@ static Swarm *hive_near(GameActions *ga, const Player *p) {
     return NULL;
 }
 
+// ------------------------------------------------------------------ los corrales (v0.22.0)
+// Los que construye la tribu (BUILD_CORRAL: el prop estructura.campamento.corral), leidos de los props en cada cuadro
+// (fg_set_pens). Con F en la tranquera entran los animales de la tribu que andan con el jugador; con Mayus+F salen.
+static AnimalPen g_pens[PEN_MAX];
+static int g_npens;
+
+void fg_set_pens(const Props *props) {
+    static const Inventory *inv;
+    static const InvItem *corral;
+    if (props->inv != inv) inv = props->inv, corral = inv ? inventory_find(inv, CORRAL_ID) : NULL;
+    g_npens = 0;
+    for (int i = 0; corral && i < props->count && g_npens < PEN_MAX; i++) {
+        const Prop *pr = &props->items[i];
+        if (pr->item == corral && !pr->flying) g_pens[g_npens++] = (AnimalPen){ pr->pos.x, pr->pos.z, pr->yaw, corral->l * 0.5f, corral->w * 0.5f };
+    }
+}
+
+const AnimalPen *fg_pens(int *n) {
+    *n = g_npens;
+    return g_pens;
+}
+
+// La tranquera mas cercana al jugador, a menos de GATE_REACH: su corral, o -1.
+static int gate_near(const Player *p, float *dist) {
+    int best = -1;
+    float bd = GATE_REACH;
+    for (int k = 0; k < g_npens; k++) {
+        float gx, gz;
+        animal_pen_gate(&g_pens[k], &gx, &gz);
+        float d = dist_xz(gx, gz, p->pos.x, p->pos.z);
+        if (d < bd) bd = d, best = k;
+    }
+    if (dist) *dist = bd;
+    return best;
+}
+
+// Los que van al corral: las monturas y el ganado de la tribu, sin jinete.
+static bool pen_kind(const Animal *a) {
+    AnimalClass c = species_def(a->species)->cls;
+    return alive(a) && (a->state == ANIMAL_TAMED || a->state == ANIMAL_SADDLED) && !a->ridden && (c == CLASS_MOUNT || c == CLASS_LIVESTOCK);
+}
+
+static bool in_pen(const Animal *a, int k) { return alive(a) && a->penned && animal_pen_at(&g_pens[k], 1, a->home_x, a->home_z, 0.0f) == 0; }
+
+// Cuantos entrarian con el jugador (los de la tribu sueltos, cerca) y cuantos hay adentro del corral k.
+static void pen_counts(const GameActions *ga, const Player *p, int k, int *come, int *inside) {
+    *come = *inside = 0;
+    for (int i = 0; i < ga->animal_count; i++) {
+        const Animal *a = &ga->animals[i];
+        if (in_pen(a, k)) (*inside)++;
+        else if (pen_kind(a) && !a->penned && adist(a, p->pos) < PEN_CALL) (*come)++;
+    }
+}
+
+// F (o Mayus+F) en la tranquera: encierra a los que andan con el jugador, hasta llenarlo; sin ellos, o con Mayus, saca a
+// los de adentro, que lo siguen (su casa vuelve a ser el campamento).
+static void pen_interact(GameActions *ga, const Player *p, int k, bool out, char *log, size_t len) {
+    int come, inside;
+    pen_counts(ga, p, k, &come, &inside);
+    int room = animal_pen_room(&g_pens[k]) - inside;
+    if (!out && come > 0 && room > 0) {
+        int n = 0;
+        for (int i = 0; i < ga->animal_count && n < room; i++) {
+            Animal *a = &ga->animals[i];
+            if (pen_kind(a) && !a->penned && adist(a, p->pos) < PEN_CALL && animal_pen_in(a, &g_pens[k])) n++;
+        }
+        snprintf(log, len, n < come ? T("Encierras %d animales en el corral: ya no caben más.") : T("Encierras %d animales en el corral: ahí no los cazan ni se alejan."), n);
+        return;
+    }
+    if (inside > 0 && (out || come == 0)) {
+        float hx, hz;
+        fg_home_camp(ga, g_pens[k].x, g_pens[k].z, &hx, &hz);
+        for (int i = 0; i < ga->animal_count; i++)
+            if (in_pen(&ga->animals[i], k)) animal_pen_out(&ga->animals[i], hx, hz);
+        snprintf(log, len, T("Sacas %d animales del corral: te siguen."), inside);
+        return;
+    }
+    snprintf(log, len, "%s", room <= 0 ? T("El corral está lleno (Mayús+F: sacar a los de adentro).") : T("Trae animales de la tribu contigo y pulsa F en la tranquera para encerrarlos."));
+}
+
 // ------------------------------------------------------------------ interaccion (F)
 static int nearest_interactable(const GameActions *ga, const Player *p, int *what, float *dist) {
     // what: 1 atado (dar de comer), 2 cadaver (despiezar), 3 ganado (ordeñar / sacrificar)
@@ -666,6 +780,12 @@ static void butcher(GameActions *ga, const Player *p, Animal *a, char *log, size
 
 float fg_interact_dist(GameActions *ga, const Player *p) {
     if (hive_near(ga, p)) return 0.0f;
+    int gate = gate_near(p, NULL);
+    if (gate >= 0) { // en la tranquera, F es para el corral (y gana a los animales que lo siguen, que estan al lado)
+        int come, inside;
+        pen_counts(ga, p, gate, &come, &inside);
+        if (come > 0 || inside > 0) return 0.0f;
+    }
     int what = 0;
     float d;
     return nearest_interactable(ga, p, &what, &d) >= 0 ? fmaxf(0.0f, d) : 1e9f;
@@ -689,6 +809,15 @@ void fg_interact(GameActions *ga, const Player *p, bool shift, char *log, size_t
         }
         return;
     }
+    int gate = gate_near(p, NULL);
+    if (gate >= 0) {
+        int come, inside;
+        pen_counts(ga, p, gate, &come, &inside);
+        if (come > 0 || inside > 0) {
+            pen_interact(ga, p, gate, shift, log, len);
+            return;
+        }
+    }
     int what = 0, i = nearest_interactable(ga, p, &what, NULL);
     if (i < 0) {
         snprintf(log, len, "%s", T("No hay ningún animal con el que hacer algo aquí."));
@@ -706,7 +835,9 @@ void fg_interact(GameActions *ga, const Player *p, bool shift, char *log, size_t
             return;
         }
         ig_use(ga, NULL, p, food, 1);
-        animal_feed(a, 0.0f, 0.0f);
+        float hx, hz; // su casa: el campamento mas cercano (antes, siempre el inicial)
+        fg_home_camp(ga, a->x, a->z, &hx, &hz);
+        animal_feed(a, hx, hz);
         snprintf(log, len, T("Le das carne al %s: ¡ahora es de la tribu y te defenderá!"), who);
         tg_xp(ga, XP_TAME, log, len);
     } else if (what == 5) { // un animal de la tribu con sed: un trago del odre
@@ -775,6 +906,17 @@ static void update_hint(GameActions *ga, const Player *p) {
                                                        : T("Colmena: enciende la antorcha (humo) antes de tomar la miel"));
         return;
     }
+    int gate = gate_near(p, NULL);
+    if (gate >= 0) {
+        int come, inside;
+        pen_counts(ga, p, gate, &come, &inside);
+        int room = animal_pen_room(&g_pens[gate]) - inside;
+        if (come > 0 && room > 0 && inside > 0)
+            snprintf(g_hint, sizeof(g_hint), T("F: encerrar %d animales · Mayús+F: sacar los %d de adentro"), come < room ? come : room, inside);
+        else if (come > 0 && room > 0) snprintf(g_hint, sizeof(g_hint), T("F: encerrar %d animales en el corral"), come < room ? come : room);
+        else if (inside > 0) snprintf(g_hint, sizeof(g_hint), come > 0 ? T("Corral lleno · Mayús+F: sacar los %d de adentro") : T("F: sacar los %d animales del corral"), inside);
+        if (g_hint[0]) return;
+    }
     if (i < 0) return;
     char who[48];
     lower(T(species_def(ga->animals[i].species)->name), who, sizeof(who));
@@ -815,7 +957,7 @@ void fg_update(GameActions *ga, Combat *cb, Player *p, Troop *troop, const Terra
     g_ref_count = n;
     bool caravan = ga_marching(ga) >= 0; // la tribu migra: el rebaño va con ella (src/sim/camps.h)
     FaunaCtx ctx = { hu, n, p->pos.x, p->pos.z, p->moving && ga->mounted < 0, 0.0f, 0.0f, night, water_depth_cb, (void *)t, ga->grass, caravan, ice_cb,
-                     burnt_cb, carrion_cb };
+                     burnt_cb, carrion_cb, g_pens, g_npens };
     // El agua la decide la fauna (src/sim/animals.c): vadean hasta su talla, cruzan nadando un rio al huir, al
     // perseguir o siguiendo a la tribu, rodean los lagos y pueden romper el hielo.
     FaunaEvents ev = { .n = 0 };
@@ -1032,11 +1174,15 @@ static bool g_hopping[GA_MAX_ANIMALS];
 static float g_hop_cycle[GA_MAX_ANIMALS], g_hop_ahead[GA_MAX_ANIMALS];
 static float g_hop_time = -1.0f;
 
-// El modelo de un animal: el de su especie o, si la especie tiene variante con modelo (id_2: el ibice, el camello
-// bactriano), la variante para la mitad de ellos (siempre los mismos: por su hueco en ga->animals).
+// El modelo de un animal: el de su raza (la montura comprada: Animal.breed), o el de su especie o, si la especie tiene
+// variante con modelo (id_2: el ibice, el camello bactriano), la variante para la mitad de ellos (siempre los mismos: por
+// su hueco en ga->animals).
 static const InvItem *animal_item(const GameActions *ga, Props *props, const Animal *a, int i) {
     static const InvItem *alt[SPECIES_COUNT];
     static bool looked[SPECIES_COUNT];
+    const BreedDef *b = a->breed > 0 ? breed_def((MountBreed)(a->breed - 1)) : NULL; // la montura comprada: su raza
+    const InvItem *own = b && b->species == a->species ? inventory_find(ga->inv, b->model) : NULL;
+    if (own && props_has_model(props, own)) return own;
     const SpeciesDef *d = species_def(a->species);
     const InvItem *it = inventory_find(ga->inv, d->model);
     if ((unsigned)a->species >= SPECIES_COUNT) return it;
@@ -1125,6 +1271,68 @@ static bool draw_saddle(Props *props, const InvItem *saddle, Vector3 seat, float
 
 bool fg_draw_saddle(const GameActions *ga, Props *props, Vector3 seat, float yaw) {
     return draw_saddle(props, inventory_find(ga->inv, SADDLE_ID), seat, yaw);
+}
+
+// Las monturas de adorno: el lugar del clip de cada una (por su id), para fundir el cambio de quieta a pastando o de
+// parada a al paso. Uno que no se dibujo en DECO_STALE s queda libre para otra; si no queda ninguno, va sin fundir.
+#define DECO_SLOTS 64
+#define DECO_STALE 0.5f
+typedef struct {
+    uint32_t id;
+    double drawn; // cuando se dibujo por ultima vez (GetTime); 0: libre
+    AnimTrack track;
+} DecoSlot;
+static DecoSlot g_deco[DECO_SLOTS];
+
+static AnimTrack *deco_track(uint32_t id) {
+    double now = GetTime();
+    int k = -1;
+    for (int i = 0; i < DECO_SLOTS; i++) {
+        DecoSlot *s = &g_deco[i];
+        if (s->drawn > 0.0 && s->id == id) {
+            s->drawn = now;
+            return &s->track;
+        }
+        if (k < 0 && (s->drawn <= 0.0 || now - s->drawn > DECO_STALE)) k = i;
+    }
+    if (k < 0) return NULL;
+    memset(&g_deco[k], 0, sizeof g_deco[k]);
+    g_deco[k].id = id, g_deco[k].drawn = now;
+    return &g_deco[k].track;
+}
+
+void fg_home_camp(const GameActions *ga, float x, float z, float *hx, float *hz) {
+    int k = camp_nearest(ga->camps, CAMPS_MAX, x, z, NULL);
+    *hx = k >= 0 ? ga->camps[k].x : x, *hz = k >= 0 ? ga->camps[k].z : z;
+}
+
+const char *fg_deco_rest_clip(uint32_t id, float time) {
+    uint32_t h = id * 2654435761u;
+    float span = 8.0f + (float)(h >> 24) / 255.0f * 12.0f; // de 8 a 20 s cada cosa
+    return ((int)floorf(time / span + (float)(h & 255u) / 255.0f) & 1) ? "pastar" : "idle";
+}
+
+bool fg_draw_deco_mount(Props *props, const Inventory *inv, uint32_t id, MountBreed breed, Vector3 pos, float yaw,
+                        const char *clip, float speed, float time, bool saddle, Vector3 *seat) {
+    const BreedDef *b = breed_def(breed);
+    const InvItem *it = b && inv ? inventory_find(inv, b->model) : NULL;
+    if (!it || !props_has_model(props, it)) return false;
+    float my = yaw - PI / 2.0f, tt = time + (float)(id & 1023u) * 0.0137f; // cada una a su tiempo; el modelo mira a +X
+    float rate = speed > 0.2f ? mount_gait_rate(clip, speed, it->h) : 1.0f;
+    AnimTrack *tr = deco_track(id);
+    if (!tr) { // sin lugar: sin fundir, y sin asiento (el jinete, a la altura del lomo)
+        props_draw_item_anim(props, it, pos, my, clip, tt * rate);
+        if (seat) *seat = (Vector3){ pos.x, pos.y + it->h * 0.72f, pos.z };
+        return true;
+    }
+    anim_track_rate(tr, clip, tt, rate);
+    props_draw_item_track(props, it, pos, my, clip, tt, 0.0f, tr);
+    if (!saddle && !seat) return true;
+    Vector3 s;
+    if (!props_bone_point(props, it, pos, my, tr, tt, "asiento", &s)) s = (Vector3){ pos.x, pos.y + it->h * 0.72f, pos.z };
+    else if (saddle) draw_saddle(props, inventory_find(inv, SADDLE_ID), s, my);
+    if (seat) *seat = s;
+    return true;
 }
 
 void fg_draw_world(const GameActions *ga, Props *props, const Terrain *t, float time) {

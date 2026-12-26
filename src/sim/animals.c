@@ -2,6 +2,7 @@
 #include "sim/hazards.h"
 #include "sim/lang.h"
 #include "sim/water.h"
+#include "sim/world.h"
 
 #include <math.h>
 #include <string.h>
@@ -84,6 +85,89 @@ int species_find(const char *name) {
         if ((dot && !strcmp(dot + 1, name)) || !strcmp(SPECIES[s].model, name)) return s;
     }
     return -1;
+}
+
+static const BreedDef BREEDS[BREED_COUNT] = {
+    [BREED_STEPPE]     = { SPECIES_HORSE,  "animal.montura.caballo_estepario",   N_("Caballo estepario"), 110.0f },
+    [BREED_STEPPE_2]   = { SPECIES_HORSE,  "animal.montura.caballo_estepario_2", N_("Caballo estepario"), 110.0f },
+    [BREED_STEPPE_3]   = { SPECIES_HORSE,  "animal.montura.caballo_estepario_3", N_("Caballo estepario"), 120.0f },
+    [BREED_WARHORSE]   = { SPECIES_HORSE,  "animal.montura.caballo_guerra",      N_("Caballo de guerra"), 240.0f },
+    [BREED_BACTRIAN]   = { SPECIES_CAMEL,  "animal.montura.camello_bactriano",   N_("Camello bactriano"), 150.0f },
+    [BREED_BACTRIAN_2] = { SPECIES_CAMEL,  "animal.montura.camello_bactriano_2", N_("Camello bactriano"), 150.0f },
+    [BREED_DROMEDARY]  = { SPECIES_CAMEL,  "animal.montura.dromedario",          N_("Dromedario"),        130.0f },
+    [BREED_MULE]       = { SPECIES_MULE,   "animal.montura.mula",                N_("Mula"),              80.0f },
+    [BREED_DONKEY]     = { SPECIES_DONKEY, "animal.montura.burro",               N_("Burro"),             50.0f },
+    [BREED_DONKEY_2]   = { SPECIES_DONKEY, "animal.montura.burro_2",             N_("Burro"),             50.0f },
+};
+
+const BreedDef *breed_def(MountBreed b) { return b >= 0 && b < BREED_COUNT ? &BREEDS[b] : NULL; }
+
+static uint32_t breed_hash(uint32_t h) {
+    h ^= h >> 16, h *= 0x7FEB352Du, h ^= h >> 15, h *= 0x846CA68Bu;
+    return h ^ (h >> 16);
+}
+
+MountBreed mount_breed_for(int region, MountPlace place, uint32_t id) {
+    static const MountBreed STEPPE[3] = { BREED_STEPPE, BREED_STEPPE_2, BREED_STEPPE_3 };
+    static const MountBreed CAMELS[3] = { BREED_BACTRIAN, BREED_BACTRIAN_2, BREED_DROMEDARY };
+    uint32_t h = breed_hash(id * 2654435761u + 0x9E3779B9u);
+    unsigned pick = h % 3u, roll = (h >> 8) % 12u; // cual de cada grupo, y de 0 a 11 para repartir
+    bool desert = region == REGION_DESERT;
+    switch (place) {
+    case MPLACE_CARAVAN: return CAMELS[pick];
+    case MPLACE_CAPITAL:
+        if (desert && roll < 8) return CAMELS[pick];
+        return roll % 2u ? BREED_WARHORSE : STEPPE[pick];
+    case MPLACE_ARMY: return roll < 6 ? BREED_WARHORSE : STEPPE[pick];
+    case MPLACE_VILLAGE:
+        if (roll < 3) return BREED_MULE;
+        if (roll < 6) return (h >> 20) & 1u ? BREED_DONKEY_2 : BREED_DONKEY;
+        return desert ? CAMELS[pick] : STEPPE[pick];
+    case MPLACE_TRIBE: return desert && roll < 6 ? CAMELS[pick] : STEPPE[pick];
+    case MPLACE_ESCORT: return desert && roll < 4 ? BREED_DROMEDARY : STEPPE[pick];
+    }
+    return STEPPE[pick];
+}
+
+// ------------------------------------------------------------------ corrales
+// Lo local de (x, z) en el corral (u a lo largo, v a lo ancho: la inversa del giro del modelo) y de vuelta.
+static void pen_local(const AnimalPen *p, float x, float z, float *u, float *v) {
+    float dx = x - p->x, dz = z - p->z, c = cosf(p->yaw), s = sinf(p->yaw);
+    *u = c * dx - s * dz, *v = s * dx + c * dz;
+}
+
+static void pen_world(const AnimalPen *p, float u, float v, float *x, float *z) {
+    float c = cosf(p->yaw), s = sinf(p->yaw);
+    *x = p->x + c * u + s * v, *z = p->z - s * u + c * v;
+}
+
+int animal_pen_at(const AnimalPen *pens, int n, float x, float z, float margin) {
+    for (int i = 0; pens && i < n; i++) {
+        float u, v;
+        pen_local(&pens[i], x, z, &u, &v);
+        if (fabsf(u) <= pens[i].hl - margin && fabsf(v) <= pens[i].hw - margin) return i;
+    }
+    return -1;
+}
+
+void animal_pen_gate(const AnimalPen *pen, float *x, float *z) { pen_world(pen, pen->hl, 0.0f, x, z); }
+
+int animal_pen_room(const AnimalPen *pen) { return (int)(4.0f * pen->hl * pen->hw / 8.0f); }
+
+int animal_pen_walls(const AnimalPen *pen, float out[PEN_WALLS][4]) {
+    float side = 0.5f * (pen->hw - PEN_GATE); // cada tramo de la tranquera, de su poste a la esquina
+    const float w[PEN_WALLS][4] = { // u, v del medio; mitad a lo largo de u y de v
+        { -pen->hl, 0.0f, PEN_FENCE, pen->hw + PEN_FENCE },
+        { 0.0f, -pen->hw, pen->hl + PEN_FENCE, PEN_FENCE },
+        { 0.0f, pen->hw, pen->hl + PEN_FENCE, PEN_FENCE },
+        { pen->hl, -(PEN_GATE + side), PEN_FENCE, side + PEN_FENCE },
+        { pen->hl, PEN_GATE + side, PEN_FENCE, side + PEN_FENCE },
+    };
+    for (int i = 0; i < PEN_WALLS; i++) {
+        pen_world(pen, w[i][0], w[i][1], &out[i][0], &out[i][1]);
+        out[i][2] = w[i][2], out[i][3] = w[i][3];
+    }
+    return PEN_WALLS;
 }
 
 void animal_init(Animal *a, Species s, float x, float z) {
@@ -457,7 +541,7 @@ static bool keep_with_group(Animal *a, int i, const Animal *all, int n, float dt
 // ------------------------------------------------------------------ cazadores
 static bool target_valid(const Animal *a, const Animal *all, int n, const FaunaCtx *c, float range) {
     if (a->tkind == TGT_ANIMAL) {
-        if (a->target < 0 || a->target >= n || !alive(&all[a->target]) || all[a->target].ridden) return false;
+        if (a->target < 0 || a->target >= n || !alive(&all[a->target]) || all[a->target].ridden || all[a->target].penned) return false;
         return adist(a, &all[a->target]) < range * 1.6f;
     }
     if (a->tkind == TGT_HUMAN) {
@@ -487,7 +571,7 @@ static void pick_target(Animal *a, int i, Animal *all, int n, const FaunaCtx *c)
     if (d->hunt_max > 0.0f && (a->hunger > 0.5f || a->state != ANIMAL_WILD)) {
         for (int k = 0; k < n; k++) {
             const Animal *p = &all[k];
-            if (k == i || !alive(p) || p->ridden || !species_is_prey(p->species)) continue;
+            if (k == i || !alive(p) || p->ridden || p->penned || !species_is_prey(p->species)) continue; // el encerrado, a salvo
             if (SPECIES[p->species].size > d->hunt_max || safe_in_water(p, a, c)) continue;
             if (d->leash > 0.0f && dist_xz(p->x, p->z, a->home_x, a->home_z) > d->leash) continue;
             if (a->state != ANIMAL_WILD && (p->state != ANIMAL_WILD || p->species != SPECIES_HARE)) continue;
@@ -846,9 +930,59 @@ static void update_wild(Animal *a, int i, Animal *all, int n, const FaunaCtx *c,
     start_rivalry(a, i, all, n);
 }
 
+// El encerrado (v0.22.0): afuera de su corral todavia, va a la tranquera y entra; adentro, pasta y da vueltas sin llegar a
+// la cerca (pen_keep lo deja adentro). Ni sigue al jugador, ni huye, ni caza.
+static void pen_step(Animal *a, const AnimalPen *p, const FaunaCtx *c, Rng *rng, float dt) {
+    const SpeciesDef *d = &SPECIES[a->species];
+    float u, v;
+    pen_local(p, a->x, a->z, &u, &v);
+    a->alert = 0.0f;
+    clear_target(a);
+    if (fabsf(u) > p->hl - PEN_MARGIN || fabsf(v) > p->hw - PEN_MARGIN) {
+        // Adentro (pegado a la cerca) o en la boca de la tranquera, derecho a ella: al medio. Afuera, a la tranquera,
+        // rodeando la cerca: de atras, primero a un costado; del costado, a la esquina de adelante; de adelante, a 2 m de
+        // la boca, derecho a ella.
+        bool inside = fabsf(u) < p->hl && fabsf(v) < p->hw, mouth = fabsf(v) < 0.4f && u > 0.0f && u < p->hl + 2.5f;
+        float side = v < 0.0f ? -1.0f : 1.0f, tu = 0.0f, tv = 0.0f, tx, tz;
+        if (!inside && !mouth) {
+            if (u >= p->hl) tu = p->hl + 2.0f;
+            else if (fabsf(v) >= p->hw) tu = p->hl + 2.0f, tv = side * (p->hw + 2.0f);
+            else tu = u, tv = side * (p->hw + 2.0f);
+        }
+        pen_world(p, tu, tv, &tx, &tz);
+        a->mode = MODE_FOLLOW;
+        move_towards(a, tx, tz, d->walk * 2.0f, dt);
+        return;
+    }
+    a->mode = MODE_GRAZE;
+    wander(a, c, rng, fmaxf(0.5f, fminf(p->hl, p->hw) - PEN_MARGIN - 0.8f), dt);
+}
+
+// Despues de moverse: el que estaba adentro de su corral no sale (se queda junto a la cerca). Sin su corral (lo
+// desarmaron), deja de estar encerrado.
+static void pen_keep(Animal *a, const FaunaCtx *c, float x0, float z0) {
+    int k = c->pens ? animal_pen_at(c->pens, c->pen_count, a->home_x, a->home_z, 0.0f) : -1;
+    if (k < 0) {
+        a->penned = false;
+        return;
+    }
+    const AnimalPen *p = &c->pens[k];
+    float u0, v0, u, v;
+    pen_local(p, x0, z0, &u0, &v0);
+    if (fabsf(u0) > p->hl - PEN_MARGIN + 0.05f || fabsf(v0) > p->hw - PEN_MARGIN + 0.05f) return; // todavia entrando
+    pen_local(p, a->x, a->z, &u, &v);
+    u = fmaxf(-(p->hl - PEN_MARGIN), fminf(p->hl - PEN_MARGIN, u)), v = fmaxf(-(p->hw - PEN_MARGIN), fminf(p->hw - PEN_MARGIN, v));
+    pen_world(p, u, v, &a->x, &a->z);
+}
+
 static void update_tamed(Animal *a, int i, Animal *all, int n, const FaunaCtx *c, Rng *rng, float dt, FaunaEvents *ev) {
     const SpeciesDef *d = &SPECIES[a->species];
     a->fleeing = false;
+    int pen = a->penned && c->pens ? animal_pen_at(c->pens, c->pen_count, a->home_x, a->home_z, 0.0f) : -1;
+    if (pen >= 0) {
+        pen_step(a, &c->pens[pen], c, rng, dt);
+        return;
+    }
     // Las presas domadas (monturas, ganado) tambien huyen de los cazadores.
     if (species_is_prey(a->species) && !d->defends) {
         float fx, fz;
@@ -992,12 +1126,13 @@ void fauna_update_each(Animal *all, int n, const FaunaCtx *c, void (*current)(vo
             // Sed: junto al agua beben solos; con mucha sed adelgazan y al final se van.
             float thirst0 = a->thirst;
             a->thirst += dt * THIRST_ANIMAL_RATE;
-            if (water_near(c, a->x, a->z)) a->thirst = fmaxf(0.0f, a->thirst - dt * THIRST_ANIMAL_RATE * 30.0f);
+            if (a->penned || water_near(c, a->x, a->z)) a->thirst = fmaxf(0.0f, a->thirst - dt * THIRST_ANIMAL_RATE * 30.0f); // o el bebedero
             if (thirst0 < 1.0f && a->thirst >= 1.0f) push(ev, FEV_THIRSTY, i, -1, 0.0f, WOUND_BRUISE);
             if (a->thirst > 1.0f) a->h.hp = fmaxf(a->h.hp_max * 0.15f, a->h.hp - dt * 0.12f);
             bool parched = a->thirst > 2.0f;
-            if ((a->hunger > 2.0f || parched) && !a->ridden) { // abandona a la tribu
+            if ((a->hunger > 2.0f || parched) && !a->ridden) { // abandona a la tribu (y salta la cerca)
                 a->state = ANIMAL_WILD;
+                a->penned = false;
                 a->mode = MODE_GRAZE;
                 a->group = -1;
                 a->home_x = a->tx = a->x;
@@ -1030,6 +1165,7 @@ void fauna_update_each(Animal *all, int n, const FaunaCtx *c, void (*current)(vo
         default: update_wild(a, i, all, n, c, rng, dt, ev); break;
         }
         if (a->state != ANIMAL_BOUND) water_step(a, c, x0, z0);
+        if (a->penned) pen_keep(a, c, x0, z0);
         a->speed = dt > 0.0f ? dist_xz(a->x, a->z, x0, z0) / dt : 0.0f;
         ice_roll(a, i, c, rng, dt, ev);
         if (a->speed > d->walk * 2.5f) a->stamina = fmaxf(0.0f, a->stamina - tire_rate(d) * dt);
@@ -1041,7 +1177,7 @@ void fauna_update_each(Animal *all, int n, const FaunaCtx *c, void (*current)(vo
 
 void animal_update(Animal *a, float dt, float px, float pz, Rng *rng) {
     FaunaHuman h = { px, pz, false, false, false, false };
-    FaunaCtx c = { &h, 1, px, pz, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL };
+    FaunaCtx c = { &h, 1, px, pz, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0 };
     fauna_update(a, 1, &c, rng, dt, NULL);
 }
 
@@ -1115,6 +1251,28 @@ bool animal_feed(Animal *a, float camp_x, float camp_z) {
     a->home_z = a->tz = camp_z;
     clear_target(a);
     return true;
+}
+
+// Al corral (v0.22.0): el manso o ensillado que no lleva jinete queda encerrado, con el centro del corral por casa (asi se
+// lo vuelve a encontrar aunque cambie el orden de los props). Entra solo por la tranquera (pen_step).
+bool animal_pen_in(Animal *a, const AnimalPen *pen) {
+    if ((a->state != ANIMAL_TAMED && a->state != ANIMAL_SADDLED) || a->ridden || !alive(a)) return false;
+    a->penned = true;
+    a->home_x = a->tx = pen->x;
+    a->home_z = a->tz = pen->z;
+    a->mode = MODE_GRAZE;
+    a->alert = 0.0f;
+    clear_target(a);
+    return true;
+}
+
+// Fuera del corral: vuelve a seguir al jugador, con la casa en el campamento.
+void animal_pen_out(Animal *a, float home_x, float home_z) {
+    a->penned = false;
+    a->home_x = a->tx = home_x;
+    a->home_z = a->tz = home_z;
+    a->mode = MODE_FOLLOW;
+    clear_target(a);
 }
 
 bool animal_saddle(Animal *a) {

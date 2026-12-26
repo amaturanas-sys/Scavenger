@@ -219,6 +219,17 @@ La v0.18.7 (el choque de aceros, los golpes a caballo y la caída del jinete) ag
 
 Las partidas de referencia cargan con el mismo resumen.
 
+La v0.22.0 (las monturas con sus modelos, comprarlas y los corrales) agregó, sin migraciones y al final de cada struct:
+- a `Animal`, `breed`: la raza de la montura comprada (`MountBreed` + 1, con su modelo). En cero, la de su especie, como
+  antes;
+- a `Animal`, `penned`: encerrado en un corral, el que tiene adentro su casa (`home_x`, `home_z`, el medio del corral).
+  Los corrales no se guardan aparte: salen de los props del campamento en cada cuadro (`fg_set_pens`). En cero, nadie
+  está encerrado;
+- a `GameActions`, `monturas_visita` y `monturas_vendidas`: las últimas ocho visitas a un mercado y las monturas que ya
+  se vendieron en cada una, para que la misma visita no las vuelva a ofrecer. En cero, ninguna se vendió.
+
+Las partidas de referencia cargan con el mismo resumen.
+
 ## El esquema congelado de las partidas planas
 
 `src/game/save_v1.inc` describe con números fijos los structs de las partidas planas (formato 1, hasta la v0.4.3). Se volcó una sola vez, con `sf_dump_c`, desde el esquema de la v0.4.4, que era idéntico al de la v0.4.3, y **no se regenera**: describe archivos viejos, no los structs de hoy.

@@ -327,6 +327,8 @@ static const SfField SF_F_Animal[] = {
     SF_ONE(Animal, foal, "float", SF_FLOAT, NULL),
     SF_ONE(Animal, pregnant, "float", SF_FLOAT, NULL),
     SF_ONE(Animal, sunk, "float", SF_FLOAT, NULL),
+    SF_ONE(Animal, breed, "unsigned char", SF_UINT, NULL),
+    SF_ONE(Animal, penned, "bool", SF_BOOL, NULL),
 };
 static const SfType SF_T_Animal = SF_TYPE(Animal, SF_F_Animal);
 
@@ -629,6 +631,8 @@ static const SfField SF_F_GameActions[] = {
     SF_ONE(GameActions, tribe_looted, "unsigned", SF_UINT, NULL),
     SF_ARR(GameActions, nave_visita, "uint32_t", SF_UINT, NULL),
     SF_ARR(GameActions, nave_contratados, "uint8_t", SF_UINT, NULL),
+    SF_ARR(GameActions, monturas_visita, "uint32_t", SF_UINT, NULL),
+    SF_ARR(GameActions, monturas_vendidas, "uint8_t", SF_UINT, NULL),
     SF_ONE(GameActions, start_yurts, "int", SF_INT, NULL),
     SF_ARR(GameActions, cities, "City", SF_STRUCT, &SF_T_City),
     SF_ONE(GameActions, tribute_season, "int", SF_INT, NULL),

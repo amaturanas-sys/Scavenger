@@ -219,6 +219,32 @@ static int add_good(const char **out, int n, int max, const char *id) {
     return n + 1;
 }
 
+int market_mounts(MarketKind k, Region r, uint32_t key, int day, MountBreed out[MOUNT_OFFER_MAX]) {
+    MountPlace place;
+    switch (k) {
+    case MARKET_TRIBE: place = MPLACE_TRIBE; break;
+    case MARKET_VILLAGE: place = MPLACE_VILLAGE; break;
+    case MARKET_CAPITAL: place = MPLACE_CAPITAL; break;
+    case MARKET_CARAVAN: place = MPLACE_CARAVAN; break;
+    default: return 0;
+    }
+    uint32_t h = key * 2654435761u ^ (uint32_t)day * 0x85EBCA6Bu ^ (uint32_t)k * 0xC2B2AE35u;
+    h ^= h >> 15, h *= 0x2C1B3C6Du, h ^= h >> 12, h *= 0x297A2D39u, h ^= h >> 15;
+    int n = 1 + (int)(h % MOUNT_OFFER_MAX);
+    for (int i = 0; i < n; i++) out[i] = mount_breed_for(r, place, h + (uint32_t)i * 0x9E3779B9u);
+    return n;
+}
+
+int mount_price(MountBreed b, Region r) {
+    const BreedDef *d = breed_def(b);
+    if (!d) return 0;
+    float f = 1.0f;
+    if (d->species == SPECIES_HORSE) f = r == REGION_STEPPE ? PRICE_CHEAP : r == REGION_FOREST || r == REGION_FJORD ? PRICE_DEAR : 1.0f;
+    else if (d->species == SPECIES_CAMEL) f = r == REGION_DESERT ? PRICE_CHEAP : PRICE_DEAR;
+    else if (d->species == SPECIES_DONKEY && r == REGION_DESERT) f = PRICE_CHEAP;
+    return (int)floorf(d->value * f * TRADE_BUY_MARKUP + 0.5f);
+}
+
 int market_goods(MarketKind k, Region r, const char **out, int max) {
     int n = 0;
     if (k >= 0 && k < MARKET_KINDS)

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "game/camp_game.h"
+#include "game/fauna_game.h"
 #include "game/inventory_game.h"
 #include "platform.h"
 #include "raymath.h"
@@ -1514,8 +1515,11 @@ static void draw_causeway(const Terrain *t, const Settlement *s, int idx, const 
     rlEnableBackfaceCulling();
 }
 
-// Un corral: postes y dos travesaños que siguen el terreno, y un par de caballos.
-static void draw_corral(const Terrain *t, const CityLot *l, float time, int idx) {
+// Un corral: postes y dos travesaños que siguen el terreno, y sus monturas (src/sim/animals.h, mount_breed_for: en la
+// capital, tres, la mitad de guerra; en la aldea, dos, la mitad mulas y burros; en el desierto, camellos), de lado a lado
+// del lote, cada una quieta o pastando a ratos. Sin modelo, los caballos de capsulas de antes.
+static void draw_corral(const GameActions *ga, Props *props, const Terrain *t, const CityLot *l, Region rg, bool cap, float time,
+                        int idx, int lot) {
     static const Color WOOD = { 104, 78, 52, 255 };
     float hl = l->l * 0.5f, hw = l->w * 0.5f;
     Vector3 c[4] = { lot_point(t, l, -hl, -hw), lot_point(t, l, hl, -hw), lot_point(t, l, hl, hw), lot_point(t, l, -hl, hw) };
@@ -1533,9 +1537,15 @@ static void draw_corral(const Terrain *t, const CityLot *l, float time, int idx)
             DrawCylinderEx((Vector3){ a.x, a.y + h, a.z }, (Vector3){ b.x, b.y + h, b.z }, 0.05f, 0.05f, 4, WOOD);
         }
     }
-    for (int k = 0; k < 2; k++) {
-        Vector3 h = lot_point(t, l, ((float)k - 0.5f) * hl, ((float)k - 0.5f) * hw * 0.6f);
-        cb_draw_horse(h, l->yaw + (float)k * 2.0f + (float)idx, 0.0f, time + (float)k, false);
+    int n = cap ? 3 : 2;
+    for (int k = 0; k < n; k++) {
+        uint32_t id = folk_id((uint32_t)idx, 40u + (uint32_t)lot, (uint32_t)k);
+        float along = ((float)k - 0.5f * (float)(n - 1)) * hl * 0.55f, across = ((float)(k & 1) - 0.5f) * hw * 0.3f;
+        Vector3 h = lot_point(t, l, along, across);
+        float yaw = -l->yaw + ((float)(id & 255u) / 255.0f - 0.5f) * 0.8f + (float)(k & 1) * PI; // a lo ancho, una al lado de otra
+        MountBreed breed = mount_breed_for(rg, cap ? MPLACE_CAPITAL : MPLACE_VILLAGE, id);
+        if (!fg_draw_deco_mount(props, ga->inv, id, breed, h, yaw, fg_deco_rest_clip(id, time), 0.0f, time, false, NULL))
+            cb_draw_horse(h, l->yaw + (float)k * 2.0f + (float)idx, 0.0f, time + (float)k, false);
     }
 }
 
@@ -1903,7 +1913,7 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
             break;
         }
         case LOT_CORRAL:
-            if (d < FIELD_DRAW) draw_corral(t, l, time, idx);
+            if (d < FIELD_DRAW) draw_corral(ga, props, t, l, (Region)s->region, cap, time, idx, i);
             break;
         default: break;
         }

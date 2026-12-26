@@ -46,6 +46,18 @@ bool fg_mount_seat(const GameActions *ga, Props *props, const Terrain *t, float 
 // La silla de montar en un asiento (seat: donde va la pelvis del jinete; yaw: el del modelo de la montura, que mira a +X).
 // false si la silla no tiene modelo.
 bool fg_draw_saddle(const GameActions *ga, Props *props, Vector3 seat, float yaw);
+// Una montura de adorno, que no es un animal de la simulacion: los caballos de los corrales de las ciudades, los atados en
+// los campamentos de las tribus, los camellos y la escolta de las caravanas, los del carro de guerra y los de los que
+// parten. El modelo de su raza (src/sim/animals.h) en pos, avanzando segun yaw (0 = +Z), con su clip: una marcha, al
+// ritmo de speed (m/s; 0, parada), sin que los cascos patinen. Cada una (id) con su lugar de clip, para fundir los cambios. Con silla (saddle), en su asiento; en seat (si no es
+// NULL), donde va la pelvis del jinete. false si la raza no tiene modelo: el que llama dibuja lo de antes.
+bool fg_draw_deco_mount(Props *props, const Inventory *inv, uint32_t id, MountBreed breed, Vector3 pos, float yaw,
+                        const char *clip, float speed, float time, bool saddle, Vector3 *seat);
+// El clip de una montura de adorno parada: quieta o pastando, a ratos de 8 a 20 s (siempre igual para su id).
+const char *fg_deco_rest_clip(uint32_t id, float time);
+// La casa de un animal de la tribu (Animal.home_x, home_z: alli vuelve cuando no sigue al jugador): el campamento plantado
+// mas cercano a (x, z) (src/sim/camps.h, camp_nearest); si no hay ninguno, (x, z).
+void fg_home_camp(const GameActions *ga, float x, float z, float *hx, float *hz);
 // Sexo y lo heredado de un animal, para leer: «hembra · velocidad +12 % · aguante −3 %».
 const char *fg_traits_text(const Animal *a);
 
@@ -82,6 +94,12 @@ bool fg_cut_grass(GameActions *ga, Props *props, const Player *p, char *log, siz
 // F junto a un animal (o una colmena): dar de comer o de beber, despiezar, ordeñar, la miel;
 // shift junto al ganado: sacrificarlo. fg_interact_dist: a que distancia esta (1e9 si no hay).
 float fg_interact_dist(GameActions *ga, const Player *p);
+// Los corrales de la tribu (v0.22.0), leidos de los props: en cada cuadro, antes de fg_update. En la tranquera de uno, F
+// encierra a los animales de la tribu que andan con el jugador y Mayus+F los saca (fg_interact). fg_pens: los de ahora.
+void fg_set_pens(const Props *props);
+const AnimalPen *fg_pens(int *n);
+// Prueba (--corral): un corral delante del jugador, con la tranquera hacia el, y seis animales de la tribu que lo siguen.
+void fg_test_corral(GameActions *ga, Props *props, const Terrain *t, const Player *p);
 // El piso del animal i (sus pies, sin alt): el suelo o el tablero de un puente o un muelle por el que va.
 float fg_animal_ground(const GameActions *ga, const Terrain *t, int i);
 void fg_interact(GameActions *ga, const Player *p, bool shift, char *log, size_t len);

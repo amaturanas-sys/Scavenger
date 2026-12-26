@@ -298,6 +298,23 @@ Las tierras quemadas (v0.21.0), el bioma nuevo, con los modelos del usuario:
   del usuario (las torres y el torreón de los fiordos, las terrazas de la estepa seca, las casas, los palacios, el
   granero, el templo y el cuartel).
 
+Las monturas y los corrales (v0.22.0):
+- **Las monturas, con sus modelos:** en los corrales de las capitales (tres) y de las aldeas (dos), atadas en los
+  campamentos de las tribus, en las caravanas (los camellos cargados y los caballos de la escolta, con sus jinetes), en
+  los carros de guerra y bajo los de la tribu que parten a caballo. Cada lugar, con las razas de su región: el caballo
+  estepario (tres pelajes), el de guerra, el camello bactriano, el dromedario, la mula y el burro.
+- **Comprarlas:** la opción «Monturas» del diálogo, en los campamentos de las tribus, las aldeas, las capitales, los
+  caravasares y las caravanas: de 1 a 4 por día, por plata, según la región (el caballo, barato en la estepa; el
+  camello, en el desierto). Llegan mansas y ensilladas, y te siguen.
+- **Los corrales del campamento:** con F en la tranquera, las monturas y el ganado que te siguen entran (hasta 12); con
+  F otra vez, o Mayús+F, salen. Adentro pastan, beben del bebedero, no se alejan y los depredadores no los cazan. La
+  cerca choca y la tranquera se cruza.
+- **Un arreglo:** el animal domado con el lazo o con carne tiene su casa en el campamento más cercano (antes, siempre
+  en el inicial).
+- **Lo del PR #218 (de Freebuff):** las tierras quemadas más densas (el doble de grietas, hasta 56 focos y 56 ruinas,
+  con aldeas y campamentos derruidos; hasta 256 árboles retorcidos y más troncos caídos) y los soldados caídos, con las
+  mallas de los guerreros de la gente en ocho posturas quietas.
+
 Pruebas: `--ir quemada-<región>` (y `-cerca`, `-bruto`, `-ruina-<n>`); `test_quemadas`, `test_quemadas_quema`,
 `test_quemadas_brutos`, `test_quemadas_ruinas`, `test_quemadas_fauna`, `test_quemadas_borde`, `test_quemadas_arboles`,
 `test_quemadas_pasto`, `test_quemadas_senderos` y `test_quemadas_frente`, nuevas, en `sim_tests`.
