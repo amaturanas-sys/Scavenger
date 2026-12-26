@@ -1160,6 +1160,7 @@ Una escala apoyada en la muralla: F para subir.	A ladder against the wall: F to 
 %s le arranca el escudo al %s.	%s rips the shield from the %s.
 %s mató a un %s.	%s killed a %s.
 %s murió de sus heridas. La tribu está de luto (moral -6).	%s died of their wounds. The tribe mourns (morale -6).
+%s para el golpe del %s y le hace soltar el arma.	%s parries the %s's blow and makes them drop their weapon.
 %s te venda las heridas.	%s binds your wounds.
 %s terminó de tratar tus secuelas: vuelves a tener todo tu aguante.	%s finished treating your lasting injury: your full stamina is back.
 %s trata tus secuelas: quédate en el campamento hasta que ceda.	%s is treating your lasting injury: stay in camp until it eases.
@@ -1206,8 +1207,10 @@ El %s cae abatido: F lo toma prisionero; H lo remata.	The %s goes down: F takes 
 El %s deja botín (F para recogerlo).	The %s drops loot (F to pick up).
 El %s despierta y huye a avisar a los suyos.	The %s wakes up and runs off to warn their own.
 El %s esquiva la lanza.	The %s dodges the lance.
+El %s le hace soltar el arma a %s.	The %s makes %s drop their weapon.
 El %s para la lanza con el escudo.	The %s stops the lance with his shield.
 El %s para tu %s%s.	The %s blocks your %s%s.
+El %s para tu golpe: quedas abierto un momento.	The %s parries your blow: you're open for a moment.
 El %s se ahoga bajo el hielo.	The %s drowns under the ice.
 El %s se espanta ante las pieles de fiera y retrocede.	The %s is frightened by the beast pelts and backs off.
 El %s se zafa del agarre: ¡quedas expuesto!	The %s breaks the hold: you're exposed!
@@ -1305,6 +1308,7 @@ Te untas el ungüento: cierra las heridas y corta el veneno.	You apply the salve
 Te vendas %d herida%s con hierbas curativas.	You bind %d wound%s with healing herbs.
 Te zafas del agarre del %s.	You break the %s's hold.
 Tu %s se traba en el golpe: pierdes el ritmo (el sable corta limpio).	Your %s snags on the blow: you lose your rhythm (the sabre cuts clean).
+Tu arma cae al suelo (F para recogerla).	Your weapon falls to the ground (F to pick it up).
 Tu arma no tiene gancho (hacha, guja o alabarda).	Your weapon has no hook (axe, glaive or halberd).
 Tu golpe pesado rompe la guardia del %s.	Your heavy strike breaks the %s's guard.
 Un %s mata a un %s.	A %s kills a %s.
@@ -1332,8 +1336,10 @@ patada con el escudo: pierde la guardia	kick with the shield: loses guard
 ¡Diana! Matas al %s (%s).	Bullseye! You kill the %s (%s).
 ¡Disparo parto! %s	Parthian shot! %s
 ¡El %s despierta y se te echa encima!	The %s wakes up and lunges at you!
+¡El %s para tu golpe y te hace soltar el arma! (F para recogerla)	The %s parries your blow and makes you drop your weapon! (F to pick it up)
 ¡El %s te arranca el escudo! (1 a 9 para volver a empuñar)	The %s tears your shield away! (1 to 9 to wield again)
-¡El %s te desarma con una llave! (1 a 9 para volver a empuñar)	The %s disarms you with a lock! (1 to 9 to wield again)
+¡El %s te desarma con una llave! Tu arma cae al suelo (F para recogerla).	The %s disarms you with a lock! Your weapon falls to the ground (F to pick it up).
+¡El bruto no se detiene: tu parada no le hace nada! Quedas expuesto.	The brute doesn't stop: your parry does nothing to it! You're exposed.
 ¡El carro de guerra arrolla a %s!	The war chariot runs %s down!
 ¡El carro de guerra te arrolla!	The war chariot runs you down!
 ¡El hielo se rompe bajo un %s! Forcejea en el agua helada.	The ice breaks under a %s! It struggles in the freezing water.
@@ -1344,11 +1350,13 @@ patada con el escudo: pierde la guardia	kick with the shield: loses guard
 ¡La guardia del almacén imperial sale a tu encuentro!	The imperial storehouse guard comes out to meet you!
 ¡La lanza pesada rompe la formación! Alcanzas a %d de una sola carga.	The heavy lance breaks the formation! You strike %d in a single charge.
 ¡Lanza en ristre!	Lance couched!
+¡Le haces soltar el arma al %s!	You make the %s drop their weapon!
 ¡Los aceros chocan! El golpe pesado del %s se impone: te tambaleas.	Steel clashes! The %s's heavy blow wins out: you stagger.
 ¡Los aceros chocan! Tu golpe pesado se impone: el %s se tambalea.	Steel clashes! Your heavy blow wins out: the %s staggers.
 ¡Los aceros chocan! Tu golpe y el del %s se encuentran: ninguno pasa.	Steel clashes! Your blow meets the %s's: neither gets through.
 ¡Los forajidos de la cueva salen a la boca!	The cave's outlaws come out of the mouth!
 ¡Los guerreros de la tribu defienden su refugio!	The tribe's warriors defend their refuge!
+¡Parada perfecta! El %s suelta el arma.	Perfect parry! The %s drops their weapon.
 ¡Parry! El %s queda abierto.	Parry! The %s is wide open.
 ¡Te muerde un %s: veneno! Véndate con hierbas (B).	A %s bites you: poison! Bind it with herbs (B).
 ¡Tu %s se quiebra en el golpe! El temple había salido mal.	Your %s shatters on the blow! The temper had gone wrong.

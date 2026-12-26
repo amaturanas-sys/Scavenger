@@ -42,6 +42,12 @@ const char *pack_name(PackSize s);           // T()
 float item_kg(const InvItem *it);
 // ¿Se puede llevar en un contenedor? (no las construcciones ni los vehiculos)
 bool item_storable(const InvItem *it);
+// Las armas y los escudos largos (v0.23.0: la lanza, la guja, la alabarda, el pavés) van atados a la mochila o a las
+// alforjas aunque pasen de su medida (hasta 3 m, lo que se guarda).
+bool item_strapped(const InvItem *it);
+// Lo que se levanta del suelo con F: lo de 1,2 m o menos y, desde la v0.23.0, las armas y los escudos de hasta 5 m (la
+// pica y la lanza pesada, que no se guardan, se llevan en brazos). Nunca lo pintado en el suelo.
+bool item_takeable(const InvItem *it);
 // Pieza de equipo: guarda su estado y no se apila.
 bool item_is_gear(const char *id);
 // Lo que cabe segun el tipo: bolsillos (2 kg, lo pequeño), mochila (25 kg),

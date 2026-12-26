@@ -524,7 +524,11 @@ misma mancha, siempre igual.
 - **Los brutos:** de 2 a 4 por mancha, gigantes de 2,7 m (los seis del usuario, `personaje.bruto.*`, con el esqueleto y
   los clips del cuerpo gigante).
   - Rondan, persiguen a quien entra y nunca salen de lo quemado: el que va tras alguien que salió se planta en el borde.
-  - Mucha vida (400), golpes lentos y pesados a puño limpio; no huyen, no sangran y no se les gana la espalda.
+  - Mucha vida (400) y golpes lentos y pesados; no huyen, no sangran y no se les gana la espalda.
+  - Desde la v0.23.0, cada uno con su arma grande, a dos manos y a ×1,6 de su tamaño (`quemada_bruto_arma`,
+    `QUEMADA_BRUTO_ESCALA`): la espada larga, el hacha, la maza o la alabarda. Pegan lo mismo que a puño, pero la
+    espada, el hacha y la alabarda cortan, y la maza golpea. La parada no les hace nada: no se tambalean, no se abren
+    y no sueltan el arma.
   - Al vencido lo levanta otra vez su rabia a los 10 minutos, si el jugador no está a menos de 60 m de donde empezó.
 - **Los animales** las rodean y salen de ellas; los carroñeros (el lobo, el perro salvaje, la hiena y el coyote), con
   hambre, entran a comer de los caídos.

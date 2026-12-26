@@ -406,6 +406,7 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | El último aliento | `--ultimo-aliento rodillas` (de rodillas, con la cuenta y el halo oscuro), `en_pie` (levantado, con el halo de túnel) o `muerte` (cae muerto y vuelve donde descansaba), en el cuadro 20. A caballo (`--montado galope --pos 400 400 --rumbo 0 --giro-camara 90 --vista media --frames 52 --secuencia 10 3`), cae de la silla de costado y el caballo sigue |
 | El choque de aceros | `--choque --giro-camara 80 --vista media`: un bandido con su sable a un paso va a por el jugador, que saca el suyo y golpea cuando al golpe del bandido le faltan 0,12 s; la foto sale sola dos cuadros después de las chispas (no hace falta `--frames` justo). El mensaje dice «¡Los aceros chocan!» (`src/sim/melee.h`, `melee_clash`) |
 | Los golpes a caballo | Del torso para arriba, según el arma (`anim_rider_layer`): el tajo, `--montado quieto --tecla h 20 --giro-camara 90 --vista media --frames 34 --secuencia 6 2`; la lanza en ristre y la estocada de la carga, `--montado lanza --giro-camara 90 --vista media --frames 40 --secuencia 8 3`; el sable en alto al galope, `--montado galope --enemigos bandidos --giro-camara 90 --frames 70 --secuencia 4 10`; los arqueros a caballo con el arco tendido y el torso hacia el jugador, `--pos 400 400 --enemigos arqueros_caballo --vista lejos --frames 220` |
+| Las armas de la gente | `--armas <caso>`, en el cuadro 6, con `--pos 400 400 --rumbo 0 --dia 11 --minuto 7` (la estepa abierta): `pelea` (un bandido, un soldado y un infante pesado en guardia a 3 m, con sus armas y escudos en la mano); `bruto` (el bruto del modelo 3 con su alabarda a ×1,6, a dos manos); `suelo --camara 1.1` (un sable, una lanza, un escudo y una alabarda tendidos delante); `perfecta` (un bandido a 1,4 m cuyo golpe el jugador para a 40 ms de caer: «¡Parada perfecta! El bandido suelta el arma.»; con `--frames 90`, va a recogerla); `lanza` (una lanza a 1 m: con `--tecla f 20`, «Tomaste: Lanza ligera.»); `desarmado` (el sable se le cae al jugador: «Tu arma cae al suelo (F para recogerla).», y la barra dice «solo escudo»; con `--tecla f 20`, lo recoge). La escolta con las suyas: `--escolta atacar --armas pelea` (en la mano) y `--escolta seguir --giro-camara 180 --vista cerca` (guardadas). Ver `docs/GDD.md`, «Salud, heridas y combate» |
 | La caída del jinete | `--caida <cuadro>`: un jinete viene al galope desde 16 m y en ese cuadro cae herido de muerte; su caballo se encabrita sin él y después queda suelto. Mejor en la estepa abierta: `--pos 400 400 --rumbo 0 --caida 40 --giro-camara 35 --vista media --frames 84 --secuencia 10 4` |
 | Las cuevas | `--ir boca-forajidos` (`animal`, `abandonada`, `tribu`, `imperio`): la boca, afuera (`boca-<tipo>-ladera`: la de ese tipo con más desnivel; con `-lado` al final, desde un costado); `--cueva forajidos:0 --antorcha`: adentro (lugar: una sala o `boca`, `pasilloN`, `celda`, `dialogo`, `nido`, `cofre`, `fogata`, `estalagmita`, `huesos`, `roca`…); `--cueva-f` pulsa F; `--explorar`: F en la boca más cercana (carga la cueva); `--caminar adelante` (o `atras`). La línea `CUEVA` de la consola dice lo que pesa cada cueva cargada |
 | El sonido | Cualquier captura (`--screenshot`) dice en la consola lo que suena (`Sonido: viento 0.36, rio 0.35 (el rio a 29 m...)`) y cuántas veces se pidió cada sonido suelto (`Sonidos sueltos: paso_tierra_1 x9...`), aun sin tarjeta de sonido. Con `--ir cascada`, `meandro`, `bosque`, `mar` o `--cueva forajidos:fogata`; la noche, la lluvia o la tormenta, con `--dia` y `--minuto`; los pasos, con `--caminar adelante` (en una cueva, con su eco); las gotas y los murciélagos, con `--cueva animal:racimo --antorcha`; la trampa, con `--cueva imperio:trampa --caminar adelante`. Los sonidos se rehacen con `python3 tools/sonido/sonidos.py <IMPORTED/Sound/SFX>` (los sintetizados, sin los paquetes: `--solo gota_1,gota_2,gota_3,aleteo`) |
@@ -509,7 +510,7 @@ traba.
 *(Lo actualiza quien publica cada versión, Claude Code o Freebuff: la versión, lo último y lo que sigue. El día a
 día entre una versión y otra, lo que quedó a medias y de quién es el turno, en [RELEVO.md](RELEVO.md).)*
 
-- **Versión:** 0.20.0: las ciudadelas del mundo, por cultura y región (en «Hecho», con las de la 0.18.5 a la 0.19.1). La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
+- **Versión:** 0.23.0: las armas de la gente (en «Hecho», con las de la 0.18.5 a la 0.22.0). La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
   de cada tipo, los cofres de vóxeles, las rocas y los derrumbes, las fuentes, el lago, los huesos, las antorchas de
   la pared, las celdas, la puerta del calabozo, las escaleras del imperio con su arco, la boca vista desde adentro y
   las cifras de la escena en el diagnóstico. De la 0.15.1 a la 0.18.3, en «Hecho». La 0.15.0: el decorado, las cuencas, los puentes y las colisiones: los 41 modelos de OpenGameArt
@@ -663,7 +664,12 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     caravanas, los carros y los jinetes que parten; comprarlas por plata (la opción «Monturas»); y los corrales del
     campamento, que guardan a los animales de la tribu de los depredadores y de deambular (`MountBreed`,
     `market_mounts`, `AnimalPen`, `fg_set_pens`; [GDD.md](GDD.md), «Fauna» y «Valor, comercio, caravanas y saqueo»);
-    con ella, lo del PR #218: las tierras quemadas más densas y los soldados caídos en sus posturas.
+    con ella, lo del PR #218: las tierras quemadas más densas y los soldados caídos en sus posturas;
+  - las armas de la gente (v0.23.0): los enemigos y los de la tribu con sus armas y sus escudos a la vista (guardados en
+    paz, en la mano al pelear), la parada perfecta que desarma (también al jugador), las paradas de los enemigos y de la
+    escolta, el arma que cae y se recoge, y los brutos con sus armas grandes, a los que la parada no les hace nada
+    (`melee_parry_quality`, `melee_npc_parry`, `squad_arms`, `quemada_bruto_arma`, `ga_draw_npc_gear`; [GDD.md](GDD.md),
+    «Salud, heridas y combate»).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -705,7 +711,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     gente que navega (v0.18.8), las naves con sus remeros (v0.18.9), los puentes del usuario con las naves en el hielo
     (v0.18.10), los puertos con las naves mercantes (v0.18.11), la pila alta con sus cimientos (v0.18.12), las
     murallas de piezas (v0.19.0), el bosque desde arriba (v0.19.1), las ciudadelas del mundo (v0.20.0), las ciudades
-    por dentro y por fuera (v0.20.1), las tierras quemadas (v0.21.0) y las monturas y los corrales (v0.22.0).
+    por dentro y por fuera (v0.20.1), las tierras quemadas (v0.21.0), las monturas y los corrales (v0.22.0) y las armas
+    de la gente (v0.23.0).
 
 ## 10. Cómo informar al usuario
 

@@ -46,6 +46,12 @@ int inventory_parse(Inventory *inv, const char *text);
 void inventory_free(Inventory *inv);
 
 const InvItem *inventory_find(const Inventory *inv, const char *id);
+// La pieza que se ve en lugar de un arma o un escudo que todavia no tiene su modelo (v0.23.0): el escudo de mimbre, como
+// el de cuero; el paves, como el de laminas; la guja, como la alabarda; los sables de bronce, de acero y de wootz, como el
+// sable; las lanzas de bronce y de acero, como la lanza; la daga de anillo, el akinakes y el cuchillo, como la daga; el
+// sagaris, como el hacha de mano; los arcos compuesto y largo, como el simple. NULL si no tiene suplente. Cuando llega su
+// modelo, el juego dibuja el suyo.
+const char *inv_stand_in(const char *id);
 
 // Ruta relativa del archivo del objeto. Devuelve la longitud (como snprintf).
 int inventory_path(const InvItem *item, char *buf, size_t len);

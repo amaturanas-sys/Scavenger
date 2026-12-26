@@ -232,6 +232,22 @@ MeleeResult melee_parry(ParryKind k, const Fighter *me, const Fighter *foe, Rng 
     return r;
 }
 
+float melee_parry_quality(float windup_left) {
+    if (!melee_parry_in_window(windup_left)) return 0.0f;
+    return fminf(1.0f, fmaxf(0.0f, 1.0f - windup_left / PARRY_WINDOW));
+}
+
+void melee_parry_perfect(MeleeResult *r, const Fighter *foe, float quality) {
+    if (quality >= PARRY_PERFECT && r->landed && foe->armed) r->disarmed = true;
+}
+
+float melee_npc_parry(const Fighter *def, MeleeMove incoming, float skill, Rng *rng) {
+    if (!blade_stroke(incoming) || skill <= 0.0f || !def->armed || def->down || def->staggered || def->attacking || def->facing < 0.5f)
+        return 0.0f; // de espaldas o de costado no lo ve venir
+    if (roll(rng) >= skill) return 0.0f;
+    return fmaxf(0.01f, roll(rng));
+}
+
 ParryKind hands_parry_kind(const Hands *h) {
     const char *w = hands_attack_weapon(h, 1, NULL);
     if (w[0]) return melee_parry_kind(w); // con el arma fuera, para el arma (aunque lleve escudo)

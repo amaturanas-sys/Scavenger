@@ -277,6 +277,7 @@ static const SfField SF_F_Npc[] = {
     SF_ONE(Npc, sheltered, "bool", SF_BOOL, NULL),
     SF_ONE(Npc, hide_at, "Vector3", SF_BYTES, NULL),
     SF_ONE(Npc, sunk, "float", SF_FLOAT, NULL),
+    SF_ONE(Npc, disarmed, "bool", SF_BOOL, NULL),
 };
 static const SfType SF_T_Npc = SF_TYPE(Npc, SF_F_Npc);
 
@@ -655,6 +656,7 @@ static const SfField SF_F_GameActions[] = {
     SF_ONE(GameActions, renown, "Renown", SF_STRUCT, &SF_T_Renown),
     SF_ARR(GameActions, cave_traps, "uint8_t", SF_UINT, NULL),
     SF_ONE(GameActions, cave_hideouts, "uint64_t", SF_UINT, NULL),
+    SF_ARR(GameActions, pl_dropped, "char", SF_TEXT, NULL),
 };
 static const SfType SF_T_GameActions = SF_TYPE(GameActions, SF_F_GameActions);
 

@@ -75,6 +75,9 @@ typedef struct {
 } EnemyDef;
 
 const EnemyDef *enemy_def(EnemyKind k);
+// La destreza de cada tipo para parar un golpe (v0.23.0, melee_npc_parry): los soldados y la infanteria, mas; los
+// bandidos y el culto, algo; los arqueros, poco; a caballo, en el carro, las fieras y los brutos, nunca.
+float enemy_parry_skill(EnemyKind k);
 
 // Botin: lo que deja un enemigo al caer (ademas de las piezas de su armadura, que pone el juego).
 typedef struct {

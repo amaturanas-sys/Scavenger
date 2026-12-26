@@ -118,6 +118,23 @@ void inventory_free(Inventory *inv) {
     inv->count = 0;
 }
 
+const char *inv_stand_in(const char *id) {
+    static const struct {
+        const char *prefix, *shown;
+    } STAND_IN[] = {
+        { "escudo.mano.mimbre", "escudo.mano.cuero" },        { "escudo.grande.paves", "escudo.mano.lamina" },
+        { "arma.larga.guja", "arma.larga.alabarda" },         { "arma.corta.sable_", "arma.corta.sable" },
+        { "arma.larga.lanza_bronce", "arma.larga.lanza" },    { "arma.larga.lanza_acero", "arma.larga.lanza" },
+        { "arma.corta.daga_anillo", "arma.corta.daga" },      { "arma.corta.akinakes", "arma.corta.daga" },
+        { "arma.corta.cuchillo", "arma.corta.daga" },         { "arma.corta.sagaris", "arma.corta.hacha_mano" },
+        { "arma.distancia.arco_compuesto", "arma.distancia.arco_simple" },
+        { "arma.distancia.arco_largo", "arma.distancia.arco_simple" },
+    };
+    for (size_t i = 0; id && i < sizeof(STAND_IN) / sizeof(STAND_IN[0]); i++)
+        if (!strncmp(id, STAND_IN[i].prefix, strlen(STAND_IN[i].prefix))) return STAND_IN[i].shown;
+    return NULL;
+}
+
 const InvItem *inventory_find(const Inventory *inv, const char *id) {
     for (int i = 0; i < inv->count; i++)
         if (!strcmp(inv->items[i].id, id)) return &inv->items[i];

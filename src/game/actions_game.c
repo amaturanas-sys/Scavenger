@@ -17,6 +17,7 @@
 #include "game/fx_game.h"
 #include "game/nav_game.h"
 #include "sim/riding.h"
+#include "sim/squad.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -77,7 +78,10 @@ static const char *item_name(const GameActions *ga, const char *id) {
     return it ? T(it->name) : id;
 }
 
+static bool owned(const GameActions *ga, const char *id);
+
 static bool has_item(const GameActions *ga, const char *id) {
+    if (ga->pl_dropped[0] && id && !strcmp(ga->pl_dropped, id)) return owned(ga, id); // se le cayo: solo si tiene otro
     for (size_t i = 0; i < sizeof(KIT) / sizeof(KIT[0]); i++)
         if (!strcmp(KIT[i], id)) return true;
     return stock_count(ga_stock_c(ga), id) > 0;
@@ -121,8 +125,8 @@ static void apply_preset(GameActions *ga) {
     hands_clear(&ga->hands, HAND_LEFT);
     ga->torch_lit = false;
     const char *r = preset_weapon(ga, PRESETS[ga->preset][0]), *l = PRESETS[ga->preset][1];
-    if (r) hands_equip(&ga->hands, inventory_find(ga->inv, r), HAND_RIGHT);
-    if (l) hands_equip(&ga->hands, inventory_find(ga->inv, l), HAND_LEFT);
+    if (r && has_item(ga, r)) hands_equip(&ga->hands, inventory_find(ga->inv, r), HAND_RIGHT); // no la que se le cayo
+    if (l && has_item(ga, l)) hands_equip(&ga->hands, inventory_find(ga->inv, l), HAND_LEFT);
 }
 
 // ---------------------------------------------------------------- barra rapida
@@ -1519,6 +1523,15 @@ void ga_draw_world(GameActions *ga, Props *props, const Terrain *t, const Troop 
             hs.limping = health_speed_scale(&m->health) < 0.85f;
             if (working) hs.building = ga->projects[n->project].def;
             if (n->job >= 0 && !n->moving) hs.doing = n->job;
+            // Sus armas (v0.23.0, squad_arms): peleando, la guardia de su arma (con escudo, la del escudo; la de asta, a dos
+            // manos; la lanza, de punta); en paz, quieto como cualquiera.
+            SquadArms arms = squad_arms(m->role, m->champion >= 0, m->id);
+            const char *weapon = n->disarmed ? NULL : arms.weapon;
+            if (n->fighting && !m->health.down) {
+                const InvItem *wi = weapon ? inventory_find(ga->inv, weapon) : NULL;
+                hs.grip = arms.shield ? GRIP_WEAPON_SHIELD : wi && wi->hands == INV_HANDS_TWO ? GRIP_TWO_HANDED : weapon ? GRIP_ONE_HANDED : GRIP_EMPTY;
+                hs.spear = weapon && weapon_stats(weapon).spear && hs.grip != GRIP_TWO_HANDED;
+            }
             Color light = props_get_tint(), role = role_color(m->role); // el maniqui, con el color de su oficio
             if (!person)
                 props_set_tint(ColorTint(light, (Color){ (unsigned char)(96 + role.r * 5 / 8), (unsigned char)(96 + role.g * 5 / 8),
@@ -1530,7 +1543,11 @@ void ga_draw_world(GameActions *ga, Props *props, const Terrain *t, const Troop 
             props_set_colors(NULL);
             props_set_tint(light);
             // Nada puesto encima: la gente lleva la ropa de su malla, y el maniqui, el color de su oficio. Su armadura
-            // cuenta en la pelea, pero el equipo por partes es solo del jugador.
+            // cuenta en la pelea, pero el equipo por partes es solo del jugador. Sus armas, si (v0.23.0): en la mano al
+            // pelear, guardadas en paz; el desarmado, sin la suya (quedo en el suelo). Abatido, las solto.
+            if (!m->health.down)
+                ga_draw_npc_gear(props, ga->inv, body, n->pos, n->yaw - PI / 2.0f, &g_troop_track[i], time + (float)i, weapon,
+                                 arms.shield, n->fighting, 1.0f, light);
             continue;
         }
         // Sin modelo: cuerpo articulado (src/sim/body.h), del color de su funcion y con su armadura.
@@ -1671,6 +1688,28 @@ void ga_draw_gear(Props *props, const Inventory *inv, const InvItem *body, Vecto
     if (is_bow(right) || is_bow(left)) { // con el arco, la aljaba (el gorytos del patron)
         const InvItem *q = inventory_find(inv, "utileria.objeto.aljaba");
         if (q) props_draw_socket(props, q, body, pos, yaw, track, time, GEAR_BACK_QUIVER);
+    }
+}
+
+const char *ga_gear_shown(Props *props, const Inventory *inv, const char *id) {
+    const InvItem *it = id ? inventory_find(inv, id) : NULL;
+    if (!it || props_has_model(props, it)) return id;
+    const char *sub = inv_stand_in(id);
+    const InvItem *st = sub ? inventory_find(inv, sub) : NULL;
+    return st && props_has_model(props, st) ? sub : id;
+}
+
+void ga_draw_npc_gear(Props *props, const Inventory *inv, const InvItem *body, Vector3 pos, float yaw, const AnimTrack *track,
+                      float time, const char *weapon, const char *shield, bool out, float scale, Color light) {
+    const char *ids[2] = { weapon, shield };
+    for (int k = 0; k < 2; k++) {
+        const InvItem *it = ids[k] ? inventory_find(inv, ga_gear_shown(props, inv, ids[k])) : NULL;
+        if (!it) continue;
+        if (!out && !props_has_model(props, it)) continue; // guardado, solo lo que tiene modelo (nada de cajas a la espalda)
+        GearSocket s = out ? wielded_socket(it, false) : stowed_socket(it, false);
+        Matrix m = props_socket_matrix(props, body, pos, yaw, track, time, s);
+        if (k == 0 && out && fabsf(scale - 1.0f) > 1e-3f) m = MatrixMultiply(MatrixScale(scale, scale, scale), m); // desde el agarre
+        held_item(props, it, m, light);
     }
 }
 
@@ -1820,8 +1859,9 @@ float ga_seat_lift(void) { return g_seat_lift; }
 static void draw_held_model(const GameActions *ga, Props *props, const Player *p, float time, Color light) {
     const InvItem *body = inventory_find(ga->inv, "personaje.narrativo.protagonista");
     const Hands *h = &ga->hands;
-    const InvItem *r = h->right.id[0] ? inventory_find(ga->inv, h->right.id) : NULL;
-    const InvItem *l = h->left.id[0] ? inventory_find(ga->inv, h->left.id) : NULL;
+    // Lo que no tiene modelo todavia (el escudo de mimbre, la guja), con el de su suplente (v0.23.0, ga_gear_shown): no una caja.
+    const InvItem *r = h->right.id[0] ? inventory_find(ga->inv, ga_gear_shown(props, ga->inv, h->right.id)) : NULL;
+    const InvItem *l = h->left.id[0] ? inventory_find(ga->inv, ga_gear_shown(props, ga->inv, h->left.id)) : NULL;
     bool r_out = hands_out(h, HAND_RIGHT), l_out = hands_out(h, HAND_LEFT);
     Vector3 pos = g_player_at; // donde se dibujo el cuerpo (ga_draw_player): montado, en el asiento
     float my = g_player_yaw;
