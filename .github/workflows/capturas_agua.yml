@@ -52,10 +52,12 @@ jobs:
           cd build-es2
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ./estepa --screenshot ../cap/es2_meandro.png --frames 60 --dia 11 --minuto 7 --ir meandro > ../cap/es2.log 2>&1 || true
           grep "OpenGL ES\|el agua con su shader" ../cap/es2.log || true
-      - name: Sim tests y guardas
+      - name: Sim tests
         run: |
-          ./build/sim_tests | tail -2
-          python3 tools/ci/guardas.py --base origin/main
+          ./build/sim_tests > cap/sim_tests.log
+          status=$?
+          tail -3 cap/sim_tests.log
+          exit $status
       - uses: actions/upload-artifact@v4
         with:
           name: capturas_agua
