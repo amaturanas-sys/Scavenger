@@ -274,6 +274,21 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+El agua estilizada (v0.24.0):
+- **La hondura tiñe el agua:** clara y transparente junto a la orilla, con el lecho a la vista, y teal oscuro y opaca
+  en lo hondo; el mar conserva su color por hondura (`sea_tint`).
+- **Las caústicas:** dos capas cruzan despacio sobre el lecho en lo bajo, en ríos, lagos y mar; el hielo las apaga.
+- **Las cascadas, con su espuma:** la cortina es azul y traslúcida, con jirones verticales de espuma en dos capas que
+  bajan más rápido cuanto más alta es la caída; en la cresta, una banda de espuma en la cortina y un óvalo de espuma
+  sobre el agua antes del borde; al pie, una banda corta, un óvalo de espuma texturada sobre el agua y anillos blancos
+  anchos que se abren aguas abajo. La cascada helada sigue quieta, sin espuma ni anillos.
+- **Lo de siempre sigue:** la espuma de las orillas, las rocas, los rápidos y de quien está en el agua; el shader va
+  en GLSL ES 100 en Android y tiene su respaldo sin shader (`--sin-shader`). Sin cambios en la simulación ni en las
+  partidas guardadas.
+
+Pruebas: `--ir meandro --trampa nado`, `--ir desborde`, `--ir mar --dron 6`, `--ir rapidos`, `--ir cascada-pie`
+(semilla 522315, 38,1 m de caída) y `--sin-shader`.
+
 Las armas de la gente (v0.23.0):
 - **Las armas a la vista:** los enemigos y los de la tribu llevan sus armas y sus escudos con sus modelos. En paz,
   guardados (el arma al cinto o, la larga, cruzada a la espalda; el escudo y el arco, a la espalda); al pelear, el arma

@@ -7,11 +7,11 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.23.0, las armas de la gente: la segunda de las tres partes del pedido del 25/12, cada una con su
-  PR y su versión, como eligió el usuario (desde `claude/scavenger-meal-prep-3f4kri`). Antes, la v0.22.0 (las monturas y
-  los corrales, PR #220, con lo del PR #218 de Freebuff), publicada el 26/12 con el APK y el ZIP de Windows.
-- **Abierto, de Freebuff:** el PR #219 (`freebuff/agua-estilizada`, «Agua estilizada: hondura, cáusticas y cascadas
-  con espuma»), sin tocar: espera su turno y el OK del usuario.
+- **La versión:** v0.24.0, el agua estilizada (PR #219, de Freebuff): publicada el 26/12 con el APK y el ZIP de
+  Windows. Antes, la v0.23.0 (las armas de la gente, la segunda de las tres partes del pedido del 25/12, desde
+  `claude/scavenger-meal-prep-3f4kri`) y la v0.22.0 (las monturas y los corrales, PR #220, con lo del PR #218 de
+  Freebuff), publicadas el 26/12 con su release.
+- **Abierto:** nada; el PR #219 quedó fusionado con la v0.24.0.
 - **El pedido del 25/12, en tres partes** (animales → combate → texturas; un PR y una versión por parte, con la fusión
   y la release de cada una con el CI verde). Lo que contestó el usuario a las cuatro preguntas:
   1. el jugador también puede quedar desarmado si un enemigo le para bien el golpe;
@@ -81,7 +81,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   - **Falta:** los modelos del escudo de mimbre, el pavés y la guja (los genera el usuario con los prompts que le
     pasé; cuando lleguen, se ven solos: el suplente es solo para lo que no tiene modelo); la gente de las ciudades y de
     las tribus sigue con lo de antes (la guardia, con la lanza en la mano).
-- **Lo que sigue: la parte 3, las texturas** (la v0.24.0): la ficha de las 80 figuras de frente, de lado y de
+- **Lo que sigue: la parte 3, las texturas** (la v0.25.0): la ficha de las 80 figuras de frente, de lado y de
   espaldas, antes y después; los arreglos de `personajes.py` (lo que no se ve, del color de la ropa; las manos del tono
   de la cara; el color sin correr el tono; la piel solo en la cara, el cuello y las manos; sin triángulos sueltos ni
   dados vuelta); rearmar las 68 personas sin volver a pintar, y la textura de 256 px de los brutos, con el oscurecido
@@ -133,6 +133,16 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   - **Falta:** el tronco roto perdió en su malla la copa del árbol inclinado de su imagen (si el usuario manda otra); no
     hay zorro en el juego, así que no está entre los carroñeros; los caídos son los dos modelos del usuario (los
     soldados de la gente, en la rama nueva de abajo).
+- **El agua estilizada (2026-12-26, `freebuff/agua-estilizada`):** en el shader del agua (`src/world/terrain.c`): la
+  hondura mezcla de un turquesa claro y transparente en la orilla (se ve el lecho) a un teal oscuro y opaco en lo hondo
+  (el mar conserva su `sea_tint`), dos capas de caústicas cruzan despacio en lo bajo y la espuma sigue jirones que laten;
+  las cascadas tienen la cortina azul y traslúcida con jirones verticales de espuma en dos capas, banda y óvalo de
+  espuma en la cresta, banda corta y óvalo de espuma texturada al pie, y anillos blancos anchos que se abren aguas
+  abajo. En la cascada alta de la semilla 522315 (38,1 m de caída, `--ir cascada-pie`) se revisaron y ajustaron la
+  cortina, la espuma de la cresta, la del pie y los anillos; también se revisaron la cascada ancha de la semilla
+  142203 y la baja de la semilla 1206. Sin cambios en la simulación ni en las partidas guardadas. **Hecho:** PR #219
+  fusionado en `main` con el CI en verde (Linux, Windows y Android), la v0.24.0 publicada con su release (el APK y el ZIP
+  de Windows) y las capturas revisadas (el shader carga en GLSL 330 y GLSL ES 100).
 - **Tierras quemadas más densas (PR #218, sale con la v0.22.0):** catorce grietas de lava (antes siete), hasta
   56 focos y hasta 56 ruinas por mancha (antes 24), aldeas y campamentos derruidos, torres y tramos sueltos; hasta 256
   árboles retorcidos (antes 64), a 5 m entre sí, y más troncos caídos; más refriegas, caídos y equipo tirado. Los
@@ -322,8 +332,10 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-26 · Freebuff · `freebuff/agua-estilizada` (#219):** el agua estilizada: en el shader del agua (`src/world/terrain.c`) la hondura mezcla de un turquesa claro y transparente en la orilla al teal oscuro y opaco en lo hondo (el mar conserva su `sea_tint`), dos capas de caústicas cruzan despacio en lo bajo (el hielo las apaga) y las cascadas tienen la cortina azul y traslúcida con jirones verticales de espuma en dos capas, banda y óvalo de espuma en la cresta, banda corta y óvalo de espuma texturada al pie, y anillos blancos anchos que se abren aguas abajo (la helada, quieta y sin espuma ni anillos). Revisado con GLSL 330 y GLSL ES 100 y capturas de `--ir meandro`, `desborde`, `mar`, `rapidos`, `cascada-pie` (semilla 522315) y `--sin-shader`. Con la v0.24.0 y su release, que pidió el usuario. Sigue: la parte 3 del pedido del 25/12, las texturas (v0.25.0), y los tres modelos que genera el usuario.
 - **2026-12-26 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la parte 2 del pedido del 25/12, las armas de la gente: los enemigos y la tribu con sus armas y sus escudos a la vista (guardados en paz, en la mano al pelear; la tribu, según su oficio), con el suplente de lo que no tiene modelo (también en las manos del jugador); la parada perfecta, que desarma; los enemigos y la escolta que paran y desarman, también al jugador, y el arma que cae y se recoge; los brutos con sus armas grandes, a los que la parada no les hace nada; las armas largas que se levantan con F. Con la v0.23.0 y su release. Falta: la parte 3 (las texturas) y los tres modelos que genera el usuario, en «Ahora».
 - **2026-12-26 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la parte 1 del pedido del 25/12, las monturas y los corrales: las monturas con sus modelos y sus razas en las ciudades, las tribus, las caravanas, los carros y los jinetes que parten; comprarlas por plata en las tribus, las aldeas, las capitales, los caravasares y las caravanas; los corrales del campamento (F en la tranquera encierra o saca; adentro pastan, beben, no se alejan y no los cazan; la cerca choca); y la casa del domado en el campamento más cercano. Con la v0.22.0 y su release. Falta: las partes 2 (el combate) y 3 (las texturas), en «Ahora».
+- **2026-12-26 · Freebuff · `freebuff/agua-estilizada`:** el agua estilizada según las instrucciones del usuario: en el shader del agua (`src/world/terrain.c`) la hondura mezcla de un turquesa claro y transparente en la orilla a un teal oscuro y opaco en lo hondo, con dos capas de caústicas que cruzan despacio en lo bajo y la espuma de siempre; las cascadas tienen la cortina azul y traslúcida con jirones verticales de espuma en dos capas, banda y óvalo de espuma en la cresta, banda corta y óvalo de espuma texturada al pie, y anillos blancos anchos que se abren aguas abajo. En la cascada alta de la semilla 522315 (38,1 m de caída, `--ir cascada-pie`) se revisaron y ajustaron la cortina, la espuma de la cresta, la del pie y los anillos; también se revisaron la cascada ancha de la semilla 142203 y la baja de la semilla 1206. `terrain.c` compila sin avisos y el shader pasa GLSL 330 y GLSL ES 100 (glslang). **Hecho:** PR #219 subido a `freebuff/agua-estilizada` con el CI en verde (Linux, Windows y Android) y las capturas revisadas (GLSL 330 y GLSL ES 100); no hay versión todavía.
 - **2026-12-25 · Freebuff · `freebuff/f4f667bf17671bfd309433e3`:** las tierras quemadas más densas: catorce grietas, hasta 56 focos y hasta 56 ruinas (con aldeas y campamentos derruidos, torres y tramos sueltos), hasta 256 árboles retorcidos a 5 m y más troncos, refriegas y equipo tirado. Los `QCOSA_CUERPO` pasan a soldados con las cinco mallas de guerreros de la gente en ocho posturas quietas (`quemada_soldado_id`, `quemada_postura`, `props_draw_item_track`); siguen los dos caídos del usuario. `test_quemadas_cuerpos`, nueva, y umbrales de `test_quemadas_ruinas` y `test_quemadas_arboles`; `sim_tests`: 2.539.299 comprobaciones, 0 fallos; guardas: 0 errores. Falta: subir la rama, abrir el PR, ver el CI y mirar las capturas del juego.
 - **2026-12-25 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (#217):** las tierras quemadas, el bioma nuevo: una mancha por región que arde para siempre, con la fortaleza derruida en el medio, las grietas de lava, los focos y la quemadura; los dieciséis módulos y los cuatro árboles del usuario, pintados e importados (`tools/modelos/quemadas.py`, `src/sim/quemadas.inc`) y armados alrededor (la muralla de afuera con su puerta, el torreón, el pueblo, las torres y los campos); los caídos y lo tirado; los brutos (`ENEMY_BRUTE`) atados a su mancha; los animales que la rodean y los carroñeros que comen de los caídos. Después, lo que pidió el 25/12: el borde a manchones, nada verde (solo los árboles retorcidos), las brasas, los pedregales, los senderos y los troncos caídos, y el fuego eterno con sus chispas, su ceniza y su humo. Con el PR #216 (fusionado), la v0.21.0 y su release, que pidió el usuario. Falta: lo de «Ahora».
 - **2026-12-24 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los tramos de muralla para las laderas, con las siete mallas que llegaron (las escalonadas, los quiebres y la empalizada de ladera) y dos mejoradas (la empalizada y la torre de piedra, redonda): cada tramo sigue el suelo (`tramo`: rampas de hasta 20 %, la escalonada donde el suelo sube como ella, nada flota, el adarve sin cortes; `test_murallas_laderas`). Guardadas, sin usar, las fuentes del bioma de las tierras quemadas (vistas, brutos y caídos). Falta: la fusión, la versión y la release, con el OK del usuario; las pendientes de piedra y de adobe y los zócalos, cuando lleguen sus mallas; el bioma, en su PR.
