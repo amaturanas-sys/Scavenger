@@ -2662,7 +2662,7 @@ static bool g_mist_tried;
 void terrain_draw_falls(const Terrain *t, float time) {
     if (!t->has_center || !t->world || t->world->fall_count == 0) return;
     const World *w = t->world;
-    const Color sheet = { 150, 196, 220, 200 }, shine = { 236, 246, 252, 230 }, ice = { 198, 220, 236, 240 };
+    const Color sheet = { 96, 158, 198, 190 }, shine = { 214, 236, 246, 225 }, ice = { 198, 220, 236, 240 };
     float cx = ((float)t->center_cx + 0.5f) * CHUNK_SIZE, cz = ((float)t->center_cz + 0.5f) * CHUNK_SIZE;
     float reach = ((float)CHUNK_RADIUS + 0.5f) * CHUNK_SIZE;
     const WaterSeason *season = &t->meshed; // como el agua de las mallas
@@ -2683,40 +2683,81 @@ void terrain_draw_falls(const Terrain *t, float time) {
     if (!nn) return;
     rlDrawRenderBatchActive();
     rlDisableBackfaceCulling(); // la cortina se ve de los dos lados
-    if (g_water_tex.id) rlSetTexture(g_water_tex.id);
-    rlBegin(RL_QUADS);
-    for (int n = 0; n < nn; n++) {
-        int i = near[n];
-        const Waterfall *f = &w->falls[i];
-        // Su rio: con poca agua, una cortina angosta; helado, de hielo y quieto, sin espuma ni bruma.
-        float full = f->river >= 0 ? Clamp(world_river_share(w, f->river, season) / WORLD_FULL_SHARE, 0.0f, 1.0f) : 1.0f;
-        float frozen = f->river >= 0 ? world_river_ice(w, f->river, season) : 0.0f;
-        float lift = f->river >= 0 ? world_river_offset(w, f->river, season) : 0.5f * season->flood;
-        float ax = cosf(f->yaw), az = -sinf(f->yaw), hw = (f->width * 0.5f + 0.5f) * (0.35f + 0.65f * full); // a lo ancho de la caida
-        float top = f->top + lift + 0.05f, bot = f->bottom + lift + 0.05f;
-        float drop = f->top - f->bottom;
-        // La textura baja aguas abajo, mas rapida en las caidas altas (0,9 vueltas por segundo: unos 5 m/s) y
-        // estirada a lo largo de la caida, asi se leen como jirones que caen. Se repite sin saltos.
-        float slide = fract1(time * (0.9f + 0.15f * Clamp(drop / 10.0f, 0.0f, 1.0f)));
-        float v0 = frozen > 0.5f ? 0.0f : -slide, v1 = v0 + (top - bot) / 5.0f;
-        for (int s = 0; s < 4; s++) { // cuatro tiras, cada una con su brillo que baja
-            float u0 = -1.0f + 0.5f * (float)s, u1 = u0 + 0.5f;
-            Color c = mixc(sheet, shine, 0.35f * (0.5f + 0.5f * sinf(time * 6.0f + (float)s * 1.7f + (float)i)));
-            c = mixc(c, ice, frozen);
-            float tu0 = u0 * hw / 3.0f, tu1 = u1 * hw / 3.0f;
-            Vector3 a = { f->x + ax * u0 * hw, top, f->z + az * u0 * hw }, b = { f->x + ax * u1 * hw, top, f->z + az * u1 * hw };
-            Vector3 d = { f->bx + ax * u0 * hw, bot, f->bz + az * u0 * hw }, e = { f->bx + ax * u1 * hw, bot, f->bz + az * u1 * hw };
-            rlColor4ub(c.r, c.g, c.b, c.a);
-            rlTexCoord2f(tu0, v0), rlVertex3f(a.x, a.y, a.z);
-            rlTexCoord2f(tu0, v1), rlVertex3f(d.x, d.y, d.z);
-            rlTexCoord2f(tu1, v1), rlVertex3f(e.x, e.y, e.z);
-            rlTexCoord2f(tu1, v0), rlVertex3f(b.x, b.y, b.z);
+    // 1) El cuerpo de la cortina: agua celeste translucida (textura de ondas) en cuatro tiras con brillo propio.
+    if (g_water_tex.id) {
+        rlSetTexture(g_water_tex.id);
+        rlBegin(RL_QUADS);
+        for (int n = 0; n < nn; n++) {
+            int i = near[n];
+            const Waterfall *f = &w->falls[i];
+            // Su rio: con poca agua, una cortina angosta; helado, de hielo y quieto, sin espuma ni bruma.
+            float full = f->river >= 0 ? Clamp(world_river_share(w, f->river, season) / WORLD_FULL_SHARE, 0.0f, 1.0f) : 1.0f;
+            float frozen = f->river >= 0 ? world_river_ice(w, f->river, season) : 0.0f;
+            float lift = f->river >= 0 ? world_river_offset(w, f->river, season) : 0.5f * season->flood;
+            float ax = cosf(f->yaw), az = -sinf(f->yaw), hw = (f->width * 0.5f + 0.5f) * (0.35f + 0.65f * full); // a lo ancho de la caida
+            float top = f->top + lift + 0.05f, bot = f->bottom + lift + 0.05f;
+            float drop = f->top - f->bottom;
+            float slide = fract1(time * (0.9f + 0.15f * Clamp(drop / 10.0f, 0.0f, 1.0f)));
+            float v0 = frozen > 0.5f ? 0.0f : -slide, v1 = v0 + (top - bot) / 5.0f;
+            for (int s = 0; s < 4; s++) { // cuatro tiras, cada una con su brillo que baja
+                float u0 = -1.0f + 0.5f * (float)s, u1 = u0 + 0.5f;
+                Color c = mixc(sheet, shine, 0.35f * (0.5f + 0.5f * sinf(time * 6.0f + (float)s * 1.7f + (float)i)));
+                c = mixc(c, ice, frozen);
+                float tu0 = u0 * hw / 3.0f, tu1 = u1 * hw / 3.0f;
+                Vector3 a = { f->x + ax * u0 * hw, top, f->z + az * u0 * hw }, b = { f->x + ax * u1 * hw, top, f->z + az * u1 * hw };
+                Vector3 d = { f->bx + ax * u0 * hw, bot, f->bz + az * u0 * hw }, e = { f->bx + ax * u1 * hw, bot, f->bz + az * u1 * hw };
+                rlColor4ub(c.r, c.g, c.b, c.a);
+                rlTexCoord2f(tu0, v0), rlVertex3f(a.x, a.y, a.z);
+                rlTexCoord2f(tu0, v1), rlVertex3f(d.x, d.y, d.z);
+                rlTexCoord2f(tu1, v1), rlVertex3f(e.x, e.y, e.z);
+                rlTexCoord2f(tu1, v0), rlVertex3f(b.x, b.y, b.z);
+            }
         }
+        rlEnd();
+        rlDrawRenderBatchActive();
+        rlSetTexture(0);
     }
-    rlEnd();
-    rlSetTexture(0);
-    // La espuma que tapa las juntas: una banda en la cresta (donde el rio se vuelve cortina) y otra al pie
-    // (donde la cortina choca con el agua). Sigue la cortina, un poco hacia afuera y arriba para no pelear con ella.
+    // 2) Los jirones que caen: la espuma estirada a lo largo de la caida y en dos capas, mas densa y blanca al
+    // pie que en la cresta. Se repite sin saltos y se apaga con el hielo.
+    if (g_foam_tex.id) {
+        rlSetTexture(g_foam_tex.id);
+        rlBegin(RL_QUADS);
+        for (int n = 0; n < nn; n++) {
+            int i = near[n];
+            const Waterfall *f = &w->falls[i];
+            float full = f->river >= 0 ? Clamp(world_river_share(w, f->river, season) / WORLD_FULL_SHARE, 0.0f, 1.0f) : 1.0f;
+            float frozen = f->river >= 0 ? world_river_ice(w, f->river, season) : 0.0f;
+            float drop = f->top - f->bottom;
+            if (frozen > 0.5f || drop < 0.2f) continue;
+            float lift = f->river >= 0 ? world_river_offset(w, f->river, season) : 0.5f * season->flood;
+            float ax = cosf(f->yaw), az = -sinf(f->yaw), hw = (f->width * 0.5f + 0.5f) * (0.35f + 0.65f * full);
+            float top = f->top + lift + 0.05f, bot = f->bottom + lift + 0.05f;
+            float speed = 0.85f + 0.036f * fminf(drop, 45.0f); // vueltas de textura por segundo (cada vuelta, 6 m)
+            float vspan = fmaxf(0.8f, drop / 6.0f), uspan = fmaxf(0.5f, hw / 1.3f); // celdas estiradas a lo alto: jirones
+            unsigned char a0 = (unsigned char)(115.0f * (0.45f + 0.55f * full));
+            unsigned char a1 = (unsigned char)(210.0f * (0.45f + 0.55f * full));
+            for (int layer = 0; layer < 2; layer++) {
+                float slide = fract1(time * speed * (layer ? 0.83f : 1.0f) + (float)layer * 0.39f + (float)i * 0.17f);
+                float v0 = -slide, v1 = v0 + vspan;
+                float u0 = -uspan + (float)layer * 0.43f + (float)i * 0.29f, u1 = uspan + (float)layer * 0.43f + (float)i * 0.29f;
+                unsigned char t = layer ? (unsigned char)(a0 * 0.52f) : a0;
+                unsigned char b = layer ? (unsigned char)(a1 * 0.58f) : a1;
+                rlColor4ub(225, 242, 252, t);
+                rlTexCoord2f(u0, v0), rlVertex3f(f->x - ax * hw, top, f->z - az * hw);
+                rlColor4ub(255, 255, 255, b);
+                rlTexCoord2f(u0, v1), rlVertex3f(f->bx - ax * hw, bot, f->bz - az * hw);
+                rlTexCoord2f(u1, v1), rlVertex3f(f->bx + ax * hw, bot, f->bz + az * hw);
+                rlColor4ub(225, 242, 252, t);
+                rlTexCoord2f(u1, v0), rlVertex3f(f->x + ax * hw, top, f->z + az * hw);
+            }
+        }
+        rlEnd();
+        rlDrawRenderBatchActive();
+        rlSetTexture(0);
+    }
+    // 3) La espuma que tapa las juntas: una banda en la cresta (donde el rio se vuelve cortina) y otra al pie
+    // (donde la cortina choca con el agua), mas altas cuanto mayor es la caida. Siguen la cortina, un poco hacia
+    // afuera para no pelear con ella.
     if (g_foam_tex.id) {
         rlSetTexture(g_foam_tex.id);
         rlBegin(RL_QUADS);
@@ -2732,25 +2773,80 @@ void terrain_draw_falls(const Terrain *t, float time) {
             float dx = sinf(f->yaw), dz = cosf(f->yaw); // aguas abajo
             float top = f->top + lift + 0.08f, bot = f->bottom + lift + 0.05f, drop = f->top - f->bottom;
             if (drop < 0.2f) continue;
-            unsigned char ca = (unsigned char)(215.0f * (0.62f + 0.38f * sinf(time * 4.0f + (float)i)) * (0.45f + 0.55f * full));
+            unsigned char ca = (unsigned char)(235.0f * (0.82f + 0.18f * sinf(time * 4.0f + (float)i)) * (0.45f + 0.55f * full));
             float lx = f->bx - f->x, lz = f->bz - f->z;
             for (int band = 0; band < 2; band++) { // 0: la cresta, 1: el pie
-                float h = band == 0 ? 0.45f + 0.12f * fminf(drop, 5.0f) : 0.7f + 0.2f * fminf(hw, 6.0f);
+                float h = band == 0 ? fmaxf(0.6f, fminf(0.14f * drop, 3.0f)) : fmaxf(0.9f, fminf(0.15f * drop, 2.8f));
                 float k0 = band == 0 ? 0.0f : fmaxf(0.0f, 1.0f - h / drop);
                 float k1 = band == 0 ? fminf(1.0f, h / drop) : 1.0f;
-                float x0 = f->x + lx * k0 + dx * 0.06f, z0 = f->z + lz * k0 + dz * 0.06f, y0 = top + (bot - top) * k0;
-                float x1 = f->x + lx * k1 + dx * 0.06f, z1 = f->z + lz * k1 + dz * 0.06f, y1 = top + (bot - top) * k1;
-                float u0 = 0.0f, u1 = hw / 1.6f, vv0 = fract1(-fslide * (band == 0 ? 1.0f : 1.5f) + (float)i * 0.31f), vv1 = vv0 + h / 1.6f;
+                float wf = hw + 0.35f + (band ? 0.45f : 0.0f) + 0.04f * fminf(drop, 20.0f); // un poco mas ancha que la cortina
+                float off = band == 0 ? 0.08f : 0.16f;
+                float x0 = f->x + lx * k0 + dx * off, z0 = f->z + lz * k0 + dz * off, y0 = top + (bot - top) * k0;
+                float x1 = f->x + lx * k1 + dx * off, z1 = f->z + lz * k1 + dz * off, y1 = top + (bot - top) * k1;
+                float u0 = 0.0f, u1 = 2.0f * wf / 2.0f;
+                float vv0 = fract1(-fslide * (band == 0 ? 0.7f : 1.5f) + (float)i * 0.31f + (float)band * 0.47f), vv1 = vv0 + h / 2.0f;
                 rlColor4ub(250, 252, 255, ca);
-                rlTexCoord2f(u0, vv0), rlVertex3f(x0 - ax * hw, y0, z0 - az * hw);
-                rlTexCoord2f(u0, vv1), rlVertex3f(x1 - ax * hw, y1, z1 - az * hw);
-                rlTexCoord2f(u1, vv1), rlVertex3f(x1 + ax * hw, y1, z1 + az * hw);
-                rlTexCoord2f(u1, vv0), rlVertex3f(x0 + ax * hw, y0, z0 + az * hw);
+                rlTexCoord2f(u0, vv0), rlVertex3f(x0 - ax * wf, y0, z0 - az * wf);
+                rlTexCoord2f(u0, vv1), rlVertex3f(x1 - ax * wf, y1, z1 - az * wf);
+                rlTexCoord2f(u1, vv1), rlVertex3f(x1 + ax * wf, y1, z1 + az * wf);
+                rlTexCoord2f(u1, vv0), rlVertex3f(x0 + ax * wf, y0, z0 + az * wf);
             }
         }
         rlEnd();
+        // 4) La espuma al pie: un ovalo de espuma texturada que late y se desvanece en el borde (ya no un abanico
+        // blanco liso). Se dibuja sobre el agua, delante del pie.
+        rlBegin(RL_TRIANGLES);
+        for (int n = 0; n < nn; n++) {
+            int i = near[n];
+            const Waterfall *f = &w->falls[i];
+            float full = f->river >= 0 ? Clamp(world_river_share(w, f->river, season) / WORLD_FULL_SHARE, 0.0f, 1.0f) : 1.0f;
+            float frozen = f->river >= 0 ? world_river_ice(w, f->river, season) : 0.0f;
+            float drop = f->top - f->bottom;
+            if (frozen > 0.5f || drop < 0.2f) continue;
+            float lift = f->river >= 0 ? world_river_offset(w, f->river, season) : 0.5f * season->flood;
+            float ax = cosf(f->yaw), az = -sinf(f->yaw), hw = (f->width * 0.5f + 0.5f) * (0.35f + 0.65f * full);
+            float dx = sinf(f->yaw), dz = cosf(f->yaw); // aguas abajo
+            float bot = f->bottom + lift + 0.05f;
+            // La espuma de la cresta sobre el agua, justo antes del borde: un ovalo blanco que marca el labio.
+            float wl = hw + 0.35f + 0.04f * fminf(drop, 20.0f), ll = 0.55f + 0.03f * fminf(drop, 20.0f);
+            float ral = wl, rdl = fminf(3.0f, 1.1f + 0.05f * drop);
+            float lx0 = f->x - dx * ll, lz0 = f->z - dz * ll, yl = f->top + lift + 0.07f;
+            float lip = time * 0.45f + (float)i * 0.21f;
+            unsigned char acl = (unsigned char)(225.0f * (0.55f + 0.45f * full) * (0.85f + 0.15f * sinf(time * 4.0f + (float)i * 1.7f)));
+            for (int k = 0; k < 18; k++) {
+                float a0 = (float)k / 18.0f * 2.0f * PI, a1 = (float)(k + 1) / 18.0f * 2.0f * PI;
+                float ac0 = cosf(a0) * ral, al0 = sinf(a0) * rdl, ac1 = cosf(a1) * ral, al1 = sinf(a1) * rdl;
+                rlColor4ub(255, 255, 255, acl);
+                rlTexCoord2f(lip, lip * 0.7f), rlVertex3f(lx0, yl, lz0);
+                rlColor4ub(255, 255, 255, 0);
+                rlTexCoord2f(ac0 / 1.8f + lip, al0 / 1.8f + lip * 0.7f), rlVertex3f(lx0 + ax * ac0 + dx * al0, yl, lz0 + az * ac0 + dz * al0);
+                rlTexCoord2f(ac1 / 1.8f + lip, al1 / 1.8f + lip * 0.7f), rlVertex3f(lx0 + ax * ac1 + dx * al1, yl, lz0 + az * ac1 + dz * al1);
+            }
+            float pulse = 0.85f + 0.15f * sinf(time * 4.2f + (float)i * 1.3f);
+            float ra = (hw * 1.02f + 0.8f + 0.05f * drop) * pulse; // a lo ancho
+            float rd = (hw * 0.95f + 1.0f + 0.10f * drop) * pulse; // aguas abajo
+            float mx = f->bx + dx * hw * 0.30f, mz = f->bz + dz * hw * 0.30f, yy = bot + 0.10f;
+            float churn = time * 0.30f, uc = churn + (float)i * 0.19f, vc = churn * 0.6f + (float)i * 0.13f;
+            unsigned char ac = (unsigned char)(225.0f * (0.55f + 0.45f * full));
+            for (int k = 0; k < 18; k++) {
+                float a0 = (float)k / 18.0f * 2.0f * PI, a1 = (float)(k + 1) / 18.0f * 2.0f * PI;
+                float across = cosf(a0) * ra, along = sinf(a0) * rd;
+                float bx0 = mx + ax * across + dx * along, bz0 = mz + az * across + dz * along;
+                float across1 = cosf(a1) * ra, along1 = sinf(a1) * rd;
+                float bx1 = mx + ax * across1 + dx * along1, bz1 = mz + az * across1 + dz * along1;
+                rlColor4ub(255, 255, 255, ac);
+                rlTexCoord2f(uc, vc), rlVertex3f(mx, yy, mz);
+                rlColor4ub(255, 255, 255, 0);
+                rlTexCoord2f(across / 2.2f + churn + (float)i * 0.19f, along / 2.2f + churn * 0.6f + (float)i * 0.13f), rlVertex3f(bx0, yy, bz0);
+                rlTexCoord2f(across1 / 2.2f + churn + (float)i * 0.19f, along1 / 2.2f + churn * 0.6f + (float)i * 0.13f), rlVertex3f(bx1, yy, bz1);
+            }
+        }
+        rlEnd();
+        rlDrawRenderBatchActive();
         rlSetTexture(0);
     }
+    // 5) Los anillos al pie: arcos blancos mas anchos que se abren y se van aguas abajo (las ondas de la caida al
+    // chocar). Van por encima de la espuma del pie.
     rlBegin(RL_TRIANGLES);
     for (int n = 0; n < nn; n++) {
         int i = near[n];
@@ -2761,32 +2857,25 @@ void terrain_draw_falls(const Terrain *t, float time) {
         float lift = f->river >= 0 ? world_river_offset(w, f->river, season) : 0.5f * season->flood;
         float hw = (f->width * 0.5f + 0.5f) * (0.35f + 0.65f * full), bot = f->bottom + lift + 0.05f;
         float dx = sinf(f->yaw), dz = cosf(f->yaw); // aguas abajo
-        // La espuma al pie: un abanico blanco que late.
-        unsigned char alpha = (unsigned char)(200.0f * (0.6f + 0.4f * sinf(time * 3.0f + (float)i)) * (1.0f - frozen));
-        float r = hw * 1.6f;
-        for (int k = 0; k < 10; k++) {
-            float a0 = (float)k / 10.0f * 2.0f * PI, a1 = (float)(k + 1) / 10.0f * 2.0f * PI;
-            rlColor4ub(250, 252, 255, alpha);
-            rlVertex3f(f->bx, bot + 0.08f, f->bz);
-            rlVertex3f(f->bx + cosf(a0) * r, bot + 0.06f, f->bz + sinf(a0) * r);
-            rlVertex3f(f->bx + cosf(a1) * r, bot + 0.06f, f->bz + sinf(a1) * r);
-        }
-        // Los anillos al pie: arcos que se abren y se van aguas abajo (las ondas de la caida al chocar).
-        float cx = f->bx + dx * hw * 0.5f, cz = f->bz + dz * hw * 0.5f;
-        for (int k = 0; k < 3; k++) {
-            float age = fract1(time * 0.32f + (float)k / 3.0f + (float)i * 0.21f);
-            float r0 = 0.4f + hw * (0.6f + 1.9f * age), r1 = r0 + 0.16f + 0.3f * age;
-            unsigned char ra = (unsigned char)(120.0f * (1.0f - age) * (1.0f - age) * (0.5f + 0.5f * full));
-            if (ra == 0) continue;
-            for (int s = 0; s < 14; s++) {
-                float a0 = (float)s / 14.0f * 2.0f * PI, a1 = (float)(s + 1) / 14.0f * 2.0f * PI;
-                rlColor4ub(240, 248, 255, ra);
-                rlVertex3f(cx + cosf(a0) * r0, bot + 0.07f, cz + sinf(a0) * r0);
-                rlVertex3f(cx + cosf(a1) * r0, bot + 0.07f, cz + sinf(a1) * r0);
-                rlVertex3f(cx + cosf(a1) * r1, bot + 0.07f, cz + sinf(a1) * r1);
-                rlVertex3f(cx + cosf(a0) * r0, bot + 0.07f, cz + sinf(a0) * r0);
-                rlVertex3f(cx + cosf(a1) * r1, bot + 0.07f, cz + sinf(a1) * r1);
-                rlVertex3f(cx + cosf(a0) * r1, bot + 0.07f, cz + sinf(a0) * r1);
+        float drop = f->top - f->bottom, swell = 0.8f + 0.2f * Clamp(drop / 12.0f, 0.0f, 1.0f);
+        float ring_w = fminf(hw, 10.0f);
+        float cxr = f->bx + dx * hw * 0.35f, czr = f->bz + dz * hw * 0.35f;
+        for (int k = 0; k < 4; k++) {
+            float age = fract1(time * 0.38f + (float)k / 4.0f + (float)i * 0.21f);
+            float r0 = (0.8f + ring_w * (0.25f + 1.65f * age)) * swell, r1 = r0 + (0.45f + 0.95f * age) * swell;
+            float fade = 1.0f - age;
+            unsigned char ra = (unsigned char)(235.0f * fade * sqrtf(fade) * (0.55f + 0.45f * full));
+            if (ra < 5) continue;
+            float yy = bot + 0.10f + 0.012f * (float)k;
+            for (int s = 0; s < 20; s++) {
+                float a0 = (float)s / 20.0f * 2.0f * PI, a1 = (float)(s + 1) / 20.0f * 2.0f * PI;
+                rlColor4ub(238, 248, 255, ra);
+                rlVertex3f(cxr + cosf(a0) * r0, yy, czr + sinf(a0) * r0);
+                rlVertex3f(cxr + cosf(a1) * r0, yy, czr + sinf(a1) * r0);
+                rlVertex3f(cxr + cosf(a1) * r1, yy, czr + sinf(a1) * r1);
+                rlVertex3f(cxr + cosf(a0) * r0, yy, czr + sinf(a0) * r0);
+                rlVertex3f(cxr + cosf(a1) * r1, yy, czr + sinf(a1) * r1);
+                rlVertex3f(cxr + cosf(a0) * r1, yy, czr + sinf(a0) * r1);
             }
         }
     }

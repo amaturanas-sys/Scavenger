@@ -251,11 +251,12 @@ respiran y la malla de espuma); `--sin-shader` lo muestra.
    - alrededor de quien está en el agua: el jugador, la tribu, los enemigos y los animales que vadean o nadan
      (hasta ocho, los más cercanos, `wg_ripples`), un anillo que se abre y se cierra, más fuerte si se mueven;
    - hecha de jirones de burbujas (`assets/terrain/espuma.png`, de `tools/assets/texturas_terreno.py`).
-6. **Las cascadas:** la cortina tiene la textura de las ondas y baja (unos 5 m/s), más rápida y estirada cuanto
-   más alta es la caída; en la cresta y al pie, bandas de espuma (`assets/terrain/espuma.png`) que tapan la junta
-   entre el río y la cortina, y al pie unos anillos que se abren y se van aguas abajo. Además de la espuma, una
-   bruma de motas blandas que suben, se abren y se desvanecen, más en las caídas altas y anchas. Helada, la
-   cortina queda quieta, sin espuma ni bruma.
+6. **Las cascadas:** la cortina es azul y traslúcida, con jirones de espuma (`assets/terrain/espuma.png`) estirados
+   a lo alto en dos capas que bajan más rápido cuanto más alta es la caída; en la cresta, una banda de espuma en la
+   cortina y un óvalo de espuma sobre el agua antes del borde; al pie, una banda corta, un óvalo de espuma texturada
+   sobre el agua y unos anillos blancos anchos que se abren y se van aguas abajo. Además de la espuma, una bruma de
+   motas blandas que suben, se abren y se desvanecen, más en las caídas altas y anchas. Helada, la cortina queda
+   quieta, sin espuma ni bruma.
 7. **El agua estilizada** (en el shader del agua y sin simulación): la hondura tiñe el agua —clara y transparente
    junto a la orilla, con el lecho a la vista; teal oscuro y opaca en lo hondo— y, en lo bajo, dos capas de
    caústicas cruzan despacio sobre el lecho (con el tiempo que vuelve a empezar cada 120 s, sin saltos). El
