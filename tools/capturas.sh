@@ -304,6 +304,24 @@ done
 shot campos_maduro 120 --dia 16 --minuto 7 --ir campos --dron 3 --camara 0.3
 shot campos_rastrojo 120 --dia 19 --minuto 7 --ir campos --dron 4 --camara 0.35
 shot campos_arrasado 150 --dia 12 --minuto 7 --ir campos --comerciar campos --dron 9 --camara 0.45
+# Las monturas y los corrales (v0.22.0, docs/GDD.md): el corral de una capital de la estepa y el de la del desierto, la
+# caravana, las monturas en venta en una tribu, la comprada y los animales encerrados en el corral del campamento.
+shot monturas_corral 90 --dia 11 --minuto 7 --ir corral --dron 7 --camara 0.45
+shot monturas_corral_desierto 90 --dia 11 --minuto 7 --ir corral-desierto --dron 7 --camara 0.45
+shot monturas_caravana 120 --dia 11 --minuto 7 --comerciar caravana
+shot monturas_mercado 40 --dia 11 --minuto 7 --comerciar monturas
+shot monturas_comprada 90 --dia 11 --minuto 7 --comerciar montura-comprada
+shot corral_encerrados 600 --dia 11 --minuto 7 --corral --pos -250 120 --rumbo 0 --tecla f 30 --camara 0.9
+# Las armas de la gente (v0.23.0, docs/GDD.md): tres enemigos en guardia con sus armas y escudos, el bruto con su alabarda,
+# las armas tendidas en el suelo, la parada perfecta que desarma, el arma que se le cae al jugador, la escolta peleando con
+# las suyas y con ellas guardadas en paz.
+shot armas_pelea 40 --dia 11 --minuto 7 --pos 400 400 --rumbo 0 --armas pelea --vista media
+shot armas_bruto 40 --dia 11 --minuto 7 --pos 400 400 --rumbo 0 --armas bruto --giro-camara 60 --vista media
+shot armas_suelo 40 --dia 11 --minuto 7 --pos 400 400 --rumbo 0 --armas suelo --vista cerca --camara 1.0
+shot armas_perfecta 12 --dia 11 --minuto 7 --pos 400 400 --rumbo 0 --armas perfecta --vista media
+shot armas_desarmado 30 --dia 11 --minuto 7 --pos 400 400 --rumbo 0 --armas desarmado --vista media
+shot armas_escolta 120 --dia 11 --minuto 7 --pos 400 400 --rumbo 0 --escolta atacar --armas pelea --vista media
+shot armas_guardadas 60 --dia 11 --minuto 7 --pos 400 400 --rumbo 0 --escolta seguir --giro-camara 180 --vista cerca
 # El bosque desde arriba (docs/MUNDO.md): los rodales y los claros, un sendero, el lago del bosque en verano y en
 # invierno y la playa de cantos de una curva.
 shot bosque_arriba 150 --dia 11 --minuto 7 --ir bosque --dron 300 --camara 1.3

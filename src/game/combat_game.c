@@ -140,7 +140,8 @@ static const EnemyDef *edef(const Enemy *e) {
         static EnemyDef brutes[QUEMADA_BRUTO_MODELOS];
         static bool brute_ready[QUEMADA_BRUTO_MODELOS];
         int m = e->species >= 0 && e->species < QUEMADA_BRUTO_MODELOS ? e->species : 0;
-        if (!brute_ready[m]) brutes[m] = *enemy_def(ENEMY_BRUTE), brutes[m].model = quemada_bruto_id(m), brute_ready[m] = true;
+        if (!brute_ready[m]) // su modelo y su arma (v0.23.0): la grande, a dos manos, que el juego dibuja a x1,6
+            brutes[m] = *enemy_def(ENEMY_BRUTE), brutes[m].model = quemada_bruto_id(m), brutes[m].weapon = quemada_bruto_arma(m), brute_ready[m] = true;
         return &brutes[m];
     }
     if (e->kind != ENEMY_BEAST) return enemy_def(e->kind);
@@ -289,7 +290,7 @@ int cb_spawn_brute(Combat *cb, const Terrain *t, int modelo, float x, float z, f
     Enemy *e = spawn_enemy(cb, ENEMY_BRUTE, (Vector3){ x, 0.0f, z }, t);
     if (!e) return -1;
     e->species = modelo;
-    e->armed = e->shield = false; // a puño limpio
+    e->armed = true, e->shield = false; // su arma grande, a dos manos (quemada_bruto_arma); sin escudo
     e->yaw = yaw;
     return (int)(e - cb->enemies);
 }
@@ -924,7 +925,27 @@ static Fighter fighter_enemy(const Enemy *e, Vector3 from) {
     return f;
 }
 
-static const char *member_weapon(const Member *m) { return m->champion >= 0 ? "arma.larga.guja" : "arma.corta.sable"; }
+// El arma id tirada en el suelo mas cerca de pos, a menos de range m (su indice en los props), o -1.
+static int weapon_on_ground(const Props *props, const char *id, Vector3 pos, float range) {
+    int best = -1;
+    float bd = range;
+    for (int i = 0; props && id && id[0] && i < props->count; i++) {
+        const Prop *pr = &props->items[i];
+        if (pr->flying || strcmp(pr->item->id, id)) continue;
+        float d = dist2(pos, pr->pos);
+        if (d < bd) bd = d, best = i;
+    }
+    return best;
+}
+
+// El arma de uno de la tribu (v0.23.0): la de su oficio (squad_arms); desarmado, el puño.
+static const char *member_weapon(const Npc *n, const Member *m) { return n->disarmed ? "" : squad_arms(m->role, m->champion >= 0, m->id).weapon; }
+
+// Las paradas de la gente (v0.23.0, melee_npc_parry): contra el jugador, menos (lo ven venir peor); una que le haga
+// soltar el arma, mas rara que entre la gente.
+#define PARRY_VS_PLAYER 0.7f
+#define PARRY_DISARMS_PLAYER 0.9f
+#define REARM_RANGE 8.0f // m: hasta aca va a recoger su arma el desarmado
 
 static Fighter fighter_member(const Npc *n, const Member *m, const Troop *troop, Vector3 from) {
     const Champion *c = troop_champion(troop, m->id);
@@ -932,7 +953,8 @@ static Fighter fighter_member(const Npc *n, const Member *m, const Troop *troop,
     f.down = m->health.down || n->knock > 0.0f;
     f.staggered = n->stagger > 0.0f;
     f.attacking = n->fight_anim > 0.0f;
-    f.armed = true;
+    f.armed = !n->disarmed;
+    f.shield = squad_arms(m->role, m->champion >= 0, m->id).shield != NULL; // el de su oficio
     f.facing = facing_to(n->pos, n->yaw, from);
     f.strength = (c ? c->stats.strength : 1.0f) * COMPANION_DAMAGE / weapon_stats("arma.corta.sable").damage;
     if (m->role == ROLE_SOLDIER || m->role == ROLE_GUARD) f.strength *= 1.3f; // el oficio de las armas
@@ -987,6 +1009,14 @@ static void drop_item(Props *props, const char *id, Vector3 at) {
     if (props && id && id[0]) props_add(props, id, (Vector3){ at.x + 0.6f, at.y, at.z + 0.3f }, 0.7f);
 }
 
+// El arma que una parada le hace soltar a quien mira hacia yaw (v0.23.0): sale despedida DISARM_FLING m hacia atras y a
+// un costado (para recogerla, se da vuelta).
+#define DISARM_FLING 2.2f
+static void drop_away(Props *props, const char *id, Vector3 at, float yaw) {
+    float a = yaw + PI + 0.7f; // atras, a 40 grados
+    drop_item(props, id, (Vector3){ at.x + sinf(a) * DISARM_FLING - 0.6f, at.y, at.z + cosf(a) * DISARM_FLING - 0.3f }); // drop_item suma (0,6; 0,3)
+}
+
 // Aplica el resultado a un enemigo. attacker: 0 jugador (escribe el registro), >0 integrante.
 static void hit_enemy(Combat *cb, Enemy *e, MeleeMove m, const MeleeResult *r, Props *props, int attacker, char *log,
                       size_t len) {
@@ -1003,8 +1033,9 @@ static void hit_enemy(Combat *cb, Enemy *e, MeleeMove m, const MeleeResult *r, P
     if (r->knocked_down) e->knock = KNOCKDOWN_SECONDS, e->blocking = false;
     bool unhorsed = false, chariot = e->kind == ENEMY_CHARIOT;
     if (r->knocked_down && e->mounted) unhorse(cb, e, true), unhorsed = true; // derribado: cae del caballo, que queda suelto
-    if (r->shield_dropped && e->shield) e->shield = false, drop_item(props, def->shield, e->pos);
-    if (r->disarmed && e->armed) e->armed = false, drop_item(props, def->weapon, e->pos);
+    const Inventory *inv = props ? props->inv : NULL; // lo que cae: lo que se ve (ga_gear_shown)
+    if (r->shield_dropped && e->shield) e->shield = false, drop_item(props, inv ? ga_gear_shown(props, inv, def->shield) : def->shield, e->pos);
+    if (r->disarmed && e->armed) e->armed = false, drop_away(props, inv ? ga_gear_shown(props, inv, def->weapon) : def->weapon, e->pos, e->yaw);
     if (e->target < 0 && attacker == 0) e->target = 0; // ahora sabe donde estas
     enemy_down_check(cb, e);
     if (attacker != 0 || !log) return;
@@ -1018,7 +1049,8 @@ static void hit_enemy(Combat *cb, Enemy *e, MeleeMove m, const MeleeResult *r, P
     else if (!r->landed && m == MOVE_HOOK) snprintf(log, len, "%s", T("Tu arma no tiene gancho (hacha, guja o alabarda)."));
     else if (!r->landed) snprintf(log, len, "%s", T("Sin escudo no puedes hacer eso."));
     else if (r->shield_dropped) snprintf(log, len, T("%s: ¡le arrancas el escudo al %s!"), move_verb(m), who);
-    else if (r->disarmed) snprintf(log, len, T("Le agarras el brazo armado y lo desarmas con una llave: ¡el %s cae!"), who);
+    else if (r->disarmed && m == MOVE_GRAPPLE) snprintf(log, len, T("Le agarras el brazo armado y lo desarmas con una llave: ¡el %s cae!"), who);
+    else if (r->disarmed) snprintf(log, len, T("¡Le haces soltar el arma al %s!"), who);
     else if (m == MOVE_DEFLECT) snprintf(log, len, T("Desvías el golpe del %s: ¡queda abierto!"), who);
     else if (r->knocked_down) snprintf(log, len, T("%s: ¡el %s cae al suelo!"), move_verb(m), who);
     else if (m == MOVE_HEAVY && r->blocked) snprintf(log, len, T("Tu golpe pesado rompe la guardia del %s."), who);
@@ -1030,7 +1062,22 @@ static void hit_enemy(Combat *cb, Enemy *e, MeleeMove m, const MeleeResult *r, P
     else if (r->staggered) snprintf(log, len, T("%s: el %s se tambalea."), move_verb(m), who);
 }
 
-static void hit_player(Combat *cb, GameActions *ga, MeleeMove m, const MeleeResult *r, const char *who, char *log,
+// El jugador suelta el arma de la mano con la que golpea (v0.23.0): queda en el suelo a sus pies (F la recoge). La de
+// verdad sale de donde estaba (la mochila, la armeria o el acopio); la del equipo de siempre queda trabada hasta
+// recogerla o tener otra (GameActions.pl_dropped). Devuelve false si no tenia ninguna en la mano.
+static bool player_drop_weapon(GameActions *ga, Props *props, Vector3 at) {
+    bool off = false;
+    char id[INV_ID_LEN];
+    snprintf(id, sizeof(id), "%s", hands_attack_weapon(&ga->hands, 1, &off)); // apunta a la mano: se copia antes de vaciarla
+    if (!id[0]) return false;
+    hands_clear(&ga->hands, off ? HAND_LEFT : HAND_RIGHT);
+    if (bag_take(&ga->backpack, id, 1, NULL) < 1 && bag_take(&ga->armory, id, 1, NULL) < 1) stock_take(ga_stock(ga), id, 1);
+    snprintf(ga->pl_dropped, sizeof(ga->pl_dropped), "%s", id);
+    drop_item(props, id, at);
+    return true;
+}
+
+static void hit_player(Combat *cb, GameActions *ga, Props *props, Vector3 at, MeleeMove m, const MeleeResult *r, const char *who, char *log,
                        size_t len) {
     float absorbed = 0.0f;
     bool broke = false;
@@ -1045,14 +1092,15 @@ static void hit_player(Combat *cb, GameActions *ga, MeleeMove m, const MeleeResu
     bool unhorsed = r->knocked_down && ga->mounted >= 0;
     if (unhorsed) player_unhorse(cb, ga); // te tira del caballo: caes de la silla
     // Lo que se suelta queda en la mano de la tribu: la barra rapida (1 a 9) lo vuelve a empuñar.
-    bool had_shield = player_has_shield(ga), off = false;
+    bool had_shield = player_has_shield(ga);
     if (r->shield_dropped && had_shield) hands_clear(&ga->hands, HAND_LEFT);
-    // Se pierde el arma que estaba fuera (la enfundada no se la llevan): la de la mano con la que golpea.
-    if (r->disarmed && hands_attack_weapon(&ga->hands, 1, &off)[0]) hands_clear(&ga->hands, off ? HAND_LEFT : HAND_RIGHT);
+    // Se pierde el arma que estaba fuera (la enfundada no se la llevan): la de la mano con la que golpea, que cae al suelo
+    // (v0.23.0: F la recoge).
+    bool dropped = r->disarmed && player_drop_weapon(ga, props, at);
     char name[48], d[128];
     lower_name(who, name, sizeof(name));
     if (r->shield_dropped) snprintf(log, len, T("¡El %s te arranca el escudo! (1 a 9 para volver a empuñar)"), name);
-    else if (r->disarmed) snprintf(log, len, T("¡El %s te desarma con una llave! (1 a 9 para volver a empuñar)"), name);
+    else if (dropped) snprintf(log, len, T("¡El %s te desarma con una llave! Tu arma cae al suelo (F para recogerla)."), name);
     else if (unhorsed) snprintf(log, len, T("%s del %s: ¡te tira del caballo!"), move_verb(m), name);
     else if (r->knocked_down) snprintf(log, len, T("%s del %s: ¡te derriba!"), move_verb(m), name);
     else if (r->blocked && r->staggered) snprintf(log, len, T("%s del %s contra tu guardia: la pierdes."), move_verb(m), name);
@@ -1360,6 +1408,27 @@ static void player_move(Combat *cb, Player *p, GameActions *ga, const Terrain *t
         else snprintf(log, len, T("¡Los aceros chocan! Tu golpe y el del %s se encuentran: ninguno pasa."), who);
         return;
     }
+    // Su parada (v0.23.0): el enemigo armado que lo ve venir para el golpe de arma; muy buena, te hace soltar la tuya.
+    if (!riding && !e->mounted && weapon[0]) {
+        Fighter guard = fighter_enemy(e, p->pos);
+        float q = melee_npc_parry(&guard, m, enemy_parry_skill(e->kind) * PARRY_VS_PLAYER, &cb->rng);
+        if (q > 0.0f) {
+            char who[48];
+            lower_name(T(edef(e)->name), who, sizeof(who));
+            e->move = MOVE_DEFLECT + 1, e->move_anim = 0.45f, e->yaw = atan2f(p->pos.x - e->pos.x, p->pos.z - e->pos.z);
+            au_play(SND_PARRY, &e->pos, 1.0f);
+            fxg_strike(p->pos, e->pos, 0.0f, true, false); // las chispas del acero
+            cb->combo_timer = 0.0f;
+            if (q >= PARRY_DISARMS_PLAYER && player_drop_weapon(ga, props, p->pos)) {
+                cb->stagger = fmaxf(cb->stagger, STAGGER_SECONDS);
+                snprintf(log, len, T("¡El %s para tu golpe y te hace soltar el arma! (F para recogerla)"), who);
+            } else {
+                cb->stagger = fmaxf(cb->stagger, 0.6f);
+                snprintf(log, len, T("El %s para tu golpe: quedas abierto un momento."), who);
+            }
+            return;
+        }
+    }
     Fighter me = fighter_player(cb, p, ga, e->pos), foe = fighter_enemy(e, p->pos);
     me.strength *= player_attack_scale(cb) * hand;
     if (m == MOVE_GRAPPLE) me.strength *= 1.0f + ig_stat(ga, STAT_GRAPPLE_POWER); // amuletos del tigre y del oso
@@ -1446,6 +1515,26 @@ static void enemy_strike(Combat *cb, Enemy *e, Player *p, GameActions *ga, Troop
         e->attack_anim = 0.45f;
         return;
     }
+    // La parada de uno de la tribu (v0.23.0): armado, lo ve venir y para el golpe (nunca el de un bruto ni el de un jinete);
+    // muy buena, el enemigo suelta el arma. Con escudo, a veces lo levanta y el golpe da en el.
+    if (m && n && e->kind != ENEMY_BRUTE && !e->mounted) {
+        SquadArms arms = squad_arms(m->role, m->champion >= 0, m->id);
+        float q = melee_npc_parry(&foe, mv, arms.parry, &cb->rng);
+        if (q > 0.0f) {
+            MeleeResult pr = { .landed = true, .blocked = true, .staggered = true, .wound = WOUND_BRUISE,
+                               .disarmed = q >= NPC_PARRY_DISARM && e->armed };
+            n->move = MOVE_DEFLECT + 1, n->move_anim = 0.45f;
+            au_play(SND_PARRY, &at, 0.8f);
+            e->cooldown = def->cooldown, e->attack_anim = 0.45f, e->move = (int)mv + 1, e->move_anim = 0.45f;
+            hit_enemy(cb, e, MOVE_DEFLECT, &pr, props, m->id, NULL, 0);
+            if (pr.disarmed && dist2(at, p->pos) < 25.0f) {
+                char who[48];
+                snprintf(log, len, T("%s para el golpe del %s y le hace soltar el arma."), m->name, lower_name(T(def->name), who, sizeof(who)));
+            }
+            return;
+        }
+        if (foe.shield && !foe.staggered && !foe.down && rng_float(&cb->rng) < 0.4f) foe.blocking = true; // levanta el escudo
+    }
     const char *weapon = enemy_weapon(e);
     if (mv == MOVE_LIGHT) e->combo = e->combo % 3 + 1;
     me.strength *= health_attack_scale(&e->h) * (e->mounted ? weapon_mounted_scale(weapon, e->speed) : 1.0f);
@@ -1472,7 +1561,7 @@ static void enemy_strike(Combat *cb, Enemy *e, Player *p, GameActions *ga, Troop
     if (r.attacker_staggered) e->stagger = STAGGER_SECONDS;
     if (r.landed) fxg_strike(e->pos, at, m ? 0.0f : p->draw_lift, r.blocked, !r.blocked && r.damage > 0.5f); // la sangre o las chispas
     if (m) hit_member(cb, ga, troop, m, &r, log, len);
-    else hit_player(cb, ga, mv, &r, T(def->name), log, len);
+    else hit_player(cb, ga, props, p->pos, mv, &r, T(def->name), log, len);
     (void)props;
 }
 
@@ -1491,7 +1580,7 @@ static Enemy *incoming(Combat *cb, const Player *p) {
 bool cb_parry_cue(const Combat *cb) {
     for (int i = 0; i < CB_MAX_ENEMIES; i++) {
         const Enemy *e = &cb->enemies[i];
-        if (standing(e) && e->target == 0 && melee_parry_in_window(e->windup)) return true;
+        if (standing(e) && e->target == 0 && e->kind != ENEMY_BRUTE && melee_parry_in_window(e->windup)) return true; // al bruto, no
     }
     return false;
 }
@@ -1508,11 +1597,18 @@ static void player_parry(Combat *cb, Player *p, GameActions *ga, Props *props, c
         snprintf(log, len, "%s", e ? T("Parry a destiempo: ¡quedas expuesto!") : T("Parry al aire: nadie te está golpeando. Quedas expuesto."));
         return;
     }
+    if (e->kind == ENEMY_BRUTE) { // al bruto no le hace nada la parada (v0.23.0): su golpe sigue, como a destiempo
+        cb->exposed = PARRY_EXPOSED;
+        snprintf(log, len, "%s", T("¡El bruto no se detiene: tu parada no le hace nada! Quedas expuesto."));
+        return;
+    }
+    float quality = melee_parry_quality(e->windup); // cuanto mas cerca del golpe, mejor: perfecta, lo desarma
     p->yaw = atan2f(e->pos.x - p->pos.x, e->pos.z - p->pos.z);
     ParryKind k = hands_parry_kind(&ga->hands); // con el arma, el del arma; solo el escudo, el del escudo
     Fighter me = fighter_player(cb, p, ga, e->pos), foe = fighter_enemy(e, p->pos);
     me.strength *= player_attack_scale(cb) * (1.0f + ig_stat(ga, STAT_GRAPPLE_POWER));
     MeleeResult r = melee_parry(k, &me, &foe, &cb->rng);
+    melee_parry_perfect(&r, &foe, quality);
     au_play(k == PARRY_GRAPPLE ? SND_PUNO : SND_PARRY, &e->pos, 1.0f);
     // El golpe del rival no llega a caer.
     e->windup = 0.0f, e->windup_move = 0;
@@ -1522,10 +1618,12 @@ static void player_parry(Combat *cb, Player *p, GameActions *ga, Props *props, c
     cb->attack_cd = 0.0f; // la contra: el rival queda abierto
     if (r.attacker_staggered) cb->stagger = STAGGER_SECONDS;
     hit_enemy(cb, e, mv, &r, props, 0, log, len);
-    if (r.landed && e->state != EN_DEAD && !r.disarmed && !r.shield_dropped && mv != MOVE_DEFLECT) {
-        char who[48];
-        snprintf(log, len, T("¡Parry! El %s queda abierto."), lower_name(T(edef(e)->name), who, sizeof(who)));
-    }
+    char who[48];
+    lower_name(T(edef(e)->name), who, sizeof(who));
+    if (r.landed && e->state != EN_DEAD && r.disarmed && quality >= PARRY_PERFECT && mv != MOVE_GRAPPLE)
+        snprintf(log, len, T("¡Parada perfecta! El %s suelta el arma."), who);
+    else if (r.landed && e->state != EN_DEAD && !r.disarmed && !r.shield_dropped && mv != MOVE_DEFLECT)
+        snprintf(log, len, T("¡Parry! El %s queda abierto."), who);
 }
 
 // Cuanto pasa de un ataque la guardia del jugador (1: todo). Con escudo, de frente, casi nada; con
@@ -2085,7 +2183,7 @@ static void chariot_trample(Combat *cb, Enemy *e, Player *p, GameActions *ga, Tr
     MeleeResult r = { .landed = true, .damage = 12.0f * mounted_momentum(e->speed), .wound = WOUND_BRUISE, .knocked_down = true };
     if (!cb->player.down && cb->knock <= 0.0f && !ga->climbing && in_chariot_path(e, p->pos)) {
         char tmp[160];
-        hit_player(cb, ga, MOVE_RUN_KICK, &r, T(edef(e)->name), tmp, sizeof(tmp));
+        hit_player(cb, ga, NULL, p->pos, MOVE_RUN_KICK, &r, T(edef(e)->name), tmp, sizeof(tmp));
         snprintf(log, len, "%s", T("¡El carro de guerra te arrolla!"));
         e->cooldown = 2.5f;
         return;
@@ -2461,8 +2559,21 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
                     goal = (Vector3){ e->pos.x + away.x * 2.0f, 0, e->pos.z + away.z * 2.0f }, speed = def->speed * 0.6f;
                 }
             } else {
+                // Desarmado (v0.23.0): si su arma quedo cerca, va a recogerla antes de seguir peleando; si no, a puño.
+                int wp = !e->armed && !e->mounted && def->weapon && e->windup <= 0.0f && e->stagger <= 0.0f // pasado el tambaleo
+                             ? weapon_on_ground(props, ga_gear_shown(props, ga->inv, def->weapon), e->pos, REARM_RANGE)
+                             : -1;
+                if (wp >= 0) {
+                    goal = props->items[wp].pos, speed = def->speed;
+                    e->blocking = false;
+                    if (dist2(e->pos, goal) < 0.9f) { // la levanta
+                        props_remove(props, wp);
+                        e->armed = true;
+                        e->cooldown = fmaxf(e->cooldown, 0.8f);
+                    }
+                }
                 // Anunciando el golpe, se planta; el jinete no, que pega con la inercia del galope.
-                if (best > def->reach * 0.9f && (e->windup <= 0.0f || e->mounted))
+                else if (best > def->reach * 0.9f && (e->windup <= 0.0f || e->mounted))
                     goal = tpos, speed = def->speed * (best > 4.0f && best < 9.0f ? 1.25f : 1.0f);
                 // Con escudo, se cubre cuando el jugador va a golpear de frente.
                 bool threat = target == 0 && (cb->attack_anim > 0.0f || cb->v_hold > 0.15f || cb->charge_timer > 0.0f);
@@ -2589,6 +2700,28 @@ static void member_fight(Combat *cb, GameActions *ga, Troop *troop, Props *props
         return;
     }
     if (!best) return;
+    // Desarmado (v0.23.0): si su arma quedo cerca, va a recogerla antes de seguir peleando; si no, pelea a puño.
+    if (n->disarmed) {
+        int wp = weapon_on_ground(props, ga_gear_shown(props, ga->inv, squad_arms(m->role, m->champion >= 0, m->id).weapon), n->pos, REARM_RANGE);
+        if (wp >= 0) {
+            Vector3 at = props->items[wp].pos;
+            float d = dist2(n->pos, at);
+            n->fighting = true;
+            n->yaw = atan2f(at.x - n->pos.x, at.z - n->pos.z);
+            n->moving = d > 0.8f && n->sunk <= 0.0f;
+            if (n->moving) {
+                float speed = 5.0f * health_speed_scale(&m->health) * armor_speed_scale(&m->armor), x0 = n->pos.x, z0 = n->pos.z;
+                ng_step(n, &n->pos, at, MEMBER_RADIUS, speed, dt, NULL);
+                terrain_wade_step(t, x0, z0, n->pos.y, &n->pos.x, &n->pos.z);
+                n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z, n->pos.y);
+            } else { // la levanta
+                props_remove(props, wp);
+                n->disarmed = false;
+                cb->comp_cd[k] = fmaxf(cb->comp_cd[k], 0.8f);
+            }
+            return;
+        }
+    }
     if (dist2(n->pos, best->pos) <= 1.5f) ng_agent(n, n->pos, 0.0f, 0.0f, MEMBER_RADIUS);
     n->fighting = true;
     float d = dist2(n->pos, best->pos);
@@ -2603,7 +2736,7 @@ static void member_fight(Combat *cb, GameActions *ga, Troop *troop, Props *props
         n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z, n->pos.y);
     } else if (cb->comp_cd[k] <= 0.0f && n->stagger <= 0.0f && n->sunk <= 0.0f) {
         // Las mismas reglas que el jugador: combos, patadas, agarres y ganchos segun lo que haga el rival.
-        const char *weapon = member_weapon(m);
+        const char *weapon = member_weapon(n, m);
         Fighter me = fighter_member(n, m, troop, best->pos), foe = fighter_enemy(best, n->pos);
         me.strength *= health_attack_scale(&m->health);
         if (ga->ab_timer[ABIL_WAR_CRY] > 0.0f && dist2(n->pos, p->pos) < 20.0f) me.strength *= 1.0f + 0.3f * ga->ab_pot[ABIL_WAR_CRY];
@@ -2617,6 +2750,25 @@ static void member_fight(Combat *cb, GameActions *ga, Troop *troop, Props *props
         if (!best->mounted && best->target == m->id && melee_clash(mv, true, (MeleeMove)(best->windup_move - 1), best->armed, best->windup)) {
             if (steel_clash(best, mv, n->pos, 0.0f) < 0) n->stagger = fmaxf(n->stagger, CLASH_STAGGER);
             cb->comp_cd[k] = fmaxf(COMPANION_COOLDOWN, CLASH_RECOIL);
+            return;
+        }
+        // Su parada (v0.23.0): el rival armado que lo ve venir para el golpe; muy buena, le hace soltar el arma.
+        float q = !best->mounted ? melee_npc_parry(&foe, mv, enemy_parry_skill(best->kind), &cb->rng) : 0.0f;
+        if (q > 0.0f) {
+            best->move = MOVE_DEFLECT + 1, best->move_anim = 0.45f;
+            au_play(SND_PARRY, &best->pos, 0.8f);
+            fxg_strike(n->pos, best->pos, 0.0f, true, false);
+            cb->comp_cd[k] = COMPANION_COOLDOWN;
+            if (q >= NPC_PARRY_DISARM && me.armed) {
+                n->disarmed = true;
+                drop_away(props, ga_gear_shown(props, ga->inv, squad_arms(m->role, m->champion >= 0, m->id).weapon), n->pos, n->yaw);
+                if (dist2(n->pos, p->pos) < 25.0f) {
+                    char who[48];
+                    snprintf(log, len, T("El %s le hace soltar el arma a %s."), lower_name(T(edef(best)->name), who, sizeof(who)), m->name);
+                }
+            } else {
+                n->stagger = fmaxf(n->stagger, 0.6f);
+            }
             return;
         }
         MeleeResult r = melee_resolve(mv, &me, &foe, weapon, mv == MOVE_LIGHT ? n->combo : 1, &cb->rng);
@@ -2753,8 +2905,17 @@ static void update_companions(Combat *cb, GameActions *ga, Troop *troop, Props *
         n->knock = fmaxf(0.0f, n->knock - dt);
         n->move_anim = fmaxf(0.0f, n->move_anim - dt);
         cb->comp_cd[k] = fmaxf(0.0f, cb->comp_cd[k] - dt);
+        bool was_fighting = n->fighting;
         n->fighting = false;
         if (m->status != STATUS_ACTIVE) continue;
+        bool calm = true; // sin enemigos en pie cerca: la pelea paso
+        for (int j = 0; j < nfoes && calm && n->disarmed; j++)
+            if (foes[j].alive && Vector2Distance((Vector2){ foes[j].x, foes[j].z }, (Vector2){ n->pos.x, n->pos.z }) < 25.0f) calm = false;
+        if (n->disarmed && !was_fighting && calm) { // pasada la pelea: recoge la suya si quedo cerca, o saca otra
+            int wp = weapon_on_ground(props, ga_gear_shown(props, ga->inv, squad_arms(m->role, m->champion >= 0, m->id).weapon), n->pos, REARM_RANGE);
+            if (wp >= 0) props_remove(props, wp);
+            n->disarmed = false;
+        }
         if (!m->outfitted) outfit(m, troop);
         // Toda la tribu sangra y sana; en el campamento descansan.
         health_update(&m->health, &cb->rng, dt, !n->escort, healer);
@@ -3254,6 +3415,52 @@ void cb_test_clash(Combat *cb, GameActions *ga, Player *p, const Terrain *t) {
 
 int cb_test_clash_seen(void) { return g_test_clash_seen; }
 
+void cb_test_arms(Combat *cb, GameActions *ga, Player *p, const Terrain *t, Props *props, const char *how, char *log, size_t len) {
+    Vector3 f = { sinf(p->yaw), 0.0f, cosf(p->yaw) }, s = { f.z, 0.0f, -f.x };
+    if (!strcmp(how, "suelo")) { // tendidos en el suelo (props_draw)
+        static const char *const IDS[4] = { "arma.corta.sable", "arma.larga.lanza", "escudo.mano.umbo", "arma.larga.alabarda" };
+        for (int k = 0; k < 4; k++) {
+            float x = p->pos.x + f.x * 3.0f + s.x * ((float)k - 1.5f) * 1.1f, z = p->pos.z + f.z * 3.0f + s.z * ((float)k - 1.5f) * 1.1f;
+            props_add(props, IDS[k], (Vector3){ x, terrain_height(t, x, z), z }, p->yaw + 0.5f * (float)k);
+        }
+        return;
+    }
+    if (!strcmp(how, "lanza")) { // una lanza a 1 m: F la levanta (antes, mas de 1,2 m no se levantaba) y va atada a la mochila
+        float x = p->pos.x + f.x * 1.0f, z = p->pos.z + f.z * 1.0f;
+        props_add(props, "arma.larga.lanza", (Vector3){ x, terrain_height(t, x, z), z }, p->yaw + 1.2f);
+        return;
+    }
+    hands_equip(&ga->hands, inventory_find(ga->inv, "arma.corta.sable"), HAND_RIGHT);
+    ga->hands.sheathed = false;
+    if (!strcmp(how, "desarmado")) { // el sable se le cae al jugador (como con una parada muy buena): F lo recoge
+        if (player_drop_weapon(ga, props, p->pos)) snprintf(log, len, "%s", T("Tu arma cae al suelo (F para recogerla)."));
+        return;
+    }
+    float face = atan2f(-f.x, -f.z); // hacia el jugador
+    if (!strcmp(how, "bruto")) {
+        int i = cb_spawn_brute(cb, t, 3, p->pos.x + f.x * 4.5f, p->pos.z + f.z * 4.5f, face); // el de bronce: la alabarda
+        if (i >= 0) cb->enemies[i].state = EN_CHASE, cb->enemies[i].target = 0, cb->enemies[i].alert = 30.0f, cb->enemies[i].cooldown = 30.0f;
+        return;
+    }
+    if (!strcmp(how, "perfecta")) {
+        Enemy *e = spawn_enemy(cb, ENEMY_BANDIT, (Vector3){ p->pos.x + f.x * 1.4f, 0.0f, p->pos.z + f.z * 1.4f }, t);
+        if (!e) return;
+        e->state = EN_CHASE, e->target = 0, e->alert = 30.0f, e->armed = true, e->yaw = face;
+        e->windup = 0.04f, e->windup_move = MOVE_LIGHT + 1; // a 40 ms de caer: la parada perfecta
+        player_parry(cb, p, ga, props, log, len);
+        e->cooldown = 30.0f;
+        return;
+    }
+    static const EnemyKind KINDS[3] = { ENEMY_BANDIT, ENEMY_SOLDIER, ENEMY_HEAVY_INFANTRY };
+    for (int k = 0; k < 3; k++) { // en guardia, de frente, sin golpear todavia
+        float side = ((float)k - 1.0f) * 1.8f, x = p->pos.x + f.x * 3.2f + s.x * side, z = p->pos.z + f.z * 3.2f + s.z * side;
+        Enemy *e = spawn_enemy(cb, KINDS[k], (Vector3){ x, 0.0f, z }, t);
+        if (!e) continue;
+        e->state = EN_CHASE, e->target = 0, e->alert = 30.0f, e->cooldown = 30.0f, e->armed = true, e->yaw = face;
+        e->shield = enemy_def(KINDS[k])->shield != NULL;
+    }
+}
+
 void cb_test_fall(Combat *cb, const Player *p, const Terrain *t, bool kill) {
     static int rider = -1;
     if (!kill) { // un jinete a 16 m delante, que viene al galope
@@ -3653,16 +3860,24 @@ static void draw_pavise_on(Vector3 pos, float yaw, bool raised) {
     rlPopMatrix();
 }
 
-// El carro de guerra: dos caballos lado a lado, la lanza del tiro y el yugo, la caja de mimbre sobre
-// dos ruedas que giran con la marcha, el conductor delante y el arquero detras.
-static void draw_chariot(const Enemy *e, int i, float time) {
+// El carro de guerra: dos caballos lado a lado (los de un ejercito: src/sim/animals.h, mount_breed_for, con su marcha; sin
+// modelo, los de capsulas), la lanza del tiro y el yugo, la caja de mimbre sobre dos ruedas que giran con la marcha, el
+// conductor delante y el arquero detras.
+static void draw_chariot(Props *props, const GameActions *ga, const Enemy *e, int i, float time) {
     static const Color WOOD = { 112, 80, 50, 255 }, DARK = { 66, 46, 32, 255 }, WICKER = { 156, 122, 74, 255 };
     bool hit = e->hit_anim > 0.0f;
     float y = e->ride_yaw;
     Vector3 f = { sinf(y), 0.0f, cosf(y) }, r = { cosf(y), 0.0f, -sinf(y) }, pos = e->pos;
-    for (int k = -1; k <= 1; k += 2)
-        cb_draw_horse((Vector3){ pos.x + f.x * 2.4f + r.x * 0.6f * (float)k, pos.y, pos.z + f.z * 2.4f + r.z * 0.6f * (float)k }, y, e->speed,
-                      time + (float)k * 0.4f, hit);
+    Color light = props_get_tint();
+    if (hit) props_set_tint(ColorTint(light, (Color){ 255, 214, 204, 255 })); // el golpe
+    for (int k = -1; k <= 1; k += 2) {
+        Vector3 h = { pos.x + f.x * 2.4f + r.x * 0.6f * (float)k, pos.y, pos.z + f.z * 2.4f + r.z * 0.6f * (float)k };
+        uint32_t id = (uint32_t)(i + 1) * 0x51ED27u ^ (uint32_t)(k + 2) * 0x9E3779B1u;
+        const char *gait = e->speed > 0.2f ? anim_quadruped_fight(e->speed, false, false, false) : "idle";
+        if (!fg_draw_deco_mount(props, ga->inv, id, mount_breed_for(REGION_STEPPE, MPLACE_ARMY, id), h, y, gait, e->speed, time, false, NULL))
+            cb_draw_horse(h, y, e->speed, time + (float)k * 0.4f, hit);
+    }
+    props_set_tint(light);
     Vector3 pole0 = { pos.x + f.x * 0.5f, pos.y + 0.7f, pos.z + f.z * 0.5f }, pole1 = { pos.x + f.x * 3.1f, pos.y + 1.2f, pos.z + f.z * 3.1f };
     DrawCylinderEx(pole0, pole1, 0.05f, 0.05f, 4, WOOD);
     DrawCylinderEx((Vector3){ pole1.x - r.x * 0.8f, pole1.y + 0.05f, pole1.z - r.z * 0.8f },
@@ -3744,7 +3959,7 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             continue;
         }
         if (e->kind == ENEMY_CHARIOT) { // el carro, sus caballos y los dos que van en el
-            draw_chariot(e, i, time + (float)i);
+            draw_chariot(props, ga, e, i, time + (float)i);
             continue;
         }
         Vector3 at = e->pos;
@@ -3778,12 +3993,20 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
                                  .mounted = e->mounted && !dead,
                                  .building = -1, .dead = dead, .down = downed, .hit = e->hit_anim > 0.0f || struggling,
                                  .attacking = (e->attack_anim > 0.0f || e->windup > 0.0f) && !def->ranged ? 1 + i % 3 : 0,
-                                 .spear = e->armed && def->weapon && weapon_stats(def->weapon).spear, // la lanza: de punta
+                                 .spear = false, // la lanza: de punta (abajo, solo en pelea)
                                  .ranged = def->ranged && e->target >= 0 && e->speed < 0.2f ? 1 : 0,
                                  .limping = health_speed_scale(&e->h) < 0.85f,
-                                 .grip = e->shield ? GRIP_WEAPON_SHIELD : e->armed ? GRIP_ONE_HANDED : GRIP_EMPTY,
+                                 .grip = GRIP_EMPTY, // abajo: la guardia de su arma, solo en pelea
                                  .blocking = e->blocking, .move = e->move_anim > 0.0f ? e->move : 0, .knocked = e->knock > 0.0f,
                                  .held = e->state == EN_HOSTAGE };
+            // En pelea, la guardia de su arma y la lanza de punta; en paz, quieto como cualquiera, con todo guardado (v0.23.0).
+            // El bruto, siempre con su arma grande a dos manos (quemada_bruto_arma).
+            bool fighting = e->state == EN_CHASE || e->attack_anim > 0.0f || e->windup > 0.0f || e->blocking;
+            if (e->kind == ENEMY_BRUTE) hs.grip = e->armed ? GRIP_TWO_HANDED : GRIP_EMPTY;
+            else if (fighting) {
+                hs.grip = e->shield ? GRIP_WEAPON_SHIELD : e->armed ? GRIP_ONE_HANDED : GRIP_EMPTY;
+                hs.spear = e->armed && def->weapon && weapon_stats(def->weapon).spear;
+            }
             if (hs.mounted) { // a caballo: el arco, tendido mientras pelea; al galope hacia su blanco, el arma en alto
                 hs.ranged = def->ranged && e->target >= 0 ? 1 : 0;
                 hs.charging = !def->ranged && e->armed && e->state == EN_CHASE && e->speed > 4.0f && e->windup <= 0.0f && e->attack_anim <= 0.0f;
@@ -3819,17 +4042,17 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             props_draw_item_track(props, own ? it : base, at, my, clip, tt, fit, track);
             props_set_colors(NULL);
             props_set_tint(light);
-            // Lo que tiene en las manos (src/sim/combat.c: su arma, su escudo, su arco), solo en pelea: el arma en la mano,
-            // el escudo embrazado, el arco al tirar. Nada puesto ni guardado encima (ga_draw_wielded): su armadura cuenta en
-            // la pelea, pero no se dibuja. Muerto o abatido, nada (lo solto: su botin).
-            bool fighting = e->state == EN_CHASE || e->attack_anim > 0.0f || e->windup > 0.0f || e->blocking;
-            bool hands = !dead && !downed && e->state != EN_HOSTAGE;
-            const InvItem *weapon = hands && e->armed && def->weapon ? inventory_find(ga->inv, def->weapon) : NULL;
-            const InvItem *shield = hands && e->shield && def->shield ? inventory_find(ga->inv, def->shield) : NULL;
-            const InvItem *bow = hands && !shield && def->ranged ? inventory_find(ga->inv, def->ranged) : NULL;
-            ga_draw_wielded(props, own ? it : base, at, my, track, tt,
-                            fighting && !hs.ranged ? weapon : NULL, shield ? (fighting ? shield : NULL) : (hs.ranged ? bow : NULL),
-                            light);
+            // Lo que lleva (src/sim/combat.c: su arma, su escudo, su arco; v0.23.0): en pelea, el arma en la mano y el escudo
+            // embrazado; en paz, guardados (el arma al cinto o cruzada a la espalda, el escudo a la espalda); el arco, en la
+            // mano al tirar y a la espalda si no. El bruto, su arma a QUEMADA_BRUTO_ESCALA. Su armadura cuenta en la pelea, pero
+            // no se dibuja. Muerto, abatido o rehen, nada (lo solto: su botin).
+            bool hands = !dead && !downed && e->state != EN_HOSTAGE, brute = e->kind == ENEMY_BRUTE;
+            if (hands) {
+                const InvItem *body = own ? it : base;
+                ga_draw_npc_gear(props, ga->inv, body, at, my, track, tt, e->armed ? def->weapon : NULL, e->shield ? def->shield : NULL,
+                                 (fighting && !hs.ranged) || brute, brute ? QUEMADA_BRUTO_ESCALA : 1.0f, light);
+                if (def->ranged) ga_draw_npc_gear(props, ga->inv, body, at, my, track, tt, def->ranged, NULL, hs.ranged != 0, 1.0f, light);
+            }
             continue;
         }
         // Sin modelo: cuerpo articulado con su escudo (sin armadura encima, como con modelo).
@@ -3927,12 +4150,15 @@ void cb_draw_overlay(const Combat *cb, const GameActions *ga, const Troop *troop
         if (!target && e->shown <= 0.0f && e->target < 0) continue;
         float top = e->mounted ? 3.1f : 2.0f;
         if (!bar_at(cam, e->pos, top, e->h.hp / e->h.hp_max, UI_CARNELIAN, w, h, target)) continue;
-        // Su golpe esta en la ventana del parry: un rombo que destella sobre la barra (I).
-        if (e->target == 0 && melee_parry_in_window(e->windup)) {
+        // Su golpe esta en la ventana del parry: un rombo que destella sobre la barra (I). En los ultimos 75 ms (la parada
+        // perfecta, que lo desarma: v0.23.0), blanco y mas grande. Sobre el bruto, nada: la parada no le hace nada.
+        if (e->target == 0 && e->kind != ENEMY_BRUTE && melee_parry_in_window(e->windup)) {
             Vector2 s = GetWorldToScreenEx((Vector3){ e->pos.x, e->pos.y + top + 0.35f, e->pos.z }, cam, w, h);
-            Color c = Fade(UI_GOLD_LIGHT, blink);
-            DrawTriangle((Vector2){ s.x, s.y - 5 }, (Vector2){ s.x - 4, s.y }, (Vector2){ s.x + 4, s.y }, c);
-            DrawTriangle((Vector2){ s.x - 4, s.y }, (Vector2){ s.x, s.y + 5 }, (Vector2){ s.x + 4, s.y }, c);
+            bool perfect = melee_parry_quality(e->windup) >= PARRY_PERFECT;
+            Color c = perfect ? WHITE : Fade(UI_GOLD_LIGHT, blink);
+            float k = perfect ? 1.5f : 1.0f;
+            DrawTriangle((Vector2){ s.x, s.y - 5 * k }, (Vector2){ s.x - 4 * k, s.y }, (Vector2){ s.x + 4 * k, s.y }, c);
+            DrawTriangle((Vector2){ s.x - 4 * k, s.y }, (Vector2){ s.x, s.y + 5 * k }, (Vector2){ s.x + 4 * k, s.y }, c);
         }
     }
     // La espalda ganada: una daga sobre su cabeza (K lo ejecuta, G lo toma de rehen).

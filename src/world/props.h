@@ -50,7 +50,7 @@ int props_add(Props *p, const char *id, Vector3 pos, float yaw);
 void props_remove(Props *p, int index);
 // Indice del objeto mas cercano dentro de radius (opcionalmente solo los "tomables"), o -1.
 int props_nearest(const Props *p, Vector3 from, float radius, bool takeable_only);
-// Un objeto se puede tomar con la mano si es pequeno.
+// Un objeto se puede tomar con la mano si es pequeno, o si es un arma o un escudo (item_takeable, src/sim/storage.h).
 bool props_takeable(const InvItem *item);
 
 // Dibuja un id del inventario: modelo si existe, si no el kit o un marcador.

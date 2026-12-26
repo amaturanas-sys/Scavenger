@@ -6,6 +6,7 @@
 
 #include "game/botes_game.h"
 #include "game/city_game.h"
+#include "game/fauna_game.h"
 #include "game/input.h"
 #include "game/inventory_game.h"
 #include "raylib.h"
@@ -13,6 +14,7 @@
 #include "sim/anim_index.h"
 #include "sim/clock.h"
 #include "sim/lang.h"
+#include "sim/storage.h"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "world/body_draw.h"
@@ -37,7 +39,7 @@
 #define SELL_PAGE (DLG_OPTIONS - 3) // con «Más» y «Volver»
 #define WARES_MAX 64
 
-typedef enum { TD_ROOT = 300, TD_SELL, TD_BUY, TD_CITY, TD_MARINEROS } TradeTalk;
+typedef enum { TD_ROOT = 300, TD_SELL, TD_BUY, TD_CITY, TD_MARINEROS, TD_MONTURAS } TradeTalk;
 
 // Donde va cada caravana este cuadro (lo pone td_update).
 typedef struct {
@@ -438,6 +440,62 @@ static int marineros(const GameActions *ga, Marinero *out, uint32_t *visita, uns
     return n;
 }
 
+// ------------------------------------------------------------------ las monturas (v0.22.0)
+// La visita de este mercado hoy (nunca 0). Lo que ya te vendio queda en la partida (GameActions.monturas_visita y
+// monturas_vendidas), en el lugar visita % MONTURAS_VENTAS: el mismo mercado, el mismo dia, no lo vuelve a ofrecer.
+static uint32_t montura_visita(const GameActions *ga, int day) {
+    uint32_t h = ((uint32_t)ga->market_kind + 1u) * 0x9E3779B1u ^ ((uint32_t)ga->market_idx + 1u) * 0x85EBCA77u ^ ((uint32_t)day + 1u) * 0xC2B2AE3Du;
+    h ^= h >> 16;
+    return h ? h : 1u;
+}
+
+// Las monturas que vende este mercado hoy (src/sim/trade.h, market_mounts; 0 si no vende animales) y, en *libres, las que
+// aun no se vendieron (un bit por montura).
+static int monturas(const GameActions *ga, int day, MountBreed *out, uint32_t *visita, unsigned *libres) {
+    *visita = montura_visita(ga, day), *libres = 0u;
+    uint32_t key = (uint32_t)ga->market_kind * 4096u + (uint32_t)ga->market_idx + 1u;
+    int n = market_mounts((MarketKind)ga->market_kind, (Region)ga->market_region, key, day, out);
+    int k = (int)(*visita % MONTURAS_VENTAS);
+    unsigned hechas = ga->monturas_visita[k] == *visita ? ga->monturas_vendidas[k] : 0u;
+    for (int i = 0; i < n; i++)
+        if (!((hechas >> i) & 1u)) *libres |= 1u << i;
+    return n;
+}
+
+// Comprar la montura i de este mercado: la paga y sale de alli, mansa y ensillada, con su raza (Animal.breed: su modelo),
+// a un lado del jugador, siguiendolo; su casa, el campamento mas cercano. Una ciudad cobra a su tesoro.
+static void comprar_montura(GameActions *ga, const Props *props, const Player *p, int i, int day, char *log, size_t len) {
+    MountBreed oferta[MOUNT_OFFER_MAX];
+    uint32_t visita;
+    unsigned libres;
+    int n = monturas(ga, day, oferta, &visita, &libres);
+    const BreedDef *b = i >= 0 && i < n && ((libres >> i) & 1u) ? breed_def(oferta[i]) : NULL;
+    if (!b) return;
+    int price = mount_price(oferta[i], (Region)ga->market_region), have = ig_carried_count(ga, props, p, SILVER_ID);
+    if (have < price) {
+        snprintf(log, len, T("No te alcanza: cuesta %d de plata y llevas %d."), price, have);
+        return;
+    }
+    float side = p->yaw + PI * 0.5f;
+    int a = fg_spawn_one(ga, b->species, p->pos.x + sinf(side) * 2.5f, p->pos.z + cosf(side) * 2.5f, p->yaw);
+    if (a < 0) {
+        snprintf(log, len, "%s", T("No te cabe otro animal: ya tienes demasiados."));
+        return;
+    }
+    Animal *an = &ga->animals[a];
+    an->state = ANIMAL_SADDLED, an->mode = MODE_FOLLOW, an->breed = (unsigned char)(oferta[i] + 1);
+    fg_home_camp(ga, p->pos.x, p->pos.z, &an->home_x, &an->home_z);
+    an->tx = an->home_x, an->tz = an->home_z;
+    ig_take_carried(ga, props, p, SILVER_ID, price);
+    City *c = market_city(ga);
+    if (c) c->silver += (float)price; // lo que pagas, a su tesoro
+    int k = (int)(visita % MONTURAS_VENTAS);
+    if (ga->monturas_visita[k] != visita) ga->monturas_visita[k] = visita, ga->monturas_vendidas[k] = 0;
+    ga->monturas_vendidas[k] |= (uint8_t)(1u << i);
+    snprintf(log, len, T("%s, por %d de plata: ya es de la tribu, con su silla, y te sigue."), T(b->name), price);
+    if (!(libres & ~(1u << i))) set_mode(ga, TD_ROOT); // no queda ninguna
+}
+
 static int cuantos(unsigned bits) {
     int n = 0;
     for (; bits; bits &= bits - 1u) n++;
@@ -528,6 +586,12 @@ static void build_dialog(GameActions *ga, const Props *props, const Player *p, c
         dlg_option(d, ICON_ALFORJAS, T("Comprar"), T("Lo suyo, a pagar en plata."), trades, 2);
         if (ga->market_kind == MARKET_NAVE || ga->market_kind == MARKET_NAVE_CHICA)
             dlg_option(d, ICON_PERSONA, T("Contratar marineros"), T("Se unen a la tribu por la plata que piden."), nlibres > 0, 8);
+        MountBreed oferta[MOUNT_OFFER_MAX];
+        uint32_t mvisita;
+        unsigned mlibres;
+        if (monturas(ga, day, oferta, &mvisita, &mlibres) > 0)
+            dlg_option(d, ICON_ANIMAL, T("Monturas"), mlibres ? T("Mansas y ensilladas: te siguen y se montan.") : T("Ya te vendieron las de hoy."),
+                       mlibres != 0 && trades, 9);
         if (ga->market_kind == MARKET_CARAVAN && ga->market_idx < 100)
             dlg_option(d, ICON_SABLE, T("Asaltar la caravana"), T("Su escolta pelea; vencida, la carga es tuya. El reino se enterará."), true, 3);
         if (city) dlg_option(d, ICON_ESTRUCTURA, T("La ciudad"), T("Su gente, el granero, el tesoro y la guarnición."), true, 4);
@@ -562,6 +626,25 @@ static void build_dialog(GameActions *ga, const Props *props, const Player *p, c
                                       rasgo ? TextFormat(T("%d de plata · %s"), mar[i].precio, rasgo) : TextFormat(T("%d de plata"), mar[i].precio),
                                       silver >= mar[i].precio, 100 + i);
             if (o) snprintf(o->badge, sizeof(o->badge), "%.7s", TextFormat("%d", mar[i].precio)); // el precio, a la vista
+        }
+        dlg_option(d, ICON_TITULO, T("Volver"), "", true, 0);
+        break;
+    }
+    case TD_MONTURAS: {
+        MountBreed oferta[MOUNT_OFFER_MAX];
+        uint32_t visita;
+        unsigned libres;
+        int n = monturas(ga, day, oferta, &visita, &libres);
+        dlg_begin(d, speaker, icon, TextFormat(T("Llevas %d de plata. Mansas y ensilladas: te siguen y se montan."), silver));
+        for (int i = 0; i < n; i++) {
+            const BreedDef *b = breed_def(oferta[i]);
+            if (!b || !((libres >> i) & 1u)) continue;
+            int price = mount_price(oferta[i], r);
+            DlgOption *o = dlg_option(d, ICON_ANIMAL, T(b->name),
+                                      TextFormat(T("%d de plata · corre ×%.1f · carga %d kg"), price, species_def(b->species)->ride_speed,
+                                                 (int)mount_capacity_kg(b->species)),
+                                      silver >= price, 100 + i);
+            if (o) snprintf(o->badge, sizeof(o->badge), "%.7s", TextFormat("%d", price)); // el precio, a la vista
         }
         dlg_option(d, ICON_TITULO, T("Volver"), "", true, 0);
         break;
@@ -686,6 +769,11 @@ static void choose(GameActions *ga, Combat *cb, Troop *troop, const Props *props
         else if (v == 6) ct_demand_surrender(ga, cb, t, troop, ga->market_idx, day, log, len), dlg_close(&ga->dlg);
         else if (v == 7) pay_peace(ga, props, p, troop, t->world, log, len);
         else if (v == 8) set_mode(ga, TD_MARINEROS);
+        else if (v == 9) set_mode(ga, TD_MONTURAS);
+        break;
+    case TD_MONTURAS:
+        if (v == 0) set_mode(ga, TD_ROOT);
+        else if (v >= 100) comprar_montura(ga, props, p, v - 100, day, log, len);
         break;
     case TD_MARINEROS:
         if (v == 0) set_mode(ga, TD_ROOT);
@@ -806,15 +894,16 @@ static void bundle(Vector3 at, float yaw, Vector3 local, Vector3 size, Color c) 
     rlPopMatrix();
 }
 
-static void draw_camel(const GameActions *ga, Props *props, Vector3 at, float yaw, bool moving, float time, int k) {
+// Un camello de la caravana (route), el k de la fila: el de su raza (src/sim/animals.h, mount_breed_for: bactrianos o
+// dromedario), al paso o quieto y pastando a ratos (fg_draw_deco_mount), con su carga.
+static void draw_camel(const GameActions *ga, Props *props, Vector3 at, float yaw, bool moving, float time, int route, int k) {
     const SpeciesDef *d = species_def(SPECIES_CAMEL);
-    const InvItem *it = inventory_find(ga->inv, d->model);
     float s = d->size / 1.3f, bob = 0.0f; // las medidas del cuerpo de capsulas (src/sim/animals.c: animal_body)
-    if (it && props_has_model(props, it)) {
-        // El modelo mira a +X (Kiln); el animal avanza segun yaw (0 = +Z).
-        props_draw_item_anim(props, it, at, yaw - PI / 2.0f, anim_quadruped_fight(moving ? CARAVAN_SPEED : 0.0f, false, false, false),
-                             time + 0.4f * (float)k);
-    } else { // sin modelo: el cuerpo de capsulas de la fauna, con las dos jorobas del bactriano
+    uint32_t id = (uint32_t)(route + 1) * 0x9E3779B1u ^ (uint32_t)(k + 1) * 0x85EBCA77u;
+    const char *clip = moving ? anim_quadruped_fight(CARAVAN_SPEED, false, false, false) : fg_deco_rest_clip(id, time);
+    if (!fg_draw_deco_mount(props, ga->inv, id, mount_breed_for(REGION_DESERT, MPLACE_CARAVAN, id), at, yaw, clip,
+                            moving ? CARAVAN_SPEED : 0.0f, time, false, NULL)) {
+        // Sin modelo: el cuerpo de capsulas de la fauna, con las dos jorobas del bactriano.
         Animal a;
         animal_init(&a, SPECIES_CAMEL, at.x, at.z);
         a.yaw = yaw;
@@ -850,6 +939,9 @@ static void draw_person(Vector3 at, float yaw, bool walking, float crouch, float
     body_draw(&b, at, yaw, (BodyColors){ { 196, 150, 112, 255 }, cloth, { 70, 56, 44, 255 } }, NULL);
 }
 
+// El arranque del clip del mercader y de los dos de la escolta de cada caravana.
+static AnimTrack g_merchant_track[CARAVANS_MAX], g_escort_track[CARAVANS_MAX][2];
+
 void td_draw_world(const GameActions *ga, Props *props, const Terrain *t, const Player *p, float time) {
     if (!t || !t->world) return;
     for (int i = 0; i < g_nroutes; i++) {
@@ -860,17 +952,37 @@ void td_draw_world(const GameActions *ga, Props *props, const Terrain *t, const 
         // Los camellos en fila, uno tras otro.
         for (int k = 0; k < 3; k++) {
             float x = c->x - fx * 4.5f * (float)k, z = c->z - fz * 4.5f * (float)k;
-            draw_camel(ga, props, (Vector3){ x, ground_at(t, x, z), z }, c->yaw, moving, tt, k);
+            draw_camel(ga, props, (Vector3){ x, ground_at(t, x, z), z }, c->yaw, moving, tt, i, k);
         }
-        // El mercader, a pie junto al primero (asaltada, se agacha).
+        // El mercader, a pie junto al primero (asaltada, se agacha): la persona que le toca (src/sim/gente.h), o el cuerpo
+        // de capsulas si no hay.
         float mx = c->x + fz * 1.3f, mz = c->z - fx * 1.3f;
-        draw_person((Vector3){ mx, ground_at(t, mx, mz), mz }, c->yaw, moving, raided ? 1.0f : 0.0f, tt, (Color){ 128, 36, 60, 255 });
+        Vector3 mpos = { mx, ground_at(t, mx, mz), mz };
+        Region rg = world_region(t->world, c->x, c->z);
+        unsigned capas[GENTE_CAPAS];
+        bool tinte = false;
+        const InvItem *merchant = ga_person(props, ga->inv, (uint32_t)(i + 1) * 0x2545F491u, GENTE_COMERCIANTE, rg, false, capas, &tinte);
+        if (merchant && props_has_model(props, merchant)) {
+            props_set_colors(tinte ? capas : NULL);
+            props_draw_item_track(props, merchant, mpos, c->yaw - PI / 2.0f, raided ? "agacharse_trabajar" : moving ? "caminar" : "idle", tt,
+                                  0.0f, &g_merchant_track[i % CARAVANS_MAX]);
+            props_set_colors(NULL);
+        } else {
+            draw_person(mpos, c->yaw, moving, raided ? 1.0f : 0.0f, tt, (Color){ 128, 36, 60, 255 });
+        }
         if (raided) continue; // la escolta esta peleando (src/game/combat_game.c)
-        // La escolta: un jinete delante y otro detras.
+        // La escolta: un jinete delante y otro detras, en sus monturas (mount_breed_for: en el desierto, alguno en
+        // dromedario) con silla, y la persona que le toca encima. Sin modelos, los de capsulas.
         for (int k = 0; k < 2; k++) {
             float off = k ? -13.5f : 6.0f, x = c->x + fx * off, z = c->z + fz * off;
-            Vector3 at = { x, ground_at(t, x, z), z };
-            cb_draw_horse(at, c->yaw, moving ? CARAVAN_SPEED : 0.0f, tt + (float)k, false);
+            Vector3 at = { x, ground_at(t, x, z), z }, seat;
+            uint32_t id = (uint32_t)(i + 1) * 0x27D4EB2Fu ^ (uint32_t)(k + 1) * 0x165667B1u;
+            bool horse = fg_draw_deco_mount(props, ga->inv, id, mount_breed_for(rg, MPLACE_ESCORT, id), at, c->yaw,
+                                            moving ? "caminar" : "montado_idle", moving ? CARAVAN_SPEED : 0.0f, tt, true, &seat);
+            if (horse && ga_draw_rider(props, ga->inv, id, GENTE_GUERRERO, rg, false, seat, c->yaw, moving ? "jinete_paso" : "jinete_idle",
+                                       tt, &g_escort_track[i % CARAVANS_MAX][k]))
+                continue;
+            if (!horse) cb_draw_horse(at, c->yaw, moving ? CARAVAN_SPEED : 0.0f, tt + (float)k, false);
             at.y += RIDER_LIFT;
             draw_person(at, c->yaw, false, 0.0f, tt, (Color){ 40, 52, 92, 255 });
         }
@@ -969,10 +1081,24 @@ void td_test(GameActions *ga, Combat *cb, Troop *troop, const Props *props, cons
         int n;
     } GOODS[] = { { "utileria.material.cuero", 6 }, { "utileria.material.fieltro", 3 }, { "utileria.material.puntas_hueso", 24 },
                   { "utileria.objeto.peine", 2 },    { "utileria.objeto.vela", 9 },     { SILVER_ID, 40 } };
+    bool compra = !strcmp(what, "montura-comprada"); // y la primera, comprada (te sigue)
+    if (!strcmp(what, "monturas") || compra) ig_store(ga, props, p, SILVER_ID, 150, 1.0f); // para pagar una montura (antes que lo demas)
     for (size_t i = 0; i < sizeof(GOODS) / sizeof(GOODS[0]); i++) ig_store(ga, props, p, GOODS[i].id, GOODS[i].n, 1.0f);
     Market m;
     if (market_near(ga, t, p, &m) != 1) return;
     ga->market_kind = m.kind, ga->market_idx = m.idx, ga->market_region = (int)m.region;
-    set_mode(ga, !strcmp(what, "vender") ? TD_SELL : !strcmp(what, "comprar") ? TD_BUY : !strcmp(what, "ciudad") ? TD_CITY : TD_ROOT);
+    set_mode(ga, !strcmp(what, "vender")     ? TD_SELL
+                 : !strcmp(what, "comprar")  ? TD_BUY
+                 : !strcmp(what, "ciudad")   ? TD_CITY
+                 : !strcmp(what, "monturas") ? TD_MONTURAS
+                                               : TD_ROOT);
     ga->dlg.open = true;
+    if (compra) {
+        char msg[160];
+        msg[0] = '\0';
+        comprar_montura(ga, props, p, 0, day, msg, sizeof msg);
+        snprintf(log, len, "%s", msg);
+        TraceLog(LOG_INFO, "PRUEBA montura-comprada: %s (plata: %d)", msg, ig_carried_count(ga, props, p, SILVER_ID));
+        dlg_close(&ga->dlg);
+    }
 }

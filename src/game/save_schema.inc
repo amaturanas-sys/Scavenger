@@ -277,6 +277,7 @@ static const SfField SF_F_Npc[] = {
     SF_ONE(Npc, sheltered, "bool", SF_BOOL, NULL),
     SF_ONE(Npc, hide_at, "Vector3", SF_BYTES, NULL),
     SF_ONE(Npc, sunk, "float", SF_FLOAT, NULL),
+    SF_ONE(Npc, disarmed, "bool", SF_BOOL, NULL),
 };
 static const SfType SF_T_Npc = SF_TYPE(Npc, SF_F_Npc);
 
@@ -327,6 +328,8 @@ static const SfField SF_F_Animal[] = {
     SF_ONE(Animal, foal, "float", SF_FLOAT, NULL),
     SF_ONE(Animal, pregnant, "float", SF_FLOAT, NULL),
     SF_ONE(Animal, sunk, "float", SF_FLOAT, NULL),
+    SF_ONE(Animal, breed, "unsigned char", SF_UINT, NULL),
+    SF_ONE(Animal, penned, "bool", SF_BOOL, NULL),
 };
 static const SfType SF_T_Animal = SF_TYPE(Animal, SF_F_Animal);
 
@@ -629,6 +632,8 @@ static const SfField SF_F_GameActions[] = {
     SF_ONE(GameActions, tribe_looted, "unsigned", SF_UINT, NULL),
     SF_ARR(GameActions, nave_visita, "uint32_t", SF_UINT, NULL),
     SF_ARR(GameActions, nave_contratados, "uint8_t", SF_UINT, NULL),
+    SF_ARR(GameActions, monturas_visita, "uint32_t", SF_UINT, NULL),
+    SF_ARR(GameActions, monturas_vendidas, "uint8_t", SF_UINT, NULL),
     SF_ONE(GameActions, start_yurts, "int", SF_INT, NULL),
     SF_ARR(GameActions, cities, "City", SF_STRUCT, &SF_T_City),
     SF_ONE(GameActions, tribute_season, "int", SF_INT, NULL),
@@ -651,6 +656,7 @@ static const SfField SF_F_GameActions[] = {
     SF_ONE(GameActions, renown, "Renown", SF_STRUCT, &SF_T_Renown),
     SF_ARR(GameActions, cave_traps, "uint8_t", SF_UINT, NULL),
     SF_ONE(GameActions, cave_hideouts, "uint64_t", SF_UINT, NULL),
+    SF_ARR(GameActions, pl_dropped, "char", SF_TEXT, NULL),
 };
 static const SfType SF_T_GameActions = SF_TYPE(GameActions, SF_F_GameActions);
 

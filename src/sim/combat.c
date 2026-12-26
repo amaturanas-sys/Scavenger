@@ -39,6 +39,20 @@ WeaponStats weapon_stats(const char *id) {
     return w;
 }
 
+float enemy_parry_skill(EnemyKind k) {
+    switch (k) {
+    case ENEMY_SOLDIER: return 0.32f;
+    case ENEMY_HEAVY_INFANTRY: return 0.28f;
+    case ENEMY_BANDIT: return 0.22f;
+    case ENEMY_CAPTOR: return 0.2f;
+    case ENEMY_FANATIC: return 0.14f; // el trance: golpea, no se cuida
+    case ENEMY_ARCHER:
+    case ENEMY_ROYAL_ARCHER:
+    case ENEMY_CROSSBOWMAN: return 0.1f;
+    default: return 0.0f; // a caballo, el carro, la fiera y el bruto
+    }
+}
+
 const EnemyDef *enemy_def(EnemyKind k) {
     static const EnemyDef defs[ENEMY_COUNT] = {
         [ENEMY_BANDIT] = { N_("Bandido"), "personaje.npc.bandido", false, 70.0f, 12.0f, 1.6f, 1.2f, 4.2f, 22.0f, WOUND_CUT, 0.2f,

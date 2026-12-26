@@ -5,13 +5,18 @@
 #include <string.h>
 
 #include "game/combat_game.h"
+#include "game/fauna_game.h"
 #include "game/input.h"
 #include "raylib.h"
+#include "sim/gente.h"
 #include "sim/lang.h"
 #include "ui/icons.h"
+#include "world/body_draw.h"
 
 #define LEARN_RADIUS 35.0f  // m: quien pasa cerca de un sitio lo conoce
 #define LEAVE_SECONDS 14.0f // s que se ve a los despachados alejarse
+#define RIDE_LIFT 1.1f      // m sobre el suelo que va el despachado a caballo (el cuerpo de capsulas, en la silla)
+#define RIDE_SPEED 8.0f     // m/s: se van al galope
 #define REPORT_RADIUS 40.0f // m: al llegar al destino, el jugador se entera de como les fue
 
 typedef enum { TV_ROOT = 200, TV_WHO, TV_WHERE, TV_MSG_WHO, TV_MSG_WHERE, TV_MSG_COUNT } TravelTalk;
@@ -408,7 +413,7 @@ static void tick_leaving(GameActions *ga, Troop *troop, const Terrain *t, float 
         n->leave_t += dt;
         n->pos.x += n->leave_dir.x * speed * dt;
         n->pos.z += n->leave_dir.z * speed * dt;
-        n->pos.y = terrain_height(t, n->pos.x, n->pos.z) + (jr->mode == TRAVEL_MOUNTED ? 1.1f : 0.0f); // a caballo, encima
+        n->pos.y = terrain_height(t, n->pos.x, n->pos.z) + (jr->mode == TRAVEL_MOUNTED ? RIDE_LIFT : 0.0f); // a caballo, encima
         n->yaw = atan2f(n->leave_dir.x, n->leave_dir.z);
         n->moving = true;
     }
@@ -438,12 +443,28 @@ void trv_update(GameActions *ga, Troop *troop, const MemoryMap *mem, const Playe
     if (ga->dlg.open) build_dialog(ga, troop, mem, p, night);
 }
 
-void trv_draw_world(const GameActions *ga, const Troop *troop, float time) {
-    // Los despachados a caballo: el caballo bajo cada uno mientras se alejan.
+void trv_draw_world(const GameActions *ga, Props *props, const Troop *troop, float time) {
+    // Los despachados a caballo, mientras se alejan: su montura de la estepa al galope, con su silla (fg_draw_deco_mount), y
+    // encima la persona que le toca, la misma que a pie (ga_draw_rider). Sin modelos, el caballo de capsulas y el cuerpo
+    // articulado en la silla.
+    static AnimTrack tracks[TROOP_MAX];
     for (int i = 0; i < troop->count && i < TROOP_MAX; i++) {
         const Member *m = &troop->members[i];
         const Npc *n = &ga->npcs[i];
         if (!trv_away(m) || n->leave_t >= LEAVE_SECONDS || ga->journeys[m->journey - 1].mode != TRAVEL_MOUNTED) continue;
-        cb_draw_horse((Vector3){ n->pos.x, n->pos.y - 1.1f, n->pos.z }, n->yaw, 8.0f, time + (float)i, false);
+        if (m->status != STATUS_ACTIVE || n->member_id != m->id) continue;
+        Vector3 ground = { n->pos.x, n->pos.y - RIDE_LIFT, n->pos.z }, seat;
+        uint32_t id = (uint32_t)m->id * 0x2C1B3C6Du + 0x297A2D39u;
+        float tt = time + (float)i;
+        bool horse = props && fg_draw_deco_mount(props, ga->inv, id, mount_breed_for(REGION_STEPPE, MPLACE_TRIBE, id), ground, n->yaw,
+                                                 "galopar", RIDE_SPEED, tt, true, &seat);
+        if (horse && ga_draw_rider(props, ga->inv, (uint32_t)m->id, gente_rol_oficio(m->role), REGION_STEPPE,
+                                   troop_name_is_woman(m->name), seat, n->yaw, "jinete_galope", tt, &tracks[i]))
+            continue;
+        if (!horse) cb_draw_horse(ground, n->yaw, RIDE_SPEED, tt, false);
+        BodyPose pose;
+        BodyPoseParams bp = { .scale = 1.0f };
+        body_pose(&pose, &bp);
+        body_draw(&pose, n->pos, n->yaw, (BodyColors){ { 200, 160, 120, 255 }, { 120, 96, 70, 255 }, { 84, 64, 46, 255 } }, NULL);
     }
 }

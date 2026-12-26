@@ -49,6 +49,7 @@
 #define GA_NEWS 4  // informes que recuerda cada campamento
 #define GA_ICE_HOLES 6 // agujeros para pescar en el hielo
 #define NAVE_CONTRATOS 8 // visitas de naves mercantes que recuerda la partida (lo contratado de cada una)
+#define MONTURAS_VENTAS 8 // mercados (y dias) que recuerda la partida: las monturas que ya te vendieron alli
 #define GA_CAVES 56    // las cuevas del mundo (CAVES_MAX de src/sim/world.h; src/game/cave_game.c lo comprueba)
 #define ICE_PICK_ID "utileria.herramienta.picahielo"
 #define ICE_HOLE_RADIUS 0.9f // m: el agujero para pescar (quien lo pisa cae al agua)
@@ -88,6 +89,9 @@ typedef struct {
     bool sheltered;    // escondido en una yurta o tienda (no se ve ni se le ataca)
     Vector3 hide_at;   // donde se esconde
     float sunk;        // s que le quedan en el agua helada (rompio el hielo: no se mueve hasta que lo saquen, v0.11.2)
+    // Desarmado (v0.23.0): una parada muy buena le hizo soltar su arma (squad_arms), que quedo en el suelo; va a recogerla o
+    // pelea a puño. En cero, armado.
+    bool disarmed;
 } Npc;
 
 typedef struct {
@@ -216,6 +220,10 @@ typedef struct {
     // nunca 0), cada una en el lugar visita % NAVE_CONTRATOS, con un bit por marinero.
     uint32_t nave_visita[NAVE_CONTRATOS];
     uint8_t nave_contratados[NAVE_CONTRATOS];
+    // Las monturas vendidas (v0.22.0, src/game/trade_game.c): de los ultimos mercados y dias (una visita: el mercado y el
+    // dia, nunca 0), cada una en el lugar visita % MONTURAS_VENTAS, con un bit por montura de la oferta.
+    uint32_t monturas_visita[MONTURAS_VENTAS];
+    uint8_t monturas_vendidas[MONTURAS_VENTAS];
     // La migracion (src/game/camp_game.c): las yurtas del campamento inicial (src/world/camp.h), que
     // no son objetos del mundo; las cuenta main cada cuadro, para cargarlas al levantarlo.
     int start_yurts;
@@ -256,6 +264,9 @@ typedef struct {
     // Los escondites (D10): un bit por cueva (el i de World.caves): su pared falsa ya se rompio y el nicho se vacio. Una
     // partida vieja empieza con todos cerrados.
     uint64_t cave_hideouts;
+    // El arma que se le cayo al jugador (v0.23.0, una parada muy buena de un enemigo: src/game/combat_game.c): hasta que la
+    // recoja (o consiga otra), no la empuña aunque sea del equipo de siempre. Vacio: ninguna.
+    char pl_dropped[INV_ID_LEN];
 } GameActions;
 
 void ga_init(GameActions *ga, const Inventory *inv, Props *props, const Terrain *t, unsigned seed);
@@ -311,6 +322,15 @@ void ga_draw_gear(Props *props, const Inventory *inv, const InvItem *body, Vecto
 // aljaba, ni lo enfundado: su ropa es la de su malla.
 void ga_draw_wielded(Props *props, const InvItem *body, Vector3 pos, float yaw, const AnimTrack *track, float time,
                      const InvItem *right, const InvItem *left, Color light);
+// Las armas de la gente (v0.23.0): el arma (weapon) y el escudo (shield) de un enemigo o de uno de la tribu, en la mano al
+// pelear (out: el arma en su mano, el escudo embrazado) o guardados en paz (el arma al cinto o, la larga, cruzada a la
+// espalda; el escudo a la espalda). Lo que no tiene modelo, con su suplente (ga_gear_shown). scale agranda el arma en la
+// mano (el bruto: QUEMADA_BRUTO_ESCALA). NULL: nada.
+void ga_draw_npc_gear(Props *props, const Inventory *inv, const InvItem *body, Vector3 pos, float yaw, const AnimTrack *track,
+                      float time, const char *weapon, const char *shield, bool out, float scale, Color light);
+// La pieza que se ve (y la que cae al suelo) por la de id: la suya si tiene modelo; si no, su suplente con modelo
+// (inv_stand_in, src/sim/inventory.h); si tampoco, la suya.
+const char *ga_gear_shown(Props *props, const Inventory *inv, const char *id);
 // La persona (src/sim/gente.h: personaje.gente.pNN) que le toca a alguien por su id, su papel, su region y su sexo, con
 // sus colores en capas (*tinte false: los de su imagen). Si esa todavia no tiene modelo, otra de las que le tocan que lo
 // tenga; si ninguna, NULL: se dibuja el cuerpo de su clase, como antes. Lo puesto no va sobre la gente (su ropa es la de
@@ -320,6 +340,12 @@ const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteR
 // La persona #numero (personaje.gente.pNN), si tiene modelo; si no, NULL. Para las que no salen en el reparto: el remero
 // de las naves (GENTE_REMERO, src/game/botes_game.c).
 const InvItem *ga_person_numero(Props *props, const Inventory *inv, int numero);
+// Una persona a caballo, sin ser de la simulacion (la escolta de una caravana, los de la tribu que parten): la que le
+// toca por su id, su papel, su region y su sexo (ga_person; si no hay, el cuerpo estandar), con la pelvis en seat (el
+// asiento de su montura: fg_draw_deco_mount) y el clip del jinete (jinete_idle, jinete_paso o jinete_galope). yaw: hacia
+// donde mira (0 = +Z); track: el arranque de su clip. false si no hay modelo.
+bool ga_draw_rider(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer, Vector3 seat,
+                   float yaw, const char *clip, float time, AnimTrack *track);
 // La armadura del jugador (la de Combat), para dibujarla sobre el modelo del protagonista.
 void ga_set_player_armor(const Armor *armor);
 // --patron (prueba, con --ver <cuerpo>): el equipo del patron (arte/fuentes/patron) sobre ese cuerpo, a cada lado del

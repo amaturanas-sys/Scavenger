@@ -207,6 +207,7 @@ static void blockers_near(Blockers *b, const Camp *camp, const Props *props, Vec
         const Prop *pr = &props->items[i];
         float dx = pr->pos.x - who.x, dz = pr->pos.z - who.z;
         if (pr->flying || pr->item->h < 1.0f || dx * dx + dz * dz > 25.0f * 25.0f || strncmp(pr->item->id, "estructura.", 11) != 0) continue;
+        if (!strcmp(pr->item->id, "estructura.campamento.corral")) continue; // su cerca choca tramo a tramo (collide_player)
         if (!in_prop(pr, who, true)) b->prop[b->np++] = pr;
     }
 }
@@ -278,6 +279,15 @@ static void collide_player(const Terrain *t, const Camp *camp, Vector3 from, Pla
             !strncmp(pr->item->id, "mapa.vegetacion.", 16)) // la hierba alta y las matas se atraviesan (v0.15.3)
             continue;
         sh[n++] = (SweepShape){ SWEEP_BOX, pr->pos.x, pr->pos.z, cosf(pr->yaw), -sinf(pr->yaw), pr->item->l * 0.5f, pr->item->w * 0.5f, 0.0f };
+    }
+    int npens; // los corrales (v0.22.0): la cerca choca de los dos lados, tramo a tramo; la tranquera se cruza
+    const AnimalPen *pens = fg_pens(&npens);
+    for (int k = 0; k < npens; k++) {
+        float w[PEN_WALLS][4], c = cosf(pens[k].yaw), s = sinf(pens[k].yaw);
+        int nw = animal_pen_walls(&pens[k], w);
+        for (int j = 0; j < nw && n < COLLIDE_SHAPES; j++)
+            if (Vector2Distance((Vector2){ w[j][0], w[j][1] }, (Vector2){ from.x, from.z }) < range + w[j][2] + w[j][3])
+                sh[n++] = (SweepShape){ SWEEP_BOX, w[j][0], w[j][1], c, -s, w[j][2], w[j][3], 0.0f };
     }
     float x = from.x, z = from.z;
     sweep_move(sh, n, radius, &x, &z, dx, dz);
@@ -1022,13 +1032,20 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
         bool plaza = !strncmp(what, "plaza-", 6) && (unsigned)s->region < REGION_COUNT && !strcmp(what + 6, REG[s->region]); // plaza-region
         bool fields = !strncmp(what, "campos-", 7) && (unsigned)s->region < REGION_COUNT && !strcmp(what + 7, REG[s->region]); // campos-region
         bool palace = !strncmp(what, "palacio-", 8) && (unsigned)s->region < REGION_COUNT && !strcmp(what + 8, REG[s->region]); // palacio-region
-        if (s->kind != SETTLE_CAPITAL || (s->region != REGION_STEPPE && !plaza && !fields && !palace)) continue;
+        bool corral_rg = !strncmp(what, "corral-", 7) && (unsigned)s->region < REGION_COUNT && !strcmp(what + 7, REG[s->region]); // corral-region
+        bool corral = corral_rg || !strcmp(what, "corral");
+        if (s->kind != SETTLE_CAPITAL || (s->region != REGION_STEPPE && !plaza && !fields && !palace && !corral_rg)) continue;
         CityLot lots[CITY_LOTS_MAX];
         int n = city_layout(w, i, NULL, lots, CITY_LOTS_MAX), f = 0;
         if ((!strcmp(what, "kanato") || plaza || palace) && n > 0) { // en la plaza (o a 11 m de la puerta del palacio: palacio-region),
             // mirando al palacio (lots[0]: su puerta mira a la puerta principal)
             float r = palace ? 11.0f : 24.0f;
             x = s->x + cosf(lots[0].yaw) * r, z = s->z + sinf(lots[0].yaw) * r, lx = s->x, lz = s->z, ok = true;
+        }
+        if (corral) { // a 9 m del primer corral, mirandolo (sus monturas: src/game/city_game.c, draw_corral)
+            int c = 0;
+            while (c < n && lots[c].kind != LOT_CORRAL) c++;
+            if (c < n) x = lots[c].x + cosf(lots[c].yaw) * 9.0f, z = lots[c].z + sinf(lots[c].yaw) * 9.0f, lx = lots[c].x, lz = lots[c].z, ok = true;
         }
         if (!strcmp(what, "campos") || fields) { // en el primer campo, mirando a la ciudad
             while (f < n && lots[f].kind != LOT_FIELD) f++;
@@ -1364,6 +1381,7 @@ int main(int argc, char **argv) {
     const char *start_hare = NULL;    // --liebre paso|galope: una liebre que cruza de lado delante de la camara (fg_test_hare)
     const char *start_effect = NULL;  // --efecto <nombre>: ese efecto de assets/efectos.tsv delante del jugador, cada 15 cuadros
     bool start_clash = false;         // --choque: un bandido y el jugador golpean a la vez (cb_test_clash); la foto, en el choque
+    const char *start_arms = NULL;    // --armas pelea|bruto|suelo|perfecta|lanza|desarmado: las armas de la gente (cb_test_arms)
     int start_fall = -1;              // --caida <cuadro>: un jinete viene al galope y en ese cuadro cae herido de muerte
     bool start_forge = false;         // --forja: la forja movil, hierro, carbon y un sable fragil empuñado; pica la veta y hace puntas
     const char *start_migrate = NULL; // --migrar: marcha (levanta el campamento inicial y camina) o plantar (y lo planta a 170 m)
@@ -1388,6 +1406,7 @@ int main(int argc, char **argv) {
     int start_tab = -1;
     bool start_tasks = false; // prueba: la tribu sale a cazar, explorar, pastorear y hacer guardia
     const char *start_place = NULL; // prueba: ubicar una obra en el campamento inicial (la vista aerea)
+    bool start_corral = false; // prueba: un corral delante, con seis animales de la tribu que siguen al jugador
     int start_talk = 0;      // prueba: 1 hablar con el druida, 2 con el orfebre
     int start_equip_tab = -1; // prueba: pestaña del equipo (1 ropa, 2 joyas, 3 tatuajes)   // prueba: menu de acciones (L) abierto en esa pestaña
     bool start_loot = false; // prueba: bolsas de botin delante
@@ -1502,6 +1521,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--liebre") && i + 1 < argc) start_hare = argv[++i];
         else if (!strcmp(argv[i], "--efecto") && i + 1 < argc) start_effect = argv[++i];
         else if (!strcmp(argv[i], "--choque")) start_clash = true;
+        else if (!strcmp(argv[i], "--armas") && i + 1 < argc) start_arms = argv[++i];
         else if (!strcmp(argv[i], "--caida") && i + 1 < argc) start_fall = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--forja")) start_forge = true; // con --ir veta, la pica
         else if (!strcmp(argv[i], "--migrar") && i + 1 < argc) start_migrate = argv[++i];
@@ -1513,6 +1533,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--despachar")) start_talk = 6;
         else if (!strcmp(argv[i], "--pobladores")) start_talk = 7;
         else if (!strcmp(argv[i], "--tareas")) start_tasks = true;
+        else if (!strcmp(argv[i], "--corral")) start_corral = true; // con --tecla f 30, entran; con otra F, salen
         else if (!strcmp(argv[i], "--ubicar") && i + 1 < argc) start_place = argv[++i]; // refugio, empalizada, muro, torre...
         else if (!strcmp(argv[i], "--ropa")) start_equip = true, start_equip_tab = 1;
         else if (!strcmp(argv[i], "--joyas")) start_equip = true, start_equip_tab = 2;
@@ -1853,6 +1874,10 @@ int main(int argc, char **argv) {
                 if (!strcmp(start_place, NAMES[b])) pg_begin(&g_actions, (BuildId)b, 0, player.pos.x, player.pos.z);
             start_place = NULL;
         }
+        if (start_corral && frame == 6) { // prueba: el corral (src/game/fauna_game.c, fg_test_corral)
+            fg_test_corral(&g_actions, &g_props, &terrain, &player);
+            start_corral = false;
+        }
         if (start_tasks && frame == 6) { // prueba: dos a cazar, uno a explorar, uno a pastorear y uno de guardia
             int free[5], nf = 0;
             for (int k = 0; k < troop.count && k < TROOP_MAX && nf < 5; k++)
@@ -1911,6 +1936,11 @@ int main(int argc, char **argv) {
         if (start_ride && frame == 6) { // prueba: a caballo (la lanza en ristre, el disparo parto o la montura agotada)
             rig.yaw = player.yaw + start_cam_turn * DEG2RAD; // --giro-camara: de lado, para ver la silla y el jinete
             cb_test_ride(&g_combat, &g_actions, &player, &terrain, start_ride, log, sizeof(log));
+        }
+        if (start_arms && frame == 6) { // prueba: las armas de la gente (src/game/combat_game.c, cb_test_arms)
+            rig.yaw = player.yaw + start_cam_turn * DEG2RAD;
+            cb_test_arms(&g_combat, &g_actions, &player, &terrain, &g_props, start_arms, log, sizeof(log));
+            start_arms = NULL;
         }
         if (start_clash && frame == 6) { // prueba: el choque de aceros (--giro-camara 90: de costado, los dos a la vista)
             rig.yaw = player.yaw + start_cam_turn * DEG2RAD;
@@ -2161,6 +2191,7 @@ int main(int argc, char **argv) {
             if (!gallery_mode && !cave) // las ciudades: armarlas, sus bajas, la expedicion de castigo, la guarnicion que sale, la muralla y el fuego
                 ct_update(&g_actions, &g_combat, &troop, &g_props, &terrain, &player, clock_day(world_time), dt, log, sizeof(log));
             g_actions.grass = g_climate.snow_cover < 0.3f; // con nieve no hay pasto
+            fg_set_pens(&g_props); // los corrales de la tribu, para la fauna y la cerca (v0.22.0)
             if (!gallery_mode && !cave)
                 fg_update(&g_actions, &g_combat, &player, &troop, &terrain, &g_memory, world_time, g_climate.temperature,
                           !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), dt, log, sizeof(log));
@@ -2424,7 +2455,7 @@ int main(int argc, char **argv) {
         if (!gallery_mode) fg_draw_world(&g_actions, &g_props, &terrain, (float)GetTime());
         perf_end(PERF_FAUNA);
         if (!gallery_mode) ig_draw_world(&g_actions, &terrain, (float)GetTime());
-        if (!gallery_mode) trv_draw_world(&g_actions, &troop, (float)GetTime());
+        if (!gallery_mode) trv_draw_world(&g_actions, &g_props, &troop, (float)GetTime());
         perf_begin(PERF_PEOPLE); // las caravanas, con su gente y sus animales
         if (!gallery_mode) td_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime()); // las caravanas
         perf_end(PERF_PEOPLE);

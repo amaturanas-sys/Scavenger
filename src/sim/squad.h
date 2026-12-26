@@ -13,6 +13,7 @@
 #include <stdbool.h>
 
 #include "targeting.h"
+#include "troop.h"
 
 typedef enum { ORDER_ATTACK, ORDER_DEFEND, ORDER_FOLLOW, ORDER_COUNT } SquadOrder; // se guarda: crece al final
 
@@ -44,5 +45,16 @@ void squad_patrol_point(float cx, float cz, float start, int step, float *x, flo
 int squad_guard_intercept(float gx, float gz, float cx, float cz, const TargetCand *foes, int n);
 // Hay que esconderse: algun enemigo a menos de SQUAD_ALARM m del campamento o del poblador.
 bool squad_villager_alarm(float vx, float vz, float cx, float cz, const TargetCand *foes, int n);
+
+// Las armas de cada uno de la tribu (v0.23.0), segun su oficio: el arma de mano, el escudo (o NULL) y su destreza para
+// parar (melee_npc_parry). Los campeones, la guja a dos manos; los soldados, el sable o la lanza, con escudo; la guardia,
+// la lanza con escudo; el lugarteniente, la espada larga con escudo; los cazadores, los exploradores y los constructores,
+// el hacha de mano; el herrero, la maza; el pastor, la lanza; los demas, la daga. id elige entre las armas y los escudos
+// del mismo oficio (siempre lo mismo para el mismo id).
+typedef struct {
+    const char *weapon, *shield;
+    float parry;
+} SquadArms;
+SquadArms squad_arms(Role role, bool champion, int id);
 
 #endif

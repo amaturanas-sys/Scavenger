@@ -274,6 +274,48 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las armas de la gente (v0.23.0):
+- **Las armas a la vista:** los enemigos y los de la tribu llevan sus armas y sus escudos con sus modelos. En paz,
+  guardados (el arma al cinto o, la larga, cruzada a la espalda; el escudo y el arco, a la espalda); al pelear, el arma
+  en la mano y el escudo embrazado. La tribu, según su oficio: los grandes guerreros, la guja; los soldados, el sable o
+  la lanza con escudo; la guardia, la lanza con escudo; el lugarteniente, la espada larga con escudo; los cazadores,
+  los exploradores y los constructores, el hacha; el herrero, la maza; el pastor, la lanza; los demás, la daga. Lo que
+  todavía no tiene modelo (el escudo de mimbre, el pavés, la guja) se ve como su pariente (el de cuero, el de láminas,
+  la alabarda), también en las manos del jugador.
+- **La parada perfecta:** en los últimos 75 ms antes del golpe (el rombo, blanco y más grande), la parada además
+  desarma: el arma del rival sale despedida y, pasado el tambaleo, va a recogerla o pelea a puño.
+- **Los rivales también paran:** los soldados, la infantería pesada, los bandidos, el culto y, poco, los arqueros paran
+  a veces tu golpe y te dejan abierto; si lo paran muy bien, se te cae el arma, que queda a tus pies hasta que la
+  recojas con F. La escolta y los enemigos se paran y se desarman entre ellos igual.
+- **Los brutos, armados:** con la espada larga, el hacha, la maza o la alabarda, a dos manos y a ×1,6 de su tamaño;
+  cortan (la maza golpea), y la parada no les hace nada: su golpe entra y quedas expuesto.
+- **Las armas tiradas:** se ven tendidas en el suelo, y F levanta también las largas: la lanza, la guja y la alabarda
+  van atadas a la mochila o a las alforjas, y la pica y la lanza pesada, en brazos.
+
+Pruebas: `--armas pelea|bruto|suelo|perfecta|lanza|desarmado`; `test_parada_calidad`, `test_paradas_npc`,
+`test_armas_gente` y `test_armas_largas`, nuevas, en `sim_tests`.
+
+Las monturas y los corrales (v0.22.0):
+- **Las monturas, con sus modelos:** en los corrales de las capitales (tres) y de las aldeas (dos), atadas en los
+  campamentos de las tribus, en las caravanas (los camellos cargados y los caballos de la escolta, con sus jinetes), en
+  los carros de guerra y bajo los de la tribu que parten a caballo. Cada lugar, con las razas de su región: el caballo
+  estepario (tres pelajes), el de guerra, el camello bactriano, el dromedario, la mula y el burro.
+- **Comprarlas:** la opción «Monturas» del diálogo, en los campamentos de las tribus, las aldeas, las capitales, los
+  caravasares y las caravanas: de 1 a 4 por día, por plata, según la región (el caballo, barato en la estepa; el
+  camello, en el desierto). Llegan mansas y ensilladas, y te siguen.
+- **Los corrales del campamento:** con F en la tranquera, las monturas y el ganado que te siguen entran (hasta 12); con
+  F otra vez, o Mayús+F, salen. Adentro pastan, beben del bebedero, no se alejan y los depredadores no los cazan. La
+  cerca choca y la tranquera se cruza.
+- **Un arreglo:** el animal domado con el lazo o con carne tiene su casa en el campamento más cercano (antes, siempre
+  en el inicial).
+- **Lo del PR #218 (de Freebuff):** las tierras quemadas más densas (el doble de grietas, hasta 56 focos y 56 ruinas,
+  con aldeas y campamentos derruidos; hasta 256 árboles retorcidos y más troncos caídos) y los soldados caídos, con las
+  mallas de los guerreros de la gente en ocho posturas quietas.
+
+Pruebas: `--ir corral` y `--ir corral-<región>`, `--comerciar caravana`, `--comerciar monturas` y
+`--comerciar montura-comprada`, y `--corral`; `test_monturas_razas`, `test_monturas_mercado`, `test_corrales_cerca` y
+`test_corrales_encierro`, nuevas, en `sim_tests`.
+
 Las tierras quemadas (v0.21.0), el bioma nuevo, con los modelos del usuario:
 - **Una por región:** un campo de batalla que arde para siempre. La tierra negra y la ceniza, que guarda brasas que
   titilan, con sus pedregales y sus senderos de tierra pisada; grietas de lava que brillan de noche, y la fortaleza

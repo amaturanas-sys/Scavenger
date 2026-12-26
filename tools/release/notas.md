@@ -1,6 +1,23 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: las tierras quemadas
+## Novedades: las armas de la gente
+
+- **Las armas a la vista:** los enemigos y los tuyos llevan sus armas y sus escudos. En paz, guardados: el arma al cinto o, la larga, cruzada a la espalda, y el escudo y el arco a la espalda. Al pelear, el arma en la mano y el escudo embrazado. Cada uno de la tribu, la de su oficio: la guja los grandes guerreros, el sable o la lanza con escudo los soldados, el hacha los cazadores, la maza el herrero, la daga los demás.
+- **La parada perfecta:** en el último instante antes del golpe, el rombo se vuelve blanco y más grande; parar ahí además desarma al rival. Su arma sale despedida y, pasado el tambaleo, va a buscarla o pelea a puño.
+- **Ellos también paran:** los soldados, los bandidos y el culto paran a veces tu golpe y te dejan abierto un momento. Si lo paran muy bien, se te cae el arma: queda a tus pies y la recoges con F. La escolta y los enemigos se paran y se desarman entre ellos igual.
+- **Los brutos, armados:** cada uno con una espada larga, un hacha, una maza o una alabarda enorme, a dos manos; las de filo cortan. La parada no les hace nada: su golpe entra igual.
+- **Las armas tiradas:** se ven tendidas en el suelo, y F levanta también las largas. La lanza, la guja y la alabarda van atadas a la mochila o a las alforjas; la pica y la lanza pesada, en brazos.
+- **El escudo de mimbre, la guja y el pavés**, mientras llegan sus modelos, se ven como el escudo de cuero, la alabarda y el escudo de láminas, también en tus manos.
+
+## De la v0.22.0: las monturas y los corrales
+
+- **Las monturas, con sus modelos:** en los corrales de las ciudades, atadas en los campamentos de las tribus, en las caravanas (los camellos cargados y los jinetes de la escolta), en los carros de guerra y bajo los tuyos que parten a caballo. Cada lugar tiene las razas de su región: el caballo estepario, el caballo de guerra, el camello, el dromedario, la mula y el burro.
+- **Comprar monturas:** en los campamentos de las tribus, las aldeas, las capitales, los caravasares y las caravanas, la opción «Monturas»: de una a cuatro por día, por plata. El caballo es barato en la estepa; el camello, en el desierto. Llegan mansas y ensilladas, y te siguen.
+- **Los corrales del campamento:** con F en la tranquera, las monturas y el ganado que te siguen entran, hasta doce; con F otra vez, o Mayús+F, salen. Adentro pastan, beben del bebedero, no se alejan y los depredadores no los cazan. La cerca no se atraviesa; la tranquera, sí.
+- **Un arreglo:** el animal que domas tiene su casa en el campamento más cercano, y no siempre en el primero.
+- **Las tierras quemadas, más densas:** el doble de grietas, más fuegos y más ruinas (también aldeas y campamentos derruidos), muchos más árboles retorcidos y troncos caídos, y los soldados caídos, con la ropa y el equipo de la gente, tendidos en sus posturas.
+
+## De la v0.21.0: las tierras quemadas
 
 - **Un bioma nuevo, uno por región:** un campo de batalla que arde para siempre. La tierra negra y la ceniza, que guarda brasas, con pedregales y senderos; grietas de lava que brillan de noche, y la fortaleza derruida de su cultura ardiendo en el medio. Alrededor, ruinas: la puerta y los tramos rotos de la muralla de afuera, el torreón, el pueblo quemado y sus torres, y campos de lanzas clavadas y de muertos.
 - **Su borde, a manchones:** lenguas negras que se meten en el pasto, manchas sueltas e islas sin quemar, con la orla del pasto seco.

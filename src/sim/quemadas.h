@@ -221,6 +221,11 @@ int quemada_obstaculos(const QuemadaChoques *c, float x, float z, float range, S
 #define QUEMADA_BRUTO_LEJOS 60.0f
 // El id del inventario del bruto modelo (de 0 a QUEMADA_BRUTO_MODELOS - 1, bruto_modelo): personaje.bruto.*.
 const char *quemada_bruto_id(int modelo);
+// El arma del bruto modelo (v0.23.0): una de cuerpo a cuerpo de las grandes, a dos manos, que el juego dibuja a
+// QUEMADA_BRUTO_ESCALA de su tamaño: la espada larga, el hacha, la maza o la alabarda. No la suelta: la parada no le hace
+// nada al bruto.
+#define QUEMADA_BRUTO_ESCALA 1.6f
+const char *quemada_bruto_arma(int modelo);
 // (x, z), atado a la mancha de medio (cx, cz): si cae afuera de lo quemado del todo (world_quemada de menos de
 // QUEMADA_BRUTO_DENTRO), el punto mas lejos del medio, hacia (x, z), que sigue adentro.
 void quemada_atar(const World *w, float cx, float cz, float *x, float *z);
