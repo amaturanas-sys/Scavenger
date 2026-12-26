@@ -251,10 +251,17 @@ respiran y la malla de espuma); `--sin-shader` lo muestra.
    - alrededor de quien está en el agua: el jugador, la tribu, los enemigos y los animales que vadean o nadan
      (hasta ocho, los más cercanos, `wg_ripples`), un anillo que se abre y se cierra, más fuerte si se mueven;
    - hecha de jirones de burbujas (`assets/terrain/espuma.png`, de `tools/assets/texturas_terreno.py`).
-6. **Las cascadas:** la cortina tiene la textura de las ondas y baja (unos 5 m/s). Al pie, además de la espuma,
-   una bruma de motas blandas que suben, se abren y se desvanecen, más en las caídas altas y anchas. Helada, la
+6. **Las cascadas:** la cortina tiene la textura de las ondas y baja (unos 5 m/s), más rápida y estirada cuanto
+   más alta es la caída; en la cresta y al pie, bandas de espuma (`assets/terrain/espuma.png`) que tapan la junta
+   entre el río y la cortina, y al pie unos anillos que se abren y se van aguas abajo. Además de la espuma, una
+   bruma de motas blandas que suben, se abren y se desvanecen, más en las caídas altas y anchas. Helada, la
    cortina queda quieta, sin espuma ni bruma.
-7. **Para Android:**
+7. **El agua estilizada** (en el shader del agua y sin simulación): la hondura tiñe el agua —clara y transparente
+   junto a la orilla, con el lecho a la vista; teal oscuro y opaca en lo hondo— y, en lo bajo, dos capas de
+   caústicas cruzan despacio sobre el lecho (con el tiempo que vuelve a empezar cada 120 s, sin saltos). El
+   mar conserva su color por hondura (`sea_tint`) y el hielo apaga las caústicas, la espuma y las olas. La espuma
+   de la orilla, las rocas, los rápidos y de quien está en el agua sigue jirones que laten.
+8. **Para Android:**
    - las cuentas van respecto de un origen cerca del jugador (el chunk donde está), así los números entran en
      `mediump`. Las ondas caben justas en 48 m y el tiempo de los vértices vuelve a empezar cada 120 s: al
      cambiar de chunk o de vuelta, nada salta;

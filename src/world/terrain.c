@@ -738,6 +738,7 @@ static bool g_water_tex_tried;
     "VARY vec4 vColor;\n" \
     "VARY vec4 vInfo;\n" \
     "VARY float vGust;\n" \
+    "VARY float vTime;\n" \
     "const float K1 = 0.1308997;\n" \
     "const float W1 = 0.0523599;\n" \
     "void main() {\n" \
@@ -759,6 +760,7 @@ static bool g_water_tex_tried;
     "    vColor = vertexColor;\n" \
     "    vInfo = vec4(depth + lift, vertexTexCoord.y, sea, vertexNormal.y);\n" \
     "    vGust = 0.07 * sin(rel.x * K1 * 2.0 + rel.y * K1 - t * W1 * 8.0) * (1.0 - river) * calm;\n" \
+    "    vTime = t;\n" \
     "    gl_Position = mvp * vec4(p, 1.0);\n" \
     "}\n"
 #define WATER_GLSL_FS \
@@ -773,6 +775,7 @@ static bool g_water_tex_tried;
     "VARY vec4 vColor;\n" \
     "VARY vec4 vInfo;\n" \
     "VARY float vGust;\n" \
+    "VARY float vTime;\n" \
     "void main() {\n" \
     "    vec2 uv = vRel / 6.0;\n" \
     "    vec2 fuv = vRel / 12.0;\n" \
@@ -789,7 +792,14 @@ static bool g_water_tex_tried;
     "    float noise = mix(na, nb, blend);\n" \
     "    float sea = vInfo.z;\n" \
     "    float ice = vInfo.w;\n" \
-    "    float shore = vInfo.y < 0.0 ? 0.0 : 1.0 - smoothstep(0.0, mix(0.3, 1.1, sea), vInfo.x);\n" \
+    "    float depth = max(vInfo.x, 0.0);\n" \
+    "    float maxDepth = mix(3.2, 8.0, sea);\n" /* la hondura: clara y transparente junto a la orilla (se ve el lecho); teal oscuro y opaca en lo hondo */ \
+    "    float dk = smoothstep(0.0, maxDepth, depth);\n" \
+    "    vec3 shallowC = mix(vColor.rgb, vec3(0.36, 0.70, 0.72), 0.55) + vec3(0.05, 0.07, 0.04);\n" \
+    "    vec3 deepC = vColor.rgb * mix(0.70, 0.86, sea);\n" \
+    "    vec3 base = mix(shallowC, deepC, dk);\n" \
+    "    float alpha = mix(0.42, 0.94, smoothstep(0.0, maxDepth * 0.6, depth));\n" \
+    "    float shore = vInfo.x < 0.0 ? 0.0 : 1.0 - smoothstep(0.0, mix(0.3, 1.1, sea), depth);\n" \
     "    float foam = shore * smoothstep(0.62 - 0.32 * shore, 0.8, noise + 0.12 * uPulse.x * (0.4 + sea));\n" \
     "    foam = max(foam, max(vInfo.y, 0.0) * smoothstep(0.42, 0.72, noise));\n" \
     "    for (int i = 0; i < 8; i++) {\n" \
@@ -800,9 +810,19 @@ static bool g_water_tex_tried;
     "        foam = max(foam, b.w * max(ring, 0.6 * inner) * smoothstep(0.25, 0.55, noise + 0.2));\n" \
     "    }\n" \
     "    foam *= 1.0 - clamp(ice * 2.0, 0.0, 1.0);\n" \
-    "    vec3 col = vColor.rgb * shade + glint * 0.16 * (1.0 - ice);\n" \
+    /* Los causticos: dos capas de celdas que cruzan despacio en lo bajo (la luz del sol en el lecho); el tiempo */ \
+    /* vuelve a empezar cada 120 s (W1) y las vueltas son enteras ahi, asi que no saltan. */ \
+    "    float shallow = (1.0 - smoothstep(0.35, 1.8, depth)) * step(0.0, vInfo.x) * (1.0 - ice);\n" \
+    "    float tt = vTime / 120.0;\n" \
+    "    vec2 cuv = vRel / 5.0;\n" \
+    "    float ca = TEX(texture1, cuv + vec2(4.0, 2.0) * tt).r;\n" \
+    "    float cb = TEX(texture1, cuv * 1.35 + vec2(0.31, 0.17) + vec2(-3.0, 5.0) * tt).r;\n" \
+    "    float caus = smoothstep(0.72, 0.95, min(ca, cb));\n" \
+    "    vec3 col = base * shade + glint * 0.16 * (1.0 - ice);\n" \
+    "    col += vec3(1.0, 0.95, 0.78) * caus * shallow * 0.20 * (0.65 + 0.35 * ripple);\n" \
     "    col = mix(col, vec3(0.96, 0.98, 1.0), foam * 0.92);\n" \
-    "    FRAG = vec4(col, mix(vColor.a, 0.96, foam)) * colDiffuse;\n" \
+    "    float outA = mix(mix(alpha, vColor.a, ice), 0.96, foam);\n" \
+    "    FRAG = vec4(col, outA) * colDiffuse;\n" \
     "}\n"
 static const char WATER_VS_330[] = "#version 330\n#define ATTR in\n#define VARY out\n" WATER_GLSL_VS;
 static const char WATER_FS_330[] = "#version 330\n#define VARY in\n#define TEX texture\n#define FRAG finalColor\nout vec4 finalColor;\n" WATER_GLSL_FS;
@@ -2665,7 +2685,6 @@ void terrain_draw_falls(const Terrain *t, float time) {
     rlDisableBackfaceCulling(); // la cortina se ve de los dos lados
     if (g_water_tex.id) rlSetTexture(g_water_tex.id);
     rlBegin(RL_QUADS);
-    float slide = fract1(time * 0.9f); // la textura baja 0,9 vueltas por segundo (5 m/s): se repite sin saltos
     for (int n = 0; n < nn; n++) {
         int i = near[n];
         const Waterfall *f = &w->falls[i];
@@ -2675,7 +2694,11 @@ void terrain_draw_falls(const Terrain *t, float time) {
         float lift = f->river >= 0 ? world_river_offset(w, f->river, season) : 0.5f * season->flood;
         float ax = cosf(f->yaw), az = -sinf(f->yaw), hw = (f->width * 0.5f + 0.5f) * (0.35f + 0.65f * full); // a lo ancho de la caida
         float top = f->top + lift + 0.05f, bot = f->bottom + lift + 0.05f;
-        float v0 = frozen > 0.5f ? 0.0f : -slide, v1 = v0 + (top - bot) / 6.0f;
+        float drop = f->top - f->bottom;
+        // La textura baja aguas abajo, mas rapida en las caidas altas (0,9 vueltas por segundo: unos 5 m/s) y
+        // estirada a lo largo de la caida, asi se leen como jirones que caen. Se repite sin saltos.
+        float slide = fract1(time * (0.9f + 0.15f * Clamp(drop / 10.0f, 0.0f, 1.0f)));
+        float v0 = frozen > 0.5f ? 0.0f : -slide, v1 = v0 + (top - bot) / 5.0f;
         for (int s = 0; s < 4; s++) { // cuatro tiras, cada una con su brillo que baja
             float u0 = -1.0f + 0.5f * (float)s, u1 = u0 + 0.5f;
             Color c = mixc(sheet, shine, 0.35f * (0.5f + 0.5f * sinf(time * 6.0f + (float)s * 1.7f + (float)i)));
@@ -2692,6 +2715,42 @@ void terrain_draw_falls(const Terrain *t, float time) {
     }
     rlEnd();
     rlSetTexture(0);
+    // La espuma que tapa las juntas: una banda en la cresta (donde el rio se vuelve cortina) y otra al pie
+    // (donde la cortina choca con el agua). Sigue la cortina, un poco hacia afuera y arriba para no pelear con ella.
+    if (g_foam_tex.id) {
+        rlSetTexture(g_foam_tex.id);
+        rlBegin(RL_QUADS);
+        float fslide = fract1(time * 0.55f);
+        for (int n = 0; n < nn; n++) {
+            int i = near[n];
+            const Waterfall *f = &w->falls[i];
+            float full = f->river >= 0 ? Clamp(world_river_share(w, f->river, season) / WORLD_FULL_SHARE, 0.0f, 1.0f) : 1.0f;
+            float frozen = f->river >= 0 ? world_river_ice(w, f->river, season) : 0.0f;
+            if (frozen > 0.5f) continue;
+            float lift = f->river >= 0 ? world_river_offset(w, f->river, season) : 0.5f * season->flood;
+            float ax = cosf(f->yaw), az = -sinf(f->yaw), hw = (f->width * 0.5f + 0.5f) * (0.35f + 0.65f * full);
+            float dx = sinf(f->yaw), dz = cosf(f->yaw); // aguas abajo
+            float top = f->top + lift + 0.08f, bot = f->bottom + lift + 0.05f, drop = f->top - f->bottom;
+            if (drop < 0.2f) continue;
+            unsigned char ca = (unsigned char)(215.0f * (0.62f + 0.38f * sinf(time * 4.0f + (float)i)) * (0.45f + 0.55f * full));
+            float lx = f->bx - f->x, lz = f->bz - f->z;
+            for (int band = 0; band < 2; band++) { // 0: la cresta, 1: el pie
+                float h = band == 0 ? 0.45f + 0.12f * fminf(drop, 5.0f) : 0.7f + 0.2f * fminf(hw, 6.0f);
+                float k0 = band == 0 ? 0.0f : fmaxf(0.0f, 1.0f - h / drop);
+                float k1 = band == 0 ? fminf(1.0f, h / drop) : 1.0f;
+                float x0 = f->x + lx * k0 + dx * 0.06f, z0 = f->z + lz * k0 + dz * 0.06f, y0 = top + (bot - top) * k0;
+                float x1 = f->x + lx * k1 + dx * 0.06f, z1 = f->z + lz * k1 + dz * 0.06f, y1 = top + (bot - top) * k1;
+                float u0 = 0.0f, u1 = hw / 1.6f, vv0 = fract1(-fslide * (band == 0 ? 1.0f : 1.5f) + (float)i * 0.31f), vv1 = vv0 + h / 1.6f;
+                rlColor4ub(250, 252, 255, ca);
+                rlTexCoord2f(u0, vv0), rlVertex3f(x0 - ax * hw, y0, z0 - az * hw);
+                rlTexCoord2f(u0, vv1), rlVertex3f(x1 - ax * hw, y1, z1 - az * hw);
+                rlTexCoord2f(u1, vv1), rlVertex3f(x1 + ax * hw, y1, z1 + az * hw);
+                rlTexCoord2f(u1, vv0), rlVertex3f(x0 + ax * hw, y0, z0 + az * hw);
+            }
+        }
+        rlEnd();
+        rlSetTexture(0);
+    }
     rlBegin(RL_TRIANGLES);
     for (int n = 0; n < nn; n++) {
         int i = near[n];
@@ -2701,6 +2760,7 @@ void terrain_draw_falls(const Terrain *t, float time) {
         if (frozen > 0.5f) continue;
         float lift = f->river >= 0 ? world_river_offset(w, f->river, season) : 0.5f * season->flood;
         float hw = (f->width * 0.5f + 0.5f) * (0.35f + 0.65f * full), bot = f->bottom + lift + 0.05f;
+        float dx = sinf(f->yaw), dz = cosf(f->yaw); // aguas abajo
         // La espuma al pie: un abanico blanco que late.
         unsigned char alpha = (unsigned char)(200.0f * (0.6f + 0.4f * sinf(time * 3.0f + (float)i)) * (1.0f - frozen));
         float r = hw * 1.6f;
@@ -2710,6 +2770,24 @@ void terrain_draw_falls(const Terrain *t, float time) {
             rlVertex3f(f->bx, bot + 0.08f, f->bz);
             rlVertex3f(f->bx + cosf(a0) * r, bot + 0.06f, f->bz + sinf(a0) * r);
             rlVertex3f(f->bx + cosf(a1) * r, bot + 0.06f, f->bz + sinf(a1) * r);
+        }
+        // Los anillos al pie: arcos que se abren y se van aguas abajo (las ondas de la caida al chocar).
+        float cx = f->bx + dx * hw * 0.5f, cz = f->bz + dz * hw * 0.5f;
+        for (int k = 0; k < 3; k++) {
+            float age = fract1(time * 0.32f + (float)k / 3.0f + (float)i * 0.21f);
+            float r0 = 0.4f + hw * (0.6f + 1.9f * age), r1 = r0 + 0.16f + 0.3f * age;
+            unsigned char ra = (unsigned char)(120.0f * (1.0f - age) * (1.0f - age) * (0.5f + 0.5f * full));
+            if (ra == 0) continue;
+            for (int s = 0; s < 14; s++) {
+                float a0 = (float)s / 14.0f * 2.0f * PI, a1 = (float)(s + 1) / 14.0f * 2.0f * PI;
+                rlColor4ub(240, 248, 255, ra);
+                rlVertex3f(cx + cosf(a0) * r0, bot + 0.07f, cz + sinf(a0) * r0);
+                rlVertex3f(cx + cosf(a1) * r0, bot + 0.07f, cz + sinf(a1) * r0);
+                rlVertex3f(cx + cosf(a1) * r1, bot + 0.07f, cz + sinf(a1) * r1);
+                rlVertex3f(cx + cosf(a0) * r0, bot + 0.07f, cz + sinf(a0) * r0);
+                rlVertex3f(cx + cosf(a1) * r1, bot + 0.07f, cz + sinf(a1) * r1);
+                rlVertex3f(cx + cosf(a0) * r1, bot + 0.07f, cz + sinf(a0) * r1);
+            }
         }
     }
     rlEnd();
