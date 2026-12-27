@@ -335,6 +335,11 @@ float world_water_resolve(const World *w, const WaterBodies *b, float x, float z
 // WaterBodies.river_along): la direccion aguas abajo (dx, dz, unitaria) y lo que baja el agua por metro (slope,
 // si no es NULL). false si el tramo no existe (docs/AGUA.md, fase 4: la corriente que se ve).
 bool world_river_flow(const World *w, int river, float along, float *dx, float *dz, float *slope);
+// El alto y el bajo de la cortina de una cascada en una estacion (m absolutos; top, bottom si no son NULL): la
+// cortina tapa toda la caida (de la cresta al pie) y su punta de abajo llega al agua que la recibe (o pasa de
+// ella), asi no queda una rendija con el acantilado de abajo. La usa el dibujo (src/world/terrain.c) y la prueba
+// test_waterfall_no_gap.
+void world_fall_curtain(const World *w, const Waterfall *f, const WaterSeason *s, float *top, float *bottom);
 // Orilla de rio: cuanto es (x, z) lecho de cantos rodados que el agua lava (1 en el cauce y la
 // orilla baja, 0 lejos), para rios de meandro, tributarios y arroyos; width (si no es NULL): el
 // ancho de ese rio. Los trenzados ya son de grava.
