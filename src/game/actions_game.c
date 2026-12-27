@@ -1583,6 +1583,12 @@ void ga_draw_world(GameActions *ga, Props *props, const Terrain *t, const Troop 
 
 // ¿El jugador va con el cuerpo articulado (sin modelo del protagonista)? Entonces lo que lleva en las manos lo
 // dibuja ga_draw_held_body, sobre la pose.
+// La escena de la entrada a la cueva (src/game/cave_game.c) le pide al cuerpo un clip fijo (desenfundar, encender,
+// acechar) aunque las manos y el paso digan otra cosa; NULL: el de siempre (anim_humanoid).
+static const char *g_forced_clip;
+
+void ga_set_forced_clip(const char *clip) { g_forced_clip = clip; }
+
 static bool body_drawn(const GameActions *ga, Props *props) {
     const InvItem *body = inventory_find(ga->inv, "personaje.narrativo.protagonista");
     return !body || !props_has_model(props, body);
@@ -1982,7 +1988,7 @@ bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector
     };
     if (hs.mounted) hs.mount_speed = ga->animals[ga->mounted].speed; // la de la montura (mount_follow): van juntos
     Vector3 pos = { p->pos.x, p->pos.y + p->draw_lift, p->pos.z };
-    const char *clip = anim_humanoid(&hs);
+    const char *clip = g_forced_clip ? g_forced_clip : anim_humanoid(&hs);
     float my = p->yaw - PI / 2.0f;
     g_player_track.twist = 0.0f;
     if (hs.mounted) { // las caderas, con el caballo; el pecho, hacia donde mira (src/sim/riding.h, rider_twist)

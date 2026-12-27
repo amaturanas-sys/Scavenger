@@ -43,8 +43,11 @@ una por rama y por PR, en orden. Claude verifica cada PR, lo fusiona y publica u
 ### Explorar y la carga aparte (`src/game/`)
 
 - **Junto a la boca** (en el umbral o en el túnel oscuro) aparece «F: explorar la cueva». Al pulsar F:
-  - un cuadro muestra «Explorando la cueva...»;
-  - se arma la escena (`cave_scene.c`) y se entra.
+  - se juega la escena de la entrada, de cualquier tipo de cueva y a cualquier hora (`src/sim/cave_cine.h/.c`): el
+    jugador se para delante de la boca, desenfunda la espada con la derecha, enciende la antorcha con la izquierda y se
+    acerca con cautela hasta el umbral, con la camara de costado y algo inclinada hacia la entrada;
+  - el cuadro se funde a negro (el negro tapa el cambio) y se arma la escena (`cave_scene.c`) y se entra; adentro, el
+    negro se abre en un fade-in corto. Mientras dura la escena el mundo y el HUD esperan, sin entrada del jugador.
 - **Al salir** caminando por la boca, la escena se libera. Ya no se entra caminando. Los guardias en pie y la montura
   siguen cerrando el paso.
 - **Mientras se está adentro, el mundo de afuera no se dibuja.** La cueva es otro espacio: sus túneles y salas no se
@@ -87,7 +90,7 @@ Desde `build/`, con `xvfb-run -a ./estepa --screenshot x.png --frames 40` y esto
 | Ante un objeto | `--cueva imperio:columna --antorcha` (también `cofre`, `celda`, `pintura`, `fogata`, `antorcha`, `veta`, `huesos`, `estalactita`, `estalagmita`...) |
 | Ante algo del decorado | `--cueva forajidos:roca --antorcha` (los lugares, en la sección 1b; cada tarea que agrega un decorado suma su nombre a `DECOR_SPOTS`) |
 | Desde más lejos y arriba | `--dron 7 --camara 0.15` |
-| Explorar desde la boca | `--ir boca-abandonada --explorar`: «Explorando...» a los 8 cuadros y adentro desde los 10 |
+| Explorar desde la boca | `--ir boca-abandonada --explorar`: la escena de la entrada a los 8 cuadros y adentro al fundirse a negro (unos 490 cuadros) |
 
 El presupuesto se lee en la consola, en la línea `CUEVA`.
 

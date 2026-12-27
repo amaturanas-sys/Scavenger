@@ -63,6 +63,7 @@
 #include "../src/sim/riding.h"
 #include "../src/sim/trade.h"
 #include "../src/sim/travel.h"
+#include "../src/sim/cave_cine.h"
 #include "../src/sim/troop.h"
 #include "../src/sim/water.h"
 #include "../src/sim/world.h"
@@ -10604,6 +10605,67 @@ static void test_armas_largas(void) {
     free(text);
 }
 
+// La escena de la entrada a la cueva (src/sim/cave_cine.h): fases en orden, espada y antorcha salen a su tiempo,
+// la antorcha prende antes de caminar, el paso va de delante de la boca al umbral y el negro cierra la escena.
+static void test_cave_cine_entry(void) {
+    CaveCine c;
+    cave_cine_start(&c, 0.0f, 0.0f);
+    CHECK(c.phase == CAVE_CINE_SETTLE && !c.done);
+    CHECK(c.fade > 0.99f); // arranca en negro y se abre
+    CHECK(!c.sword_out && !c.torch_out && !c.torch_lit && c.z == CAVE_CINE_START_Z);
+    CHECK(cave_cine_clip(&c) && !strcmp(cave_cine_clip(&c), "idle"));
+    for (int i = 0; i < 100 && c.phase == CAVE_CINE_SETTLE; i++) cave_cine_advance(&c, 0.01f);
+    CHECK(c.phase == CAVE_CINE_SWORD && c.fade == 0.0f && !c.sword_out);
+    CHECK(cave_cine_clip(&c) && !strcmp(cave_cine_clip(&c), "desenfundar"));
+    cave_cine_advance(&c, 0.2f);
+    CHECK(!c.sword_out && !c.torch_out);
+    cave_cine_advance(&c, 0.2f);
+    CHECK(c.sword_out && !c.torch_out && !c.torch_lit); // la espada sale a la mano; la antorcha sigue guardada
+    for (int i = 0; i < 100 && c.phase == CAVE_CINE_SWORD; i++) cave_cine_advance(&c, 0.01f);
+    CHECK(c.phase == CAVE_CINE_TORCH && c.sword_out && !c.torch_out && !c.torch_lit);
+    CHECK(cave_cine_clip(&c) && !strcmp(cave_cine_clip(&c), "encender"));
+    cave_cine_advance(&c, CAVE_CINE_LIGHT_S * CAVE_CINE_TORCH_AT + 0.05f);
+    CHECK(c.torch_out && !c.torch_lit);
+    cave_cine_advance(&c, CAVE_CINE_LIGHT_S * (CAVE_CINE_LIGHT_AT - CAVE_CINE_TORCH_AT) + 0.05f);
+    CHECK(c.torch_out && c.torch_lit && c.sword_out);
+    for (int i = 0; i < 200 && c.phase == CAVE_CINE_TORCH; i++) cave_cine_advance(&c, 0.01f);
+    CHECK(c.phase == CAVE_CINE_WALK && c.sword_out && c.torch_out && c.torch_lit);
+    CHECK(c.z >= CAVE_CINE_START_Z && c.z < CAVE_CINE_START_Z + 0.05f && c.fade < 0.01f);
+    CHECK(cave_cine_clip(&c) && !strcmp(cave_cine_clip(&c), "acechar"));
+    cave_cine_advance(&c, CAVE_CINE_WALK_S * 0.5f);
+    float half = c.z;
+    CHECK(half > CAVE_CINE_START_Z && half < CAVE_CINE_END_Z && c.fade < 0.01f);
+    cave_cine_advance(&c, CAVE_CINE_WALK_S * 0.30f);
+    CHECK(c.z > half && c.fade > 0.0f && c.fade < 1.0f);
+    cave_cine_advance(&c, CAVE_CINE_WALK_S);
+    CHECK(c.phase == CAVE_CINE_DONE && c.done && c.fade == 1.0f && c.z == CAVE_CINE_END_Z);
+    CHECK(c.sword_out && c.torch_out && c.torch_lit);
+    float total = c.total;
+    cave_cine_advance(&c, 1.0f);
+    CHECK(c.phase == CAVE_CINE_DONE && c.total == total); // terminada, no sigue
+    // A 60 fps y con duraciones propias: nada retrocede, la antorcha prende antes de caminar y el negro queda en 0..1.
+    CaveCine a;
+    cave_cine_start(&a, 0.6f, 1.2f);
+    bool mono = true, walk_seen = false, walk_lit = false, fade_ok = true;
+    bool sw = false, to = false, tl = false;
+    float pz = CAVE_CINE_START_Z;
+    for (int i = 0; i < 1000 && !a.done; i++) {
+        cave_cine_advance(&a, 1.0f / 60.0f);
+        if (a.fade < 0.0f || a.fade > 1.0f) fade_ok = false;
+        if (a.z < pz - 1e-5f || (sw && !a.sword_out) || (to && !a.torch_out) || (tl && !a.torch_lit)) mono = false;
+        pz = a.z, sw = sw || a.sword_out, to = to || a.torch_out, tl = tl || a.torch_lit;
+        if (a.phase == CAVE_CINE_WALK && !walk_seen) walk_seen = true, walk_lit = a.sword_out && a.torch_out && a.torch_lit;
+    }
+    CHECK(a.done && mono && fade_ok && walk_seen && walk_lit);
+    CHECK(a.z == CAVE_CINE_END_Z && a.fade == 1.0f);
+    float side = 0.0f, back = 0.0f, ahead = 0.0f, h = 0.0f, lh = 0.0f;
+    cave_cine_camera(&a, &side, &back, &ahead, &h, &lh);
+    CHECK(side > 0.0f && back > 0.0f && ahead > 0.0f && h > lh && lh > 0.0f); // de costado, un poco atras y arriba
+    float t0 = a.total;
+    cave_cine_advance(&a, 0.0f);
+    CHECK(a.total == t0);
+}
+
 int main(void) {
     RUN(test_recruit_and_roles);
     RUN(test_progress_levels);
@@ -10815,6 +10877,7 @@ int main(void) {
     RUN(test_paradas_npc);
     RUN(test_armas_gente);
     RUN(test_armas_largas);
+    RUN(test_cave_cine_entry);
     printf("\n%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }
