@@ -13,6 +13,9 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   Freebuff), publicadas el 26/12 con su release.
 - **Abierto:** el PR de `freebuff/agua-fisica` (la física del agua: corrientes, flotación y cascadas sin rendijas),
   con el CI y a la espera del OK del usuario; ver [AGUA.md](AGUA.md), «La física del agua».
+- **Abierto también:** la rama `freebuff/cuevas-caminante` (los túneles del caminante al azar: pasillos más hondos,
+  altos y enrevesados, con la Cisterna de 26 a 36 m bajo la boca y las salas y los pasillos más altos; ver
+  [PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), «El caminante al azar»).
 - **La física del agua (Freebuff, `freebuff/agua-fisica`), según las instrucciones del usuario:** `src/sim/corriente.h`
   (la corriente de los ríos y la deriva del viento, la misma que mueve la textura del agua; arrastra al jugador, a la
   tribu y a los enemigos al vadear o nadar), `src/sim/flotacion.h` (flotación multi-marca: Arquímedes, cabeceo,
@@ -340,6 +343,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 ## Registro
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
+
+- **2026-12-27 · Freebuff · `freebuff/cuevas-caminante`:** los túneles del caminante al azar (`build_walker` en `src/sim/caves.c`): cada pasillo no-bajada lo cava un caminante sesgado al destino, con los tramos rectos de salida y llegada de todos los pasillos reservados (`CavePlan`), y la planta queda más honda (`CAVE_DEPTH_MIN` 26 a 36 m) y más alta (`CAVE_ROOM_HEIGHT` 12, `CAVE_WALL_HEIGHT` 8, `CAVE_CORRIDOR_HEIGHT` 3,8, `CAVE_VEST_HEIGHT` 4,4); la huella de los objetos de la v0.13 no cambia. Prueba nueva: `test_cave_walker`. Falta: el CI, revisar las capturas y la fusión con el OK del usuario.
 
 - **2026-12-26 · Freebuff · `freebuff/agua-fisica`:** la física del agua según las instrucciones del usuario (física del agua en `src/sim/`, sin raylib): la corriente (`corriente.c`, hasta 1,4 m/s aguas abajo por el cauce, la deriva leve del viento en lagos y mar, quieta en lo seco y en lo helado; la usa también la textura del shader) arrastra al jugador, a la tribu y a los enemigos al vadear o nadar; la flotación multi-marca (`flotacion.c`: Arquímedes por cuatro marcas, cabeceo, escora, amortiguación, sueño y arrastre) hace mecerse a las naves con las olas del shader; la cortina de las cascadas (`world_fall_curtain`) llega al agua que las recibe, sin rendijas. Pruebas nuevas en `tests/test_main.c`: `test_water_current`, `test_buoyancy_equilibrium` y `test_waterfall_no_gap` (sim_tests compila sin avisos con `-Wall -Wextra -Wpedantic` y pasa en local). **Falta:** el CI (Linux, Windows y Android), revisar las capturas del agua en el CI o en el PC y la fusión con el OK del usuario. Sigue: la parte 3 del pedido del 25/12, las texturas (v0.25.0), y los tres modelos que genera el usuario.
 

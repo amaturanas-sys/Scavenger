@@ -21,6 +21,11 @@
 // sobre todo su suelo, el techo a mas de tres personas (la pared recta hasta CAVE_WALL_HEIGHT y despues la boveda); los
 // pasillos, de CAVE_CORRIDOR_MIN o mas y con vueltas (salvo la bajada, recta y empinada). La planta usa los mismos
 // numeros al azar, en el mismo orden, que la de la v0.13: cada objeto sigue siendo el mismo (GameActions.cave_done).
+//
+// Los pasillos (salvo la bajada) los cava un caminante al azar con la direccion sesgada al destino (el borracho de
+// siempre, con celda o esfera que se lleva por delante): cada paso tuerce un poco, y el sesgo le asegura la salida. El
+// azar del caminante va aparte del de la planta. La cueva es mas honda (CAVE_DEPTH_MIN), las salas mas altas y los
+// pasillos mas altos y mas enrevesados que en la v0.13.
 #ifndef ESTEPA_CAVES_H
 #define ESTEPA_CAVES_H
 
@@ -32,9 +37,9 @@
 #define CAVE_OBJECTS_MAX 64    // los que se toman, primero; los adornos, hasta llenar
 #define CAVE_CORRIDOR_HALF 1.2f // m: medio ancho de un pasillo
 #define CAVE_PERSON_HEIGHT 1.8f // m: una persona (la medida de los techos: en las salas, al menos tres)
-#define CAVE_ROOM_HEIGHT 9.0f   // m: del suelo a la clave de la boveda de una recamara (la Cisterna, el doble)
-#define CAVE_WALL_HEIGHT 6.0f   // m: la pared recta de una recamara, hasta donde empieza la boveda (la Cisterna, el doble)
-#define CAVE_CORRIDOR_HEIGHT 2.8f // m: del suelo al techo de un pasillo
+#define CAVE_ROOM_HEIGHT 12.0f  // m: del suelo a la clave de la boveda de una recamara (la Cisterna, el doble)
+#define CAVE_WALL_HEIGHT 8.0f   // m: la pared recta de una recamara, hasta donde empieza la boveda (la Cisterna, el doble)
+#define CAVE_CORRIDOR_HEIGHT 3.8f // m: del suelo al techo de un pasillo (mas alto que los 2,8 de la v0.14)
 #define CAVE_CORRIDOR_MIN 10.0f // m: lo menos que mide un pasillo de borde a borde de sus salas
 #define CAVE_PATH_PTS 25        // los puntos del eje de un pasillo (24 tramos), del comienzo (from) al final (to)
 #define CAVE_PROFILE_PTS 8      // los puntos del perfil de una sala (cave_room_profile)
@@ -43,7 +48,9 @@
 #define CAVE_VESTIBULE -2       // cave_floor: where del vestibulo
 #define CAVE_VEST_Z 2.6f        // m: el centro del vestibulo, tras la boca
 #define CAVE_VEST_R 3.0f        // m: su radio (de su borde salen la bajada y las dos salidas, sin pisarse)
-#define CAVE_VEST_HEIGHT 3.6f   // m: su techo
+#define CAVE_VEST_HEIGHT 4.4f   // m: su techo
+#define CAVE_DEPTH_MIN 26.0f     // m: lo menos que baja la Cisterna desde la boca (26 a 36; antes, 18 a 26)
+#define CAVE_DEPTH_SPAN 10.0f    // m: lo que varia la hondura de una cueva a otra
 #define CAVE_DECOR_MAX 256      // el decorado de una cueva (cave_decor)
 
 typedef enum { CAVE_ANIMAL, CAVE_ABANDONED, CAVE_BANDITS, CAVE_TRIBE, CAVE_EMPIRE, CAVE_KINDS } CaveKind;
