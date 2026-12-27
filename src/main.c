@@ -1365,6 +1365,7 @@ int main(int argc, char **argv) {
     bool start_torch = false;      // prueba: --antorcha, encendida en la mano izquierda
     bool start_cave_f = false;     // prueba: --cueva-f, como pulsar F adentro (al cuadro 20)
     bool start_explore = false;    // prueba: --explorar, F en la boca de la cueva mas cercana (al cuadro 8)
+    float start_explore_at = -1.0f; // prueba: --entrada-fase s, la escena de entrada ya en ese segundo
     float start_walk = 0.0f;       // prueba: --caminar adelante|atras (desde el cuadro 7)
     int start_escort = -1; // prueba: con la escolta fuera y esa orden (SquadOrder)
     bool start_raid = false, start_guards = false; // prueba: un asalto al campamento; dos soldados de guardia
@@ -1460,6 +1461,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--antorcha")) start_torch = true;
         else if (!strcmp(argv[i], "--cueva-f")) start_cave_f = true;
         else if (!strcmp(argv[i], "--explorar")) start_explore = true;
+        else if (!strcmp(argv[i], "--entrada-fase") && i + 1 < argc) start_explore = true, start_explore_at = (float)atof(argv[++i]);
         else if (!strcmp(argv[i], "--caminar") && i + 1 < argc) start_walk = !strcmp(argv[++i], "atras") ? -1.0f : 1.0f;
         else if (!strcmp(argv[i], "--cubierto")) start_cover = true;
         else if (!strcmp(argv[i], "--asalto")) start_raid = true;
@@ -2252,8 +2254,12 @@ int main(int argc, char **argv) {
                 if (!cv_test_enter(&g_actions, &g_combat, &player, &terrain, start_cave, &rig.yaw, world_time)) snprintf(log, sizeof(log), "--cueva %s: no hay", start_cave);
                 start_cave = NULL;
             }
-            if (start_explore && frame == 8 && live && !cv_test_explore(&g_actions, &player, &terrain, &rig.yaw)) // prueba: explorar la cueva mas cercana
-                snprintf(log, sizeof(log), "%s", "--explorar: no hay una cueva a menos de 30 m");
+            if (start_explore && frame == 8 && live) { // prueba: explorar la cueva mas cercana (--entrada-fase: ya a ese segundo)
+                bool ok = start_explore_at >= 0.0f
+                              ? cv_test_explore_at(&g_actions, &g_combat, &player, &terrain, &rig.yaw, world_time, start_explore_at, log, sizeof(log))
+                              : cv_test_explore(&g_actions, &player, &terrain, &rig.yaw);
+                if (!ok) snprintf(log, sizeof(log), "%s", "--explorar: no hay una cueva a menos de 30 m");
+            }
             if (start_cave_f && frame == 20 && live) // prueba: F en la cueva (tomar, encender, liberar)
                 cv_test_press(&g_actions, &g_combat, &troop, &g_props, &player, &terrain, log, sizeof(log));
             if (start_hands && frame == 30 && live) { // prueba: como pulsar 1 (la espada) o 2 (el escudo)
@@ -2443,7 +2449,7 @@ int main(int argc, char **argv) {
         bool seated = !gallery_mode && fg_mount_seat(&g_actions, &g_props, &terrain, (float)GetTime(), &seat);
         bool player_model = !gallery_mode && ga_draw_player(&g_actions, &g_props, &player, seated ? &seat : NULL, (float)GetTime());
         if (gallery_mode && !patron_demo && !helmet_body) player_draw(&player); // con --patron o un casco puesto, sin el jugador (tapaba la prueba)
-        else if (!gallery_mode) cb_draw_world(&g_combat, &g_props, &g_actions, &terrain, &player, player_model, (float)GetTime());
+        else if (!gallery_mode && !cv_cutscene_active()) cb_draw_world(&g_combat, &g_props, &g_actions, &terrain, &player, player_model, (float)GetTime());
         if (!gallery_mode) forge_draw_world(&terrain, player.pos); // las vetas de hierro cercanas
         if (!gallery_mode) ga_draw_world(&g_actions, &g_props, &terrain, &troop, &player, (float)GetTime(), clock_is_night(world_time));
         perf_end(PERF_PEOPLE);

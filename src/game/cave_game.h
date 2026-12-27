@@ -105,6 +105,9 @@ void cv_draw_hud(const GameActions *ga, int w, int h);
 bool cv_test_enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, const char *spec, float *cam_yaw, float world_time);
 // Pruebas (--explorar): se para en la boca de la cueva mas cercana (a menos de 30 m) y pulsa F; false si no hay.
 bool cv_test_explore(GameActions *ga, Player *p, const Terrain *t, float *cam_yaw);
+// Prueba (--entrada-fase s): como --explorar, pero la escena ya va por at segundos (para las capturas de cada fase).
+bool cv_test_explore_at(GameActions *ga, Combat *cb, Player *p, const Terrain *t, float *cam_yaw, float world_time, float at,
+                        char *log, size_t len);
 // Pruebas (--cueva-f): como pulsar F (o, con el dialogo de un prisionero abierto, elegir romper las cadenas).
 void cv_test_press(GameActions *ga, Combat *cb, Troop *troop, const Props *props, Player *p, const Terrain *t, char *log, size_t len);
 

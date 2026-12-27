@@ -1104,6 +1104,25 @@ bool cv_test_explore(GameActions *ga, Player *p, const Terrain *t, float *cam_ya
     return start_cutscene(ga, p, t, best, cam_yaw);
 }
 
+bool cv_test_explore_at(GameActions *ga, Combat *cb, Player *p, const Terrain *t, float *cam_yaw, float world_time, float at,
+                        char *log, size_t len) {
+    const World *w = t->world;
+    int best = -1;
+    float bd = 30.0f * 30.0f;
+    for (int i = 0; i < w->cave_count && i < GA_CAVES; i++) {
+        float dx = w->caves[i].x - p->pos.x, dz = w->caves[i].z - p->pos.z;
+        if (dx * dx + dz * dz < bd) bd = dx * dx + dz * dz, best = i;
+    }
+    if (best < 0) return false;
+    const Cave *c = cave_at(t, best);
+    cave_to_world(c, 0.0f, -1.5f, &p->pos.x, &p->pos.z);
+    p->pos.y = terrain_height(t, p->pos.x, p->pos.z);
+    p->yaw = c->yaw;
+    if (!start_cutscene(ga, p, t, best, cam_yaw)) return false;
+    if (at > 0.0f) update_cutscene(ga, cb, p, t, c, cam_yaw, world_time, at, log, len);
+    return true;
+}
+
 bool cv_test_enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, const char *spec, float *cam_yaw, float world_time) {
     static const char *KINDS[CAVE_KINDS] = { "animal", "abandonada", "forajidos", "tribu", "imperio" };
     static const struct { const char *name; CaveObjectKind kind; } SPOTS[] = {
