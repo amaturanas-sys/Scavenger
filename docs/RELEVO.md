@@ -11,9 +11,15 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   Windows. Antes, la v0.23.0 (las armas de la gente, la segunda de las tres partes del pedido del 25/12, desde
   `claude/scavenger-meal-prep-3f4kri`) y la v0.22.0 (las monturas y los corrales, PR #220, con lo del PR #218 de
   Freebuff), publicadas el 26/12 con su release.
-- **Abierto:** el PR de `freebuff/agua-fisica` (la física del agua: corrientes, flotación y cascadas sin rendijas),
-  con el CI y a la espera del OK del usuario; ver [AGUA.md](AGUA.md), «La física del agua».
-- **La física del agua (Freebuff, `freebuff/agua-fisica`), según las instrucciones del usuario:** `src/sim/corriente.h`
+- **Abierto:** la rama `freebuff/agua-lamina` (la lámina de los ríos sobre el terreno: donde el río pasa a ras del
+  suelo, una cara fina de agua lo continúa; ver [AGUA.md](AGUA.md), «La física del agua»).
+- **La lámina del río (Freebuff, `freebuff/agua-lamina`), según lo que pidió el usuario:** `world_river_film`
+  (`src/sim/world.h`): un río con agua a ras del suelo (el suelo entre 0 y 15 cm sobre el agua; los bancos de
+  grava del trenzado quedan 12 cm) lleva lámina; en lo hondo, en los bancos altos, en tierra firme y en un cauce
+  seco o helado, no. `mesh_water` (`src/world/terrain.c`) dibuja esas celdas con una cara a 5 cm del suelo, color y
+  corriente del río, y le dice al shader 25 cm de hondura como mínimo (agua baja, con caústicas, sin espuma de
+  orilla). Prueba nueva: `test_river_film`.
+- **La física del agua (Freebuff, `freebuff/agua-fisica`, PR #222, fusionado), según las instrucciones del usuario:** `src/sim/corriente.h`
   (la corriente de los ríos y la deriva del viento, la misma que mueve la textura del agua; arrastra al jugador, a la
   tribu y a los enemigos al vadear o nadar), `src/sim/flotacion.h` (flotación multi-marca: Arquímedes, cabeceo,
   escora, amortiguación, el arrastre de la corriente y el sueño; las naves se mecen con las olas del shader) y
@@ -341,6 +347,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-27 · Freebuff · `freebuff/agua-lamina`:** la lámina de los ríos sobre el terreno: `world_river_film` (`src/sim/world.h`, hasta 15 cm del suelo al agua: los bancos de grava del trenzado quedan 12 cm) y `mesh_water` (`src/world/terrain.c`) dibuja la celda que descartaba como una cara a 5 cm del suelo, con el color y la corriente del río, y con 25 cm de hondura mínima en el shader (agua baja traslúcida, con caústicas, sin espuma de orilla). Prueba nueva: `test_river_film`. **Falta:** el CI, revisar la captura del trenzado en verano y el OK del usuario para el PR y la fusión. Sigue: la parte 3 del pedido del 25/12, las texturas (v0.25.0), y los tres modelos que genera el usuario.
 - **2026-12-26 · Freebuff · `freebuff/agua-fisica`:** la física del agua según las instrucciones del usuario (física del agua en `src/sim/`, sin raylib): la corriente (`corriente.c`, hasta 1,4 m/s aguas abajo por el cauce, la deriva leve del viento en lagos y mar, quieta en lo seco y en lo helado; la usa también la textura del shader) arrastra al jugador, a la tribu y a los enemigos al vadear o nadar; la flotación multi-marca (`flotacion.c`: Arquímedes por cuatro marcas, cabeceo, escora, amortiguación, sueño y arrastre) hace mecerse a las naves con las olas del shader; la cortina de las cascadas (`world_fall_curtain`) llega al agua que las recibe, sin rendijas. Pruebas nuevas en `tests/test_main.c`: `test_water_current`, `test_buoyancy_equilibrium` y `test_waterfall_no_gap` (sim_tests compila sin avisos con `-Wall -Wextra -Wpedantic` y pasa en local). **Falta:** el CI (Linux, Windows y Android), revisar las capturas del agua en el CI o en el PC y la fusión con el OK del usuario. Sigue: la parte 3 del pedido del 25/12, las texturas (v0.25.0), y los tres modelos que genera el usuario.
 
 - **2026-12-26 · Freebuff · `freebuff/agua-estilizada` (#219):** el agua estilizada: en el shader del agua (`src/world/terrain.c`) la hondura mezcla de un turquesa claro y transparente en la orilla al teal oscuro y opaco en lo hondo (el mar conserva su `sea_tint`), dos capas de caústicas cruzan despacio en lo bajo (el hielo las apaga) y las cascadas tienen la cortina azul y traslúcida con jirones verticales de espuma en dos capas, banda y óvalo de espuma en la cresta, banda corta y óvalo de espuma texturada al pie, y anillos blancos anchos que se abren aguas abajo (la helada, quieta y sin espuma ni anillos). Revisado con GLSL 330 y GLSL ES 100 y capturas de `--ir meandro`, `desborde`, `mar`, `rapidos`, `cascada-pie` (semilla 522315) y `--sin-shader`. Con la v0.24.0 y su release, que pidió el usuario. Sigue: la parte 3 del pedido del 25/12, las texturas (v0.25.0), y los tres modelos que genera el usuario.

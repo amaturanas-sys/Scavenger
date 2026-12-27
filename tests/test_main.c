@@ -8520,6 +8520,58 @@ static void test_water_current(void) {
     }
 }
 
+// La lamina de los rios sobre el terreno (world_river_film, src/sim/world.h): donde el rio pasa por encima del
+// suelo sin hondura (el suelo entre 0 y RIVER_FILM_GAP sobre el agua: los bancos de grava del trenzado quedan 12 cm
+// sobre ella con los cauces llenos), la lamina lo continua; en lo hondo, en los bancos mas altos, en un cauce seco o
+// helado, no.
+static void test_river_film(void) {
+    static const uint32_t SEEDS[] = { 42u, 1206u, 7u };
+    int bars = 0, deep = 0, high = 0, dry_checked = 0;
+    for (int si = 0; si < 3; si++) {
+        const World *w = world_for_seed(SEEDS[si]);
+        WaterSeason full = world_full_season(0.0f), winter = test_season(26.2f, SEEDS[si]);
+        for (int i = 0; i < w->river_count; i++) {
+            const River *rv = &w->rivers[i];
+            for (int k = 0; k + 1 < rv->n; k += 4) {
+                float dx = rv->x[k + 1] - rv->x[k], dz = rv->z[k + 1] - rv->z[k], l = sqrtf(dx * dx + dz * dz);
+                if (l < 0.5f) continue;
+                float nx = -dz / l, nz = dx / l;
+                for (int a = -1; a <= 1; a++) { // el medio del cauce y los dos costados
+                    float x = 0.5f * (rv->x[k] + rv->x[k + 1]) + nx * 0.5f * rv->wide[k] * (float)a;
+                    float z = 0.5f * (rv->z[k] + rv->z[k + 1]) + nz * 0.5f * rv->wide[k] * (float)a;
+                    WaterBodies b;
+                    WaterNow n;
+                    world_water_bodies(w, x, z, &b);
+                    float lv = world_water_resolve(w, &b, x, z, &full, &n);
+                    if (n.kind != WATER_RIVER || n.river != i) continue;
+                    float g = world_height(w, x, z), flv = -1e9f;
+                    bool film = world_river_film(w, &b, i, x, z, &full, &flv);
+                    if (lv <= g && g - lv <= RIVER_FILM_GAP) {
+                        CHECK(film && fabsf(flv - lv) < 1e-3f); // a ras del suelo: la lamina lo continua
+                        if (lv < g) bars++;                    // banco de grava sobre el agua
+                    } else if (lv > g) { // con agua: no es lamina (o es hondura)
+                        CHECK(!film);
+                        if (lv - g > RIVER_FILM_GAP) deep++;
+                    } else { // el suelo queda mas de 15 cm sobre el agua: banco alto
+                        CHECK(!film);
+                        high++;
+                    }
+                }
+                // Un cauce seco o helado que aguanta no tiene lamina.
+                ChannelState st = world_channel_state(w, i, &winter);
+                if (st != CHANNEL_WET) {
+                    float x = rv->x[k], z = rv->z[k];
+                    WaterBodies b;
+                    world_water_bodies(w, x, z, &b);
+                    CHECK(!world_river_film(w, &b, i, x, z, &winter, NULL));
+                    dry_checked++;
+                }
+            }
+        }
+    }
+    CHECK(bars > 100 && deep > 200 && high > 0 && dry_checked > 20);
+}
+
 // La flotacion (src/sim/flotacion.h): una caja flota en su calado (Arquimedes: masa / (rho * eslora * manga)), se
 // escora con una superficie ladeada, vuelve a su sitio desde el aire o del fondo sin saltos ni NaN, duerme quieta y
 // despierta si el agua sube; la corriente la arrastra.
@@ -10802,6 +10854,7 @@ int main(void) {
     RUN(test_water_seasons);
     RUN(test_river_flow);
     RUN(test_water_current);
+    RUN(test_river_film);
     RUN(test_buoyancy_equilibrium);
     RUN(test_waterfall_no_gap);
     RUN(test_borders_and_sequelae);
