@@ -32,6 +32,9 @@ bool ng_draw_esqueleto(Props *props, float x, float y, float z, float yaw, int p
 // Como ng_draw_esqueleto, pero con el medio del cuerpo (entre la cabeza y los pies) en (x, z) y la cabeza hacia yaw vista
 // desde los pies (como el yaw del mundo: (sin yaw, cos yaw)): para tenderlo donde cabe (en una celda, a lo largo de la pared).
 bool ng_draw_esqueleto_tendido(Props *props, float x, float y, float z, float yaw, int postura);
+// Un esqueleto sentado contra algo (restos_sentada): lo de mas atras de su espalda en (x, z), apoyado ahi, y mirando hacia
+// yaw (como el yaw del mundo: (sin yaw, cos yaw)). false si su modelo no esta.
+bool ng_draw_esqueleto_sentado(Props *props, float x, float y, float z, float yaw, RestosSentada s);
 // F: junto a un naufragio sin registrar (a NAUFRAGIO_ALCANCE de su pieza), su botin va a lo que se lleva (lo que no cabe
 // queda en una bolsa a tus pies) y queda registrado en la partida. false si no hay ninguno al alcance.
 bool ng_try_search(GameActions *ga, const Props *props, const Terrain *t, const Player *p, char *log, size_t len);

@@ -1287,6 +1287,29 @@ static int place_skeletons(const Cave *c, CaveDecor *out, int n, int max) {
     return n;
 }
 
+// El sentado contra la pared (CDEC_SKELETON_SEATED; la referencia sentado_madero, arte/fuentes/restos): en la mitad de las
+// abandonadas, en un tramo de la pared de una sala sin puertas ni nada de la pared al lado (celdas, vetas, marcos,
+// antorchas, tapices), mirando al centro, con las piernas estiradas hacia la sala. Sus piernas, como el pie de lo que va
+// contra la pared: en el suelo y lejos del resto. Despues de los tendidos y con su propio azar: ellos no se mueven.
+#define SKELETON_SEATED 1.05f // m: de la espalda a los talones (yacer_sentado)
+static int place_seated(const Cave *c, CaveDecor *out, int n, int max) {
+    if (c->kind != CAVE_ABANDONED || c->room_count <= 0 || n >= max) return n;
+    uint32_t s = mix((uint32_t)(int)(c->x * 8.0f) * 0x165667B1u ^ (uint32_t)(int)(c->z * 8.0f) * 0x9E3779B9u ^ 0x5E47u);
+    if (unit(&s) >= 0.5f) return n;
+    for (int tryn = 0; tryn < 48; tryn++) {
+        int rm = (int)(unit(&s) * (float)c->room_count) % c->room_count;
+        const CaveRoom *r = &c->rooms[rm];
+        float a = unit(&s) * 2.0f * CAVE_PI, d = r->radius - 0.65f;
+        if (!wall_free_for(c, out, n, rm, a, 2.0f) || !decor_spot_ok(c, out, n, rm, r->x + sinf(a) * d, r->z + cosf(a) * d, 0.3f, false, false, false))
+            continue;
+        float mid = cave_wall_radius(c, rm, a) - CAVE_REMAINS_DEPTH - SKELETON_SEATED * 0.5f; // la espalda, contra la roca
+        out[n++] = (CaveDecor){ .kind = CDEC_SKELETON_SEATED, .room = (uint8_t)rm, .x = r->x + sinf(a) * mid, .z = r->z + cosf(a) * mid,
+                                .y = r->floor_y, .size = SKELETON_SEATED, .yaw = a + CAVE_PI, .radius = SKELETON_SEATED * 0.5f };
+        break;
+    }
+    return n;
+}
+
 int cave_decor(const Cave *c, CaveDecor *out, int max) {
     uint32_t s = mix((uint32_t)(int)(c->x * 8.0f) * 0x9E3779B9u ^ (uint32_t)(int)(c->z * 8.0f) * 0x85EBCA6Bu ^ 0xDEC0u);
     int n = 0, kind = (int)c->kind < 0 || c->kind >= CAVE_KINDS ? CAVE_ANIMAL : (int)c->kind;
@@ -1373,21 +1396,20 @@ int cave_decor(const Cave *c, CaveDecor *out, int max) {
                 }
         }
     }
-    return place_skeletons(c, out, n, max); // al final, con su azar: lo de antes no se mueve
+    n = place_skeletons(c, out, n, max); // al final, con su azar: lo de antes no se mueve
+    return place_seated(c, out, n, max);
 }
 
-int cave_cell_remains(const Cave *c, int obj, float *x, float *z, float *yaw) {
-    if (!c || obj < 0 || obj >= c->object_count || c->objects[obj].kind != COBJ_CELL || c->objects[obj].prisoner) return -1;
+bool cave_cell_remains(const Cave *c, int obj, float *x, float *z, float *yaw) {
+    if (!c || obj < 0 || obj >= c->object_count || c->objects[obj].kind != COBJ_CELL || c->objects[obj].prisoner) return false;
     uint32_t s = mix((uint32_t)(int)(c->x * 8.0f) * 0x165667B1u ^ (uint32_t)(int)(c->z * 8.0f) * 0x27D4EB2Fu ^ (uint32_t)obj * 0x9E3779B9u ^ 0xCE11u);
-    float dead = unit(&s);
-    int pose = (int)(unit(&s) * (float)CAVE_REMAINS_POSES) % CAVE_REMAINS_POSES;
-    if (dead >= (c->kind == CAVE_ABANDONED ? 0.6f : 0.3f)) return -1;
+    if (unit(&s) >= (c->kind == CAVE_ABANDONED ? 0.6f : 0.3f)) return false;
     float px, pz, a;
     cave_object_at(c, obj, &px, NULL, &pz, &a); // a: de la pared hacia la sala
     if (x) *x = px + sinf(a) * CAVE_REMAINS_DEPTH;
     if (z) *z = pz + cosf(a) * CAVE_REMAINS_DEPTH;
-    if (yaw) *yaw = a + CAVE_PI * 0.5f; // a lo largo de la pared: a la derecha de quien mira la celda
-    return pose;
+    if (yaw) *yaw = a; // sentado de espaldas a la pared: mira a la sala
+    return true;
 }
 
 bool cave_decor_blocked(const CaveDecor *d, int n, float x, float z) {

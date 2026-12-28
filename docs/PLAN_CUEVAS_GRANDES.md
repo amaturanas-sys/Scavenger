@@ -736,8 +736,9 @@ abrigo (D6 y D7) y al final lo que se juega con riesgo (D8 a D10).
 ## 7. Los esqueletos (v0.27.1)
 
 Pedido del usuario el 28 de diciembre de 2026, después de los naufragios: «coloca esqueletos también en cuevas y celdas».
-Son los restos de [MUNDO.md](MUNDO.md) («Los naufragios»): el modelo del usuario (`personaje.restos.esqueleto`), tendido
-del todo en una de las posturas de los caídos, con la luz de donde está (`draw_skeletons`, en `src/game/cave_game.c`).
+Son los restos de [MUNDO.md](MUNDO.md) («Los naufragios»): el modelo del usuario (`personaje.restos.esqueleto`), en una
+de las posturas de los caídos que salen de las referencias del usuario (`arte/fuentes/restos`, `tools/modelos/posturas.py`),
+con la luz de donde está (`draw_skeletons`, en `src/game/cave_game.c`).
 - **En el suelo** (`CDEC_SKELETON`, al final de `cave_decor` y con su propio azar: lo de antes no se mueve):
   - en las abandonadas, de uno a tres en el suelo de sus salas. El primero cae junto a lo que se derrumbó bajo el agujero
     de la bóveda, si lo hay: quien cayó por él. Con las semillas 1206, 7 y 42, las 15 abandonadas tienen esqueletos, y en
@@ -746,12 +747,22 @@ del todo en una de las posturas de los caídos, con la luz de donde está (`draw
   - en las habitadas, ninguno.
 
   No tapan el paso. Quedan lejos de las puertas, de los objetos y de lo demás del decorado, y pueden quedar sobre el
-  musgo. `x, z` es el medio del cuerpo y `yaw`, hacia dónde queda la cabeza: `ng_draw_esqueleto_tendido`
+  musgo. Yacen tendidos en una de las cuatro posturas de las cuevas (`variant`, de 0 a 3: las primeras de
+  `restos_postura`). `x, z` es el medio del cuerpo y `yaw`, hacia dónde queda la cabeza: `ng_draw_esqueleto_tendido`
   (`src/game/naufragios_game.c`) gira el modelo y lo corre según sus huesos.
+- **El sentado contra la pared** (`CDEC_SKELETON_SEATED`): en la mitad de las abandonadas (131 de 263, con
+  cuarenta semillas), uno más, recostado contra la pared de una sala con las piernas estiradas hacia el centro (la
+  referencia `sentado_madero`, en la postura `yacer_sentado`). Va después de los tendidos y con su propio azar, así que
+  ellos no se mueven. Busca un tramo de la pared sin puertas y sin nada de la pared a menos de 2 m (celdas, vetas,
+  marcos, antorchas, tapices), y sus piernas, como el pie de lo que va contra la pared, en el suelo y lejos del resto.
+  `x, z` es el medio del cuerpo, en el suelo como todo el decorado, y `yaw`, hacia dónde mira; la espalda queda a
+  `size / 2` detrás, a `CAVE_REMAINS_DEPTH` de la roca: `ng_draw_esqueleto_sentado`.
 - **El preso que murió en su celda** (`cave_cell_remains`): es de la celda, no del decorado del suelo, porque el
   interior de la celda queda más cerca de la pared que el suelo por el que se camina. Solo en las celdas vacías: en las
-  abandonadas, seis de cada diez (20 de 32), y en las habitadas, tres de cada diez (18 de 53). Yace a lo largo de la
-  pared, con la espalda contra la roca (`CAVE_REMAINS_DEPTH`, 0,3 m), dentro de los barrotes, sobre la paja y las
-  cadenas sueltas, con la cabeza a la derecha de quien mira la celda.
-- **Los lugares** `esqueleto` (el primero del suelo) y `esqueleto_celda` (la primera celda con su preso muerto), con la
-  prueba `test_cuevas_esqueletos`.
+  abandonadas, seis de cada diez (20 de 32), y en las habitadas, tres de cada diez (18 de 53). Está sentado y encogido
+  contra el muro (`yacer_encogido`: tendido o con las piernas estiradas no cabe), la espalda a `CAVE_REMAINS_DEPTH`
+  (6 cm) de las piedras, mirando a la sala, dentro de los barrotes, sobre la paja y las cadenas sueltas: llega a 0,78 m
+  del muro, y los barrotes están a 0,85.
+- **Los lugares** `esqueleto` (el primero del suelo), `esqueleto_celda` (la primera celda con su preso muerto) y
+  `esqueleto_sentado` (el sentado contra la pared, en la abandonada más cercana que lo tiene), con las pruebas
+  `test_cuevas_esqueletos` y `test_cuevas_esqueleto_sentado`.

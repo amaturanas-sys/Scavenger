@@ -122,9 +122,13 @@ typedef enum {
                       // size: el ancho de la colonia), lejos de la luz del agujero
     CDEC_SKELETON,    // un esqueleto tendido (los restos, src/sim/naufragios.h): en las abandonadas, en el suelo de sus salas
                       // (el primero, junto a lo que cayo del agujero de la boveda); en las de fieras, a veces, el de un
-                      // cazador (x, z: el medio del cuerpo; variant: la postura, de las tendidas de quemada_postura; yaw:
-                      // hacia donde queda la cabeza vista desde los pies; size: el largo). No tapa el paso. El preso que
+                      // cazador (x, z: el medio del cuerpo; variant: la postura, de 0 a 3, las primeras de restos_postura;
+                      // yaw: hacia donde queda la cabeza vista desde los pies; size: el largo). No tapa el paso. El preso que
                       // murio en su celda no va aqui: es de la celda (cave_cell_remains)
+    CDEC_SKELETON_SEATED, // un esqueleto sentado contra la pared de una sala, recostado y con las piernas estiradas hacia el
+                          // centro (restos_sentada: RESTOS_SENTADO), en la mitad de las abandonadas (x, z: el medio del cuerpo,
+                          // en el suelo; yaw: hacia donde mira, al centro de la sala; size: de la espalda a los talones, y la
+                          // espalda, a size / 2 detras de x, z, a CAVE_REMAINS_DEPTH de la roca). No tapa el paso
     CDEC_KINDS
 } CaveDecorKind;
 
@@ -236,12 +240,12 @@ int cave_decor(const Cave *c, CaveDecor *out, int max);
 // Si (x, z) da contra algo del decorado que tapa el paso.
 bool cave_decor_blocked(const CaveDecor *d, int n, float x, float z);
 // El preso que murio en su celda: en una celda vacia (COBJ_CELL sin prisoner), a veces sus restos (en las abandonadas, mas
-// seguido), tendidos a lo largo de la pared y dentro de los barrotes. Devuelve la postura (0..CAVE_REMAINS_POSES-1, de las
-// tendidas de quemada_postura) o -1 si no hay; x, z: el medio del cuerpo (a CAVE_REMAINS_DEPTH de la celda, hacia la sala);
-// yaw: hacia donde queda la cabeza vista desde los pies (a la derecha de quien mira la celda). Siempre lo mismo.
-#define CAVE_REMAINS_POSES 3    // las mas tendidas (la cabeza en el suelo)
-#define CAVE_REMAINS_DEPTH 0.3f // m: la espalda, contra la roca; el resto, dentro de los barrotes
-int cave_cell_remains(const Cave *c, int obj, float *x, float *z, float *yaw);
+// seguido), sentados contra la pared con las rodillas recogidas, dentro de los barrotes (la postura encogida de los restos:
+// restos_sentada, src/sim/naufragios.h; llega a 0,8 m de la celda, y los barrotes estan a 0,85). true si los hay; x, z:
+// donde la espalda toca el muro de la celda (a CAVE_REMAINS_DEPTH de ella, hacia la sala); yaw: hacia donde mira, de la
+// pared hacia la sala. Siempre lo mismo.
+#define CAVE_REMAINS_DEPTH 0.06f // m: la espalda de los sentados, contra las piedras del muro de la celda o de la sala
+bool cave_cell_remains(const Cave *c, int obj, float *x, float *z, float *yaw);
 // El agua de adentro (D6): la que tiene delante quien esta en (x, z) de una sala mirando hacia (fx, fz): la de una fuente,
 // que sale de la roca (limpia); la quieta de una poza o del lago (cruda, como la de un rio; en su orilla, aunque no la
 // mire); o ninguna.

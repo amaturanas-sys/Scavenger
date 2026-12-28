@@ -512,10 +512,12 @@ misma mancha, siempre igual.
 - **Lo tirado:** los caídos (los dos del usuario, `utileria.restos.*`, de la sangre fresca a lo carbonizado), lanzas
   clavadas en todos los ángulos, escudos, espadas, carretas rotas, estandartes y los troncos caídos del incendio, echados
   y carbonizados, con sus brasas. Además, **soldados caídos** con las cinco mallas de guerreros de la gente
-  (`personaje.gente.p48` a `p51` y `p55`, `quemada_soldado_id`), quietos en ocho posturas (`quemada_postura`): los
-  cuadros de `morir` mientras cae y queda tendido, y `abatido` y `derribado` de rodillas o derrumbados. El giro y el
-  tinte los pone cada uno. Son decenas por mancha, además de los dos caídos del usuario. Desde la v0.27.0, uno de cada
-  cuatro ya es un esqueleto (`quemada_cuerpo_esqueleto`, «Los naufragios»), tendido del todo.
+  (`personaje.gente.p48` a `p51` y `p55`, `quemada_soldado_id`), quietos en catorce posturas (`quemada_postura`): los
+  cuadros de `morir` mientras cae y queda tendido, `abatido` y `derribado` de rodillas o derrumbados y, desde la v0.27.1,
+  las seis tendidas de las referencias del usuario (`yacer_*`; abajo, «Los naufragios»), cada una tres veces más seguida
+  que las de antes: dos de cada tres soldados caen en una de ellas. El giro y el tinte los pone cada uno. Son decenas
+  por mancha, además de los dos caídos del usuario. Desde la v0.27.0, uno de cada cuatro ya es un esqueleto
+  (`quemada_cuerpo_esqueleto`, «Los naufragios»), tendido del todo.
 - **Los árboles retorcidos:** los cinco árboles muertos del usuario (`mapa.quemada.*`), los únicos de lo quemado: tantos
   como lo boscosa que es su región (en una mancha de 200 m de radio, unos 100 en el bosque, 76 en los fiordos, 58 en el
   altiplano, 38 en la estepa y 26 en el desierto; hasta 256), en toda ella, también en sus manchones, a 5 m entre sí como
@@ -586,9 +588,21 @@ El jugador que pasa a `NG_DESCUBRE` (45 m) de uno lo marca en su mapa (M).
 
 **El esqueleto** (`personaje.restos.esqueleto`) es la malla del usuario: un guerrero con casco, coraza y grebas de
 bronce, pintado desde su imagen. Lleva el esqueleto del cuerpo común, a su medida (`tools/modelos/brutos.py`, como los
-brutos con el del gigante), y sus clips (`src/world/props.c`, `person_class`). Yace tendido del todo, en una de las cinco
-posturas de los caídos que quedan en el suelo (`RESTOS_POSTURAS`). Las demás posturas, a media caída o de rodillas, no
-son de un esqueleto.
+brutos con el del gigante), y sus clips (`src/world/props.c`, `person_class`).
+
+**Las posturas de los caídos** (desde la v0.27.1) salen de las ocho referencias del usuario (`arte/fuentes/restos`):
+`tools/modelos/posturas.py` las hace clips quietos del cuerpo común y del de la mujer (`yacer_*`, en
+[ANIMACIONES.md](ANIMACIONES.md)), ya apoyados en el suelo:
+- seis tendidas: boca arriba con los brazos abiertos, con una rodilla levantada, con un brazo sobre la cabeza, boca abajo
+  con los brazos abiertos, estirándose boca abajo como quien se arrastraba, y de costado, encogido;
+- dos sentadas contra algo: recostado, con las piernas estiradas (`yacer_sentado`), y encogido, con las rodillas
+  recogidas (`yacer_encogido`).
+
+La de la referencia caída sobre un madero queda para más adelante: pide algo de medio metro donde apoyarse.
+
+El esqueleto yace en una de las siete posturas de los restos (`restos_postura`): las seis tendidas y la del final de
+`morir`, boca abajo. Las demás posturas de los caídos, a media caída o de rodillas, no son de un esqueleto. Las sentadas
+van solo donde hay en qué apoyarse (`restos_sentada`): el preso de una celda y el sentado contra la pared de una cueva.
 
 **Los restos en otros lugares:**
 - **Las ruinas** (`restos_en_sitio`), en seco y sin nada encima:
@@ -600,9 +614,9 @@ son de un esqueleto.
     su planta (`ancient_plan`, con la misma variante que el dibujo: `bk_site_variant`).
 - **Las tierras quemadas:** uno de cada cuatro soldados caídos (`quemada_cuerpo_esqueleto`).
 - **Las cuevas** (desde la v0.27.1; el detalle, en [PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), «Los esqueletos»):
-  de uno a tres en el suelo de las abandonadas, el primero junto a lo que cayó del agujero de la bóveda; a veces uno en
-  las guaridas de las fieras, y el preso que murió en una celda vacía, tendido a lo largo de la pared, detrás de los
-  barrotes.
+  de uno a tres en el suelo de las abandonadas, el primero junto a lo que cayó del agujero de la bóveda, y en la mitad de
+  ellas, uno más sentado contra la pared de una sala, con las piernas estiradas; a veces uno en las guaridas de las
+  fieras; y el preso que murió en una celda vacía, sentado y encogido contra el muro, detrás de los barrotes.
 
 **La vegetación los tapa, a propósito.** Los esqueletos, las tablas y las ánforas quedan sobre el suelo, y la hierba de su
 celda crece alrededor como en cualquier otro lado (la capa 4 no sabe de ellos): en verano, el pasto alto y la stipa
@@ -618,7 +632,9 @@ Para verlos:
   de esa ruina.
 - `--cueva abandonada:esqueleto` (o `animal:esqueleto`): ante el primer esqueleto del suelo de esa clase de cueva;
 - `--cueva abandonada:esqueleto_celda` (o `forajidos:`, `tribu:`, `imperio:`): ante la primera celda con su preso
-  muerto.
+  muerto;
+- `--cueva abandonada:esqueleto_sentado`: ante el sentado contra la pared, en la abandonada más cercana que lo tiene;
+- `--ir quemada-<región>-caidos`: a unos pasos del soldado caído con más caídos alrededor (una refriega), mirándolo.
 
 ## Las colisiones
 

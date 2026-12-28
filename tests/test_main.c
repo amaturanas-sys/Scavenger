@@ -11459,8 +11459,8 @@ static void test_lingote_cobre(void) {
 // Los esqueletos de las cuevas. Los del suelo (CDEC_SKELETON): en casi todas las abandonadas, de uno a tres, y en algunas de
 // las de fieras, uno; en las habitadas, ninguno. Van al final del decorado (lo de antes no se mueve), tendidos en el suelo de
 // su sala sin llegar a su pared y sin tapar el paso; el primero de una abandonada, casi siempre junto a lo que cayo del
-// agujero de la boveda, si lo hay. Los presos muertos (cave_cell_remains): solo en celdas vacias, a CAVE_REMAINS_DEPTH de la celda hacia
-// la sala y a lo largo de la pared, mas seguido en las abandonadas. Siempre lo mismo.
+// agujero de la boveda, si lo hay. Los presos muertos (cave_cell_remains): solo en celdas vacias, sentados con la espalda a
+// CAVE_REMAINS_DEPTH de la celda y mirando a la sala, mas seguido en las abandonadas. Siempre lo mismo.
 static void test_cuevas_esqueletos(void) {
     static const uint32_t SEEDS[] = { 1206u, 7u, 42u };
     static CaveDecor d[CAVE_DECOR_MAX], d2[CAVE_DECOR_MAX];
@@ -11476,10 +11476,11 @@ static void test_cuevas_esqueletos(void) {
                 if (d[k].kind == CDEC_SHAFT)
                     for (int m = 0; m < n; m++)
                         if (d[m].kind == CDEC_RUBBLE && d[m].room == d[k].room && hypotf(d[m].x - d[k].x, d[m].z - d[k].z) < 1e-3f) rubble = m;
-                if (d[k].kind != CDEC_SKELETON) {
+                if (d[k].kind != CDEC_SKELETON && d[k].kind != CDEC_SKELETON_SEATED) {
                     order += sk > 0; // nada despues de un esqueleto
                     continue;
                 }
+                if (d[k].kind == CDEC_SKELETON_SEATED) continue; // el sentado contra la pared: test_cuevas_esqueleto_sentado
                 if (first < 0) first = k;
                 sk++;
                 const CaveRoom *rm = &c->rooms[d[k].room];
@@ -11496,24 +11497,24 @@ static void test_cuevas_esqueletos(void) {
             else others += sk;
             for (int o = 0; o < c->object_count; o++) {
                 float x = 0.0f, z = 0.0f, yaw = 0.0f, x2 = 0.0f, z2 = 0.0f, yaw2 = 0.0f;
-                int pose = cave_cell_remains(c, o, &x, &z, &yaw);
-                changes += pose != cave_cell_remains(c, o, &x2, &z2, &yaw2) || x != x2 || z != z2 || yaw != yaw2;
+                bool dead = cave_cell_remains(c, o, &x, &z, &yaw);
+                changes += dead != cave_cell_remains(c, o, &x2, &z2, &yaw2) || x != x2 || z != z2 || yaw != yaw2;
                 const CaveObject *ob = &c->objects[o];
                 if (ob->kind != COBJ_CELL || ob->prisoner) {
-                    cell_bad += pose >= 0;
+                    cell_bad += dead;
                     continue;
                 }
-                if (c->kind == CAVE_ABANDONED) cells_ruin++, dead_ruin += pose >= 0;
-                else cells_lived++, dead_lived += pose >= 0;
-                if (pose < 0) continue;
+                if (c->kind == CAVE_ABANDONED) cells_ruin++, dead_ruin += dead;
+                else cells_lived++, dead_lived += dead;
+                if (!dead) continue;
                 float ox, oz, a;
                 cave_object_at(c, o, &ox, NULL, &oz, &a); // a: hacia la sala
                 float dx = x - ox, dz = z - oz;
-                cell_bad += pose >= CAVE_REMAINS_POSES || fabsf(hypotf(dx, dz) - CAVE_REMAINS_DEPTH) > 1e-3f;
+                cell_bad += fabsf(hypotf(dx, dz) - CAVE_REMAINS_DEPTH) > 1e-3f;
                 cell_bad += dx * sinf(a) + dz * cosf(a) < CAVE_REMAINS_DEPTH - 1e-3f;      // hacia la sala
-                cell_bad += fabsf(sinf(yaw) * sinf(a) + cosf(yaw) * cosf(a)) > 1e-3f; // a lo largo de la pared
+                cell_bad += sinf(yaw) * sinf(a) + cosf(yaw) * cosf(a) < 1.0f - 1e-3f; // mira a la sala
             }
-            CHECK(cave_cell_remains(c, -1, NULL, NULL, NULL) < 0 && cave_cell_remains(c, c->object_count, NULL, NULL, NULL) < 0);
+            CHECK(!cave_cell_remains(c, -1, NULL, NULL, NULL) && !cave_cell_remains(c, c->object_count, NULL, NULL, NULL));
         }
     }
     CHECK(bad == 0 && order == 0 && others == 0 && changes == 0 && cell_bad == 0);
@@ -11521,6 +11522,88 @@ static void test_cuevas_esqueletos(void) {
     CHECK(lairs > 0 && lairs_with > 0 && lairs_with < lairs);
     CHECK(cells_ruin > 0 && dead_ruin > 0 && dead_ruin < cells_ruin && cells_lived > 0 && dead_lived < cells_lived);
     CHECK(dead_ruin * cells_lived > dead_lived * cells_ruin); // mas seguido en las abandonadas
+}
+
+// El esqueleto sentado contra la pared (CDEC_SKELETON_SEATED; la referencia sentado_madero): en cerca de la mitad de las
+// abandonadas, uno, lo ultimo del decorado; su medio en el suelo de su sala, la espalda a CAVE_REMAINS_DEPTH de la pared,
+// mirando al centro, y los talones en el suelo; sin puertas al lado ni nada de la pared (celdas, vetas, marcos, antorchas,
+// tapices). En las demas, ninguno. Siempre lo mismo.
+static void test_cuevas_esqueleto_sentado(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u };
+    static CaveDecor d[CAVE_DECOR_MAX], d2[CAVE_DECOR_MAX];
+    int ruins = 0, with = 0, bad = 0, others = 0, changes = 0;
+    for (size_t si = 0; si < sizeof(SEEDS) / sizeof(SEEDS[0]); si++) {
+        const World *w = world_for_seed(SEEDS[si]);
+        for (int i = 0; i < w->cave_count; i++) {
+            const Cave *c = &w->caves[i];
+            int n = cave_decor(c, d, CAVE_DECOR_MAX), seated = 0;
+            changes += n != cave_decor(c, d2, CAVE_DECOR_MAX) || memcmp(d, d2, sizeof(CaveDecor) * (size_t)n) != 0;
+            for (int k = 0; k < n; k++) {
+                if (d[k].kind != CDEC_SKELETON_SEATED) continue;
+                seated++;
+                const CaveRoom *rm = &c->rooms[d[k].room];
+                float half = d[k].size * 0.5f, bx = d[k].x - sinf(d[k].yaw) * half, bz = d[k].z - cosf(d[k].yaw) * half;
+                float a = atan2f(bx - rm->x, bz - rm->z), back = hypotf(bx - rm->x, bz - rm->z);
+                bad += k != n - 1 || d[k].blocks || d[k].variant != 0 || fabsf(d[k].size - 1.05f) > 1e-3f || fabsf(d[k].radius - half) > 1e-3f;
+                bad += fabsf(back - (cave_wall_radius(c, d[k].room, a) - CAVE_REMAINS_DEPTH)) > 1e-3f; // la espalda, contra la roca
+                bad += sinf(d[k].yaw) * (rm->x - bx) + cosf(d[k].yaw) * (rm->z - bz) < back * (1.0f - 1e-3f); // mira al centro
+                float fy = 0.0f, fx = d[k].x + sinf(d[k].yaw) * half, fz = d[k].z + cosf(d[k].yaw) * half;
+                int where = -1;
+                bad += !cave_floor(c, d[k].x, d[k].z, &fy, &where) || where != d[k].room || fy != d[k].y; // el medio, en su suelo
+                bad += !cave_floor(c, fx, fz, &fy, &where) || where != d[k].room; // y los talones
+                for (int s = -2; s <= 2; s++) bad += cave_door_at(c, d[k].room, a + (float)s * 0.6f / rm->radius);
+                for (int o = 0; o < c->object_count; o++) {
+                    const CaveObject *ob = &c->objects[o];
+                    float oa = atan2f(ob->x - rm->x, ob->z - rm->z);
+                    bad += ob->room == d[k].room && cave_object_on_wall(ob->kind) && fabsf(remainderf(oa - a, 2.0f * PI_T)) * rm->radius < 2.0f;
+                }
+                for (int m = 0; m < n; m++)
+                    bad += d[m].room == d[k].room && cave_decor_on_wall(d[m].kind) && fabsf(remainderf(d[m].yaw - a, 2.0f * PI_T)) * rm->radius < 2.0f;
+            }
+            if (c->kind == CAVE_ABANDONED) ruins++, with += seated > 0, bad += seated > 1;
+            else others += seated;
+        }
+    }
+    CHECK(bad == 0 && others == 0 && changes == 0);
+    CHECK(ruins > 0 && with * 4 >= ruins && with * 4 <= ruins * 3); // en cerca de la mitad
+}
+
+// Las posturas de los caidos (v0.27.1; tools/modelos/posturas.py, de las referencias de arte/fuentes/restos): todas son
+// clips del cuerpo comun en el indice. Las de los restos, sin repetir: las cuatro primeras (las de las cuevas), de las
+// nuevas, y cualquier numero pasa a una de ellas. Las sentadas no son de los soldados (su origen es la espalda, no el
+// medio del cuerpo). Y la mayoria de los soldados caidos de las tierras quemadas cae en una de las nuevas, sin dejar las
+// de antes.
+static void test_posturas_caidos(void) {
+    char *text = read_file(ESTEPA_SOURCE_DIR "/assets/animaciones.tsv");
+    CHECK(text != NULL);
+    if (!text) return;
+    for (int k = 0; k < QUEMADA_POSTURAS; k++) CHECK(clip_indexed(text, "humanoide", quemada_postura(k)->clip));
+    for (int k = 0; k < RESTOS_POSTURAS; k++) {
+        const QuemadaPostura *p = restos_postura(k);
+        CHECK(clip_indexed(text, "humanoide", p->clip) && p->tiempo > 0.0f && p->sube >= 0.0f);
+        CHECK(k >= 4 || !strncmp(p->clip, "yacer_", 6)); // las de las cuevas (CaveDecor.variant 0 a 3): quietas, ya apoyadas
+        for (int o = 0; o < k; o++) CHECK(p != restos_postura(o));
+    }
+    CHECK(restos_postura(-1) == restos_postura(RESTOS_POSTURAS - 1) && restos_postura(RESTOS_POSTURAS) == restos_postura(0));
+    for (int s = 0; s < RESTOS_SENTADAS; s++) {
+        const QuemadaPostura *p = restos_sentada((RestosSentada)s);
+        CHECK(clip_indexed(text, "humanoide", p->clip) && p->tiempo > 0.0f);
+        for (int k = 0; k < QUEMADA_POSTURAS; k++) CHECK(strcmp(p->clip, quemada_postura(k)->clip) != 0);
+    }
+    CHECK(restos_sentada(RESTOS_SENTADAS) == restos_sentada(RESTOS_SENTADO) && restos_sentada(RESTOS_ENCOGIDO) != restos_sentada(RESTOS_SENTADO));
+    free(text);
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u };
+    static Quemada q;
+    int cuerpos = 0, nuevas = 0;
+    for (size_t i = 0; i < sizeof(SEEDS) / sizeof(SEEDS[0]); i++) {
+        const World *w = world_for_seed(SEEDS[i]);
+        for (int k = 0; k < w->site_count; k++) {
+            if (!quemada_armar(w, k, &q)) continue;
+            for (int c = 0; c < q.cosas; c++)
+                if (q.cosa[c].kind == QCOSA_CUERPO) cuerpos++, nuevas += !strncmp(quemada_postura(q.cosa[c].pose)->clip, "yacer_", 6);
+        }
+    }
+    CHECK(cuerpos > 0 && nuevas * 5 >= cuerpos * 3 && nuevas < cuerpos); // de cada cinco, tres o mas
 }
 
 int main(void) {
@@ -11747,6 +11830,8 @@ int main(void) {
     RUN(test_restos_ruinas);
     RUN(test_lingote_cobre);
     RUN(test_cuevas_esqueletos);
+    RUN(test_cuevas_esqueleto_sentado);
+    RUN(test_posturas_caidos);
     printf("\n%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }

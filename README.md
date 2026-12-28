@@ -274,13 +274,24 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
-Los restos en las cuevas y el lingote de cobre (v0.27.1):
+Los restos en las cuevas, las posturas de los caídos y el lingote de cobre (v0.27.1):
+- **Las posturas de los caídos, de las referencias del usuario:** las ocho imágenes que pasó (`arte/fuentes/restos`) son
+  ahora clips quietos del cuerpo común y del de la mujer, ya apoyados en el suelo (`tools/modelos/posturas.py`,
+  `yacer_*`): seis tendidas (boca arriba con los brazos abiertos, con una rodilla levantada o con un brazo sobre la
+  cabeza; boca abajo con los brazos abiertos o estirándose como quien se arrastraba; de costado, encogido) y dos
+  sentadas contra algo (recostado, con las piernas estiradas, y encogido). La del que cae sobre un madero queda para más
+  adelante.
+- **Los esqueletos** yacen en las seis tendidas y en la del final de `morir` (`restos_postura`): en los naufragios, las
+  ruinas, las cuevas y las tierras quemadas.
+- **Los soldados caídos de las tierras quemadas** suman las seis tendidas a las ocho de antes, cada una tres veces más
+  seguida: dos de cada tres caen en una de ellas (`quemada_postura`). Para verlos, `--ir quemada-<región>-caidos`.
 - **Esqueletos en las cuevas:** de uno a tres en el suelo de las cuevas abandonadas, el primero junto a lo que se derrumbó
   bajo el agujero de la bóveda (quien cayó por él), y a veces el de un cazador en las guaridas de las fieras
-  (`CDEC_SKELETON`, al final del decorado: lo de antes no se mueve).
+  (`CDEC_SKELETON`, al final del decorado: lo de antes no se mueve). En la mitad de las abandonadas, uno más, sentado
+  contra la pared de una sala con las piernas estiradas (`CDEC_SKELETON_SEATED`).
 - **El preso que murió en su celda:** en las celdas vacías (seis de cada diez en las abandonadas, tres de cada diez en
-  las habitadas), tendido a lo largo de la pared, detrás de los barrotes (`cave_cell_remains`). El esqueleto se tiende
-  donde cabe, con el medio del cuerpo en su lugar (`ng_draw_esqueleto_tendido`).
+  las habitadas), sentado y encogido contra el muro, detrás de los barrotes (`cave_cell_remains`,
+  `ng_draw_esqueleto_sentado`).
 - **El lingote de cobre** (`utileria.material.lingote_cobre`): se funde en el horno de bronce con dos de mineral y uno de
   carbón (`CRAFT_SMELT_COPPER`), vale 11 (el mineral, 4) y es la carga de los pecios, en lugar del mineral.
 - **La veta en el mapa:** al encontrar una veta de hierro, su marca quedaba sin poner si ya había otra marca cualquiera
@@ -288,7 +299,8 @@ Los restos en las cuevas y el lingote de cobre (v0.27.1):
 - **La hierba tapa los restos, a propósito:** en verano, el pasto alto esconde a veces a los esqueletos tendidos; en
   invierno se los ve de lejos (`docs/MUNDO.md`, «Los naufragios»).
 
-Pruebas: `test_lingote_cobre` y `test_cuevas_esqueletos`, nuevas.
+Pruebas: `test_lingote_cobre`, `test_cuevas_esqueletos`, `test_cuevas_esqueleto_sentado` y `test_posturas_caidos`, nuevas;
+`test_posturas` en `tools/modelos/test_modelos.py`.
 
 Los naufragios y los restos (v0.27.0):
 - **Los naufragios:** de 16 a 18 por mundo, varados en la orilla del mar, del canal del bosque y de los lagos y ríos que
