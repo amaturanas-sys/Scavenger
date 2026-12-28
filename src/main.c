@@ -1365,6 +1365,7 @@ int main(int argc, char **argv) {
     bool start_torch = false;      // prueba: --antorcha, encendida en la mano izquierda
     bool start_cave_f = false;     // prueba: --cueva-f, como pulsar F adentro (al cuadro 20)
     bool start_explore = false;    // prueba: --explorar, F en la boca de la cueva mas cercana (al cuadro 8)
+    float start_explore_at = -1.0f; // prueba: --entrada-fase s, la escena de entrada ya en ese segundo
     float start_walk = 0.0f;       // prueba: --caminar adelante|atras (desde el cuadro 7)
     int start_escort = -1; // prueba: con la escolta fuera y esa orden (SquadOrder)
     bool start_raid = false, start_guards = false; // prueba: un asalto al campamento; dos soldados de guardia
@@ -1460,6 +1461,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--antorcha")) start_torch = true;
         else if (!strcmp(argv[i], "--cueva-f")) start_cave_f = true;
         else if (!strcmp(argv[i], "--explorar")) start_explore = true;
+        else if (!strcmp(argv[i], "--entrada-fase") && i + 1 < argc) start_explore = true, start_explore_at = (float)atof(argv[++i]);
         else if (!strcmp(argv[i], "--caminar") && i + 1 < argc) start_walk = !strcmp(argv[++i], "atras") ? -1.0f : 1.0f;
         else if (!strcmp(argv[i], "--cubierto")) start_cover = true;
         else if (!strcmp(argv[i], "--asalto")) start_raid = true;
@@ -1790,7 +1792,7 @@ int main(int argc, char **argv) {
             start_pause = 0;
         }
         // Esc en la partida: pausa (antes, una foto para la partida guardada).
-        if (in_game && !gallery_mode && !orbital && !menu_visible(&menu) && !ig_blocks_input(&g_actions) && input_pressed(IN_PAUSE)) {
+        if (in_game && !gallery_mode && !orbital && !menu_visible(&menu) && !ig_blocks_input(&g_actions) && !cv_cutscene_active() && input_pressed(IN_PAUSE)) {
             if (ga_menu_open(&g_actions)) {
                 g_actions.menu_open = false;
             } else {
@@ -2024,7 +2026,7 @@ int main(int argc, char **argv) {
         log_age += dt;
         // Sin teclado el juego queda en pausa (Android: tablets sin teclado conectado); con el menu, tambien.
         // F5: la vista orbital del mundo (las flechas la giran y la inclinan).
-        if (in_game && !menu_visible(&menu) && input_pressed(IN_ORBITAL)) orbital = !orbital;
+        if (in_game && !menu_visible(&menu) && !cv_cutscene_active() && input_pressed(IN_ORBITAL)) orbital = !orbital;
         if (orbital) {
             orbit_angle += (IsKeyDown(KEY_RIGHT) ? 1.0f : IsKeyDown(KEY_LEFT) ? -1.0f : 0.06f) * dt;
             if (IsKeyDown(KEY_UP)) orbit_tilt = fminf(1.0f, orbit_tilt + 0.5f * dt);
@@ -2034,7 +2036,8 @@ int main(int argc, char **argv) {
         if (has_keyboard && in_game && !menu_visible(&menu)) {
             // Con el menu de acciones abierto el jugador no se mueve (las flechas eligen).
             bool menu = ga_menu_open(&g_actions) || hud_picker_open();
-            bool blocked = hud_picker_open() || ga_blocks_input(&g_actions) || hz_blocks_input(&g_hazards) || cb_blocks_input(&g_combat) || orbital;
+            bool cutscene = cv_cutscene_active();
+            bool blocked = cutscene || hud_picker_open() || ga_blocks_input(&g_actions) || hz_blocks_input(&g_hazards) || cb_blocks_input(&g_combat) || orbital;
             PlayerInput in = blocked ? (PlayerInput){ 0 } : player_read_input();
             if (start_ride && strcmp(start_ride, "quieto") && frame > 6 && g_actions.mounted >= 0) { // prueba: al galope, por su rumbo
                 bool pace = !strcmp(start_ride, "trote");                                             // (trote: con sigilo, a 4 m/s)
@@ -2042,7 +2045,7 @@ int main(int argc, char **argv) {
                 if (pace) player.sneaking = true; // --giro-camara 90: la camara de lado y el jinete sigue derecho
             }
             if (start_migrate && !strcmp(start_migrate, "marcha") && frame > 8) in.move_z = 1.0f; // prueba: en marcha, al paso
-            if (start_walk != 0.0f && frame > 6) in.move_z = start_walk; // prueba: caminar (por la boca de una cueva, adentro)
+            if (start_walk != 0.0f && frame > 6 && !cutscene) in.move_z = start_walk; // prueba: caminar (por la boca de una cueva, adentro)
             if (g_actions.mounted >= 0 && fg_mount_winded()) in.run = false; // la montura agotada no galopa
             player.speed_scale = ga_speed_scale(&g_actions) * hz_speed_scale(&g_hazards) * cb_speed_scale(&g_combat);
             // Las secuelas (el tiburon) y el ultimo aliento (src/sim/health.h) cansan mas.
@@ -2062,14 +2065,14 @@ int main(int argc, char **argv) {
             // el frio, con el aire de la cueva (hz_update_cave).
             bool cave = cv_inside();
             Vector3 before_move = player.pos;
-            ng_frame(cave ? NULL : &terrain, &camp, &g_props, (float)GetTime()); // los caminos (src/game/nav_game.h); en la cueva, sin grilla
-            if (!g_actions.climbing && !cave) player_update(&player, &terrain, in, rig.yaw, dt);
-            if (!g_actions.climbing && !cave) collide_player(&terrain, &camp, before_move, &player, g_actions.mounted >= 0); // troncos, rocas, decorado y obras
-            if (!cave && dt > 0.0f) // el jugador, para que lo esquiven (montado, mas ancho)
+            ng_frame(cave || cutscene ? NULL : &terrain, &camp, &g_props, (float)GetTime()); // los caminos (src/game/nav_game.h); en la cueva, sin grilla
+            if (!cutscene && !g_actions.climbing && !cave) player_update(&player, &terrain, in, rig.yaw, dt);
+            if (!cutscene && !g_actions.climbing && !cave) collide_player(&terrain, &camp, before_move, &player, g_actions.mounted >= 0); // troncos, rocas, decorado y obras
+            if (!cutscene && !cave && dt > 0.0f) // el jugador, para que lo esquiven (montado, mas ancho)
                 ng_agent(&player, player.pos, (player.pos.x - before_move.x) / dt, (player.pos.z - before_move.z) / dt,
                          g_actions.mounted >= 0 ? 0.8f : 0.35f);
-            if (!cave) wd_keep_out_of_rock(&terrain, &player.pos); // el peñasco de la boca de una cueva no se atraviesa
-            if (!cave) { // el polvo de los pasos al correr, y de los cascos al trote y al galope (src/game/fx_game.h)
+            if (!cutscene && !cave) wd_keep_out_of_rock(&terrain, &player.pos); // el peñasco de la boca de una cueva no se atraviesa
+            if (!cutscene && !cave) { // el polvo de los pasos al correr, y de los cascos al trote y al galope (src/game/fx_game.h)
                 bool mounted = g_actions.mounted >= 0;
                 bool kicking = player.moving && player.grounded && !g_hazards.wading && !g_hazards.swimming &&
                                (mounted ? g_actions.animals[g_actions.mounted].speed > 5.0f : player.stance == STANCE_RUN);
@@ -2080,7 +2083,7 @@ int main(int argc, char **argv) {
                 fxg_leaves(&terrain, player.pos, dt); // las hojas de los arces de otoño
             }
             fxg_wind(cave ? 0.0f : g_climate.wind); // el viento que las lleva (en la cueva, el aire quieto)
-            if (start_effect && frame >= 20 && frame % 15 == 0) { // prueba: el efecto a 2 m delante y 1 m a la derecha, a la altura del pecho
+            if (start_effect && !cutscene && frame >= 20 && frame % 15 == 0) { // prueba: el efecto a 2 m delante y 1 m a la derecha, a la altura del pecho
                 const Player *pp = cave && cv_player() ? cv_player() : &player; // adentro, el de la cueva
                 float fx = sinf(pp->yaw), fz = cosf(pp->yaw);
                 Vector3 at = { pp->pos.x + fx * 2.0f - fz, pp->pos.y + 1.2f, pp->pos.z + fz * 2.0f + fx };
@@ -2090,11 +2093,13 @@ int main(int argc, char **argv) {
                 }
             }
             fxg_update(dt);
-            if (in.toggle_sneak && !cave) ga_toggle_cover(&g_actions, &g_props, &terrain, &player); // C: junto a un obstaculo, cobertura
+            if (in.toggle_sneak && !cutscene && !cave) ga_toggle_cover(&g_actions, &g_props, &terrain, &player); // C: junto a un obstaculo, cobertura
             cv_update(&g_actions, &g_combat, &troop, &g_props, &player, &terrain, in, &rig.yaw, world_time,
-                      !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), dt, log, sizeof(log)); // la boca: entrar y salir
+                      !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions) && !cutscene, dt, log, sizeof(log)); // la boca: entrar y salir
             if (cv_inside() != cave) fxg_clear(); // adentro es un espacio aparte: lo que volaba afuera no entra
             cave = cv_inside();
+            cutscene = cv_cutscene_active();
+            bool live = !gallery_mode && !cutscene; // la escena de la entrada: el mundo espera
             if (!cave && terrain_clamp(&terrain, &player.pos.x, &player.pos.z)) { // la frontera invisible del gran circulo (y el paso de los puentes del canal)
                 static float told = -100.0f;
                 if (world_time - told > 30.0f) {
@@ -2112,24 +2117,24 @@ int main(int argc, char **argv) {
             if (!menu && show_diag) debug_camp_actions(&troop, &rng, &world_time, &last_champion, log, sizeof(log)); // teclas de prueba: con Ctrl+D
             g_actions.player_armor = &g_combat.armor; // para reparar lo que llevas puesto
             g_actions.player_health = &g_combat.player; // el druida cura sus secuelas
-            if (!gallery_mode) // la barra rapida (1..9) y su selector, antes que las acciones
+            if (live) // la barra rapida (1..9) y su selector, antes que las acciones
                 hud_update(&g_actions, &g_props, &player, !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), log, sizeof(log));
-            if (!gallery_mode) ga_update(&g_actions, &g_props, &terrain, &player, &troop, dt, log, sizeof(log));
-            if (!gallery_mode && !cave) ga_after_player(&g_actions, &g_props, &terrain, &player, dt);
-            if (start_trap && frame == 3 && !gallery_mode) { // prueba: la tribu ya esta ubicada
+            if (live) ga_update(&g_actions, &g_props, &terrain, &player, &troop, dt, log, sizeof(log));
+            if (live && !cave) ga_after_player(&g_actions, &g_props, &terrain, &player, dt);
+            if (start_trap && frame == 3 && live) { // prueba: la tribu ya esta ubicada
                 hz_force(&g_hazards, start_trap, &player, &g_actions, &troop, &terrain);
                 start_trap = NULL;
             }
-            if (start_enemies && frame == 3 && !gallery_mode) {
+            if (start_enemies && frame == 3 && live) {
                 cb_spawn_group(&g_combat, &g_actions, start_enemies, &player, &terrain, 7.0f, log, sizeof(log));
                 start_enemies = NULL;
             }
-            if (start_fire && frame == 3 && !gallery_mode) { // prueba: fuego en el pasto, 12 m delante
+            if (start_fire && frame == 3 && live) { // prueba: fuego en el pasto, 12 m delante
                 float fx = player.pos.x + sinf(player.yaw) * 12.0f, fz = player.pos.z + cosf(player.yaw) * 12.0f;
                 fire_ignite_hot(&g_dz.fire, fx, fz, FUEL_GRASS, -1, 1.0f);
                 start_fire = false;
             }
-            if (start_wounds && frame == 3 && !gallery_mode) { // prueba: heridas a la vista
+            if (start_wounds && frame == 3 && live) { // prueba: heridas a la vista
                 health_hit(&g_combat.player, &rng, 28.0f, WOUND_CUT, PART_THIGH_L);
                 health_hit(&g_combat.player, &rng, 14.0f, WOUND_BRUISE, PART_FOREARM_R);
                 for (int i = 0; i < 2 && i < troop.count; i++)
@@ -2144,26 +2149,26 @@ int main(int argc, char **argv) {
                 float fx = g_actions.camps[0].x + 2.0f, fz = g_actions.camps[0].z;
                 tribe_fire = (Vector3){ fx, terrain_height(&terrain, fx, fz), fz };
             }
-            if (!gallery_mode && !cave)
+            if (live && !cave)
                 hz_update(&g_hazards, &g_climate, &terrain, &player, &g_actions, &g_props, &troop, tribe_fire, world_time,
                           dt, log, sizeof(log));
-            else if (!gallery_mode) hz_update_cave(&g_hazards, &g_climate, &terrain, &player, &g_actions, world_time, dt); // la cueva abriga (D7)
-            if (!gallery_mode)
+            else if (live) hz_update_cave(&g_hazards, &g_climate, &terrain, &player, &g_actions, world_time, dt); // la cueva abriga (D7)
+            if (live)
                 ig_update(&g_actions, &g_combat, &g_props, &player, !menu && !hz_blocks_input(&g_hazards) && !g_actions.dlg.open, log,
                           sizeof(log));
             // El campamento inicial levantado (migro) o ya quemado: sus yurtas ya no estan alli (van cargadas,
             // en el sitio nuevo o en cenizas).
             if (g_actions.camps[0].moved && camp.yurt_count) camp.yurt_count = 0;
             g_actions.start_yurts = camp.yurt_count; // para cargarlas al levantar el campamento (src/game/camp_game.c)
-            if (!gallery_mode) cg_update(&g_actions, &troop, &g_props, &player, &terrain, &g_memory, world_time, dt, log, sizeof(log));
-            if (!gallery_mode)
+            if (live) cg_update(&g_actions, &troop, &g_props, &player, &terrain, &g_memory, world_time, dt, log, sizeof(log));
+            if (live)
                 trv_update(&g_actions, &troop, &g_memory, &player, &terrain, clock_is_night(world_time),
                            !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), dt, log, sizeof(log));
-            if (!gallery_mode && !cave) td_update(&g_actions, &g_combat, &troop, &g_props, &terrain, &player, world_time, dt, log, sizeof(log));
-            if (!gallery_mode) ag_update(&g_actions, &troop, &g_climate, g_hazards.seed, world_time, dt, log, sizeof(log));
-            if (!gallery_mode && !cave) forge_update(&terrain, &player, &g_memory, world_time, log, sizeof(log)); // las vetas de hierro que pasas
-            if (!gallery_mode && !cave) wd_update(&g_actions, &g_combat, &terrain, &player, &g_memory, log, sizeof(log));
-            if (!gallery_mode)
+            if (live && !cave) td_update(&g_actions, &g_combat, &troop, &g_props, &terrain, &player, world_time, dt, log, sizeof(log));
+            if (live) ag_update(&g_actions, &troop, &g_climate, g_hazards.seed, world_time, dt, log, sizeof(log));
+            if (live && !cave) forge_update(&terrain, &player, &g_memory, world_time, log, sizeof(log)); // las vetas de hierro que pasas
+            if (live && !cave) wd_update(&g_actions, &g_combat, &terrain, &player, &g_memory, log, sizeof(log));
+            if (live)
                 wg_update(&g_actions, &troop, &player, &g_props, &g_hazards, &g_climate, tribe_fire, &terrain,
                           !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), dt, log, sizeof(log));
             if (!g_actions.camps[0].used && camp.yurt_count) { // el campamento inicial se disolvio: sus yurtas arden
@@ -2179,29 +2184,29 @@ int main(int argc, char **argv) {
                 camp.yurt_count = 0;
                 g_actions.camps[0].moved = true; // ya no estan: al cargar la partida no vuelven a arder
             }
-            if (!gallery_mode)
+            if (live)
                 tg_update(&g_actions, &g_combat, &troop, &g_props, &player,
                           !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), dt, log, sizeof(log));
             cb_set_shelters(camp.yurts, camp.yurt_count); // en un asalto, los pobladores corren a las yurtas
-            if (!gallery_mode) // adentro de una cueva, con el jugador de adentro y en sus coordenadas (D8)
+            if (live) // adentro de una cueva, con el jugador de adentro y en sus coordenadas (D8)
                 cb_update(&g_combat, cave && cv_player_mut() ? cv_player_mut() : &player, &g_actions, &troop, &g_props, &terrain, tribe_fire,
                           !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), clock_is_night(world_time),
                           g_climate.temp_mean < 0.0f,
                           rig.yaw, camview_aim_pitch(rig.view, rig.pitch), dt, log, sizeof(log)); // la mira, como en la vista lejana
-            if (!gallery_mode && !cave) // las ciudades: armarlas, sus bajas, la expedicion de castigo, la guarnicion que sale, la muralla y el fuego
+            if (live && !cave) // las ciudades: armarlas, sus bajas, la expedicion de castigo, la guarnicion que sale, la muralla y el fuego
                 ct_update(&g_actions, &g_combat, &troop, &g_props, &terrain, &player, clock_day(world_time), dt, log, sizeof(log));
             g_actions.grass = g_climate.snow_cover < 0.3f; // con nieve no hay pasto
             fg_set_pens(&g_props); // los corrales de la tribu, para la fauna y la cerca (v0.22.0)
-            if (!gallery_mode && !cave)
+            if (live && !cave)
                 fg_update(&g_actions, &g_combat, &player, &troop, &terrain, &g_memory, world_time, g_climate.temperature,
                           !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), dt, log, sizeof(log));
-            if (start_hare && !gallery_mode && !cave && frame >= 4) // prueba: la liebre que salta (o huye), de lado
+            if (start_hare && live && !cave && frame >= 4) // prueba: la liebre que salta (o huye), de lado
                 fg_test_hare(&g_actions, player.pos.x, player.pos.z, rig.yaw, start_hare, dt);
-            if (!gallery_mode && !cave)
+            if (live && !cave)
                 dz_update(&g_dz, &g_climate, &camp, &g_actions, &g_props, &troop, &g_combat, &player, &terrain, world_time,
                           dt, log, sizeof(log));
-            if (!gallery_mode && !cave) qg_update(&g_actions, &g_combat, &troop, &player, &terrain, dt, log, sizeof(log)); // las brasas queman
-            if (start_aim && !gallery_mode) { // prueba: arco tenso, para ver la curva de la mira
+            if (live && !cave) qg_update(&g_actions, &g_combat, &troop, &player, &terrain, dt, log, sizeof(log)); // las brasas queman
+            if (start_aim && live) { // prueba: arco tenso, para ver la curva de la mira
                 snprintf(g_actions.hands.right.id, sizeof(g_actions.hands.right.id), "arma.distancia.arco_compuesto");
                 g_actions.hands.right.kind = INV_HANDS_TWO;
                 g_actions.hands.left.id[0] = '\0';
@@ -2211,24 +2216,24 @@ int main(int argc, char **argv) {
                 g_combat.aim_pitch = 0.12f;
                 player.yaw = rig.yaw;
             }
-            if (start_target && frame == 30 && !gallery_mode) // prueba: como pulsar O con enemigos cerca
+            if (start_target && frame == 30 && live) // prueba: como pulsar O con enemigos cerca
                 cb_cycle_target(&g_combat, &g_actions, &terrain, &player, 1, log, sizeof(log));
-            if (start_guards && frame == 3 && !gallery_mode) // prueba: dos integrantes sin oficio clave pasan a soldados
+            if (start_guards && frame == 3 && live) // prueba: dos integrantes sin oficio clave pasan a soldados
                 for (int i = 0, k = 0; i < troop.count && k < 2; i++)
                     if (troop.members[i].role == ROLE_COOK || troop.members[i].role == ROLE_SCOUT || troop.members[i].role == ROLE_NONE)
                         troop_assign_role(&troop, troop.members[i].id, ROLE_SOLDIER), k++;
-            if (start_raid && frame == 30 && !gallery_mode) cb_test_raid(&g_combat, &g_actions, &player, &terrain, log, sizeof(log));
-            if (start_escort >= 0 && frame == 5 && !gallery_mode) { // prueba: la escolta fuera, con su orden
+            if (start_raid && frame == 30 && live) cb_test_raid(&g_combat, &g_actions, &player, &terrain, log, sizeof(log));
+            if (start_escort >= 0 && frame == 5 && live) { // prueba: la escolta fuera, con su orden
                 hz_force(&g_hazards, "escolta", &player, &g_actions, &troop, &terrain);
                 g_actions.escort_order = start_escort;
             }
-            if (start_back && frame == 30 && !gallery_mode) // prueba: la espalda ganada (y el rehen)
+            if (start_back && frame == 30 && live) // prueba: la espalda ganada (y el rehen)
                 cb_test_back(&g_combat, &player, start_back == 2, log, sizeof(log));
-            if (start_breath && frame == 20 && !gallery_mode) // prueba: el ultimo aliento (de rodillas, en pie o la muerte)
+            if (start_breath && frame == 20 && live) // prueba: el ultimo aliento (de rodillas, en pie o la muerte)
                 cb_test_breath(&g_combat, start_breath);
-            if (start_stamina >= 0.0f && frame == 20 && !gallery_mode) // prueba: el aguante que queda (sano, rinde 1)
+            if (start_stamina >= 0.0f && frame == 20 && live) // prueba: el aguante que queda (sano, rinde 1)
                 player_stamina_spend(player_stamina() - start_stamina);
-            if (start_cover && frame == 25 && !gallery_mode) { // prueba: el obstaculo mas cercano (un tronco, una roca, una peña), y C
+            if (start_cover && frame == 25 && live) { // prueba: el obstaculo mas cercano (un tronco, una roca, una peña), y C
                 Vector3 cc;
                 float cr;
                 for (float d = 2.0f; d < 90.0f && !player.covered; d += 2.0f)
@@ -2239,37 +2244,41 @@ int main(int argc, char **argv) {
                         ga_toggle_cover(&g_actions, &g_props, &terrain, &player);
                     }
             }
-            if (start_torch && frame == 3 && !gallery_mode) { // prueba: la antorcha encendida en la mano izquierda
+            if (start_torch && frame == 3 && live) { // prueba: la antorcha encendida en la mano izquierda
                 const InvItem *torch = inventory_find(&g_inventory, "utileria.objeto.antorcha");
                 if (torch) hands_equip(&g_actions.hands, torch, HAND_LEFT), g_actions.hands.sheathed = g_actions.hands.left_away = false, g_actions.torch_lit = true;
             }
-            if (start_renown > 0 && frame == 3 && !gallery_mode) // prueba: con renombre (D8), los malheridos huyen antes
+            if (start_renown > 0 && frame == 3 && live) // prueba: con renombre (D8), los malheridos huyen antes
                 g_actions.renown = (Renown){ start_renown, start_renown, start_renown };
-            if (start_cave && frame == 4 && !gallery_mode) { // prueba: adentro de una cueva de ese tipo, en una sala o ante un objeto
+            if (start_cave && frame == 4 && live) { // prueba: adentro de una cueva de ese tipo, en una sala o ante un objeto
                 if (!cv_test_enter(&g_actions, &g_combat, &player, &terrain, start_cave, &rig.yaw, world_time)) snprintf(log, sizeof(log), "--cueva %s: no hay", start_cave);
                 start_cave = NULL;
             }
-            if (start_explore && frame == 8 && !gallery_mode && !cv_test_explore(&player, &terrain)) // prueba: explorar la cueva mas cercana
-                snprintf(log, sizeof(log), "%s", "--explorar: no hay una cueva a menos de 30 m");
-            if (start_cave_f && frame == 20 && !gallery_mode) // prueba: F en la cueva (tomar, encender, liberar)
+            if (start_explore && frame == 8 && live) { // prueba: explorar la cueva mas cercana (--entrada-fase: ya a ese segundo)
+                bool ok = start_explore_at >= 0.0f
+                              ? cv_test_explore_at(&g_actions, &g_combat, &player, &terrain, &rig.yaw, world_time, start_explore_at, log, sizeof(log))
+                              : cv_test_explore(&g_actions, &player, &terrain, &rig.yaw);
+                if (!ok) snprintf(log, sizeof(log), "%s", "--explorar: no hay una cueva a menos de 30 m");
+            }
+            if (start_cave_f && frame == 20 && live) // prueba: F en la cueva (tomar, encender, liberar)
                 cv_test_press(&g_actions, &g_combat, &troop, &g_props, &player, &terrain, log, sizeof(log));
-            if (start_hands && frame == 30 && !gallery_mode) { // prueba: como pulsar 1 (la espada) o 2 (el escudo)
+            if (start_hands && frame == 30 && live) { // prueba: como pulsar 1 (la espada) o 2 (el escudo)
                 if (!strcmp(start_hands, "escudo")) hands_toggle_hand(&g_actions.hands, HAND_RIGHT);
                 else if (!strcmp(start_hands, "espada")) hands_toggle_hand(&g_actions.hands, HAND_LEFT);
                 else if (!strcmp(start_hands, "nada")) hands_toggle_sheathe(&g_actions.hands);
             }
-            if (start_crouch && !gallery_mode) { // prueba: agachado (X), de perfil para ver la postura
+            if (start_crouch && live) { // prueba: agachado (X), de perfil para ver la postura
                 player.crouching = true;
                 if (frame == 3) player.yaw = rig.yaw + PI / 2;
             }
-            if (start_cam_turn != 0.0f && !start_ride && frame == 6 && !gallery_mode) // --giro-camara a pie: gira el jugador
+            if (start_cam_turn != 0.0f && !start_ride && frame == 6 && live) // --giro-camara a pie: gira el jugador
                 player.yaw = rig.yaw - start_cam_turn * DEG2RAD;                      // (de lado: la guardia o la estocada)
             if (last_champion != prev_champion) show_card = true; // ficha al conocerlo
-            advance_days(&troop, &rng, &day, world_time, &terrain, log, sizeof(log));
-            if (input_action_pressed(KA_CARD) && !ig_blocks_input(&g_actions)) // U: la ficha del gran guerrero (en el inventario, U cambia la mochila)
+            if (live) advance_days(&troop, &rng, &day, world_time, &terrain, log, sizeof(log));
+            if (!cutscene && input_action_pressed(KA_CARD) && !ig_blocks_input(&g_actions)) // U: la ficha del gran guerrero (en el inventario, U cambia la mochila)
                 show_card = !show_card && last_champion >= 0;
-            if (!cave) memmap_visit(&g_memory, player.pos.x, player.pos.z, dt, world_time);
-            if (!cave) { // la vista (tatuajes del grifo, lapislazuli): el mapa se descubre mas lejos
+            if (live && !cave) memmap_visit(&g_memory, player.pos.x, player.pos.z, dt, world_time);
+            if (live && !cave) { // la vista (tatuajes del grifo, lapislazuli): el mapa se descubre mas lejos
                 static float reveal_t = 0.0f;
                 float per = ig_stat(&g_actions, STAT_PERCEPTION);
                 if (per > 0.0f && (reveal_t += dt) > 1.0f) {
@@ -2277,14 +2286,16 @@ int main(int argc, char **argv) {
                     memmap_reveal(&g_memory, player.pos.x, player.pos.z, 30.0f * per, 30.0f, world_time);
                 }
             }
-            if (!cave && input_action_pressed(KA_MARK)) { // M: marcar el lugar (Ctrl+M es la vista orbital)
+            if (!cutscene && !cave && input_action_pressed(KA_MARK)) { // M: marcar el lugar (Ctrl+M es la vista orbital)
                 MarkerKind kind = IsKeyDown(KEY_LEFT_SHIFT) ? MARKER_DANGER : MARKER_INTEREST;
                 bool placed = memmap_toggle_marker(&g_memory, player.pos.x, player.pos.z, kind, 6.0f);
                 snprintf(log, sizeof(log), "%s", placed ? T("Marcaste este lugar en el mapa.") : T("Quitaste la marca."));
             }
         }
         if (pg_active() && (g_combat.player.down || g_combat.player.dead)) pg_cancel(); // abatido: se acabo el ubicar
-        if (pg_active()) { // ubicando una obra: la vista aerea del campamento (src/game/place_game.c)
+        if (cv_cutscene_active()) { // la escena de la entrada a la cueva: de costado, mirando a la boca
+            cv_cutscene_camera(&cam);
+        } else if (pg_active()) { // ubicando una obra: la vista aerea del campamento (src/game/place_game.c)
             pg_camera(&cam);
             pg_set_world(camp.yurts, camp.yurt_count, camp.fire, g_actions.camps[0].used, camp.trees, camp.tree_count);
             pg_update(&g_actions, &g_props, &terrain, cam, VIRTUAL_W, VIRTUAL_H, dt, log, sizeof(log));
@@ -2438,7 +2449,7 @@ int main(int argc, char **argv) {
         bool seated = !gallery_mode && fg_mount_seat(&g_actions, &g_props, &terrain, (float)GetTime(), &seat);
         bool player_model = !gallery_mode && ga_draw_player(&g_actions, &g_props, &player, seated ? &seat : NULL, (float)GetTime());
         if (gallery_mode && !patron_demo && !helmet_body) player_draw(&player); // con --patron o un casco puesto, sin el jugador (tapaba la prueba)
-        else if (!gallery_mode) cb_draw_world(&g_combat, &g_props, &g_actions, &terrain, &player, player_model, (float)GetTime());
+        else if (!gallery_mode && !cv_cutscene_active()) cb_draw_world(&g_combat, &g_props, &g_actions, &terrain, &player, player_model, (float)GetTime());
         if (!gallery_mode) forge_draw_world(&terrain, player.pos); // las vetas de hierro cercanas
         if (!gallery_mode) ga_draw_world(&g_actions, &g_props, &terrain, &troop, &player, (float)GetTime(), clock_is_night(world_time));
         perf_end(PERF_PEOPLE);
@@ -2536,7 +2547,7 @@ int main(int argc, char **argv) {
             gallery_draw_labels(&gallery, cam, player.pos, VIRTUAL_W, VIRTUAL_H);
         } else if (!menu_visible(&menu) && pg_active()) {
             pg_draw_hud(&g_actions, VIRTUAL_W, VIRTUAL_H); // la vista aerea: solo lo de la obra
-        } else if (!menu_visible(&menu)) {
+        } else if (!menu_visible(&menu) && !cv_cutscene_transition()) {
             cb_draw_tunnel(&g_combat, VIRTUAL_W, VIRTUAL_H); // el ultimo aliento: el halo, debajo de todo el HUD
             draw_hud(&troop, world_time, ga_hands_text(&g_actions), log, log_age,
                      g_actions.menu_open || g_actions.inv_open || g_actions.equip_open, dlg_panel(&g_actions.dlg, VIRTUAL_H));
@@ -2581,12 +2592,13 @@ int main(int argc, char **argv) {
             if (cv_loading()) cv_draw_loading(&terrain, VIRTUAL_W, VIRTUAL_H); // explorar: la cueva se carga aparte
         }
         }
+        if (cv_cutscene_transition()) cv_draw_transition(VIRTUAL_W, VIRTUAL_H); // el negro de la entrada (o el fade-in de adentro)
         menu_draw(&menu, in_game,
                   TextFormat("v%s (build %d) · %d fps%s", ESTEPA_VERSION, ESTEPA_BUILD_CODE, GetFPS(),
                              in_game ? TextFormat(" · %s: %+d", T(overlord.name), (int)overlord.relation) : ""),
                   VIRTUAL_W, VIRTUAL_H);
         ui_legend_draw(VIRTUAL_W, VIRTUAL_H); // la leyenda de lo que esta bajo el puntero
-        if (in_game && !menu_visible(&menu) && (platform_touch_ui() || g_force_touch)) draw_touch_buttons();
+        if (in_game && !menu_visible(&menu) && !cv_cutscene_transition() && (platform_touch_ui() || g_force_touch)) draw_touch_buttons();
         if (show_diag) draw_diagnostics(has_keyboard);
         if (!has_keyboard) draw_keyboard_notice();
         // Lo translucido (humo, agua, nubes) baja el alfa del cuadro: se deja opaco para que la

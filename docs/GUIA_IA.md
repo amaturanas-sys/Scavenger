@@ -510,7 +510,7 @@ traba.
 *(Lo actualiza quien publica cada versión, Claude Code o Freebuff: la versión, lo último y lo que sigue. El día a
 día entre una versión y otra, lo que quedó a medias y de quién es el turno, en [RELEVO.md](RELEVO.md).)*
 
-- **Versión:** 0.23.0: las armas de la gente (en «Hecho», con las de la 0.18.5 a la 0.22.0). La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
+- **Versión:** 0.24.0: el agua estilizada (en «Hecho», con las de la 0.18.5 a la 0.23.0). La 0.23.0: las armas de la gente. La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
   de cada tipo, los cofres de vóxeles, las rocas y los derrumbes, las fuentes, el lago, los huesos, las antorchas de
   la pared, las celdas, la puerta del calabozo, las escaleras del imperio con su arco, la boca vista desde adentro y
   las cifras de la escena en el diagnóstico. De la 0.15.1 a la 0.18.3, en «Hecho». La 0.15.0: el decorado, las cuencas, los puentes y las colisiones: los 41 modelos de OpenGameArt
@@ -669,7 +669,12 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     paz, en la mano al pelear), la parada perfecta que desarma (también al jugador), las paradas de los enemigos y de la
     escolta, el arma que cae y se recoge, y los brutos con sus armas grandes, a los que la parada no les hace nada
     (`melee_parry_quality`, `melee_npc_parry`, `squad_arms`, `quemada_bruto_arma`, `ga_draw_npc_gear`; [GDD.md](GDD.md),
-    «Salud, heridas y combate»).
+    «Salud, heridas y combate»);
+  - el agua estilizada (v0.24.0): en el shader del agua (`src/world/terrain.c`) la hondura teñida (turquesa claro junto
+    a la orilla y teal oscuro en lo hondo, con el `sea_tint` del mar) y sus dos capas de caústicas; las cascadas con la
+    cortina azul traslúcida y jirones verticales de espuma, banda y óvalo de espuma en la cresta, espuma texturada al
+    pie y anillos blancos anchos (`terrain_draw_water`, `terrain_draw_falls`, `WATER_GLSL_FS`; [AGUA.md](AGUA.md),
+    «La fase 4»).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -711,8 +716,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     gente que navega (v0.18.8), las naves con sus remeros (v0.18.9), los puentes del usuario con las naves en el hielo
     (v0.18.10), los puertos con las naves mercantes (v0.18.11), la pila alta con sus cimientos (v0.18.12), las
     murallas de piezas (v0.19.0), el bosque desde arriba (v0.19.1), las ciudadelas del mundo (v0.20.0), las ciudades
-    por dentro y por fuera (v0.20.1), las tierras quemadas (v0.21.0), las monturas y los corrales (v0.22.0) y las armas
-    de la gente (v0.23.0).
+    por dentro y por fuera (v0.20.1), las tierras quemadas (v0.21.0), las monturas y los corrales (v0.22.0), las armas
+    de la gente (v0.23.0) y el agua estilizada (v0.24.0).
 
 ## 10. Cómo informar al usuario
 

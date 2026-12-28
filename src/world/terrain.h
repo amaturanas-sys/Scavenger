@@ -153,6 +153,14 @@ float terrain_water_full(const Terrain *t, float x, float z);
 float terrain_ice(const Terrain *t, float x, float z);
 // ¿Agua (sin hielo que aguante) a mas de depth de profundidad en (x, z)?
 bool terrain_deep_water(const Terrain *t, float x, float z, float depth);
+// La corriente del agua en (x, z) en la estacion de ahora (m/s): la misma que mueve la textura del shader y que
+// arrastra a quien vadea o nada (src/sim/corriente.h). false (0, 0) en seco, en un cauce seco, sobre el hielo que
+// aguanta o sin agua.
+bool terrain_current(const Terrain *t, float x, float z, float *vx, float *vz);
+// Arrastra por la corriente a quien esta en el agua (vadeando o nadando) en dt segundos: no en seco, ni sobre el
+// hielo que aguanta, ni sobre un tablero (y: sus pies, para saber si va por el). Vadeando, las piernas la frenan a
+// la mitad.
+void terrain_water_push(const Terrain *t, float *x, float *z, float y, float dt);
 Region terrain_region(const Terrain *t, float x, float z);
 // Un paso de (x0, z0) a (*x, *z) que no entre en agua honda (mas de 0,6 m, o hielo que no
 // aguanta): si entra, prueba a rodearla girando a uno y otro lado; si no puede, se queda.

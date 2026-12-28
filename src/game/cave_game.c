@@ -14,6 +14,7 @@
 #include "game/water_game.h"
 #include "raymath.h"
 #include "rlgl.h"
+#include "sim/cave_cine.h"
 #include "sim/caves.h"
 #include "sim/clock.h"
 #include "sim/health.h"
@@ -52,6 +53,20 @@ static int g_loading = -1;    // la cueva que se esta cargando (explorar), o -1
 static bool g_loading_drawn;  // ya se mostro «Explorando...»: en el cuadro que sigue se arma la escena
 static int g_loading_frames;  // los cuadros desde que se pulso F (si no se llega a mostrar, se arma igual)
 static bool g_claimed;        // en este cuadro, F fue para explorar (src/game/actions_game.c no la usa)
+
+// La escena de la entrada a la cueva: el negro del principio y del final se dibuja encima de todo; la camara sigue
+// al jugador desde el costado, mirando hacia la boca.
+typedef struct {
+    bool active;
+    int cave;
+    CaveCine cine;
+    Vector3 cam_pos, cam_target;
+    bool cam_init;
+    bool saved_sneak, saved_crouch;
+    Stance saved_stance;
+    float fade_in; // s que le quedan al negro de entrada a la cueva
+} CaveEntryCine;
+static CaveEntryCine g_cine;
 
 // El combate adentro (D8): el enemigo de cada uno de los que viven alli (cave_dwellers; indice en Combat.enemies, o -1) y
 // las bolsas con lo que soltaron (el botin, el arma o el escudo arrancados, las lanzas arrojadas). Las bolsas no se guardan:
@@ -672,10 +687,90 @@ static void leave(GameActions *ga, Combat *cb, Player *p, const Terrain *t, floa
     snprintf(log, len, "%s", T("Sales de la cueva."));
 }
 
-// Afuera: los guardias de las cuevas habitadas cercanas y la boca. En el umbral o en el tunel de la boca, F explora: la
-// escena se arma aparte en el cuadro que sigue (con «Explorando...» en pantalla) y se entra.
-static void outside(GameActions *ga, Combat *cb, const Props *props, Player *p, const Terrain *t, float world_time, bool input_ok, char *log,
-                    size_t len) {
+// La escena de la entrada (src/sim/cave_cine.h): el jugador se para delante de la boca, guarda lo que llevaba y
+// empuna la mejor espada en la derecha y la antorcha en la izquierda (guardadas); el cuerpo recibe el clip de cada fase.
+static void place_cutscene_player(Player *p, const Terrain *t, const Cave *c) {
+    float wx = 0.0f, wz = 0.0f;
+    cave_to_world(c, 0.0f, g_cine.cine.z, &wx, &wz);
+    p->pos = (Vector3){ wx, terrain_height(t, wx, wz), wz };
+    p->yaw = c->yaw, p->vy = 0.0f, p->grounded = true, p->covered = p->peeking = false;
+    p->moving = g_cine.cine.phase == CAVE_CINE_WALK, p->stance = STANCE_WALK;
+}
+
+static void cutscene_hands(GameActions *ga) {
+    Hands *h = &ga->hands;
+    bool r = g_cine.cine.sword_out, l = g_cine.cine.torch_out;
+    h->sheathed = !r && !l;
+    h->right_away = !h->sheathed && h->right.id[0] && !r;
+    h->left_away = !h->sheathed && h->left.id[0] && !l;
+    ga->torch_lit = g_cine.cine.torch_lit && l && strstr(h->left.id, "antorcha") != NULL;
+}
+
+// La camara de costado en el espacio de la cueva: a un lado del jugador, un poco atras, mas alta que el y mirando
+// delante de el hacia la boca (el angulo inclinado hacia la entrada).
+static void cutscene_camera_goal(const Terrain *t, const Cave *c, const Player *p, Vector3 *pos, Vector3 *tgt) {
+    float side, back, ahead, height, look_h;
+    cave_cine_camera(&g_cine.cine, &side, &back, &ahead, &height, &look_h);
+    float wx = 0.0f, wz = 0.0f, tx = 0.0f, tz = 0.0f;
+    cave_to_world(c, side, g_cine.cine.z - back, &wx, &wz);
+    cave_to_world(c, 0.0f, g_cine.cine.z + ahead, &tx, &tz);
+    *pos = (Vector3){ wx, fmaxf(terrain_height(t, wx, wz) + 1.1f, p->pos.y + height), wz };
+    *tgt = (Vector3){ tx, p->pos.y + look_h, tz };
+}
+
+static bool start_cutscene(GameActions *ga, Player *p, const Terrain *t, int idx, float *cam_yaw) {
+    const Cave *c = cave_at(t, idx);
+    if (!c || g_cine.active) return false;
+    const InvItem *sword = inventory_find(ga->inv, ga_best_weapon(ga, "arma.corta.sable"));
+    if (!sword) sword = inventory_find(ga->inv, "arma.corta.sable");
+    const InvItem *torch = inventory_find(ga->inv, "utileria.objeto.antorcha");
+    Hands *h = &ga->hands;
+    hands_clear(h, HAND_RIGHT), hands_clear(h, HAND_LEFT);
+    if (sword) hands_equip(h, sword, HAND_RIGHT);
+    if (torch) hands_equip(h, torch, HAND_LEFT);
+    h->sheathed = true, h->right_away = h->left_away = false;
+    ga->torch_lit = false;
+    g_cine.active = true, g_cine.cave = idx, g_cine.cam_init = false, g_cine.fade_in = 0.0f;
+    g_cine.saved_sneak = p->sneaking, g_cine.saved_crouch = p->crouching, g_cine.saved_stance = p->stance;
+    cave_cine_start(&g_cine.cine, 0.0f, 0.0f);
+    place_cutscene_player(p, t, c);
+    cutscene_hands(ga);
+    ga_set_forced_clip(cave_cine_clip(&g_cine.cine));
+    cutscene_camera_goal(t, c, p, &g_cine.cam_pos, &g_cine.cam_target);
+    g_cine.cam_init = true;
+    *cam_yaw = c->yaw;
+    g_mouth = -1, g_loading = -1, g_hint[0] = '\0';
+    return true;
+}
+
+static void update_cutscene(GameActions *ga, Combat *cb, Player *p, const Terrain *t, const Cave *c, float *cam_yaw,
+                            float world_time, float dt, char *log, size_t len) {
+    cave_cine_advance(&g_cine.cine, dt);
+    place_cutscene_player(p, t, c);
+    cutscene_hands(ga);
+    ga_set_forced_clip(cave_cine_clip(&g_cine.cine));
+    Vector3 want_pos, want_tgt;
+    cutscene_camera_goal(t, c, p, &want_pos, &want_tgt);
+    if (!g_cine.cam_init) g_cine.cam_pos = want_pos, g_cine.cam_target = want_tgt, g_cine.cam_init = true;
+    else {
+        float k = 1.0f - expf(-4.5f * dt);
+        g_cine.cam_pos = Vector3Lerp(g_cine.cam_pos, want_pos, k);
+        g_cine.cam_target = Vector3Lerp(g_cine.cam_target, want_tgt, k);
+    }
+    if (!g_cine.cine.done) return;
+    p->moving = false;
+    p->sneaking = g_cine.saved_sneak, p->crouching = g_cine.saved_crouch, p->stance = g_cine.saved_stance;
+    int idx = g_cine.cave;
+    g_cine.active = false, g_cine.cave = -1;
+    ga_set_forced_clip(NULL);
+    if (enter(ga, cb, p, t, idx, cam_yaw, clock_day(world_time), log, len)) g_cine.fade_in = CAVE_CINE_IN_S;
+    else g_cine.fade_in = 0.0f;
+}
+
+// Afuera: los guardias de las cuevas habitadas cercanas y la boca. En el umbral o en el tunel de la boca, F explora: se
+// juega la escena de la entrada (desenfundar, encender la antorcha, acercarse) y el negro del final da el cambio adentro.
+static void outside(GameActions *ga, Combat *cb, const Props *props, Player *p, const Terrain *t, float *cam_yaw, float world_time,
+                    bool input_ok, char *log, size_t len) {
     const World *w = t->world;
     int day = clock_day(world_time);
     for (int i = 0; i < w->cave_count && i < GA_CAVES; i++) {
@@ -710,7 +805,7 @@ static void outside(GameActions *ga, Combat *cb, const Props *props, Player *p, 
         if (world_time - g_block_told > 2.0f) g_block_told = world_time, snprintf(log, len, "%s", g_hint);
         return;
     }
-    g_loading = g_mouth, g_loading_drawn = false, g_loading_frames = 0;
+    start_cutscene(ga, p, t, g_mouth, cam_yaw);
 }
 
 // ---------------------------------------------------------------- lo publico
@@ -737,10 +832,27 @@ float cv_air(float outside, float *fire) {
 
 bool cv_loading(void) { return g_loading >= 0; }
 bool cv_claimed_interact(void) { return g_claimed; }
+bool cv_cutscene_active(void) { return g_cine.active; }
+bool cv_cutscene_transition(void) { return g_cine.active || g_cine.fade_in > 0.0f; }
+void cv_cutscene_camera(Camera3D *cam) {
+    if (!g_cine.cam_init) return;
+    cam->position = g_cine.cam_pos;
+    cam->target = g_cine.cam_target;
+}
+void cv_draw_transition(int w, int h) {
+    float a = 0.0f;
+    if (g_cine.active) a = g_cine.cine.fade;
+    else if (g_cine.fade_in > 0.0f) a = g_cine.fade_in / CAVE_CINE_IN_S;
+    if (a <= 0.0f) return;
+    if (a > 1.0f) a = 1.0f;
+    DrawRectangle(0, 0, w, h, (Color){ 0, 0, 0, (unsigned char)(255.0f * a + 0.5f) });
+}
 
 void cv_reset(void) {
     g_cave = -1, g_talk = -1, g_obj = -1, g_hint[0] = '\0', g_cur = NULL;
     g_mouth = -1, g_loading = -1, g_loading_drawn = false, g_claimed = false;
+    g_cine = (CaveEntryCine){ 0 }, g_cine.cave = -1;
+    ga_set_forced_clip(NULL);
     g_block_told = -100.0f;
     ga_set_in_cave(false);
     props_set_tint(WHITE);
@@ -755,6 +867,13 @@ void cv_reset(void) {
 void cv_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, Player *p, const Terrain *t, PlayerInput in, float *cam_yaw,
                float world_time, bool input_ok, float dt, char *log, size_t len) {
     g_claimed = false;
+    if (g_cine.fade_in > 0.0f) g_cine.fade_in = fmaxf(0.0f, g_cine.fade_in - dt);
+    if (g_cine.active) { // la escena de la entrada: el mundo espera y el jugador la vive
+        const Cave *cc = cave_at(t, g_cine.cave);
+        if (cc) update_cutscene(ga, cb, p, t, cc, cam_yaw, world_time, dt, log, len);
+        else g_cine.active = false, g_cine.cave = -1, ga_set_forced_clip(NULL);
+        return;
+    }
     if (g_loading >= 0) { // explorar: la escena se arma despues de que se vio «Explorando...» (cv_draw_loading)
         if (!g_loading_drawn && ++g_loading_frames < 3) return;
         int idx = g_loading;
@@ -763,7 +882,7 @@ void cv_update(GameActions *ga, Combat *cb, Troop *troop, const Props *props, Pl
         return;
     }
     if (g_cave < 0) {
-        outside(ga, cb, props, p, t, world_time, input_ok, log, len);
+        outside(ga, cb, props, p, t, cam_yaw, world_time, input_ok, log, len);
         return;
     }
     const Cave *c = cave_at(t, g_cave);
@@ -970,7 +1089,7 @@ void cv_draw_loading(const Terrain *t, int w, int h) {
     g_loading_drawn = true;
 }
 
-bool cv_test_explore(Player *p, const Terrain *t) {
+bool cv_test_explore(GameActions *ga, Player *p, const Terrain *t, float *cam_yaw) {
     const World *w = t->world;
     int best = -1;
     float bd = 30.0f * 30.0f;
@@ -982,7 +1101,25 @@ bool cv_test_explore(Player *p, const Terrain *t) {
     cave_to_world(&w->caves[best], 0.0f, -1.5f, &p->pos.x, &p->pos.z); // en el umbral, de cara a la boca
     p->pos.y = terrain_height(t, p->pos.x, p->pos.z);
     p->yaw = w->caves[best].yaw;
-    g_loading = best, g_loading_drawn = false, g_loading_frames = 0;
+    return start_cutscene(ga, p, t, best, cam_yaw);
+}
+
+bool cv_test_explore_at(GameActions *ga, Combat *cb, Player *p, const Terrain *t, float *cam_yaw, float world_time, float at,
+                        char *log, size_t len) {
+    const World *w = t->world;
+    int best = -1;
+    float bd = 30.0f * 30.0f;
+    for (int i = 0; i < w->cave_count && i < GA_CAVES; i++) {
+        float dx = w->caves[i].x - p->pos.x, dz = w->caves[i].z - p->pos.z;
+        if (dx * dx + dz * dz < bd) bd = dx * dx + dz * dz, best = i;
+    }
+    if (best < 0) return false;
+    const Cave *c = cave_at(t, best);
+    cave_to_world(c, 0.0f, -1.5f, &p->pos.x, &p->pos.z);
+    p->pos.y = terrain_height(t, p->pos.x, p->pos.z);
+    p->yaw = c->yaw;
+    if (!start_cutscene(ga, p, t, best, cam_yaw)) return false;
+    if (at > 0.0f) update_cutscene(ga, cb, p, t, c, cam_yaw, world_time, at, log, len);
     return true;
 }
 

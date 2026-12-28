@@ -791,6 +791,23 @@ bool world_river_flow(const World *w, int river, float along, float *dx, float *
     return true;
 }
 
+void world_fall_curtain(const World *w, const Waterfall *f, const WaterSeason *s, float *top, float *bottom) {
+    if (!w || !f || !s) {
+        if (top) *top = 0.0f;
+        if (bottom) *bottom = 0.0f;
+        return;
+    }
+    float lift = f->river >= 0 ? world_river_offset(w, f->river, s) : 0.5f * s->flood;
+    float tp = f->top + lift + 0.05f, bt = f->bottom + lift + 0.05f;
+    // La punta de abajo no queda por encima del agua que la recibe (un lago o el mar en crecida, con otra subida que
+    // la del rio de la cascada): llega a esa agua, o pasa de ella, y el pie tapa la junta.
+    WaterNow n;
+    float recibida = world_water_now(w, f->bx, f->bz, s, &n);
+    if (recibida > -1e8f && bt > recibida + 0.02f) bt = recibida + 0.02f;
+    if (top) *top = tp;
+    if (bottom) *bottom = bt;
+}
+
 float world_river_bank(const World *w, float x, float z, float *width) {
     float best = 0.0f;
     for (int i = 0; i < w->river_count; i++) {

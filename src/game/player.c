@@ -112,6 +112,10 @@ void player_update(Player *p, const Terrain *t, PlayerInput in, float cam_yaw, f
         p->yaw += diff * fminf(1.0f, TURN_RATE * dt);
     }
 
+    // La corriente del agua lo arrastra aguas abajo cuando vadea o nada (en seco, sobre el hielo o sobre un tablero,
+    // no): la misma corriente que mueve la textura del agua (src/sim/corriente.h).
+    terrain_water_push(t, &p->pos.x, &p->pos.z, p->pos.y, dt);
+
     player_stamina_tick(!mounted && p->stance == STANCE_RUN, p->moving, dt);
 
     float ground = terrain_ground(t, p->pos.x, p->pos.z, p->pos.y, p->grounded ? 0.5f : 1.9f); // el terreno, o el tablero de un puente o un muelle

@@ -120,9 +120,12 @@ static void cave_step(float x0, float z0, float *x, float *z) {
 }
 
 // Un paso de alguien que camina: afuera vadea (y rodea los lagos); adentro, la roca.
-static void walk_step(const Terrain *t, float x0, float z0, float y, float *x, float *z) {
+static void walk_step(const Terrain *t, float dt, float x0, float z0, float y, float *x, float *z) {
     if (g_cave) cave_step(x0, z0, x, z);
-    else terrain_wade_step(t, x0, z0, y, x, z);
+    else {
+        terrain_wade_step(t, x0, z0, y, x, z);
+        terrain_water_push(t, x, z, y, dt); // y la corriente lo arrastra aguas abajo
+    }
 }
 
 static void dry_step(const Terrain *t, float x0, float z0, float *x, float *z) {
@@ -2635,7 +2638,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
             } else { // rodea lo que haya y esquiva a los demas, menos a su blanco (src/game/nav_game.h)
                 ng_step(e, &e->pos, goal, radius, speed, dt, target_who(ga, troop, p, target));
             }
-            walk_step(t, x0, z0, e->pos.y, &e->pos.x, &e->pos.z); // vadea y cruza un rio a nado; rodea los lagos
+            walk_step(t, dt, x0, z0, e->pos.y, &e->pos.x, &e->pos.z); // vadea y cruza un rio a nado; rodea los lagos
             if (e->state != EN_CHASE) e->yaw = atan2f(goal.x - e->pos.x, goal.z - e->pos.z);
             e->speed = speed;
             if (e->mounted) { // el caballo mira hacia donde va; el jinete, a su blanco
@@ -2687,6 +2690,7 @@ static void member_fight(Combat *cb, GameActions *ga, Troop *troop, Props *props
             Vector3 stop = { apos.x - (apos.x - n->pos.x) / d * 1.5f, n->pos.y, apos.z - (apos.z - n->pos.z) / d * 1.5f };
             ng_step(n, &n->pos, stop, MEMBER_RADIUS, speed, dt, NULL);
             terrain_wade_step(t, x0, z0, n->pos.y, &n->pos.x, &n->pos.z);
+            terrain_water_push(t, &n->pos.x, &n->pos.z, n->pos.y, dt);
             n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z, n->pos.y);
         } else if (cb->comp_cd[k] <= 0.0f) {
             const Champion *c = troop_champion(troop, m->id);
@@ -2713,6 +2717,7 @@ static void member_fight(Combat *cb, GameActions *ga, Troop *troop, Props *props
                 float speed = 5.0f * health_speed_scale(&m->health) * armor_speed_scale(&m->armor), x0 = n->pos.x, z0 = n->pos.z;
                 ng_step(n, &n->pos, at, MEMBER_RADIUS, speed, dt, NULL);
                 terrain_wade_step(t, x0, z0, n->pos.y, &n->pos.x, &n->pos.z);
+            terrain_water_push(t, &n->pos.x, &n->pos.z, n->pos.y, dt);
                 n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z, n->pos.y);
             } else { // la levanta
                 props_remove(props, wp);

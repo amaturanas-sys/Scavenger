@@ -366,6 +366,9 @@ void ga_draw_held_body(const GameActions *ga, Props *props, const BodyPose *b, V
 // importado. Devuelve false si no (el juego dibuja el marcador de siempre). seat: montado, donde va su pelvis
 // (fg_mount_seat: el asiento de la montura, que sube y baja con su lomo); NULL, a draw_lift sobre el suelo.
 bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector3 *seat, float time);
+// La escena de la entrada a la cueva le pide al cuerpo del jugador un clip fijo ("desenfundar", "encender", "acechar",
+// "idle") en lugar del que sale de sus manos y su paso; NULL: el de siempre.
+void ga_set_forced_clip(const char *clip);
 // Cuanto subio el asiento al jugador en el ultimo cuadro (para player.draw_lift: la camara, apuntar), o -1 si iba a pie
 // o la montura no tiene asiento.
 float ga_seat_lift(void);

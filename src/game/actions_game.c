@@ -836,6 +836,7 @@ static bool npc_walk(Npc *n, const Terrain *t, Vector3 to, float dt) {
     float x0 = n->pos.x, z0 = n->pos.z;
     ng_step(n, &n->pos, to, NPC_RADIUS, NPC_SPEED, dt, NULL); // rodea lo que hay y esquiva a los demas (src/game/nav_game.h)
     terrain_wade_step(t, x0, z0, n->pos.y, &n->pos.x, &n->pos.z); // vadea y cruza un rio a nado; rodea los lagos
+    terrain_water_push(t, &n->pos.x, &n->pos.z, n->pos.y, dt);     // y la corriente lo arrastra aguas abajo
     n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z, n->pos.y);    // (o va por el puente)
     float mx = n->pos.x - x0, mz = n->pos.z - z0;
     if (mx * mx + mz * mz > 1e-8f) n->yaw = atan2f(mx, mz); // mira hacia donde va
@@ -1582,6 +1583,12 @@ void ga_draw_world(GameActions *ga, Props *props, const Terrain *t, const Troop 
 
 // ¿El jugador va con el cuerpo articulado (sin modelo del protagonista)? Entonces lo que lleva en las manos lo
 // dibuja ga_draw_held_body, sobre la pose.
+// La escena de la entrada a la cueva (src/game/cave_game.c) le pide al cuerpo un clip fijo (desenfundar, encender,
+// acechar) aunque las manos y el paso digan otra cosa; NULL: el de siempre (anim_humanoid).
+static const char *g_forced_clip;
+
+void ga_set_forced_clip(const char *clip) { g_forced_clip = clip; }
+
 static bool body_drawn(const GameActions *ga, Props *props) {
     const InvItem *body = inventory_find(ga->inv, "personaje.narrativo.protagonista");
     return !body || !props_has_model(props, body);
@@ -1981,7 +1988,7 @@ bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector
     };
     if (hs.mounted) hs.mount_speed = ga->animals[ga->mounted].speed; // la de la montura (mount_follow): van juntos
     Vector3 pos = { p->pos.x, p->pos.y + p->draw_lift, p->pos.z };
-    const char *clip = anim_humanoid(&hs);
+    const char *clip = g_forced_clip ? g_forced_clip : anim_humanoid(&hs);
     float my = p->yaw - PI / 2.0f;
     g_player_track.twist = 0.0f;
     if (hs.mounted) { // las caderas, con el caballo; el pecho, hacia donde mira (src/sim/riding.h, rider_twist)

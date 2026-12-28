@@ -60,6 +60,8 @@ add_library(estepa_sim STATIC
   src/sim/water.c
   src/sim/world.c
   src/sim/hydro.c
+  src/sim/corriente.c
+  src/sim/flotacion.c
   src/sim/anim_index.c
   src/sim/save_format.c
   src/sim/keymap.c
@@ -72,6 +74,7 @@ add_library(estepa_sim STATIC
   src/sim/riding.c
   src/sim/forge.c
   src/sim/caves.c
+  src/sim/cave_cine.c
   src/sim/city.c
   src/sim/army.c
   src/sim/flora.c
