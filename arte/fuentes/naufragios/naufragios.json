@@ -1,0 +1,50 @@
+{
+ "_origen": "Las subio el usuario el 28/12/2026 (despues de la v0.25.0): las mallas de Hunyuan3D, sin color (5000 triangulos), y las imagenes de Gemini de las que salieron. Los escudos y la guja del mismo envio estan en arte/fuentes/props (props.json).",
+ "casco": {
+  "que": "el casco partido de una nave: la proa entera con su roda, las cuadernas y los bancos, y la popa rota",
+  "malla": "hy3d-model_3.glb",
+  "imagen": "Gemini_Generated_Image_2bddb71bf151d6ff_1.jpeg",
+  "sha256_malla": "847b8c2782600a08af8cba426a4d4a0fa92e2e8022f7ac28ae6a150a72e45d68",
+  "sha256_imagen": "9b25ea006ce0a358872a8fc35466e466b7ba92a65b79c142dd42257426dab690"
+ },
+ "tramo": {
+  "que": "un tramo de casco con sus cuadernas, dos bancos, cabos y piedras adentro",
+  "malla": "hy3d-model_8.glb",
+  "imagen": "Gemini_Generated_Image_6053d593c0532b4d_1.jpeg",
+  "sha256_malla": "892fecaebe3dd96c26fcf8e8e231174c2b49bcdbbc04919e112df6b305e8a5a6",
+  "sha256_imagen": "ea1a287acd9b99211ba07af9f981281f9633920a4b083288d2bb1fa15dbeb332"
+ },
+ "pecio": {
+  "que": "el pecio aplastado: la quilla, las cuadernas y las tablas del fondo, con anforas rotas, lingotes de cobre en forma de piel de buey y dos piedras de molino",
+  "malla": "hy3d-model_4.glb",
+  "imagen": "Gemini_Generated_Image_2bddb71bf151d6ff.jpeg",
+  "sha256_malla": "08a9ee385edd6081aa4a761d87d0f327d7e7bb2511076a700fe73c65e36dedb3",
+  "sha256_imagen": "4a71fcfa80bf9e6a5650ba4891eb6b15fcde62f8d761f2e95b31bb71a5fd3389"
+ },
+ "anforas": {
+  "que": "la carga desparramada: una pila de anforas, enteras y rotas, con tablas y conchas sobre la arena",
+  "malla": "hy3d-model_5.glb",
+  "imagen": "Gemini_Generated_Image_2bddb71bf151d6ff_2.jpeg",
+  "sha256_malla": "d8ba2731127daf43406c1a66e599adfe17278cad1a60d2f03b2c0c75fe411ef8",
+  "sha256_imagen": "ab8ffdaa14138881f4dab111775e022e8418a31f7cb3aa46d47dbb23f07630de"
+ },
+ "esqueleto": {
+  "que": "el esqueleto de un guerrero de pie, en pose A: el casco, la coraza y las grebas de bronce, la tunica rota y la vaina al cinto (de frente; la hoja de frente y espalda es esqueleto_hoja.jpg)",
+  "malla": "hy3d-model_6.glb",
+  "imagen": "Gemini_Generated_Image_f76f7380b5fb98fc.jpeg",
+  "sha256_malla": "fba1993fe27765d0a257f69a8f5c563230016f356c531c135a31e918701c3344",
+  "sha256_imagen": "e4669d2bafde4fc0a7e569a4e3a43dac78cca8c3f193fb7436d391f1d37e180d"
+ },
+ "esqueleto_tablas": {
+  "que": "el esqueleto tendido sobre las tablas de un naufragio, en la arena, con el casco y la espada al lado",
+  "malla": "hy3d-model_7.glb",
+  "imagen": "Gemini_Generated_Image_150ea729216fa586.jpeg",
+  "sha256_malla": "37eb6b73afc48ae16fc08de1b0371f3c737c4ea7950ca3abfa37d72c00605610",
+  "sha256_imagen": "d6370c164fbd55afdc611b5b12fd9e7904fdef36a614043dfc5e377b1466d721"
+ },
+ "esqueleto_hoja": {
+  "que": "la hoja del esqueleto: de frente y de espaldas (solo referencia; la malla salio de esqueleto.jpg)",
+  "imagen": "Gemini_Generated_Image_f76f7380b5fb98fc_1.jpeg",
+  "sha256_imagen": "83b63febf0cba4473fe318218e7eda5992e0c39fe80a47576011bddc2b800df6"
+ }
+}

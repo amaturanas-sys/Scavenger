@@ -267,6 +267,9 @@ typedef struct {
     // El arma que se le cayo al jugador (v0.23.0, una parada muy buena de un enemigo: src/game/combat_game.c): hasta que la
     // recoja (o consiga otra), no la empuña aunque sea del equipo de siempre. Vacio: ninguna.
     char pl_dropped[INV_ID_LEN];
+    // Los naufragios (v0.27.0, src/game/naufragios_game.c): un bit por cada uno (el i de World.wrecks) ya registrado, con
+    // su botin tomado. Una partida vieja empieza con todos sin tocar.
+    uint32_t naufragios;
 } GameActions;
 
 void ga_init(GameActions *ga, const Inventory *inv, Props *props, const Terrain *t, unsigned seed);

@@ -318,6 +318,19 @@ verano (`--dia 11`, mundo 1206):
 | ![Un bruto](capturas/quemadas_bruto.png) | **Un bruto** (`--ir quemada-bosque-bruto`): sale al cruce, de 2,7 m, entre los árboles retorcidos, las piedras de un pedregal y las grietas, con su hacha grande (desde la v0.23.0) y su textura (desde la v0.25.0): el corte ya sangra en la barra del jugador. |
 | ![Las brasas](capturas/quemadas_brasas.png) | **Las brasas, de noche** (`--minuto 25 --ir quemada-bosque-cerca --vista media`): la ceniza guarda brasas que titilan, saltan chispas, cae ceniza encendida y el humo deja su velo; alrededor, los árboles retorcidos del usuario. |
 
+### Los naufragios y los restos
+
+Desde la v0.27.0, en la orilla del agua abierta, con sus esqueletos y su botín ([MUNDO.md](MUNDO.md), «Los naufragios»),
+en verano (`--dia 11 --minuto 7`, mundo 1206):
+
+| | |
+|---|---|
+| ![En el canal](capturas/naufragio_canal.png) | **El casco partido, en la orilla del canal** (`--ir naufragio-10-cerca --giro-camara 180 --vista media`): con su roda y sus cuadernas, la pila de ánforas desparramada a un lado y dos esqueletos tendidos en el pasto. Abajo, lo que hace F. |
+| ![En el mar](capturas/naufragio_mar.png) | **El pecio, en la costa de los fiordos** (`--ir naufragio-2 --giro-camara 30 --vista media`): la quilla y el fondo aplastados entre las rocas, sobre la playa negra. |
+| ![Registrarlo](capturas/naufragio_registrar.png) | **Registrarlo** (`--ir naufragio-6-cerca --giro-camara 30 --vista media --tecla f 30`): F toma su botín (plata y coral rojo, en el mar) y lo deja registrado en la partida. Atrás, un esqueleto sobre la roca. |
+| ![En el kurgan](capturas/restos_kurgan.png) | **Los restos de un kurgan** (`--ir restos-kurgan --giro-camara 30`): el esqueleto tendido junto al sendero, afuera del anillo de piedras. |
+| ![En la ciudad enterrada](capturas/restos_ciudad.png) | **Los de la ciudad enterrada** (`--ir restos-ciudad --giro-camara 30`): en la arena, afuera de sus casas. |
+
 ### Las ciudadelas
 
 Las capitales y los fuertes de cada cultura, desde arriba, con las seis vistas aéreas del usuario como referencia

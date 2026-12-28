@@ -717,7 +717,7 @@ static void draw_model(Model m, float found_h, Vector3 at, float yaw, float scal
     DrawModelEx(m, p, (Vector3){ 0, 1, 0 }, yaw * RAD2DEG, (Vector3){ scale, scale, scale }, tint);
 }
 
-int voxs_site_variant(Vector3 at) { return (int)(fabsf(at.x) * 0.37f + fabsf(at.z) * 0.61f) % BK_VARIANTS; }
+int voxs_site_variant(Vector3 at) { return bk_site_variant(at.x, at.z); }
 
 void voxs_draw_site(SiteKind kind, Region region, Vector3 at, float yaw, Color tint) {
     if ((unsigned)kind >= SITE_KINDS || (unsigned)region >= REGION_COUNT) return;

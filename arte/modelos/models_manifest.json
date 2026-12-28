@@ -793,6 +793,26 @@
       },
       "updated_at": "2026-11-24T19:59:24+00:00"
     },
+    "arma.larga.guja": {
+      "file": "arte/fuentes/props/modelos/guja.glb",
+      "category": "arma",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "c4268997806b75106c6b8dcd58650a9cf211f568fe8f210f76377bb738257210"
+      },
+      "params": {
+        "malla": "guja",
+        "forma": "arma",
+        "img": "guja-1",
+        "punta": "arriba",
+        "agarre": 0.35,
+        "plana": true
+      },
+      "updated_at": "2026-12-28T11:13:17+00:00"
+    },
     "arma.larga.lanza": {
       "file": "arte/fuentes/props/modelos/lanza.glb",
       "category": "arma",
@@ -1084,6 +1104,23 @@
       },
       "updated_at": "2026-11-24T19:57:03+00:00"
     },
+    "escudo.grande.paves": {
+      "file": "arte/fuentes/props/modelos/paves.glb",
+      "category": "escudo",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "9724ed386405672527bcb88c5f1051e6c20397c4e368c849cc6e9d967b4992ed"
+      },
+      "params": {
+        "malla": "paves",
+        "forma": "escudo",
+        "img": "paves-1"
+      },
+      "updated_at": "2026-12-28T11:08:49+00:00"
+    },
     "escudo.mano.cuero": {
       "file": "arte/fuentes/props/modelos/escudo_redondo_3.glb",
       "category": "escudo",
@@ -1152,6 +1189,23 @@
       },
       "tris": 120,
       "updated_at": "2026-11-08T18:33:40+00:00"
+    },
+    "escudo.mano.mimbre": {
+      "file": "arte/fuentes/props/modelos/escudo_mimbre.glb",
+      "category": "escudo",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "1ea56217693908ecb122cd8d1af916e5b2133d7cf3475c0fa802c75373d3b34a"
+      },
+      "params": {
+        "malla": "escudo_mimbre",
+        "forma": "escudo",
+        "img": "escudo_mimbre-4"
+      },
+      "updated_at": "2026-12-28T11:08:47+00:00"
     },
     "escudo.mano.umbo": {
       "file": "arte/fuentes/props/modelos/escudo_redondo_1.glb",
@@ -3354,6 +3408,118 @@
       "tris": 150,
       "updated_at": "2026-12-22T02:45:04+00:00"
     },
+    "utileria.naufragio.anforas": {
+      "file": "assets/models/utileria/naufragio/anforas.glb",
+      "category": "utileria",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/utileria.naufragio.anforas.glb",
+        "sha256": "a489610c501c49332c258953c373d1a57a85faf8a60b209ea123a1f0cd1b3c4a",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.6403175416183238,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 4000,
+      "updated_at": "2026-12-28T11:43:04+00:00"
+    },
+    "utileria.naufragio.casco": {
+      "file": "assets/models/utileria/naufragio/casco.glb",
+      "category": "utileria",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/utileria.naufragio.casco.glb",
+        "sha256": "639af07a90601438acb2de86d230728310682bb0143b815d1bab80164ea9cc93",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 3.3093852131481505,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 4999,
+      "updated_at": "2026-12-28T11:43:49+00:00"
+    },
+    "utileria.naufragio.pecio": {
+      "file": "assets/models/utileria/naufragio/pecio.glb",
+      "category": "utileria",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/utileria.naufragio.pecio.glb",
+        "sha256": "30dc3f41d60681d23033918f01789f6beb339b31b933d7f6dbf21d07c06508e8",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 3.3178600130917033,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 4976,
+      "updated_at": "2026-12-28T11:43:56+00:00"
+    },
+    "utileria.naufragio.tramo": {
+      "file": "assets/models/utileria/naufragio/tramo.glb",
+      "category": "utileria",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/utileria.naufragio.tramo.glb",
+        "sha256": "af5c7e431bc8d038322f7a60032fb2cd98739eaff8615da839700663869d18b2",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 2.035891700620258,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 5000,
+      "updated_at": "2026-12-28T11:46:16+00:00"
+    },
     "utileria.objeto.aljaba": {
       "file": "arte/fuentes/props/modelos/aljaba.glb",
       "category": "utileria",
@@ -3447,6 +3613,34 @@
       },
       "tris": 2500,
       "updated_at": "2026-12-25T00:13:46+00:00"
+    },
+    "utileria.restos.esqueleto_tablas": {
+      "file": "assets/models/utileria/restos/esqueleto_tablas.glb",
+      "category": "utileria",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/utileria.restos.esqueleto_tablas.glb",
+        "sha256": "b95dd1382d793e4e3576d176f653213423d71290f2c8b8780efd196a2d5eb2d5",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 0.0,
+        "rotar": [],
+        "escala": 1.3644464225930026,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256
+      },
+      "tris": 2500,
+      "updated_at": "2026-12-28T11:43:10+00:00"
     },
     "vehiculo.agua.nave_carga": {
       "file": "assets/models/vehiculo/agua/nave_carga.glb",

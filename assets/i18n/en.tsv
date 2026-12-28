@@ -463,6 +463,10 @@ Muro de piedra escalonado	Stepped stone wall
 Muro de piedra seca	Dry stone wall
 Muro en ruinas	Ruined wall
 Máscara ritual del culto	Cult ritual mask
+Naufragio: el casco partido	Shipwreck: the broken hull
+Naufragio: el pecio con su carga	Shipwreck: the wreck and its cargo
+Naufragio: la carga de anforas	Shipwreck: the amphora cargo
+Naufragio: un tramo de casco	Shipwreck: a hull section
 Nave de carga	Cargo longship
 Nave de escudos	Shield longship
 Nave larga	Longship
@@ -601,6 +605,8 @@ Refugio de ramas y pieles	Branch and hide shelter
 Refugio excavado en la nieve	Snow dugout shelter
 Remo de pala	Paddle
 Reno de tiro	Draft reindeer
+Restos: el esqueleto de un guerrero	Remains: a warrior's skeleton
+Restos: un esqueleto sobre las tablas	Remains: a skeleton on the planks
 Road 2X2 Bend 01A	Road 2X2 Bend 01A
 Road 2X2 Bend 01B	Road 2X2 Bend 01B
 Road 2X2 End 01A	Road 2X2 End 01A
@@ -1667,6 +1673,11 @@ vacío · Enter: ponerte ropa que tengas a mano	empty · Enter: put on clothing 
 vacío · Enter: ponerte una joya que tengas a mano	empty · Enter: wear a jewel you have at hand
 vacío · Enter: ponerte una pieza a mano	empty · Enter: wear a piece at hand
 vale %d de plata	worth %d silver
+# --- src/game/naufragios_game.c
+F: registrar el naufragio	F: search the shipwreck
+Los restos de un naufragio en la orilla: los marcas en tu mapa (M). F para registrarlos.	The remains of a shipwreck on the shore: you mark them on your map (M). F to search them.
+Registras el naufragio: %s.	You search the shipwreck: %s.
+Registras el naufragio: %s. Lo que no cabe queda a tus pies.	You search the shipwreck: %s. What doesn't fit stays at your feet.
 # --- src/game/place_game.c
 Aquí vale (%d tramos): Enter o clic para colocar	Good spot (%d sections): Enter or click to place
 Aquí vale: Enter o clic para colocar	Good spot: Enter or click to place

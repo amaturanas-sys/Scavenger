@@ -657,6 +657,7 @@ static const SfField SF_F_GameActions[] = {
     SF_ARR(GameActions, cave_traps, "uint8_t", SF_UINT, NULL),
     SF_ONE(GameActions, cave_hideouts, "uint64_t", SF_UINT, NULL),
     SF_ARR(GameActions, pl_dropped, "char", SF_TEXT, NULL),
+    SF_ONE(GameActions, naufragios, "uint32_t", SF_UINT, NULL),
 };
 static const SfType SF_T_GameActions = SF_TYPE(GameActions, SF_F_GameActions);
 

@@ -55,6 +55,7 @@
 #include "../src/sim/decor.h"
 #include "../src/sim/murallas.h"
 #include "../src/sim/quemadas.h"
+#include "../src/sim/naufragios.h"
 #include "../src/sim/forge.h"
 #include "../src/sim/city.h"
 #include "../src/sim/army.h"
@@ -11191,6 +11192,245 @@ static void test_cave_cine_skip(void) {
     CHECK(e.done && a0 > a1 + 2.0f && fabsf(a1 - CAVE_CINE_CAM_AHEAD) < 1e-4f);
 }
 
+// El agua abierta (world_river_open, world_lake_open), por la cadena: el mar y el canal si; el cañon del desierto y el
+// borde, no; un lago, segun su desborde; un tramo que sigue o se junta, segun el siguiente. Y los naufragios de cada mundo
+// (v0.27.0, docs/MUNDO.md, «Los naufragios»): en seco, donde se llega, en llano y sin nieve; a unos metros de la orilla de
+// su agua, que esta hacia (ux, uz) (la de un lago o un rio, abierta); de lado a la orilla; lejos del campamento, de los
+// pueblos, de las tribus y de los lugares, y entre si; de las cuatro aguas y de las cuatro piezas; y siempre los mismos.
+static void test_naufragios_mundo(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    static const WaterKind AGUA[WRECK_SHORES] = { WATER_SEA, WATER_CANAL, WATER_LAKE, WATER_RIVER };
+    static World otro;
+    int cadena = 0, abiertos = 0, cerrados = 0, lagos_abiertos = 0, total = 0, pocos = 0, orillas[WRECK_SHORES] = { 0 };
+    int piezas[WRECK_KINDS] = { 0 }, rumbo = 0, afuera = 0, mojados = 0, empinados = 0, sin_agua = 0, otra_agua = 0, cerrada = 0;
+    int de_lado = 0, juntos = 0, cerca = 0, distinto = 0;
+    for (size_t si = 0; si < sizeof(SEEDS) / sizeof(SEEDS[0]); si++) {
+        const World *w = world_for_seed(SEEDS[si]);
+        for (int i = 0; i < w->river_count; i++) {
+            const River *rv = &w->rivers[i];
+            bool open = world_river_open(w, i), want = false;
+            switch (rv->end) {
+            case RIVER_TO_SEA:
+            case RIVER_TO_CANAL: want = true; break;
+            case RIVER_TO_LAKE: want = world_lake_open(w, rv->into); break;
+            case RIVER_TO_RIVER:
+            case RIVER_TO_NEXT: want = world_river_open(w, rv->into); break;
+            default: want = false; break;
+            }
+            cadena += open != want;
+            abiertos += open, cerrados += !open;
+        }
+        for (int i = 0; i < w->lake_count; i++) {
+            cadena += world_lake_open(w, i) != world_river_open(w, w->lakes[i].outflow);
+            lagos_abiertos += world_lake_open(w, i);
+        }
+        cadena += world_river_open(w, -1) + world_river_open(w, w->river_count) + world_lake_open(w, -1) + world_lake_open(w, w->lake_count);
+        CHECK(w->wreck_count >= 0 && w->wreck_count <= WRECKS_MAX);
+        pocos += w->wreck_count < 10;
+        for (int k = 0; k < w->wreck_count; k++) {
+            const Wreck *wr = &w->wrecks[k];
+            total++;
+            if ((unsigned)wr->shore >= WRECK_SHORES || (unsigned)wr->kind >= WRECK_KINDS) {
+                rumbo++;
+                continue;
+            }
+            orillas[wr->shore]++, piezas[wr->kind]++;
+            rumbo += fabsf(wr->ux * wr->ux + wr->uz * wr->uz - 1.0f) > 0.01f;
+            float cx = wr->x, cz = wr->z;
+            afuera += world_clamp(w, &cx, &cz);
+            mojados += world_water(w, wr->x, wr->z, WORLD_WRECK_FLOOD, NULL) > world_height(w, wr->x, wr->z) - 0.05f;
+            empinados += world_relief(w, wr->x, wr->z, 3.0f) > 1.6f || world_height(w, wr->x, wr->z) > w->camp_height + WORLD_SNOW_FREE;
+            // El agua de su orilla, hacia (ux, uz): a WORLD_WRECK_DRY m (o algo mas, donde la orilla no se alcanza).
+            float d = 0.25f;
+            WaterKind kk = WATER_NONE;
+            for (; d <= 18.0f; d += 0.25f) {
+                float x = wr->x + wr->ux * d, z = wr->z + wr->uz * d;
+                if (world_water(w, x, z, WORLD_WRECK_FLOOD, &kk) > world_height(w, x, z) - 0.05f) break;
+            }
+            sin_agua += d > 18.0f || d < WORLD_WRECK_DRY - 0.75f;
+            otra_agua += d <= 18.0f && kk != AGUA[wr->shore];
+            if (d <= 18.0f && (wr->shore == WRECK_LAKE || wr->shore == WRECK_RIVER)) {
+                WaterBodies b;
+                world_water_bodies(w, wr->x + wr->ux * (d + 0.5f), wr->z + wr->uz * (d + 0.5f), &b);
+                bool open = wr->shore == WRECK_LAKE && world_lake_open(w, b.lake);
+                for (int r = 0; r < WATER_RIVERS_HERE && wr->shore == WRECK_RIVER; r++) open = open || world_river_open(w, b.river[r]);
+                cerrada += !open;
+            }
+            // De lado a la orilla: su largo (su X: cosf(yaw), -sinf(yaw)), a menos de 25 grados de ella.
+            de_lado += fabsf(cosf(wr->yaw) * wr->ux - sinf(wr->yaw) * wr->uz) > 0.43f;
+            cerca += hypotf(wr->x, wr->z) < 300.0f;
+            for (int o = 0; o < w->settlement_count; o++) cerca += hypotf(w->settlements[o].x - wr->x, w->settlements[o].z - wr->z) < 150.0f;
+            for (int o = 0; o < w->tribe_count; o++) cerca += hypotf(w->tribes[o].x - wr->x, w->tribes[o].z - wr->z) < 100.0f;
+            for (int o = 0; o < w->site_count; o++) cerca += hypotf(w->sites[o].x - wr->x, w->sites[o].z - wr->z) < 80.0f;
+            for (int o = 0; o < w->cave_count; o++) cerca += hypotf(w->caves[o].x - wr->x, w->caves[o].z - wr->z) < 50.0f;
+            for (int o = 0; o < w->den_count; o++) cerca += hypotf(w->dens[o].x - wr->x, w->dens[o].z - wr->z) < 50.0f;
+            for (int o = 0; o < k; o++) juntos += hypotf(w->wrecks[o].x - wr->x, w->wrecks[o].z - wr->z) < WORLD_WRECK_APART;
+        }
+        if (si == 0) { // siempre los mismos
+            world_generate(&otro, SEEDS[si]);
+            distinto += otro.wreck_count != w->wreck_count;
+            for (int k = 0; k < w->wreck_count && k < otro.wreck_count; k++) {
+                const Wreck *a = &w->wrecks[k], *b = &otro.wrecks[k];
+                distinto += a->x != b->x || a->z != b->z || a->yaw != b->yaw || a->kind != b->kind || a->shore != b->shore || a->seed != b->seed;
+            }
+        }
+    }
+    CHECK(cadena == 0 && abiertos > 0 && cerrados > 0 && lagos_abiertos > 0);
+    CHECK(pocos == 0 && total >= 6 * 12 && rumbo == 0 && afuera == 0 && mojados == 0 && empinados == 0);
+    CHECK(sin_agua == 0 && otra_agua == 0 && cerrada == 0 && de_lado == 0 && juntos == 0 && cerca == 0 && distinto == 0);
+    for (int k = 0; k < WRECK_SHORES; k++) CHECK(orillas[k] > 0);
+    for (int k = 0; k < WRECK_KINDS; k++) CHECK(piezas[k] > 0);
+    CHECK(orillas[WRECK_SEA] >= orillas[WRECK_CANAL] && orillas[WRECK_SEA] >= orillas[WRECK_LAKE]); // el mar, el que mas
+}
+
+// Lo que hay en cada naufragio: su pieza (del inventario) y, a veces, la pila de anforas (junto al casco y al pecio, en
+// seco); sus esqueletos (de 0 a 3), en seco, del lado de la tierra, separados y tendidos del todo (RESTOS_POSTURAS); y su
+// botin, de cosas del inventario y sin repetir: la plata primero (mas en el mar), el cobre de los lingotes del pecio, la gema de
+// su agua (perlas y coral en el mar; ambar en lo demas), las joyas y lo de bronce de los muertos. Siempre lo mismo.
+static void test_naufragios_restos_botin(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    Inventory inv;
+    char *text = read_file(ESTEPA_SOURCE_DIR "/assets/inventario.tsv");
+    CHECK(text != NULL);
+    if (!text) return;
+    inventory_parse(&inv, text);
+    for (int k = 0; k < WRECK_KINDS; k++) {
+        const InvItem *it = inventory_find(&inv, naufragio_pieza_id((WreckKind)k));
+        CHECK(it != NULL && !strcmp(it->category, "utileria"));
+        for (int o = 0; o < k; o++) CHECK(strcmp(naufragio_pieza_id((WreckKind)k), naufragio_pieza_id((WreckKind)o)) != 0);
+    }
+    CHECK(!strcmp(naufragio_pieza_id(WRECK_KINDS), naufragio_pieza_id(WRECK_CASCO)));
+    const InvItem *esqueleto = inventory_find(&inv, ESQUELETO_ID);
+    CHECK(esqueleto != NULL && !strcmp(esqueleto->category, "personaje"));
+    int naufragios = 0, con[NAUFRAGIO_RESTOS + 1] = { 0 }, restos = 0, malos = 0, posturas[RESTOS_POSTURAS] = { 0 };
+    int anforas = 0, anforas_malas = 0, botin_malo = 0, ajenas = 0, sin_plata = 0, plata_mal = 0, pecio_sin_cobre = 0;
+    int gema_mal = 0, bronce_sin_muertos = 0, perlas = 0, ambar = 0, oro = 0, bronces = 0, joyas = 0, cambia = 0, corto = 0;
+    for (size_t si = 0; si < sizeof(SEEDS) / sizeof(SEEDS[0]); si++) {
+        const World *w = world_for_seed(SEEDS[si]);
+        for (int i = 0; i < w->wreck_count; i++) {
+            const Wreck *wr = &w->wrecks[i];
+            naufragios++;
+            Resto rs[NAUFRAGIO_RESTOS + 2], otra[NAUFRAGIO_RESTOS + 2];
+            int n = naufragio_restos(w, wr, rs, NAUFRAGIO_RESTOS + 2);
+            cambia += naufragio_restos(w, wr, otra, NAUFRAGIO_RESTOS + 2) != n || (n > 0 && memcmp(rs, otra, sizeof(Resto) * (size_t)n) != 0);
+            corto += naufragio_restos(w, wr, otra, 1) > 1;
+            if (n < 0 || n > NAUFRAGIO_RESTOS) {
+                malos++;
+                continue;
+            }
+            con[n]++, restos += n;
+            for (int k = 0; k < n; k++) {
+                float dx = rs[k].x - wr->x, dz = rs[k].z - wr->z, d = hypotf(dx, dz);
+                malos += d < 2.9f || d > 5.6f || dx * wr->ux + dz * wr->uz > -1.5f; // pasada la borda, del lado de la tierra
+                malos += world_water(w, rs[k].x, rs[k].z, WORLD_WRECK_FLOOD, NULL) > world_height(w, rs[k].x, rs[k].z) - 0.05f;
+                if (rs[k].postura < 0 || rs[k].postura >= RESTOS_POSTURAS) malos++; // tendidos del todo
+                else posturas[rs[k].postura]++;
+                for (int o = 0; o < k; o++) malos += hypotf(rs[o].x - rs[k].x, rs[o].z - rs[k].z) < 1.6f;
+            }
+            float ax = 0.0f, az = 0.0f, ayaw = 0.0f, bx = 0.0f, bz = 0.0f, byaw = 0.0f;
+            bool hay = naufragio_anforas(w, wr, &ax, &az, &ayaw);
+            cambia += hay != naufragio_anforas(w, wr, &bx, &bz, &byaw) || (hay && (ax != bx || az != bz || ayaw != byaw));
+            if (hay) {
+                anforas++;
+                anforas_malas += (wr->kind != WRECK_CASCO && wr->kind != WRECK_PECIO) || hypotf(ax - wr->x, az - wr->z) > 5.3f; // a un extremo
+                anforas_malas += world_water(w, ax, az, WORLD_WRECK_FLOOD, NULL) > world_height(w, ax, az) - 0.05f;
+            }
+            CaveLoot b[NAUFRAGIO_BOTIN + 2], b2[NAUFRAGIO_BOTIN + 2];
+            int nb = naufragio_botin(w, wr, b, NAUFRAGIO_BOTIN + 2), nb2 = naufragio_botin(w, wr, b2, NAUFRAGIO_BOTIN + 2);
+            cambia += nb != nb2;
+            for (int k = 0; k < nb && k < nb2; k++) cambia += strcmp(b[k].id, b2[k].id) != 0 || b[k].count != b2[k].count;
+            corto += naufragio_botin(w, wr, b2, 2) != (nb < 2 ? nb : 2);
+            botin_malo += nb < 1 || nb > NAUFRAGIO_BOTIN;
+            if (nb < 1) continue;
+            bool mar = wr->shore == WRECK_SEA;
+            sin_plata += strcmp(b[0].id, "utileria.material.plata") != 0;
+            plata_mal += mar ? b[0].count < 12 || b[0].count > 40 : b[0].count < 6 || b[0].count > 20;
+            if (wr->kind == WRECK_PECIO) pecio_sin_cobre += nb < 2 || strcmp(b[1].id, "utileria.material.cobre") != 0 || b[1].count < 2 || b[1].count > 5;
+            for (int k = 0; k < nb; k++) {
+                ajenas += inventory_find(&inv, b[k].id) == NULL;
+                botin_malo += b[k].count < 1;
+                for (int o = 0; o < k; o++) botin_malo += !strcmp(b[o].id, b[k].id);
+                bool perla = !strcmp(b[k].id, "utileria.gema.perla") || !strcmp(b[k].id, "utileria.gema.coral");
+                bool amb = !strcmp(b[k].id, "utileria.gema.ambar");
+                bool bronce = !strcmp(b[k].id, "armadura.casco.bronce") || !strcmp(b[k].id, "arma.corta.sable_bronce");
+                gema_mal += (perla && !mar) || (amb && mar);
+                bronce_sin_muertos += bronce && n == 0;
+                perlas += perla, ambar += amb, bronces += bronce;
+                joyas += !strncmp(b[k].id, "accesorio.", 10);
+                oro += !strncmp(b[k].id, "accesorio.", 10) && strstr(b[k].id, ".oro") != NULL;
+            }
+        }
+    }
+    inventory_free(&inv);
+    free(text);
+    int np = 0;
+    for (int k = 0; k < RESTOS_POSTURAS; k++) np += posturas[k] > 0;
+    CHECK(naufragios >= 6 * 12 && malos == 0 && cambia == 0 && corto == 0);
+    CHECK(con[0] > 0 && con[1] > 0 && con[2] > 0 && con[3] > 0 && restos >= naufragios && np == RESTOS_POSTURAS);
+    CHECK(anforas > 0 && anforas_malas == 0);
+    CHECK(botin_malo == 0 && ajenas == 0 && sin_plata == 0 && plata_mal == 0 && pecio_sin_cobre == 0 && gema_mal == 0 && bronce_sin_muertos == 0);
+    CHECK(perlas > 0 && ambar > 0 && oro > 0 && bronces > 0 && joyas > naufragios / 4);
+}
+
+// Los restos de las ruinas (restos_en_sitio): solo en la fortaleza derruida (de 3 a 6), la ciudad enterrada (2 a 4), el
+// kurgan (1 o 2) y el asentamiento antiguo (2 a 4); en seco y separados; afuera del tumulo y de la ciudad; en la
+// fortaleza, sin pieza encima (muralla_obstaculos, muralla_adarve); en el asentamiento, lejos de los muros de su planta.
+// Siempre los mismos. Y, en las tierras quemadas, uno de cada cuatro caidos es un esqueleto (quemada_cuerpo_esqueleto).
+static void test_restos_ruinas(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 1984u, 2024u, 31337u };
+    static Muralla m;
+    static AncientPlan plan;
+    int ruinas = 0, restos = 0, pocos = 0, otros = 0, malos = 0, encima = 0, cambia = 0, por_tipo[SITE_KINDS] = { 0 };
+    for (size_t si = 0; si < sizeof(SEEDS) / sizeof(SEEDS[0]); si++) {
+        const World *w = world_for_seed(SEEDS[si]);
+        CHECK(restos_en_sitio(w, -1, NULL, 0) == 0 && restos_en_sitio(w, w->site_count, NULL, 0) == 0);
+        for (int i = 0; i < w->site_count; i++) {
+            const WorldSite *st = &w->sites[i];
+            Resto rs[RESTOS_SITIO + 2], otra[RESTOS_SITIO + 2];
+            int n = restos_en_sitio(w, i, rs, RESTOS_SITIO + 2);
+            cambia += restos_en_sitio(w, i, otra, RESTOS_SITIO + 2) != n || (n > 0 && memcmp(rs, otra, sizeof(Resto) * (size_t)n) != 0);
+            int lo = 0, hi = 0;
+            float r0 = 0.0f, r1 = 1e9f;
+            switch (st->kind) {
+            case SITE_RUINED_FORT: lo = 3, hi = 6, r1 = 23.6f; break;
+            case SITE_BURIED_CITY: lo = 2, hi = 4, r0 = 17.4f, r1 = 23.1f; break;
+            case SITE_KURGAN: lo = 1, hi = 2, r0 = 11.4f, r1 = 14.6f; break;
+            case SITE_ANCIENT_TOWN: lo = 2, hi = 4, r1 = 1.42f * ANC_HALF; break;
+            default: otros += n != 0; continue;
+            }
+            ruinas++, restos += n, por_tipo[st->kind] += n;
+            pocos += n < lo - 1 || n > hi; // (alguno puede no caber)
+            if (st->kind == SITE_RUINED_FORT) muralla_sitio(w, i, &m);
+            if (st->kind == SITE_ANCIENT_TOWN) ancient_plan(&plan, bk_variant_seed(BK_RUIN_TOWN, st->region, bk_site_variant(st->x, st->z)));
+            float c = cosf(st->yaw), s = sinf(st->yaw);
+            for (int k = 0; k < n; k++) {
+                float dx = rs[k].x - st->x, dz = rs[k].z - st->z, d = hypotf(dx, dz);
+                malos += d < r0 || d > r1 || rs[k].postura < 0 || rs[k].postura >= RESTOS_POSTURAS;
+                malos += world_water(w, rs[k].x, rs[k].z, WORLD_WRECK_FLOOD, NULL) > world_height(w, rs[k].x, rs[k].z) - 0.05f;
+                for (int o = 0; o < k; o++) malos += hypotf(rs[o].x - rs[k].x, rs[o].z - rs[k].z) < 1.8f;
+                if (st->kind == SITE_RUINED_FORT) {
+                    SweepShape sh[4];
+                    float y = world_height(w, rs[k].x, rs[k].z);
+                    encima += muralla_obstaculos(&m, rs[k].x, rs[k].z, y, 1.0f, sh, 4) > 0 || muralla_adarve(&m, rs[k].x, rs[k].z, y, NULL) > -1e8f;
+                }
+                if (st->kind == SITE_ANCIENT_TOWN) // de vuelta a la planta: lx a lo largo de (c, -s), lz de (s, c)
+                    encima += ancient_wall_at(&plan, dx * c - dz * s, dx * s + dz * c);
+            }
+        }
+    }
+    CHECK(ruinas >= 6 * 5 && restos >= ruinas * 2 && pocos == 0 && otros == 0 && malos == 0 && encima == 0 && cambia == 0);
+    CHECK(por_tipo[SITE_RUINED_FORT] > 0 && por_tipo[SITE_BURIED_CITY] > 0 && por_tipo[SITE_KURGAN] > 0 && por_tipo[SITE_ANCIENT_TOWN] > 0);
+    int esqueletos = 0;
+    for (int i = 0; i < 4000; i++) {
+        esqueletos += quemada_cuerpo_esqueleto(1206u, i);
+        CHECK(quemada_cuerpo_esqueleto(1206u, i) == quemada_cuerpo_esqueleto(1206u, i));
+    }
+    CHECK(esqueletos > 4000 / 5 && esqueletos < 4000 * 3 / 10);
+    int iguales = 0;
+    for (int i = 0; i < 200; i++) iguales += quemada_cuerpo_esqueleto(1206u, i) == quemada_cuerpo_esqueleto(7u, i);
+    CHECK(iguales < 190); // otra semilla, otros
+}
+
 int main(void) {
     RUN(test_recruit_and_roles);
     RUN(test_progress_levels);
@@ -11410,6 +11650,9 @@ int main(void) {
     RUN(test_armas_largas);
     RUN(test_cave_cine_entry);
     RUN(test_cave_cine_skip);
+    RUN(test_naufragios_mundo);
+    RUN(test_naufragios_restos_botin);
+    RUN(test_restos_ruinas);
     printf("\n%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }

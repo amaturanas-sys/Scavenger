@@ -514,7 +514,8 @@ misma mancha, siempre igual.
   y carbonizados, con sus brasas. Además, **soldados caídos** con las cinco mallas de guerreros de la gente
   (`personaje.gente.p48` a `p51` y `p55`, `quemada_soldado_id`), quietos en ocho posturas (`quemada_postura`): los
   cuadros de `morir` mientras cae y queda tendido, y `abatido` y `derribado` de rodillas o derrumbados. El giro y el
-  tinte los pone cada uno. Son decenas por mancha, además de los dos caídos del usuario.
+  tinte los pone cada uno. Son decenas por mancha, además de los dos caídos del usuario. Desde la v0.27.0, uno de cada
+  cuatro ya es un esqueleto (`quemada_cuerpo_esqueleto`, «Los naufragios»), tendido del todo.
 - **Los árboles retorcidos:** los cinco árboles muertos del usuario (`mapa.quemada.*`), los únicos de lo quemado: tantos
   como lo boscosa que es su región (en una mancha de 200 m de radio, unos 100 en el bosque, 76 en los fiordos, 58 en el
   altiplano, 38 en la estepa y 26 en el desierto; hasta 256), en toda ella, también en sus manchones, a 5 m entre sí como
@@ -539,6 +540,72 @@ misma mancha, siempre igual.
 Para verlas: `--ir quemada-<región>` (adentro de su borde, mirando la fortaleza), `quemada-<región>-cerca` (a unos pasos
 de ella), `quemada-<región>-bruto` (junto a donde empieza a rondar su primer bruto) y `quemada-<región>-ruina-<n>` (junto
 a su ruina n), con `--dron` y `--camara`.
+
+## Los naufragios
+
+Desde la v0.27.0 (`place_wrecks`, al final de `world_generate`, con su propio azar: lo de antes queda igual). Son de 16 a
+18 por mundo (`WRECKS_MAX`, 24), en la orilla del agua abierta:
+- **el mar:** hasta 8, en la costa, de mar adentro hacia la tierra;
+- **el canal del bosque:** hasta 3, en su orilla de adentro (la de afuera es el muro);
+- **los lagos:** hasta 3;
+- **los ríos:** hasta 4, sin los arroyos.
+
+Un lago o un río es abierto si su agua llega al mar o al canal (`world_river_open`, `world_lake_open`): por la cadena de
+sus tramos, de los ríos en que desemboca y del desborde de los lagos a los que llega. El cañón del desierto y el borde
+del mundo no.
+
+**Dónde queda cada uno:**
+- en seco, a `WORLD_WRECK_DRY` (2,5 m) del agua alta: la orilla de la crecida más alta (`WORLD_WRECK_FLOOD`, 3 m, la de
+  `world_footprint_dry`). Así está en seco todo el año, y en la estación seca el agua se retira de él;
+- donde se llega (`world_clamp`), en llano y sin nieve de todo el año;
+- lejos de todo: 300 m del campamento, 150 de los pueblos, 100 de las tribus, 80 de los lugares (de lo quemado, su
+  alcance más 60), 50 de las cuevas y las guaridas, 60 de los muelles del canal y 450 de otro naufragio
+  (`WORLD_WRECK_APART`);
+- de lado a la orilla (hasta 25 grados), apoyado en su pendiente y un poco hundido en la arena (`src/game/naufragios_game.c`).
+
+**La pieza** es una de las cuatro mallas del usuario, pintadas desde su imagen (`arte/fuentes/naufragios`;
+`utileria.naufragio.*`): el casco partido con su roda, un tramo de casco con sus bancos, el pecio aplastado con su carga
+o la pila de ánforas. En el mar van más las naves grandes; en el canal, los lagos y los ríos, las chicas. El casco y el
+pecio llevan a veces su pila de ánforas a un extremo, del lado de la tierra.
+
+**Lo que hay en cada uno** sale de su azar (`Wreck.seed`, `src/sim/naufragios.c`):
+- **Sus esqueletos** (`naufragio_restos`): de 0 a 3, a 3 a 5,5 m de la pieza, del lado de la tierra y en seco. Uno de
+  cada diez naufragios no tiene ninguno, y uno de cada cinco tiene los tres. En uno de cada tres, el primero yace sobre
+  las tablas de la nave (`utileria.restos.esqueleto_tablas`, la malla del usuario).
+- **Su botín** (`naufragio_botin`), que se toma con F y queda en la partida (`GameActions.naufragios`):
+  - la plata: de 12 a 40 en el mar, de 6 a 20 en lo demás;
+  - en el pecio, el cobre de su carga (de 2 a 5); en los demás, a veces cobre, estaño o bronce;
+  - a veces una gema del agua: perlas o coral en el mar, ámbar en lo demás;
+  - a veces una joya: el anillo, el brazalete, el collar o los aretes, de bronce, de plata o, una de cada ocho, de oro;
+  - si hay muertos, a veces el casco y el sable de bronce de uno de ellos.
+
+  Las armas y armaduras salen gastadas por el agua y la sal (al 60 %), y lo que no cabe queda en una bolsa a los pies.
+
+El jugador que pasa a `NG_DESCUBRE` (45 m) de uno lo marca en su mapa (M).
+
+**El esqueleto** (`personaje.restos.esqueleto`) es la malla del usuario: un guerrero con casco, coraza y grebas de
+bronce, pintado desde su imagen. Lleva el esqueleto del cuerpo común, a su medida (`tools/modelos/brutos.py`, como los
+brutos con el del gigante), y sus clips (`src/world/props.c`, `person_class`). Yace tendido del todo, en una de las cinco
+posturas de los caídos que quedan en el suelo (`RESTOS_POSTURAS`). Las demás posturas, a media caída o de rodillas, no
+son de un esqueleto.
+
+**Los restos en otros lugares:**
+- **Las ruinas** (`restos_en_sitio`), en seco y sin nada encima:
+  - la fortaleza derruida, de 3 a 6: en el patio y al pie de los muros, por fuera, donde no hay piezas
+    (`muralla_obstaculos`, `muralla_adarve`);
+  - la ciudad enterrada, de 2 a 4: afuera, porque la arena tapa sus calles;
+  - el kurgan, 1 o 2: afuera del anillo de piedras;
+  - el asentamiento antiguo, de 2 a 4: en sus cuartos, su patio y sus calles, a más de metro y medio de los muros de
+    su planta (`ancient_plan`, con la misma variante que el dibujo: `bk_site_variant`).
+- **Las tierras quemadas:** uno de cada cuatro soldados caídos (`quemada_cuerpo_esqueleto`).
+
+Para verlos:
+- `--ir naufragio`: el más cercano al campamento;
+- `--ir naufragio-<n>`: el n de `World.wrecks`;
+- `--ir naufragio-mar`, `-canal`, `-lago` o `-rio`: el más cercano de esa orilla;
+- con `-cerca` al final, a 4 m en vez de 9;
+- `--ir restos-fortaleza`, `restos-kurgan`, `restos-ciudad` o `restos-asentamiento`: a unos pasos del primer esqueleto
+  de esa ruina.
 
 ## Las colisiones
 

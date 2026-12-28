@@ -24,6 +24,12 @@ arte/fuentes/quemadas/modelos; de donde salio cada una, en quemadas.json), pinta
 Escribe assets/models/personaje/bruto/<id>.glb sin clips (clips:clase: el juego le pone los del gigante a su medida, como
 a la gente: src/world/props.c) y su fila del inventario al dia (su caja e importado). Con --vistas, para revisarlo:
 cada bruto de frente y de lado con su esqueleto, y sus clips de caminar, correr, el golpe pesado y morir, cuadro a cuadro.
+
+Los restos (RESTOS, desde la v0.27.0: docs/MUNDO.md, «Los naufragios»), lo mismo con otra fuente y otro cuerpo: el
+esqueleto con armadura del usuario (arte/fuentes/naufragios: la malla, su imagen y su pintada, hunyuan_pintar.py
+--naufragios; de donde salio, en naufragios.json), con el esqueleto del cuerpo comun (personaje.base.cuerpo_comun), del
+alto de el. Van tendidos en el suelo, en las posturas de los caidos (quemada_postura, src/sim/quemadas.h): el juego les
+pone los clips del cuerpo comun.
 """
 import argparse
 import colorsys
@@ -41,6 +47,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "assets"))
 
 QUEMADAS = os.path.join(ROOT, "arte", "fuentes", "quemadas")
 GIGANTE = "personaje.base.cuerpo_gigante"
+NAUFRAGIOS = os.path.join(ROOT, "arte", "fuentes", "naufragios")
+COMUN = "personaje.base.cuerpo_comun"
 ALTO = 2.7  # el alto de los brutos (docs/MUNDO.md), antes de reducir
 # nombre: (id del inventario, lo que se limpia: None, o (el alto de la hombrera en la malla de Hunyuan3D, de -1 a 1, y
 # los lados de sus bultos: +1 el de su +X, -1 el de su -X)).
@@ -52,6 +60,11 @@ BRUTOS = {
     "bruto_puas": ("personaje.bruto.puas", (0.64, (-1, 1))),
     "bruto_jabali": ("personaje.bruto.jabali", (0.68, (-1,))),
 }
+# Los restos: nombre (el de su malla en arte/fuentes/naufragios): (id del inventario, None: nada que limpiar). Del alto del
+# cuerpo comun.
+RESTOS = {
+    "esqueleto": ("personaje.restos.esqueleto", None),
+}
 LIMPIAR_X = 0.15     # los bultos, mas alla del cuello (en la malla de Hunyuan3D, de -1 a 1)
 LIMPIAR_QUEDA = 0.2  # lo que queda de lo que sube sobre la hombrera
 FALDON_ABAJO = 0.26  # el faldon (faldon): de la rodilla (de la altura) a la pelvis,
@@ -60,6 +73,10 @@ FALDON_A = 0.10      # y desde esta, del todo
 NOTA = ("La malla del usuario (Hunyuan3D, arte/fuentes/quemadas: {malla}), pintada desde su imagen ({imagen}) y horneada "
         "en una textura de 256 px con la luz de su imagen, con el esqueleto del gigante a su medida y sus pesos "
         "(tools/modelos/brutos.py); sin clips: los del gigante, a su medida.")
+NOTA_RESTOS = ("La malla del usuario (Hunyuan3D, arte/fuentes/naufragios: {malla}), pintada desde su imagen ({imagen}) y "
+               "horneada en una textura de 256 px con la luz de su imagen, con el esqueleto del cuerpo comun a su medida y "
+               "sus pesos (tools/modelos/brutos.py); sin clips: los del cuerpo comun, que el juego tiende en el suelo con las "
+               "posturas de los caidos.")
 # La textura (desde la v0.25.0; antes, un color plano por cara): TEX x TEX, como la de la gente, con COLORES colores (el
 # pixelado) y las islas del atlas estiradas TEX_BORDE px. La pintada de Hunyuan3D sale mas oscura que la imagen (la
 # mediana de su brillo de frente, de 43 a 53 contra 56 a 69) y con menos contraste: se lleva a la de la imagen.
@@ -75,11 +92,29 @@ PARTES = (("neck_01", "head"), ("pelvis", "spine_01", "spine_02", "spine_03", "c
           ("thigh_l", "calf_l", "foot_l", "ball_l"), ("thigh_r", "calf_r", "foot_r", "ball_r"))
 
 
+def familia(nombre):
+    """De donde sale nombre: (su carpeta de arte/fuentes, el cuerpo cuyo esqueleto lleva, su alto (None: el del cuerpo),
+    lo que se limpia y su id del inventario)."""
+    if nombre in BRUTOS:
+        return QUEMADAS, GIGANTE, ALTO, BRUTOS[nombre][1], BRUTOS[nombre][0]
+    return NAUFRAGIOS, COMUN, None, RESTOS[nombre][1], RESTOS[nombre][0]
+
+
+def imagen_de(nombre):
+    """La imagen de la que salio la malla de nombre: la de quemadas.json (los brutos) o imagenes/<nombre>.jpg (los
+    restos, como hunyuan_pintar.py)."""
+    carpeta = familia(nombre)[0]
+    if carpeta == QUEMADAS:
+        fuentes = json.load(open(os.path.join(QUEMADAS, "quemadas.json"), encoding="utf-8"))
+        return os.path.join(QUEMADAS, "imagenes", fuentes[nombre]["imagen"])
+    return os.path.join(carpeta, "imagenes", nombre + ".jpg")
+
+
 def pintada(nombre):
     """La malla pintada (vertices, caras), el color de cada cara (el de su textura en el medio de su UV), las UV de las
     esquinas de cada cara (caras, 3, 2) y la textura (alto, ancho, 3)."""
     import trimesh
-    m = trimesh.load(os.path.join(QUEMADAS, "pintadas", nombre + ".glb"), force="mesh", process=False)
+    m = trimesh.load(os.path.join(familia(nombre)[0], "pintadas", nombre + ".glb"), force="mesh", process=False)
     v, f = np.asarray(m.vertices, float), np.asarray(m.faces, np.int64)
     img = np.asarray(m.visual.material.baseColorTexture.convert("RGB"), float)
     uvc = np.asarray(m.visual.uv, float)[f]
@@ -318,13 +353,13 @@ def sin_clips(datos):
 
 
 def armar(nombre, it, ref, log=print):
-    """El bruto nombre (BRUTOS) con la fila it del inventario y el rig del gigante (rigs.leer). Devuelve el GLB y lo que
-    hace falta para mirarlo (armar.ultimo)."""
+    """El bruto nombre (BRUTOS) o el resto (RESTOS) con la fila it del inventario y el rig de su cuerpo (rigs.leer: el del
+    gigante o el del comun). Devuelve el GLB y lo que hace falta para mirarlo (armar.ultimo)."""
     import animales
     import lowres
     import rigs
-    _, limpieza = BRUTOS[nombre]
-    alto = ALTO
+    _, _, alto, limpieza, _ = familia(nombre)
+    alto = alto or float(ref.v[:, 1].max())
     tmax = int(it["tris_max"]) or 4000
     v, f, col, uvc, tex = pintada(nombre)
     if limpieza:
@@ -333,7 +368,7 @@ def armar(nombre, it, ref, log=print):
             tex = quitar_humo(tex, uvc, bulto, hombrera, armadura)
     v, f, col, uvc = soldar(v, f, col, uvc)
     v = al_juego(v, alto)
-    # El gigante, del mismo alto; el bruto, con los tobillos donde los suyos.
+    # Su cuerpo, del mismo alto; el bruto (o el resto), con los tobillos donde los suyos.
     s = alto / float(ref.v[:, 1].max())
     vref = ref.v * s
     B0 = ref.bind.copy()
@@ -350,8 +385,7 @@ def armar(nombre, it, ref, log=print):
     # La malla reducida, con su textura horneada de la pintada (hornear) y la luz del sol en el color de los vertices
     # (el juego la quita con su luz: src/world/model_light.c).
     vr, fr, _ = animales.reducir(v, f, np.zeros((len(v), 3)), tmax)
-    fuentes = json.load(open(os.path.join(QUEMADAS, "quemadas.json"), encoding="utf-8"))
-    figura = brillo_imagen(os.path.join(QUEMADAS, "imagenes", fuentes[nombre]["imagen"]))
+    figura = brillo_imagen(imagen_de(nombre))
     fo, uvf, img, caras_col = hornear(vr, fr, v[f], uvc, tex, figura, nombre)
     log(f"  textura {TEX} px; la imagen, de brillo {figura[0]:.0f} (de {figura[1][0]:.0f} a {figura[1][1]:.0f})")
     nombres = list(ref.nombres)
@@ -413,23 +447,25 @@ def main():
     import inventario
     import rigs
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("nombres", nargs="*", help="de BRUTOS (sin nombres, todos)")
+    ap.add_argument("nombres", nargs="*", help="de BRUTOS o de RESTOS (sin nombres, todos)")
     ap.add_argument("--vistas", help="la carpeta de las vistas para revisarlo")
     a = ap.parse_args()
-    nombres = a.nombres or list(BRUTOS)
+    nombres = a.nombres or list(BRUTOS) + list(RESTOS)
     for n in nombres:
-        if n not in BRUTOS:
-            raise SystemExit(f"{n}: no esta en BRUTOS")
+        if n not in BRUTOS and n not in RESTOS:
+            raise SystemExit(f"{n}: no esta en BRUTOS ni en RESTOS")
     items, errores = inventario.load()
     if errores:
         raise SystemExit("\n".join(errores))
     por_id = {it["id"]: it for it in items}
-    ref = rigs.leer(os.path.join(ROOT, inventario.path_of(por_id[GIGANTE])))
+    refs = {c: rigs.leer(os.path.join(ROOT, inventario.path_of(por_id[c]))) for c in (GIGANTE, COMUN)}
     fuentes = json.load(open(os.path.join(QUEMADAS, "quemadas.json"), encoding="utf-8"))
+    fuentes.update(json.load(open(os.path.join(NAUFRAGIOS, "naufragios.json"), encoding="utf-8")))
     filas = open(inventario.TSV, encoding="utf-8").read().split("\n")
     indice = {fila.split("\t")[0]: k for k, fila in enumerate(filas) if fila and not fila.startswith("#")}
     for n in nombres:
-        mid = BRUTOS[n][0]
+        _, cuerpo, _, _, mid = familia(n)
+        ref = refs[cuerpo]
         if mid not in por_id:
             raise SystemExit(f"{mid}: falta su fila en assets/inventario.tsv")
         datos = armar(n, por_id[mid], ref)
@@ -441,7 +477,7 @@ def main():
             vistas(n, ref, armar.ultimo, a.vistas)
         c = filas[indice[mid]].split("\t")
         c[3], c[5] = armar.ultimo["medidas"], "importado"
-        c[6] = NOTA.format(malla=fuentes[n]["malla"], imagen=fuentes[n]["imagen"])
+        c[6] = (NOTA if n in BRUTOS else NOTA_RESTOS).format(malla=fuentes[n]["malla"], imagen=os.path.basename(imagen_de(n)))
         filas[indice[mid]] = "\t".join(c)
     open(inventario.TSV, "w", encoding="utf-8").write("\n".join(filas))
     print("Sigue: python3 tools/assets/inventario.py doc")

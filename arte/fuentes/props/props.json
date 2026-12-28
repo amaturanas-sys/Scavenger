@@ -1,0 +1,28 @@
+{
+ "_origen": "Las subio el usuario el 28/12/2026 con los naufragios: las mallas de Hunyuan3D, sin color (5000 triangulos), y las imagenes de Gemini de las que salieron. Las 28 de antes no tienen registro aca (ver arte/fuentes/README.md).",
+ "escudo_mimbre": {
+  "que": "el escudo redondo de mimbre tejido con el borde de cuero: escudo.mano.mimbre",
+  "malla": "hy3d-model.glb",
+  "imagen": "Gemini_Generated_Image_406621ccbf84030d.jpeg",
+  "archivo_imagen": "escudo_mimbre-4.jpg",
+  "sha256_malla": "1ea56217693908ecb122cd8d1af916e5b2133d7cf3475c0fa802c75373d3b34a",
+  "sha256_imagen": "c3f579c400b376b61cc12b2c46ac969eaa45ba935bff6f0921a011694cc15206"
+ },
+ "paves": {
+  "que": "el paves de tablas pintado de rojo y negro, con el umbo de bronce: escudo.grande.paves",
+  "malla": "hy3d-model_1.glb",
+  "imagen": "Gemini_Generated_Image_406621ccbf84030d_1.jpeg",
+  "archivo_imagen": "paves-1.jpg",
+  "sha256_malla": "9724ed386405672527bcb88c5f1051e6c20397c4e368c849cc6e9d967b4992ed",
+  "sha256_imagen": "f4fc55f7f341317ca19cd5abda9eb8f7b0376f7baa504afc637e29d2014c431f"
+ },
+ "guja": {
+  "que": "la guja: la hoja curva con su garfio, el cubo de bronce y el asta con el regaton: arma.larga.guja",
+  "malla": "hy3d-model_2.glb",
+  "imagen": "Gemini_Generated_Image_406621ccbf84030d_2.jpeg",
+  "archivo_imagen": "guja-1.jpg",
+  "sha256_malla": "9e00f429b0f9ae88086881109a08452e3ccdbd22338bf6f6ae1f19d7f6c04fbc",
+  "sha256_imagen": "4688aec42ef75ecef5a97c2279e726b680af6896f7311864686bde85ba4fbd68",
+  "enderezada": "la malla y la imagen vienen en diagonal: la malla, girada 27.5 grados en Z hasta dejar su eje principal en +Y, y la imagen, -22.8 grados hasta dejar la silueta vertical (recortada y a 1024 px); patron.py toma el eje mas largo de la caja"
+ }
+}

@@ -768,6 +768,25 @@ float world_water_resolve(const World *w, const WaterBodies *b, float x, float z
     return n.level;
 }
 
+bool world_river_open(const World *w, int river) {
+    // Por la cadena: el tramo siguiente, el rio en el que desemboca o el desborde del lago al que llega. Cada paso va
+    // aguas abajo, asi que no hay vueltas; el tope, por las dudas.
+    for (int paso = 0; paso < RIVERS_MAX + LAKES_MAX && river >= 0 && river < w->river_count; paso++) {
+        const River *rv = &w->rivers[river];
+        switch (rv->end) {
+        case RIVER_TO_SEA:
+        case RIVER_TO_CANAL: return true;
+        case RIVER_TO_RIVER:
+        case RIVER_TO_NEXT: river = rv->into; break;
+        case RIVER_TO_LAKE: river = rv->into >= 0 && rv->into < w->lake_count ? w->lakes[rv->into].outflow : -1; break;
+        default: return false;
+        }
+    }
+    return false;
+}
+
+bool world_lake_open(const World *w, int lake) { return lake >= 0 && lake < w->lake_count && world_river_open(w, w->lakes[lake].outflow); }
+
 float world_water_now(const World *w, float x, float z, const WaterSeason *s, WaterNow *out) {
     WaterBodies b;
     world_water_bodies(w, x, z, &b);
@@ -1825,6 +1844,156 @@ static void place_quemadas(World *w) {
         }
 }
 
+// ------------------------------------------------------------------ los naufragios (v0.27.0)
+// docs/MUNDO.md, «Los naufragios»: en la orilla del agua abierta (el mar, el canal y los lagos y rios que desaguan al mar),
+// en seco, lejos de la gente, de los lugares y entre si, despues de todo lo demas y con su propio azar.
+#define WRECKS_SEA 8   // los que se buscan en cada orilla (hasta WRECKS_MAX)
+#define WRECKS_CANAL 3
+#define WRECKS_LAKE 3
+#define WRECKS_RIVER 4
+
+static bool wreck_near(float x, float z, float ox, float oz, float d) { return (x - ox) * (x - ox) + (z - oz) * (z - oz) < d * d; }
+
+static bool wreck_wet(const World *w, float x, float z, WaterKind *k) {
+    return world_water(w, x, z, WORLD_WRECK_FLOOD, k) > world_height(w, x, z) - 0.05f;
+}
+
+// Desde (x, z), en el agua, hacia (dx, dz): el primer punto en seco, con el agua de antes en *k. A pasos de paso m (hasta
+// max m) y, entre el ultimo mojado y el primero seco, a medias hasta medio metro.
+static bool wreck_shore_from(const World *w, float x, float z, float dx, float dz, float paso, float max, float *sx,
+                             float *sz, WaterKind *k) {
+    WaterKind antes = WATER_NONE;
+    if (!wreck_wet(w, x, z, &antes)) return false;
+    for (float t0 = 0.0f, t = paso; t <= max; t0 = t, t += paso) {
+        WaterKind kk = WATER_NONE;
+        if (wreck_wet(w, x + dx * t, z + dz * t, &kk)) {
+            antes = kk;
+            continue;
+        }
+        while (t - t0 > 0.5f) {
+            float m = 0.5f * (t0 + t);
+            if (wreck_wet(w, x + dx * m, z + dz * m, &kk)) t0 = m, antes = kk;
+            else t = m;
+        }
+        *sx = x + dx * t, *sz = z + dz * t, *k = antes;
+        return true;
+    }
+    return false;
+}
+
+// Lo que se descarta antes de buscar la orilla: cerca de un pueblo o de otro naufragio (lo vuelve a mirar wreck_ok).
+static bool wreck_maybe(const World *w, float x, float z) {
+    if (!far_from_settlements(w, x, z, 100.0f)) return false;
+    for (int i = 0; i < w->wreck_count; i++)
+        if (wreck_near(x, z, w->wrecks[i].x, w->wrecks[i].z, WORLD_WRECK_APART - 150.0f)) return false;
+    return true;
+}
+
+// ¿Cabe un naufragio en (x, z)? En seco y en llano, donde se llega (world_clamp), sin nieve de todo el año; lejos del
+// campamento, de los pueblos, de las tribus, de los lugares (y de lo quemado), de las cuevas, de las guaridas, de los
+// muelles del canal y de los otros naufragios.
+static bool wreck_ok(const World *w, float x, float z) {
+    if (x * x + z * z < 300.0f * 300.0f || !far_from_settlements(w, x, z, 150.0f)) return false;
+    float cx = x, cz = z;
+    if (world_clamp(w, &cx, &cz) || wreck_wet(w, x, z, NULL) || world_relief(w, x, z, 3.0f) > 1.6f) return false;
+    if (world_height(w, x, z) > w->camp_height + WORLD_SNOW_FREE) return false;
+    for (int i = 0; i < w->tribe_count; i++)
+        if (wreck_near(x, z, w->tribes[i].x, w->tribes[i].z, 100.0f)) return false;
+    for (int i = 0; i < w->site_count; i++) {
+        float d = w->sites[i].kind == SITE_QUEMADA ? QUEMADA_ALCANCE(quemada_radio(w, i)) + 60.0f : 80.0f;
+        if (wreck_near(x, z, w->sites[i].x, w->sites[i].z, d)) return false;
+    }
+    for (int i = 0; i < w->cave_count; i++)
+        if (wreck_near(x, z, w->caves[i].x, w->caves[i].z, 50.0f)) return false;
+    for (int i = 0; i < w->den_count; i++)
+        if (wreck_near(x, z, w->dens[i].x, w->dens[i].z, 50.0f)) return false;
+    for (int i = 0; i < w->canal_pier_count; i++)
+        if (wreck_near(x, z, w->canal_pier_x[i], w->canal_pier_z[i], 60.0f)) return false;
+    for (int i = 0; i < w->wreck_count; i++)
+        if (wreck_near(x, z, w->wrecks[i].x, w->wrecks[i].z, WORLD_WRECK_APART)) return false;
+    return true;
+}
+
+// Uno en (sx, sz), la orilla, con el agua hacia (ux, uz): WORLD_WRECK_DRY m tierra adentro (o, si ahi no se llega, como
+// la orilla del canal, lo justo para llegar). La pieza, segun su agua: en el mar, mas las naves grandes; en el canal,
+// los lagos y los rios, las chicas. A lo largo de la orilla, girada hasta 25 grados. Devuelve 1 si lo puso.
+static int add_wreck(World *w, Rng *rng, float sx, float sz, float ux, float uz, WreckShore shore) {
+    static const float PESO[WRECK_SHORES][WRECK_KINDS] = {
+        { 0.35f, 0.20f, 0.30f, 0.15f }, // el mar
+        { 0.30f, 0.40f, 0.10f, 0.20f }, // el canal
+        { 0.25f, 0.45f, 0.05f, 0.25f }, // los lagos
+        { 0.25f, 0.45f, 0.05f, 0.25f }, // los rios
+    };
+    if (w->wreck_count >= WRECKS_MAX) return 0;
+    float x = sx - ux * WORLD_WRECK_DRY, z = sz - uz * WORLD_WRECK_DRY;
+    for (int k = 0; k < 12; k++) { // tierra adentro hasta donde se llega (la frontera invisible)
+        float cx = x, cz = z;
+        if (!world_clamp(w, &cx, &cz)) break;
+        x -= ux, z -= uz;
+    }
+    if (!wreck_ok(w, x, z)) return 0;
+    Wreck *wr = &w->wrecks[w->wreck_count];
+    wr->x = x, wr->z = z, wr->ux = ux, wr->uz = uz, wr->shore = shore;
+    float u = rng_float(rng), acc = 0.0f;
+    wr->kind = WRECK_ANFORAS;
+    for (int k = 0; k < WRECK_KINDS; k++) {
+        acc += PESO[shore][k];
+        if (u < acc) {
+            wr->kind = (WreckKind)k;
+            break;
+        }
+    }
+    wr->yaw = atan2f(-ux, -uz) + (rng_float(rng) - 0.5f) * 0.87f; // su X (su largo), a lo largo de la orilla: (-uz, ux)
+    wr->seed = rng_next(rng);
+    w->wreck_count++;
+    return 1;
+}
+
+static void place_wrecks(World *w) {
+    Rng rng;
+    rng_seed(&rng, w->seed ^ 0x9A0F4A6Bu);
+    float sx, sz;
+    WaterKind k;
+    // El mar: angulo a angulo, desde mar adentro (120 m mas afuera que la costa, con sus fiordos) hacia la tierra.
+    for (int t = 0, n = 0; t < 400 && n < WRECKS_SEA; t++) {
+        float th = rng_float(&rng) * 2.0f * PI_F, c = cosf(th), s = sinf(th);
+        float re = world_edge_radius(w, th), costa = SHORE_E + fjord_inlet(w, th), r = re - (costa - 120.0f);
+        if (!wreck_maybe(w, c * (re - costa), s * (re - costa))) continue;
+        if (wreck_shore_from(w, c * r, s * r, -c, -s, 6.0f, 300.0f, &sx, &sz, &k) && k == WATER_SEA)
+            n += add_wreck(w, &rng, sx, sz, c, s, WRECK_SEA);
+    }
+    // El canal del bosque: su orilla de adentro (la de afuera es el muro), desde su eje.
+    for (int t = 0, n = 0; t < 160 && n < WRECKS_CANAL; t++) {
+        float th = rng_float(&rng) * 2.0f * PI_F, c = cosf(th), s = sinf(th);
+        float r = world_edge_radius(w, th) - world_canal_offset(w, th);
+        if (!wreck_maybe(w, c * r, s * r)) continue;
+        if (wreck_shore_from(w, c * r, s * r, -c, -s, 3.0f, 80.0f, &sx, &sz, &k) && k == WATER_CANAL)
+            n += add_wreck(w, &rng, sx, sz, c, s, WRECK_CANAL);
+    }
+    // Los lagos que desaguan al mar: desde el medio, hacia un lado cualquiera.
+    for (int t = 0, n = 0; t < 4 * LAKES_MAX && n < WRECKS_LAKE && w->lake_count > 0; t++) {
+        int i = rng_range(&rng, w->lake_count);
+        float a = rng_float(&rng) * 2.0f * PI_F, c = cosf(a), s = sinf(a);
+        const Lake *l = &w->lakes[i];
+        if (!world_lake_open(w, i) || !wreck_maybe(w, l->x + c * l->r, l->z + s * l->r)) continue;
+        if (wreck_shore_from(w, l->x, l->z, c, s, 4.0f, l->r * 3.0f, &sx, &sz, &k) && k == WATER_LAKE)
+            n += add_wreck(w, &rng, sx, sz, -c, -s, WRECK_LAKE);
+    }
+    // Los rios que desaguan al mar (no los arroyos): desde su eje, hacia una orilla.
+    for (int t = 0, n = 0; t < 400 && n < WRECKS_RIVER && w->river_count > 0; t++) {
+        int i = rng_range(&rng, w->river_count);
+        const River *rv = &w->rivers[i];
+        if (rv->kind == RIVER_CREEK || rv->n < 3 || !world_river_open(w, i)) continue;
+        int p = 1 + rng_range(&rng, rv->n - 2);
+        if (!wreck_maybe(w, rv->x[p], rv->z[p])) continue;
+        float dx = rv->x[p + 1] - rv->x[p - 1], dz = rv->z[p + 1] - rv->z[p - 1], l = sqrtf(dx * dx + dz * dz);
+        if (l < 0.5f) continue;
+        float lado = rng_float(&rng) < 0.5f ? 1.0f : -1.0f, nx = -dz / l * lado, nz = dx / l * lado;
+        if (wreck_shore_from(w, rv->x[p], rv->z[p], nx, nz, 2.0f, 60.0f, &sx, &sz, &k) && k == WATER_RIVER)
+            n += add_wreck(w, &rng, sx, sz, -nx, -nz, WRECK_RIVER);
+    }
+}
+
 // El mar que se alcanza desde mar abierto (v0.17.0, docs/MUNDO.md): en la grilla polar de la costa (World.ocean), una
 // celda es baja si alguna de sus esquinas queda bajo el nivel del mar; el mar entra desde el borde por las celdas bajas,
 // tambien de esquina a esquina. Una cuenca bajo el nivel del mar que el relieve aisla queda seca: el nivel del mar es
@@ -2202,6 +2371,7 @@ void world_generate(World *w, uint32_t seed) {
     widen_rivers(w); // y los rios de la v0.18.10
     place_garrison_forts(w); // y los fuertes, con el agua ya como queda
     place_quemadas(w);       // y las tierras quemadas, al final de todo
+    place_wrecks(w);         // y los naufragios (v0.27.0), con el agua y los lugares ya como quedan
 }
 
 const char *site_name(SiteKind k) {

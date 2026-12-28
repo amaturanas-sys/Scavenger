@@ -84,6 +84,10 @@ bool bk_available(BkType t, Region r);
 // La semilla de cada variante de un tipo y una region (siempre la misma). La de la puerta tiene la
 // paridad de la variante: la par cierra el antemuro hacia +Z, como la puerta par de la muralla.
 uint32_t bk_variant_seed(BkType t, Region r, int variant);
+// La variante con que se arma la ruina de un sitio del mundo en (x, z) (0..BK_VARIANTS-1): la de la planta de un
+// asentamiento antiguo (bk_variant_seed de BK_RUIN_TOWN). La usan el dibujo (voxs_site_variant) y los restos de la ruina
+// (restos_en_sitio, src/sim/naufragios.h).
+int bk_site_variant(float x, float z);
 // Arma el edificio en g (que reserva; vox_free al terminar). info (o NULL): sus medidas y su
 // puerta. small: que quepa en BK_SMALL x BK_SMALL. false si no lo tiene la region o no hay memoria.
 bool bk_build(BkType t, Region r, uint32_t seed, bool small, VoxGrid *g, BkInfo *info);

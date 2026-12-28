@@ -55,6 +55,7 @@
 #include "game/apparel_game.h"
 #include "game/botes_game.h"
 #include "game/quemadas_game.h"
+#include "game/naufragios_game.h"
 #include "game/water_game.h"
 #include "game/world_game.h"
 #include "game/title_menu.h"
@@ -912,6 +913,28 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
                 best = h, x = px, z = pz, lx = px * 1.2f, lz = pz * 1.2f, ok = true;
         }
     }
+    if (!strncmp(what, "naufragio", 9)) { // los naufragios (src/sim/naufragios.h): naufragio, el mas cercano al campamento;
+        // naufragio-<n>, el n de World.wrecks; naufragio-mar, -canal, -lago o -rio, el mas cercano de esa orilla. Desde la
+        // tierra, a 9 m (con -cerca al final, a 4), un poco al costado, mirandolo
+        static const char *const ORILLA[WRECK_SHORES] = { "mar", "canal", "lago", "rio" };
+        const char *resto = what[9] == '-' ? what + 10 : "";
+        int cual = -1;
+        float best = 1e30f;
+        for (int i = 0; i < w->wreck_count; i++) {
+            const Wreck *wr = &w->wrecks[i];
+            float d = wr->x * wr->x + wr->z * wr->z;
+            size_t n = strlen(ORILLA[wr->shore]);
+            bool vale = resto[0] >= '0' && resto[0] <= '9'     ? atoi(resto) == i
+                        : !resto[0] || !strcmp(resto, "cerca") ? d < best
+                                                                : !strncmp(resto, ORILLA[wr->shore], n) && (!resto[n] || resto[n] == '-') && d < best;
+            if (vale) best = d, cual = i;
+        }
+        if (cual >= 0) {
+            const Wreck *wr = &w->wrecks[cual];
+            float lejos = strstr(what, "-cerca") ? 4.0f : 9.0f, tx = cosf(wr->yaw), tz = -sinf(wr->yaw);
+            x = wr->x - wr->ux * lejos + tx * 0.4f * lejos, z = wr->z - wr->uz * lejos + tz * 0.4f * lejos, lx = wr->x, lz = wr->z, ok = true;
+        }
+    }
     if (!strcmp(what, "veta") || !strcmp(what, "pantano")) { // el hierro (src/sim/forge.h): la mas cercana de esa clase, a dos pasos
         int n;
         const IronSite *s = forge_sites(t, &n);
@@ -959,6 +982,16 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
         }
         float d = what[8 + n] ? 45.0f : 0.6f * quemada_radio(w, i);
         x = st->x + cosf(st->yaw) * d, z = st->z + sinf(st->yaw) * d, lx = st->x, lz = st->z, ok = true;
+    }
+    for (size_t k = 0; k < sizeof(SITE_PLACES) / sizeof(SITE_PLACES[0]) && !ok; k++) { // restos-<estructura>: a unos pasos del
+        // primer esqueleto de la primera de esa clase que tiene restos (src/sim/naufragios.h), del lado de afuera, mirandolo
+        if (strncmp(what, "restos-", 7) || strcmp(what + 7, SITE_PLACES[k].name)) continue;
+        for (int i = 0; i < w->site_count && !ok; i++) {
+            Resto r[RESTOS_SITIO];
+            if (w->sites[i].kind != SITE_PLACES[k].kind || restos_en_sitio(w, i, r, RESTOS_SITIO) < 1) continue;
+            float dx = r[0].x - w->sites[i].x, dz = r[0].z - w->sites[i].z, l = fmaxf(sqrtf(dx * dx + dz * dz), 0.1f);
+            x = r[0].x + dx / l * 4.0f - dz / l * 1.5f, z = r[0].z + dz / l * 4.0f + dx / l * 1.5f, lx = r[0].x, lz = r[0].z, ok = true;
+        }
     }
     for (size_t k = 0; k < sizeof(SITE_PLACES) / sizeof(SITE_PLACES[0]) && !ok; k++) // una estructura: a unos pasos, mirandola
         for (int i = 0; i < w->site_count && !ok; i++)
@@ -2172,6 +2205,7 @@ int main(int argc, char **argv) {
             if (live && !cave) td_update(&g_actions, &g_combat, &troop, &g_props, &terrain, &player, world_time, dt, log, sizeof(log));
             if (live) ag_update(&g_actions, &troop, &g_climate, g_hazards.seed, world_time, dt, log, sizeof(log));
             if (live && !cave) forge_update(&terrain, &player, &g_memory, world_time, log, sizeof(log)); // las vetas de hierro que pasas
+            if (live && !cave) ng_update(&terrain, &player, &g_memory, world_time, log, sizeof(log)); // los naufragios que ves, al mapa
             if (live && !cave) wd_update(&g_actions, &g_combat, &terrain, &player, &g_memory, log, sizeof(log));
             if (live)
                 wg_update(&g_actions, &troop, &player, &g_props, &g_hazards, &g_climate, tribe_fire, &terrain,
@@ -2462,6 +2496,7 @@ int main(int argc, char **argv) {
         if (!gallery_mode) wd_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime());
         if (!gallery_mode) ct_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime(), world_time); // las ciudades y aldeas
         if (!gallery_mode) qg_draw_world(&g_props, &terrain, player.pos); // las tierras quemadas: sus focos arden
+        if (!gallery_mode) ng_draw_world(&g_props, &terrain, player.pos); // los naufragios y los esqueletos de las ruinas
         perf_end(PERF_PLACES);
         if (!gallery_mode) dg_draw_world(&terrain); // calaveras y huesos donde murio el jugador
         perf_begin(PERF_PEOPLE); // las naves de los embarcaderos, con sus remeros y el pescador
@@ -2586,6 +2621,7 @@ int main(int argc, char **argv) {
                 td_draw_hud(VIRTUAL_W, VIRTUAL_H);
                 ct_draw_hud(VIRTUAL_W, VIRTUAL_H); // F junto a la muralla: la escala, la puerta
                 forge_draw_hud(&terrain, &player, VIRTUAL_W, VIRTUAL_H); // F junto a una veta
+                ng_draw_hud(&g_actions, &terrain, &player, VIRTUAL_W, VIRTUAL_H); // F junto a un naufragio
             }
             ig_draw(&g_actions, &g_combat, &g_props, &player, VIRTUAL_W, VIRTUAL_H);
             if (!ig_blocks_input(&g_actions) && !ga_menu_open(&g_actions)) tg_draw_hud(&g_actions, VIRTUAL_W, VIRTUAL_H);

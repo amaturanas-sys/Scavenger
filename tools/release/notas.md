@@ -1,6 +1,14 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: lo de Freebuff, revisado
+## Novedades: los naufragios y los restos
+
+- **Naufragios en la orilla:** el casco partido de una nave, un tramo de casco, un pecio con su carga o una pila de ánforas, varados en la costa del mar, en el canal del bosque y en los lagos y ríos que desaguan en ellos. Hay de 16 a 18 por mundo, en seco todo el año.
+- **Sus muertos:** esqueletos con casco y coraza de bronce, tendidos junto a la nave; a veces, uno sobre sus tablas.
+- **Su botín:** al verlos quedan en tu mapa (M); con F los registras una sola vez: plata (más en el mar), el cobre de la carga, perlas, coral o ámbar, joyas y, a veces, el casco y el sable de bronce de un muerto.
+- **Restos en las ruinas:** también hay esqueletos en las fortalezas derruidas, la ciudad enterrada, los kurganes y los asentamientos antiguos, y entre los caídos de las tierras quemadas.
+- **Escudos y guja nuevos:** el escudo de mimbre de los nómadas, el pavés rojo de los soldados del imperio y la guja.
+
+## De la v0.26.0: lo de Freebuff, revisado
 
 - **Las llamas en gota:** antorchas, lámparas, flechas encendidas y fogatas, con lenguas por capas que tiemblan con el viento, en lugar de bolas y conos.
 - **Cuevas más hondas:** pasillos más altos y con más vueltas, y salas más grandes.
