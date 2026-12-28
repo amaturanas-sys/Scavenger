@@ -92,7 +92,8 @@ bool flota_paso(Flota *f, FlotaAguaFn agua, const void *ud, float vx, float vz, 
         f->escora += f->vesc * h;
         f->x += vx * inmersion * h;
         f->z += vz * inmersion * h;
-        // La postura cambia lo que se hunde: se vuelve a medir para el paso siguiente.
+        // La postura cambia lo que se hunde: se vuelve a medir para el paso siguiente (tambien cuanto la arrastra la
+        // corriente: en el aire, nada).
         inmerso = 0.0f;
         for (int m = 0; m < FLOTA_MARCAS; m++) {
             float lx = MX[m] * 0.5f * f->largo, lz = MZ[m] * 0.5f * f->manga;
@@ -100,6 +101,7 @@ bool flota_paso(Flota *f, FlotaAguaFn agua, const void *ud, float vx, float vz, 
             marcas[m] = clampf(agua(ud, wx, wz) - flota_altura(f, lx, lz), 0.0f, f->alto);
             inmerso += marcas[m];
         }
+        inmersion = clampf(inmerso * area / (area_total * f->calado), 0.0f, 1.0f);
     }
     movido = fabsf(f->vy) > 1e-6f || fabsf(f->vcab) > 1e-6f || fabsf(f->vesc) > 1e-6f || fabsf(vx) + fabsf(vz) > 0.0f;
     // Quieta: sin velocidad y con el empuje igual al peso; tras FLOTA_REPOSO s seguidos, a dormir.

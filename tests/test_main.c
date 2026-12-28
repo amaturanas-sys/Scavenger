@@ -11054,6 +11054,39 @@ static void test_cave_cine_entry(void) {
     CHECK(a.total == t0);
 }
 
+// Saltar la escena de la entrada (cave_cine_skip): desde cualquier fase pasa al negro del final, con la espada y la
+// antorcha encendida ya en las manos, y la escena termina en CAVE_CINE_FADE_S. Saltar cuando el negro ya cae no cambia
+// nada. La camara mira entre el jugador y la boca: mas adelante cuanto mas le falta hasta el umbral.
+static void test_cave_cine_skip(void) {
+    for (int fase = CAVE_CINE_SETTLE; fase <= CAVE_CINE_WALK; fase++) {
+        CaveCine c;
+        cave_cine_start(&c, 0.0f, 0.0f);
+        for (int i = 0; i < 400 && c.phase != (CaveCinePhase)fase; i++) cave_cine_advance(&c, 0.05f);
+        cave_cine_advance(&c, 0.01f);
+        CHECK(c.phase == (CaveCinePhase)fase);
+        cave_cine_skip(&c);
+        CHECK(c.phase == CAVE_CINE_WALK && c.sword_out && c.torch_out && c.torch_lit && !c.done);
+        float t = 0.0f;
+        for (int i = 0; i < 600 && !c.done; i++) cave_cine_advance(&c, 1.0f / 60.0f), t += 1.0f / 60.0f;
+        CHECK(c.done && fabsf(t - CAVE_CINE_FADE_S) < 0.05f && c.z == CAVE_CINE_END_Z);
+    }
+    CaveCine d;
+    cave_cine_start(&d, 0.0f, 0.0f);
+    cave_cine_skip(&d);
+    cave_cine_advance(&d, 0.5f);
+    float z = d.z, fade = d.fade, tt = d.t;
+    cave_cine_skip(&d);
+    CHECK(d.z == z && d.fade == fade && d.t == tt && d.fade > 0.0f);
+    CaveCine e;
+    cave_cine_start(&e, 0.0f, 0.0f);
+    float a0 = 0.0f, a1 = 0.0f, nada = 0.0f;
+    cave_cine_camera(&e, &nada, &nada, &a0, &nada, &nada);
+    cave_cine_skip(&e);
+    for (int i = 0; i < 100 && !e.done; i++) cave_cine_advance(&e, 0.1f);
+    cave_cine_camera(&e, &nada, &nada, &a1, &nada, &nada);
+    CHECK(e.done && a0 > a1 + 2.0f && fabsf(a1 - CAVE_CINE_CAM_AHEAD) < 1e-4f);
+}
+
 int main(void) {
     RUN(test_recruit_and_roles);
     RUN(test_progress_levels);
@@ -11271,6 +11304,7 @@ int main(void) {
     RUN(test_armas_gente);
     RUN(test_armas_largas);
     RUN(test_cave_cine_entry);
+    RUN(test_cave_cine_skip);
     printf("\n%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }

@@ -19,10 +19,13 @@
 #define CAVE_CINE_SWORD_AT 0.36f  // fraccion de desenfundar en que la espada pasa a la mano
 #define CAVE_CINE_TORCH_AT 0.24f  // fraccion de encender en que la antorcha pasa a la mano
 #define CAVE_CINE_LIGHT_AT 0.62f  // fraccion de encender en que la antorcha prende
-// La camara: de costado, un poco atras y arriba del jugador, mirando hacia la boca (el angulo hacia la entrada).
-#define CAVE_CINE_CAM_SIDE 5.2f
+// La camara: de costado, un poco atras y arriba del jugador, mirando hacia la boca (el angulo hacia la entrada). Mira
+// CAVE_CINE_CAM_AHEAD delante de el mas CAVE_CINE_CAM_TOWARD de lo que le falta hasta el umbral: el jugador y la boca
+// quedan en el cuadro (mirando solo 1,15 m delante, la boca quedaba cortada en el borde de la imagen).
+#define CAVE_CINE_CAM_SIDE 6.2f
 #define CAVE_CINE_CAM_BACK 0.5f
 #define CAVE_CINE_CAM_AHEAD 1.15f
+#define CAVE_CINE_CAM_TOWARD 0.45f
 #define CAVE_CINE_CAM_H 1.85f
 #define CAVE_CINE_LOOK_H 1.15f
 
@@ -49,7 +52,11 @@ void cave_cine_advance(CaveCine *c, float dt);
 // El clip que le toca al cuerpo en esta fase ("idle", "desenfundar", "encender", "acechar"), o NULL.
 const char *cave_cine_clip(const CaveCine *c);
 // La camara de costado en el espacio de la cueva: lado (+x), atras del jugador, punto al que mira (delante y a
-// que altura sobre sus pies) y altura de la camara sobre los pies.
+// que altura sobre sus pies) y altura de la camara sobre los pies. El punto al que mira se va acercando a el a medida
+// que llega a la boca (CAVE_CINE_CAM_TOWARD).
 void cave_cine_camera(const CaveCine *c, float *side, float *back, float *ahead, float *height, float *look_h);
+// Salta lo que falta de la escena (Esc, Enter, F o un toque): pasa al negro del final, con la espada y la antorcha
+// encendida ya en las manos y los ultimos pasos hasta el umbral (CAVE_CINE_FADE_S). Si el negro ya cae, nada.
+void cave_cine_skip(CaveCine *c);
 
 #endif

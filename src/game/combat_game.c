@@ -2729,7 +2729,7 @@ static void member_fight(Combat *cb, GameActions *ga, Troop *troop, Props *props
                 float speed = 5.0f * health_speed_scale(&m->health) * armor_speed_scale(&m->armor), x0 = n->pos.x, z0 = n->pos.z;
                 ng_step(n, &n->pos, at, MEMBER_RADIUS, speed, dt, NULL);
                 terrain_wade_step(t, x0, z0, n->pos.y, &n->pos.x, &n->pos.z);
-            terrain_water_push(t, &n->pos.x, &n->pos.z, n->pos.y, dt);
+                terrain_water_push(t, &n->pos.x, &n->pos.z, n->pos.y, dt);
                 n->pos.y = terrain_body_y(t, n->pos.x, n->pos.z, n->pos.y);
             } else { // la levanta
                 props_remove(props, wp);
