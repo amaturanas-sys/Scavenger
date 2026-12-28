@@ -1,6 +1,15 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: las texturas de la gente y los brutos
+## Novedades: lo de Freebuff, revisado
+
+- **Las llamas en gota:** antorchas, lámparas, flechas encendidas y fogatas, con lenguas por capas que tiemblan con el viento, en lugar de bolas y conos.
+- **Cuevas más hondas:** pasillos más altos y con más vueltas, y salas más grandes.
+- **Los ríos sin cortes:** donde el agua pasa a ras de un banco de grava, una lámina fina la continúa.
+- **Lobos que se agarran:** los cánidos cargan en zigzag, saltan y se te prenden; mantén K para cubrirte y, con K, pulsa H para apuñalarlos. A quien va a caballo no se le agarran.
+- **Manadas y refugio:** las manadas recorren el mundo; con ventisca o tormenta, los animales se guarecen en cuevas, bajo rocas y árboles. Los perros de la tribu duermen de día junto a su cuenco, y un enemigo cerca los despierta.
+- **La escena de la cueva se salta:** con Esc, Enter, F o un toque en la pantalla, y ahora se ve la boca entera.
+
+## De la v0.25.0: las texturas de la gente y los brutos
 
 - **La gente, sin manchas:** las 68 personas, rehechas. Lo que no se ve de frente sale de su propia parte de la malla pintada: las espaldas claras de los mantos ya no salen a manchas pardas. Las manos llevan el tono de la piel de la cara.
 - **La piel, solo donde va:** la cara, el cuello y las manos, y el pecho y los brazos de los que van al aire. Un velo, una túnica o una camisa del tono de la cara ya no se tiñen como piel.
