@@ -523,6 +523,9 @@ misma mancha, siempre igual.
   su vida, se desmaya y despierta al borde de la mancha (moral −3). Los de la tribu pueden morir.
 - **Los brutos:** de 2 a 4 por mancha, gigantes de 2,7 m (los seis del usuario, `personaje.bruto.*`, con el esqueleto y
   los clips del cuerpo gigante).
+  - Desde la v0.25.0, cada uno con una textura de 256 px como la de la gente (`tools/modelos/brutos.py`, `hornear`): la de
+    su malla pintada por Hunyuan3D, con la luz de su imagen (la pintada salía un 20 a 25 % más oscura) y sin el humo de
+    los hombros. Hasta la v0.23.0, un color plano por cara.
   - Rondan, persiguen a quien entra y nunca salen de lo quemado: el que va tras alguien que salió se planta en el borde.
   - Mucha vida (400) y golpes lentos y pesados; no huyen, no sangran y no se les gana la espalda.
   - Desde la v0.23.0, cada uno con su arma grande, a dos manos y a ×1,6 de su tamaño (`quemada_bruto_arma`,

@@ -274,6 +274,30 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las texturas de la gente y los brutos (v0.25.0):
+- **La gente, sin manchas:** las 68 personas, rearmadas sin volver a pintarlas. Lo que no se ve de frente sale de su
+  pintada, cada texel de su propio triángulo: antes, del triángulo más cercano, que podía ser la cara de adentro del
+  manto, y las espaldas claras salían a manchas pardas (de #22 a #24). Las manos llevan el tono de la piel de la cara.
+- **La piel, solo donde va:** la cara, el cuello y las manos, y el pecho y los brazos de los que los llevan al aire (#60,
+  #64, #66 y #67). El velo de #27, la túnica de #56 y la camisa de #68, del tono de la cara, ya no se tiñen como piel.
+- **Los brutos, con textura:** los seis, con una de 256 px como la de la gente (antes, un color plano por cara), con la
+  luz de su imagen (la pintada salía un 20 a 25 % más oscura) y sin el humo rosado de los hombros del de púas. El de
+  bronce vuelve a su alto de 2,68 m: cada vez que se rearmaba quedaba más bajo.
+- **La ficha de las 80 figuras:** las personas, los brutos, los caídos, los cuerpos base y el protagonista, de frente,
+  de lado y de espaldas, antes y después, para revisar las texturas.
+- **Con ella, lo de Freebuff después de la v0.24.0:**
+  - la física del agua (PR #222; ver [AGUA.md](docs/AGUA.md), «La física del agua»): la corriente de los ríos arrastra
+    aguas abajo a quien vadea o nada (hasta 1,4 m/s), la misma que mueve la textura del agua; las naves flotan con
+    cuatro marcas y se mecen, cabecean y se escoran con las olas; la cortina de las cascadas llega al agua que las
+    recibe, sin rendijas;
+  - la escena de la entrada a la cueva (PR #225): al explorar una boca, el jugador desenfunda la espada, enciende la
+    antorcha y se acerca con cautela, de costado, hasta que el negro da paso a la cueva.
+
+Pruebas: `test_personajes_tela_delgada`, `test_personajes_gemelas`, `test_personajes_piel_de_manos`,
+`test_rigs_escribir_textura`, `test_brutos_quitar_humo` y `test_brutos_hornear`, nuevas, en
+`tools/modelos/test_modelos.py`; de Freebuff, `test_water_current`, `test_buoyancy_equilibrium`,
+`test_waterfall_no_gap` y `test_cave_cine_entry`, en `sim_tests`, y `--ir boca-abandonada --explorar`.
+
 El agua estilizada (v0.24.0):
 - **La hondura tiñe el agua:** clara y transparente junto a la orilla, con el lecho a la vista, y teal oscuro y opaca
   en lo hondo; el mar conserva su color por hondura (`sea_tint`).

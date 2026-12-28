@@ -62,7 +62,7 @@ El del patrón del usuario, en el cuerpo común (`assets/models/README.md`, «El
 | ![La liebre salta](capturas/liebre_saltos.png) | **La liebre a saltos** (`--liebre paso --vista media --dia 10`, ocho cuadros seguidos): sentada en cuclillas, salta, cae sobre las manos y se vuelve a sentar; quieta mientras está sentada (v0.17.5). |
 | ![La liebre huye](capturas/liebre_huida.png) | **La liebre huye** (`--liebre galope --vista media`, con nieve): blanca, al galope a saltos largos (v0.17.5). |
 | ![La banda](capturas/gente_banda.png) | **Una banda de bandidos** (`--enemigos bandidos --vista cerca`, 110 cuadros): cada uno es una de las 67 personas, elegida por su papel y su región, con sus colores; sin nada encima, solo lo que empuña (v0.18.0). |
-| ![Una persona](capturas/gente_persona.png) | **Una persona** (`--ver personaje.gente.p24 --patron empunado`): la malla de Hunyuan3D tal cual, con el esqueleto del maniquí y los clips de su clase, y la textura por partes: lo de frente, de su imagen; lo demás, de su pintada de Hunyuan3D-2 Paint (v0.18.1). |
+| ![Una persona](capturas/gente_persona.png) | **Una persona** (`--ver personaje.gente.p24 --patron empunado`): la malla de Hunyuan3D tal cual, con el esqueleto del maniquí y los clips de su clase, y la textura por partes: lo de frente, de su imagen; lo demás, de su pintada de Hunyuan3D-2 Paint (v0.18.1), cada texel de su propio triángulo (v0.25.0). |
 | ![Botín](capturas/15_botin.png) | **Bolsas de botín** (`--botin`). |
 | ![Galería](capturas/16_galeria.png) | **Galería de modelos** (`--galeria`): todos los objetos del inventario a escala. |
 
@@ -314,7 +314,7 @@ verano (`--dia 11`, mundo 1206):
 | ![El pueblo](capturas/quemadas_pueblo.png) | **El pueblo quemado** (`--ir quemada-estepa-ruina-7`): el cuartel y las casas del usuario, tiznados, con un árbol retorcido entre ellos. |
 | ![El torreón](capturas/quemadas_torreon.png) | **El torreón** (`--ir quemada-estepa-ruina-6`): el de varios pisos, roto de un lado. |
 | ![Un campo](capturas/quemadas_campo.png) | **Un campo de caídos** (`--ir quemada-estepa-ruina-16`): al fondo, el disco del usuario con sus muertos, hundido hasta su suelo en el filo de lo negro, donde empieza el pasto seco; a la izquierda, una casa quemada, y detrás del jugador se acerca un bruto. |
-| ![Un bruto](capturas/quemadas_bruto.png) | **Un bruto** (`--ir quemada-bosque-bruto`): sale al cruce, de 2,7 m, entre los árboles retorcidos, las piedras de un pedregal y las grietas, con su hacha grande (desde la v0.23.0): el corte ya sangra en la barra del jugador. |
+| ![Un bruto](capturas/quemadas_bruto.png) | **Un bruto** (`--ir quemada-bosque-bruto`): sale al cruce, de 2,7 m, entre los árboles retorcidos, las piedras de un pedregal y las grietas, con su hacha grande (desde la v0.23.0) y su textura (desde la v0.25.0): el corte ya sangra en la barra del jugador. |
 | ![Las brasas](capturas/quemadas_brasas.png) | **Las brasas, de noche** (`--minuto 25 --ir quemada-bosque-cerca --vista media`): la ceniza guarda brasas que titilan, saltan chispas, cae ceniza encendida y el humo deja su velo; alrededor, los árboles retorcidos del usuario. |
 
 ### Las ciudadelas
@@ -406,6 +406,17 @@ cuadro 6):
 | ![Desarmado](capturas/armas_desarmado.png) | **El jugador, desarmado** (`--armas desarmado --vista media`): el sable cayó a sus pies; la barra dice «solo escudo» y no lo empuña hasta recogerlo con `F`. |
 | ![La escolta pelea](capturas/armas_escolta.png) | **La escolta pelea con las suyas** (`--escolta atacar --armas pelea --vista media`, 120 cuadros): cada uno con el arma de su oficio en la mano. |
 | ![Lo guardado](capturas/armas_guardadas.png) | **En paz, guardadas** (`--escolta seguir --giro-camara 180 --vista cerca`): el escudo a la espalda y las armas al cinto. |
+
+### Las texturas de la gente y los brutos (v0.25.0)
+
+Las 68 personas rearmadas con la textura corregida y los seis brutos con su textura de 256 px
+([PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md), «Lo hecho en la fase 3», y [MUNDO.md](MUNDO.md), «Las
+tierras quemadas»). En la galería (`--ver`):
+
+| | |
+|---|---|
+| ![La espalda de un manto](capturas/texturas_espalda.png) | **La espalda de un manto** (`--ver personaje.gente.p24 --desde atras --vista cerca`): cada texel, de su propio triángulo de la pintada; antes, el triángulo más cercano podía ser la cara de adentro del manto, y la espalda salía a manchas pardas. |
+| ![Un bruto con su textura](capturas/texturas_bruto.png) | **Un bruto con su textura** (`--ver personaje.bruto.puas --desde tres_cuartos --vista cerca`): el de púas, con las escamas y las púas de su imagen, más claro (la pintada salía un 20 a 25 % más oscura) y sin el humo rosado de los hombros. Hasta la v0.23.0, un color plano por cara. |
 
 ### El bosque desde arriba
 

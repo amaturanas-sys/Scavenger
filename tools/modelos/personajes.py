@@ -726,6 +726,19 @@ def armar_persona(num, log=print):
 # ropa, el tocado, el pelo y la piel de cada persona.
 REGIONES = ("cabeza", "torso", "brazo_l", "brazo_r", "pierna_l", "pierna_r")
 CAPAS = ("piel", "pelo", "tocado", "ropa1", "ropa2", "cuero", "metal", "pieles")  # CAPA_* de src/sim/gente.h
+# La piel (el juego la tiñe del tono de la persona), solo donde va: la cara de frente y de los lados (sin las orejas ni la
+# nuca), del menton a la frente, el cuello y las manos. Un manto, un velo o una tunica del tono de la cara salian piel: el
+# manto claro de #27, la tunica dorada de #56, la camisa crema de #68.
+CARA_LADOS = 80.0  # grados alrededor de la cabeza, desde el frente, que son cara
+CARA_FRENTE = 0.11  # m sobre la punta de la nariz: la frente
+CARA_MENTON = 0.08  # m bajo la punta de la nariz: de ahi para abajo, el cuello
+# El tono de la piel, de las manos y no de la cara: los que la llevan tapada con un velo (los del desierto, #26 a #33 y
+# #35; #40, con una mascara parda) y aquellos cuya mancha de la cara es otra cosa (#56, su gorro dorado; #68, el cuello
+# de su camisa crema).
+PIEL_DE_MANOS = {26, 27, 28, 29, 30, 31, 32, 33, 35, 40, 56, 68}
+# La piel del cuerpo (el pecho y los brazos al aire), solo en los que la llevan, como en su imagen: #60 (el pecho con
+# correas) y #64, #66 y #67 (bajo la piel de oso).
+PIEL_CUERPO = {60, 64, 66, 67}
 CABEZA_DENSIDAD = 1.6  # la cabeza lleva mas texeles por metro que el resto: la cara se reconoce
 FRENTE_DENSIDAD = 1.25  # y el frente, que trae el detalle de la imagen, mas que los lados pintados
 VISTA = 0.45  # un texel sale de la imagen si se ve en ella: su normal mira a +Z al menos este coseno, y nada lo tapa
@@ -1030,9 +1043,10 @@ def paleta(c, k, rng, vueltas=12):
     return C, np.argmin(((c[:, None, :] - C[None]) ** 2).sum(-1), axis=1)
 
 
-def piel_de(im, mm):
+def piel_de(im, mm, de_manos=False):
     """El color de la piel de la persona en su imagen: la mancha de piel mas grande de la cara (arriba y al centro) o,
-    con la cara tapada, la de las manos (las puntas de los brazos abiertos). None si no se le ve piel."""
+    con la cara tapada, la de las manos (las puntas de los brazos abiertos). Con de_manos, la de las manos aunque la cara
+    traiga una mancha (PIEL_DE_MANOS). None si no se le ve piel."""
     c = im.astype(float) / 255.0
     h, s, v = tono(c)
     pielosa = mm & (c[..., 0] > c[..., 1]) & (c[..., 1] > c[..., 2]) & (h < 40) & (s > 0.15) & (s < 0.7) & (v > 0.3)
@@ -1041,7 +1055,7 @@ def piel_de(im, mm):
     cx = 0.5 * (x0 + x1)
     zonas = (((ys.min(), int(y0 + 0.22 * (y1 - y0))), (int(cx - 0.12 * (x1 - x0)), int(cx + 0.12 * (x1 - x0)))),
              ((y0, y1), (x0, int(x0 + 0.06 * (x1 - x0)))), ((y0, y1), (int(x1 - 0.06 * (x1 - x0)), x1 + 1)))
-    for (a0, a1), (b0, b1) in zonas:
+    for (a0, a1), (b0, b1) in zonas[1:] if de_manos else zonas:
         zona = np.zeros_like(mm)
         zona[a0:a1, b0:b1] = True
         lab, n = ndimage.label(pielosa & zona)
@@ -1175,12 +1189,17 @@ def calce_pintada(v, P):
     return mejor
 
 
-def color_pintado(P, F, UV, tex, p, k=6):
+def color_pintado(P, F, UV, tex, p, k=6, n=None):
     """El color de la textura de la pintada en los puntos p (en sus coordenadas, sobre su superficie): del triangulo mas
     cercano entre los k de centro mas cercano, con sus baricentricas, la UV (con el origen abajo, como la da trimesh) y
-    el texel."""
+    el texel. Con las normales n de los puntos (en las mismas coordenadas), entre los 2k mas cercanos y solo de los de
+    cara al mismo lado (si hay alguno): en una tela delgada (un manto, una capa) la cara de adentro esta a milimetros de la
+    de afuera, y ninguna vista la vio, asi que Hunyuan3D la rellena a manchas pardas y grises (salian en la espalda de
+    los mantos de #24 y #30, y verde el chaleco de #54)."""
     from scipy.spatial import cKDTree
     tri = P[F]
+    if n is not None:
+        k = 2 * k
     _, cand = cKDTree(tri.mean(1)).query(p, k=min(k, len(F)))
     cand = cand.reshape(len(p), -1)
     a = tri[cand, 0]
@@ -1191,13 +1210,45 @@ def color_pintado(P, F, UV, tex, p, k=6):
     l2, l3 = (d22 * w1 - d12 * w2) / den, (d11 * w2 - d12 * w1) / den
     lam = np.clip(np.stack([1.0 - l2 - l3, l2, l3], -1), 0.0, 1.0)
     lam /= np.maximum(lam.sum(-1, keepdims=True), 1e-12)
-    j = np.argmin(np.linalg.norm((lam[..., None] * tri[cand]).sum(-2) - p[:, None], axis=-1), axis=1)
+    dist = np.linalg.norm((lam[..., None] * tri[cand]).sum(-2) - p[:, None], axis=-1)
+    if n is not None:
+        nf = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        nf /= np.maximum(np.linalg.norm(nf, axis=1, keepdims=True), 1e-12)
+        dist = dist + 1e3 * ((nf[cand] * n[:, None]).sum(-1) <= 0.0)  # los de cara al otro lado, al final
+    j = np.argmin(dist, axis=1)
     n = np.arange(len(p))
-    uv = (lam[n, j][..., None] * UV[F[cand[n, j]]]).sum(-2)
+    return texel_de(tex, (lam[n, j][..., None] * UV[F[cand[n, j]]]).sum(-2))
+
+
+def texel_de(tex, uv):
+    """El color de la textura tex en las uv (con el origen abajo, como la da trimesh)."""
     alto, ancho = tex.shape[:2]
     col = np.clip(np.floor(uv[:, 0] * ancho).astype(np.int64), 0, ancho - 1)
     fil = np.clip(np.floor((1.0 - uv[:, 1]) * alto).astype(np.int64), 0, alto - 1)
     return tex[fil, col].astype(float)
+
+
+def gemelas(v0, f, P, F, R, s, t):
+    """La cara gemela en la pintada (P, F: la misma malla, con los vertices repetidos en las costuras de su UV) de cada
+    cara de (v0, f), con los mismos tres puntos (calce_pintada: R, s, t): su indice, o -1 si no tiene (las membranas, con
+    sus tres vertices en el mismo lugar), y para cada vertice de la nuestra, cual de los de ella esta en su lugar. Con la
+    gemela, cada texel lee la pintada en su propio triangulo: el mas cercano por los centros podia ser otro (un pliegue,
+    el pelo que cae sobre la espalda, la cara de adentro del manto) y dejaba manchas pardas en las espaldas claras."""
+    from scipy.spatial import cKDTree
+    _, lugar = np.unique(np.round(P, 6), axis=0, return_inverse=True)
+    lugar = np.asarray(lugar).ravel()
+    d, cerca = cKDTree(P).query((v0 @ R.T) * s + t)
+    nuestro = np.where(d < 1e-5 * np.linalg.norm(P.max(0) - P.min(0)), lugar[cerca], -1)
+    clave = {}
+    for j, tri in enumerate(lugar[F]):
+        clave.setdefault(tuple(sorted(tri.tolist())), j)
+    gem, orden = np.full(len(f), -1, np.int64), np.zeros((len(f), 3), np.int64)
+    for c, tri in enumerate(nuestro[f].tolist()):
+        j = clave.get(tuple(sorted(tri)), -1) if min(tri) >= 0 and len(set(tri)) == 3 else -1
+        if j >= 0:
+            suyos = lugar[F[j]].tolist()
+            gem[c], orden[c] = j, [suyos.index(x) for x in tri]
+    return gem, orden
 
 
 RACIMOS = 10  # los grupos de color de la pintada que se llevan, cada uno, a lo que muestra la imagen (calibrar_pintada)
@@ -1316,10 +1367,11 @@ def dos_grupos(c, peso):
     return dos, float(np.linalg.norm(a0 - a1))
 
 
-def capas_por_prendas(capa, hay, pos, metro, color, cab, manos):
+def capas_por_prendas(capa, hay, pos, metro, color, cab, manos, cuerpo_al_aire=False):
     """Las capas de color de cada texel de hay (capa: de su color, rugoso y lugar; ver la nota de CAPA_K), por prendas:
     cada region del mismo color, de una capa, y cada prenda (las regiones de color parecido), de la misma. pos, en
-    unidades de la malla (metro por metro); color, RGB; cab, la cabeza; manos, las manos."""
+    unidades de la malla (metro por metro); color, RGB; cab, la cabeza; manos, las manos. Con cuerpo_al_aire (PIEL_CUERPO),
+    la piel suelta queda: las correas de #60 parten su pecho en manchas que no tocan la cabeza ni las manos."""
     from scipy.cluster.hierarchy import fcluster, linkage
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
@@ -1344,7 +1396,7 @@ def capas_por_prendas(capa, hay, pos, metro, color, cab, manos):
     nc, comp = connected_components(coo_matrix((np.ones(m.sum()), (i[m], j[m])), shape=(n, n)), directed=False)
     ancla = np.zeros(nc, bool)
     ancla[comp[es & (cb | manos[hay])]] = True
-    suelta = es & ~ancla[comp]
+    suelta = es & ~ancla[comp] & ~cuerpo_al_aire
     lab[suelta] = np.where(cb[suelta], PELO, R1)
     # 1. Las regiones, sin cruzar de la piel a lo demas ni de la cabeza al cuerpo; el color, con el de sus vecinos.
     grupo = np.where(lab == PIEL, 0, np.where(cb, 1, 2))
@@ -1433,10 +1485,11 @@ def textura(d, log=print):
     orig, uv, fn, carta, cajas = atlas(v0, f, reg, marcos)
     vn = normales(v0, f)
     cara = np.full((TEX, TEX), -1, np.int64)
-    pos, nor = np.zeros((TEX, TEX, 3)), np.zeros((TEX, TEX, 3))
+    pos, nor, bar = np.zeros((TEX, TEX, 3)), np.zeros((TEX, TEX, 3)), np.zeros((TEX, TEX, 3))
     for t, fil, col, l1, l2, l3 in triangulos(uv[fn] * TEX, TEX, TEX):
         ia = f[t]
         cara[fil, col] = t
+        bar[fil, col] = np.stack([l1, l2, l3], -1)
         pos[fil, col] = l1[:, None] * v0[ia[0]] + l2[:, None] * v0[ia[1]] + l3[:, None] * v0[ia[2]]
         nn = l1[:, None] * vn[ia[0]] + l2[:, None] * vn[ia[1]] + l3[:, None] * vn[ia[2]]
         nor[fil, col] = nn / np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-12)
@@ -1460,10 +1513,11 @@ def textura(d, log=print):
     color, rugoso = np.zeros((TEX, TEX, 3)), np.zeros((TEX, TEX))
     py, px = iy[ri[visto], ci[visto]], ix[ri[visto], ci[visto]]
     color[visto], rugoso[visto] = pint[py, px], relieve[py, px]
-    # La piel: del tono de la de su cara (o sus manos), y donde puede ir: la cabeza y las manos; en lo demas (un brazo
-    # desnudo, el pecho), solo si es lisa. Un cuero o una lana beige del mismo tono no es piel.
-    ref = piel_de(im, mm)
+    # La piel: del tono de la de su cara (o de sus manos: PIEL_DE_MANOS), y solo donde va (zona_piel, abajo: la cara, el
+    # cuello y las manos; el cuerpo, en PIEL_CUERPO). Un cuero o una lana beige del mismo tono no es piel.
+    ref = piel_de(im, mm, num in PIEL_DE_MANOS)
     piel = np.zeros_like(visto)
+    parece = np.zeros_like(visto)
     manos = np.zeros_like(visto)
     for r_, (h0, h1) in ((2, ("upperarm_l", "hand_l")), (3, ("upperarm_r", "hand_r"))):
         o, ax = marcos[r_]
@@ -1473,7 +1527,6 @@ def textura(d, log=print):
         hp, sp, vp = tono(color / 255.0)
         parece = visto & (np.linalg.norm(color - ref, axis=-1) < 60.0) & (np.abs((hp - hr + 180.0) % 360.0 - 180.0) < 10.0) & \
             (np.abs(sp - sr) < 0.15) & (np.abs(vp - vr) < 0.3)
-        piel = parece & ((treg == 0) | manos | (rugoso < 0.06))
     # 3. Lo que no se ve: el color de lo visto de la misma region, a la misma altura (a lo largo de su hueso) y del lado
     #    mas cercano alrededor de el, con un temblor de pincel. La espalda sigue a los costados (la faja da la vuelta, el
     #    frente abierto de un abrigo no) y la nuca, al pelo o al tocado de los lados, no a la cara.
@@ -1496,11 +1549,22 @@ def textura(d, log=print):
     cab = treg == 0
     nariz = pos[cab & visto][np.argmax(pos[cab & visto][:, 2])] if (cab & visto).any() else None
     cara_zona = np.zeros_like(hay)
+    # Donde puede ir la piel (CARA_LADOS): la cara de frente y de los lados, del cuello a la frente, y las manos; el
+    # cuerpo, solo en los que lo llevan al aire (PIEL_CUERPO), aunque no sea liso: un pecho de musculos marcados tiene
+    # sombras.
+    zona_piel = manos.copy()
+    if num in PIEL_CUERPO:
+        zona_piel |= ~cab
     if nariz is not None:
         emb = cilindro(pos[cab & visto], 0)
         frontal = np.abs(np.arctan2(emb[:, 2], emb[:, 1])) < np.radians(45.0)
         y_ = pos[cab & visto][:, 1]
         cara_zona[cab & visto] = frontal & (y_ > nariz[1] - 0.08 * metro) & (y_ < nariz[1] + 0.06 * metro)
+        emb_c, y_c = cilindro(pos[cab], 0), pos[cab][:, 1]
+        lados = np.abs(np.arctan2(emb_c[:, 2], emb_c[:, 1])) < np.radians(CARA_LADOS)
+        zona_piel[cab] = (lados & (y_c < nariz[1] + CARA_FRENTE * metro)) | (y_c < nariz[1] - CARA_MENTON * metro)
+    piel = parece & zona_piel
+    if nariz is not None:
         if ref is not None:  # en la cara, la piel en sombra o con rubor tambien es piel (la barba y los ojos, no)
             hp, sp, vp = tono(color / 255.0)
             hr, sr, vr = tono(ref / 255.0)
@@ -1524,7 +1588,15 @@ def textura(d, log=print):
         P, F, UV, tx = pint
         R, s_, t_, calce_p = calce_pintada(v0, P)
         cp = np.zeros((TEX, TEX, 3))
-        cp[hay] = color_pintado(P, F, UV, tx, (pos[hay] @ R.T) * s_ + t_)
+        gem, orden = gemelas(v0, f, P, F, R, s_, t_)
+        exacta = hay & (gem[np.maximum(cara, 0)] >= 0)
+        c_ = cara[exacta]
+        uvs = UV[F[gem[c_][:, None], orden[c_]]]  # las uv de las esquinas de la gemela, en el orden de las nuestras
+        cp[exacta] = texel_de(tx, (bar[exacta][..., None] * uvs).sum(1))
+        resto = hay & ~exacta
+        if resto.any():
+            cp[resto] = color_pintado(P, F, UV, tx, (pos[resto] @ R.T) * s_ + t_,
+                                      n=np.linalg.det(R) * (nor[resto] @ R.T))
         par = visto & (nor[..., 2] > 0.7)
         if par.sum() >= 50:
             cp[hay] = calibrar_pintada(cp[hay], cp[par], color[par], rng)
@@ -1541,7 +1613,7 @@ def textura(d, log=print):
             hp, sp, vp = tono(color / 255.0)
             piel |= visto_p & (np.linalg.norm(color - ref, axis=-1) < 60.0) & \
                 (np.abs((hp - hr + 180.0) % 360.0 - 180.0) < 10.0) & (np.abs(sp - sr) < 0.15) & \
-                (np.abs(vp - vr) < 0.3) & (((treg == 0) & (nor[..., 2] > -0.3)) | manos | ((treg != 0) & (rugoso < 0.06)))
+                (np.abs(vp - vr) < 0.3) & zona_piel & (~cab | (nor[..., 2] > -0.3))
     # 2b. Lo que se ve de espaldas, en la hoja del usuario (espaldas: hecha con ChatGPT, no es exacta). La malla, de
     #     atras y espejada (la derecha de la imagen es -X), se deforma por tramos hasta la silueta de la hoja (hitos: sus
     #     filas y columnas, y en los brazos su borde de arriba, columna a columna). Lo de atras en cada pixel, si mira
@@ -1615,7 +1687,7 @@ def textura(d, log=print):
         piel_e = np.zeros_like(visto_e)
         if ref is not None:
             hp, sp, vp = tono(color / 255.0)
-            piel_e = visto_e & np.isin(treg, (2, 3)) & (np.linalg.norm(color - ref, axis=-1) < 60.0) & \
+            piel_e = visto_e & np.isin(treg, (2, 3)) & zona_piel & (np.linalg.norm(color - ref, axis=-1) < 60.0) & \
                 (np.abs((hp - hr + 180.0) % 360.0 - 180.0) < 10.0) & (np.abs(sp - sr) < 0.15) & (np.abs(vp - vr) < 0.3)
         # Lo demas, con la mediana de la ropa vista de frente en la misma region y el matiz de sus colores (en la cabeza,
         # los del pelo y el tocado, sin correr la mediana: de frente mezcla el turbante, el pelo y la barba, y de atras
@@ -1655,6 +1727,11 @@ def textura(d, log=print):
         de[dst] = np.argwhere(src)[idx]
     sy, sx = de[hay][:, 0], de[hay][:, 1]
     color[hay], rugoso[hay], piel[hay] = color[sy, sx], rugoso[sy, sx], piel[sy, sx]
+    # Las manos, del tono de la piel de la cara (en la imagen salen mas rosadas): su luz queda, con el matiz y la
+    # saturacion de ref. En PIEL_DE_MANOS, ref ya es el de ellas.
+    if ref is not None and num not in PIEL_DE_MANOS:
+        m_ = hay & piel & manos
+        color[m_] = np.clip((color[m_] @ GRIS)[:, None] + (ref - ref @ GRIS), 0.0, 255.0)
     # Lo pintado sin verse, sin motas: la mediana de sus vecinos de la misma carta (las cartas no se tocan).
     sint = hay & ~vistos
     vec = np.full((TEX + 2, TEX + 2, 3), np.nan)
@@ -1679,7 +1756,7 @@ def textura(d, log=print):
         capa[cab & ~metal] = CAPAS.index("pelo")
         capa[cab & ~metal & lejos & arriba_cara] = CAPAS.index("tocado")
     capa[piel] = CAPAS.index("piel")
-    capa = capas_por_prendas(capa, hay, pos, metro, color, cab, manos)
+    capa = capas_por_prendas(capa, hay, pos, metro, color, cab, manos, num in PIEL_CUERPO)
     base = [np.median(color[hay & (capa == c)], axis=0).round().astype(int).tolist() if (hay & (capa == c)).sum() >= 30
             else None for c in range(len(CAPAS))]
     # 6. El margen de cada carta, con el color de su borde; afuera, el color medio.
