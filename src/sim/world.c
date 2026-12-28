@@ -829,6 +829,20 @@ float world_river_bank(const World *w, float x, float z, float *width) {
     return best;
 }
 
+bool world_river_film(const World *w, const WaterBodies *b, int river, float x, float z, const WaterSeason *s, float *level) {
+    if (!w || !b || !s || river < 0 || river >= w->river_count) return false;
+    int k = 0;
+    while (k < WATER_RIVERS_HERE && b->river[k] >= 0 && b->river[k] != river) k++;
+    if (k >= WATER_RIVERS_HERE || b->river[k] != river) return false; // ese tramo no llega a (x, z)
+    if (world_river_share(w, river, s) < WORLD_DRY_SHARE) return false; // cauce seco: queda la grava, no una lamina
+    float ice, lv = river_now(w, river, b->river_level[k], b->river_along[k], s, &ice);
+    if (hazard_ice_walkable(ice)) return false; // helado que aguanta: el hielo tiene su malla
+    float g = b->ground > -1e8f ? b->ground : world_height(w, x, z);
+    if (lv > g || g - lv > RIVER_FILM_GAP) return false; // con hondura, o el suelo mas alto que la lamina
+    if (level) *level = lv;
+    return true;
+}
+
 // Hasta donde puede llegar el agua de un lago desde su centro: 1,3 radios (world_water) por la
 // orilla irregular (hasta 1,28).
 #define LAKE_REACH (1.3f * 1.28f)
