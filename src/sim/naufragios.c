@@ -59,7 +59,7 @@ int naufragio_restos(const World *w, const Wreck *wr, Resto *out, int max) {
 }
 
 int naufragio_botin(const World *w, const Wreck *wr, CaveLoot *out, int max) {
-    static const char *const METAL[3] = { "utileria.material.cobre", "utileria.material.estano", "utileria.material.bronce" };
+    static const char *const METAL[3] = { "utileria.material.lingote_cobre", "utileria.material.estano", "utileria.material.bronce" };
     static const char *const JOYA[4][3] = {
         { "accesorio.anillo.bronce", "accesorio.anillo.plata", "accesorio.anillo.oro" },
         { "accesorio.brazalete.bronce", "accesorio.brazalete.plata", "accesorio.brazalete.oro" },

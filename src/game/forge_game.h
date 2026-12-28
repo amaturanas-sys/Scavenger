@@ -22,7 +22,7 @@ const IronSite *forge_site_near(const Terrain *t, float x, float z);
 // Picar la veta (ACTION_MINE terminada): el mineral, a lo que llevas (o al acopio).
 void forge_mine(GameActions *ga, const Props *props, const Player *p, char *log, size_t len);
 // Cada cuadro: el jugador que pasa junto a una veta que no estaba en su mapa la marca (M).
-void forge_update(const Terrain *t, const Player *p, MemoryMap *mem, float now, char *log, size_t len);
+void forge_update(const Terrain *t, const Player *p, MemoryMap *mem, char *log, size_t len);
 // Las vetas cercanas: rocas herrumbradas (cielo abierto) o barro rojizo (pantano). Y abajo, junto a
 // una, lo que hace F.
 void forge_draw_world(const Terrain *t, Vector3 eye);

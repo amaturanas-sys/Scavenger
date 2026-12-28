@@ -29,11 +29,14 @@ void ng_draw_world(Props *props, const Terrain *t, Vector3 eye);
 // demas pasan a una de ellas): el suelo en y.
 // false si su modelo no esta (quien llama dibuja otra cosa).
 bool ng_draw_esqueleto(Props *props, float x, float y, float z, float yaw, int postura);
+// Como ng_draw_esqueleto, pero con el medio del cuerpo (entre la cabeza y los pies) en (x, z) y la cabeza hacia yaw vista
+// desde los pies (como el yaw del mundo: (sin yaw, cos yaw)): para tenderlo donde cabe (en una celda, a lo largo de la pared).
+bool ng_draw_esqueleto_tendido(Props *props, float x, float y, float z, float yaw, int postura);
 // F: junto a un naufragio sin registrar (a NAUFRAGIO_ALCANCE de su pieza), su botin va a lo que se lleva (lo que no cabe
 // queda en una bolsa a tus pies) y queda registrado en la partida. false si no hay ninguno al alcance.
 bool ng_try_search(GameActions *ga, const Props *props, const Terrain *t, const Player *p, char *log, size_t len);
 // Cada cuadro: el naufragio que el jugador ve por primera vez (a NG_DESCUBRE) queda marcado en su mapa (M).
-void ng_update(const Terrain *t, const Player *p, MemoryMap *mem, float now, char *log, size_t len);
+void ng_update(const Terrain *t, const Player *p, MemoryMap *mem, char *log, size_t len);
 // Abajo, junto a un naufragio sin registrar, lo que hace F.
 void ng_draw_hud(const GameActions *ga, const Terrain *t, const Player *p, int w, int h);
 

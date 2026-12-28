@@ -514,6 +514,7 @@ utileria.gema.granate	Granate	uso:recolectable,uso:material,material:piedra	0.03
 utileria.gema.perla	Perla	uso:recolectable,uso:material,material:piedra	0.03x0.02x0.03	20	pendiente	Piedra preciosa: rocas, corales, excavaciones y ríos.
 utileria.gema.coral	Coral rojo	uso:recolectable,uso:material,material:piedra	0.03x0.02x0.03	20	pendiente	Piedra preciosa: rocas, corales, excavaciones y ríos.
 utileria.material.bronce	Lingote de bronce	uso:material,material:bronce	0.2x0.05x0.08	20	pendiente	Metal de joyas y forja.
+utileria.material.lingote_cobre	Lingote de cobre	uso:material,material:cobre	0.2x0.05x0.08	20	pendiente	Cobre fundido en el horno de bronce (dos de mineral y uno de carbón), o de la carga de los pecios. Se vende mejor que el mineral.
 utileria.material.plata	Plata	uso:recolectable,uso:material,material:plata	0.15x0.05x0.08	20	pendiente	Metal de joyas.
 utileria.material.oro	Oro	uso:recolectable,uso:material,material:oro	0.12x0.04x0.07	20	pendiente	Metal de joyas.
 mapa.agua.coral	Arrecife de coral	bioma:cualquiera,uso:decorado,uso:recolectable,formato:voxel	1.25x0.8x1.3	120	importado	Bajo el agua de los lagos: coral rojo y perlas. Voxeles armados a mano (tools/voxeles/estructuras.py coral), celdas de 5 cm: una loma de roca clara con ramas de coral rojas y naranjas que se abren hacia arriba.

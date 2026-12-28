@@ -13,6 +13,7 @@
 #define BRONZE_ID "estructura.campamento.horno_bronce"
 #define STEEL_ID "estructura.campamento.horno_acero"
 #define SEEN_RANGE 22.0f  // m: al pasar tan cerca, la veta queda marcada en el mapa
+#define MARK_NEAR 60.0f   // m: una marca a menos de esto ya es la de la veta (no se pone otra)
 #define DRAW_RANGE 160.0f // m: hasta donde se dibujan
 
 static IronSite g_sites[IRON_SITES_MAX];
@@ -49,7 +50,7 @@ void forge_mine(GameActions *ga, const Props *props, const Player *p, char *log,
     tg_xp(ga, XP_CRAFT, log, len);
 }
 
-void forge_update(const Terrain *t, const Player *p, MemoryMap *mem, float now, char *log, size_t len) {
+void forge_update(const Terrain *t, const Player *p, MemoryMap *mem, char *log, size_t len) {
     int n;
     const IronSite *s = forge_sites(t, &n);
     for (int i = 0; i < n && mem; i++) {
@@ -58,10 +59,13 @@ void forge_update(const Terrain *t, const Player *p, MemoryMap *mem, float now, 
         bool marked = false;
         for (int m = 0; m < mem->marker_count && !marked; m++)
             marked = (mem->markers[m].x - s[i].x) * (mem->markers[m].x - s[i].x) + (mem->markers[m].z - s[i].z) * (mem->markers[m].z - s[i].z) <
-                     60.0f * 60.0f;
-        if (marked || memmap_add_marker(mem, s[i].x, s[i].z, MARKER_INTEREST, now) < 0) continue;
+                     MARK_NEAR * MARK_NEAR;
+        // El radio es el de la marca de la veta (hasta la v0.27.0 iba el reloj del mundo, en metros: con cualquier marca del
+        // mapa, la veta nueva no se marcaba, aunque el aviso dijera que si).
+        if (marked || memmap_add_marker(mem, s[i].x, s[i].z, MARKER_INTEREST, MARK_NEAR) < 0) continue;
         snprintf(log, len, "%s", s[i].kind == IRON_VEIN ? T("Encuentras una veta de hierro a cielo abierto: la marcas en tu mapa (M). F para picarla.")
                                                        : T("Encuentras hierro de pantano en la orilla: lo marcas en tu mapa (M). F para sacarlo."));
+        TraceLog(LOG_INFO, "VETA %d: marcada en el mapa (%d marcas)", i, mem->marker_count);
     }
 }
 

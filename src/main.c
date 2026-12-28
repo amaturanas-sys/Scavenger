@@ -2204,8 +2204,8 @@ int main(int argc, char **argv) {
                            !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), dt, log, sizeof(log));
             if (live && !cave) td_update(&g_actions, &g_combat, &troop, &g_props, &terrain, &player, world_time, dt, log, sizeof(log));
             if (live) ag_update(&g_actions, &troop, &g_climate, g_hazards.seed, world_time, dt, log, sizeof(log));
-            if (live && !cave) forge_update(&terrain, &player, &g_memory, world_time, log, sizeof(log)); // las vetas de hierro que pasas
-            if (live && !cave) ng_update(&terrain, &player, &g_memory, world_time, log, sizeof(log)); // los naufragios que ves, al mapa
+            if (live && !cave) forge_update(&terrain, &player, &g_memory, log, sizeof(log)); // las vetas de hierro que pasas
+            if (live && !cave) ng_update(&terrain, &player, &g_memory, log, sizeof(log)); // los naufragios que ves, al mapa
             if (live && !cave) wd_update(&g_actions, &g_combat, &terrain, &player, &g_memory, log, sizeof(log));
             if (live)
                 wg_update(&g_actions, &troop, &player, &g_props, &g_hazards, &g_climate, tribe_fire, &terrain,

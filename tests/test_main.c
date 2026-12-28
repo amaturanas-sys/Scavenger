@@ -11345,7 +11345,7 @@ static void test_naufragios_restos_botin(void) {
             bool mar = wr->shore == WRECK_SEA;
             sin_plata += strcmp(b[0].id, "utileria.material.plata") != 0;
             plata_mal += mar ? b[0].count < 12 || b[0].count > 40 : b[0].count < 6 || b[0].count > 20;
-            if (wr->kind == WRECK_PECIO) pecio_sin_cobre += nb < 2 || strcmp(b[1].id, "utileria.material.cobre") != 0 || b[1].count < 2 || b[1].count > 5;
+            if (wr->kind == WRECK_PECIO) pecio_sin_cobre += nb < 2 || strcmp(b[1].id, "utileria.material.lingote_cobre") != 0 || b[1].count < 2 || b[1].count > 5;
             for (int k = 0; k < nb; k++) {
                 ajenas += inventory_find(&inv, b[k].id) == NULL;
                 botin_malo += b[k].count < 1;
@@ -11429,6 +11429,98 @@ static void test_restos_ruinas(void) {
     int iguales = 0;
     for (int i = 0; i < 200; i++) iguales += quemada_cuerpo_esqueleto(1206u, i) == quemada_cuerpo_esqueleto(7u, i);
     CHECK(iguales < 190); // otra semilla, otros
+}
+
+// El lingote de cobre: se funde en el horno de bronce (dos de mineral y uno de carbon), vale mas que lo que lleva y menos
+// que el bronce, se compra barato en el altiplano y caro en la estepa y el desierto, y pesa como los demas metales.
+static void test_lingote_cobre(void) {
+    const char *ID = "utileria.material.lingote_cobre";
+    const CraftDef *d = craft_def(CRAFT_SMELT_COPPER);
+    CHECK(d != NULL);
+    if (!d) return;
+    CHECK(!strcmp(d->produces, ID) && !strcmp(d->building, "estructura.campamento.horno_bronce") && d->role == ROLE_SMITH && !d->fails);
+    CHECK(!strcmp(d->mats[0].id, "utileria.material.cobre") && d->mats[0].count == 2);
+    CHECK(d->mats[1].id && !strcmp(d->mats[1].id, "utileria.material.carbon") && d->mats[1].count == 1 && !d->mats[2].id);
+    float v = item_value(ID);
+    CHECK(v > 2.0f * item_value("utileria.material.cobre") + item_value("utileria.material.carbon"));
+    CHECK(v < item_value("utileria.material.bronce"));
+    CHECK(price_factor(ID, REGION_HIGHLAND) < 1.0f && price_factor(ID, REGION_STEPPE) > 1.0f && price_factor(ID, REGION_DESERT) > 1.0f);
+    Inventory inv;
+    char *text = read_file(ESTEPA_SOURCE_DIR "/assets/inventario.tsv");
+    CHECK(text != NULL);
+    if (!text) return;
+    inventory_parse(&inv, text);
+    const InvItem *it = inventory_find(&inv, ID);
+    CHECK(it != NULL && fabsf(item_kg(it) - item_kg(inventory_find(&inv, "utileria.material.bronce"))) < 1e-4f);
+    inventory_free(&inv);
+    free(text);
+}
+
+// Los esqueletos de las cuevas. Los del suelo (CDEC_SKELETON): en casi todas las abandonadas, de uno a tres, y en algunas de
+// las de fieras, uno; en las habitadas, ninguno. Van al final del decorado (lo de antes no se mueve), tendidos en el suelo de
+// su sala sin llegar a su pared y sin tapar el paso; el primero de una abandonada, casi siempre junto a lo que cayo del
+// agujero de la boveda, si lo hay. Los presos muertos (cave_cell_remains): solo en celdas vacias, a CAVE_REMAINS_DEPTH de la celda hacia
+// la sala y a lo largo de la pared, mas seguido en las abandonadas. Siempre lo mismo.
+static void test_cuevas_esqueletos(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u };
+    static CaveDecor d[CAVE_DECOR_MAX], d2[CAVE_DECOR_MAX];
+    int ruins = 0, ruins_with = 0, lairs = 0, lairs_with = 0, bad = 0, order = 0, others = 0, by_shaft = 0, shafts = 0, changes = 0;
+    int cells_ruin = 0, dead_ruin = 0, cells_lived = 0, dead_lived = 0, cell_bad = 0;
+    for (size_t si = 0; si < sizeof(SEEDS) / sizeof(SEEDS[0]); si++) {
+        const World *w = world_for_seed(SEEDS[si]);
+        for (int i = 0; i < w->cave_count; i++) {
+            const Cave *c = &w->caves[i];
+            int n = cave_decor(c, d, CAVE_DECOR_MAX), sk = 0, first = -1, rubble = -1;
+            changes += n != cave_decor(c, d2, CAVE_DECOR_MAX) || memcmp(d, d2, sizeof(CaveDecor) * (size_t)n) != 0;
+            for (int k = 0; k < n; k++) {
+                if (d[k].kind == CDEC_SHAFT)
+                    for (int m = 0; m < n; m++)
+                        if (d[m].kind == CDEC_RUBBLE && d[m].room == d[k].room && hypotf(d[m].x - d[k].x, d[m].z - d[k].z) < 1e-3f) rubble = m;
+                if (d[k].kind != CDEC_SKELETON) {
+                    order += sk > 0; // nada despues de un esqueleto
+                    continue;
+                }
+                if (first < 0) first = k;
+                sk++;
+                const CaveRoom *rm = &c->rooms[d[k].room];
+                float dc = hypotf(d[k].x - rm->x, d[k].z - rm->z);
+                bad += d[k].blocks || d[k].variant >= 4 || fabsf(d[k].size - 1.7f) > 1e-3f || dc + d[k].size * 0.5f > rm->radius - 0.3f + 1e-3f;
+            }
+            if (c->kind == CAVE_ABANDONED) {
+                ruins++, ruins_with += sk > 0, bad += sk > 3, shafts += rubble >= 0;
+                if (first >= 0 && rubble >= 0) {
+                    float gap = hypotf(d[first].x - d[rubble].x, d[first].z - d[rubble].z) - d[rubble].radius;
+                    by_shaft += d[first].room == d[rubble].room && gap >= 1.2f - 1e-3f && gap <= 1.7f + 1e-3f;
+                }
+            } else if (c->kind == CAVE_ANIMAL) lairs++, lairs_with += sk > 0, bad += sk > 1;
+            else others += sk;
+            for (int o = 0; o < c->object_count; o++) {
+                float x = 0.0f, z = 0.0f, yaw = 0.0f, x2 = 0.0f, z2 = 0.0f, yaw2 = 0.0f;
+                int pose = cave_cell_remains(c, o, &x, &z, &yaw);
+                changes += pose != cave_cell_remains(c, o, &x2, &z2, &yaw2) || x != x2 || z != z2 || yaw != yaw2;
+                const CaveObject *ob = &c->objects[o];
+                if (ob->kind != COBJ_CELL || ob->prisoner) {
+                    cell_bad += pose >= 0;
+                    continue;
+                }
+                if (c->kind == CAVE_ABANDONED) cells_ruin++, dead_ruin += pose >= 0;
+                else cells_lived++, dead_lived += pose >= 0;
+                if (pose < 0) continue;
+                float ox, oz, a;
+                cave_object_at(c, o, &ox, NULL, &oz, &a); // a: hacia la sala
+                float dx = x - ox, dz = z - oz;
+                cell_bad += pose >= CAVE_REMAINS_POSES || fabsf(hypotf(dx, dz) - CAVE_REMAINS_DEPTH) > 1e-3f;
+                cell_bad += dx * sinf(a) + dz * cosf(a) < CAVE_REMAINS_DEPTH - 1e-3f;      // hacia la sala
+                cell_bad += fabsf(sinf(yaw) * sinf(a) + cosf(yaw) * cosf(a)) > 1e-3f; // a lo largo de la pared
+            }
+            CHECK(cave_cell_remains(c, -1, NULL, NULL, NULL) < 0 && cave_cell_remains(c, c->object_count, NULL, NULL, NULL) < 0);
+        }
+    }
+    CHECK(bad == 0 && order == 0 && others == 0 && changes == 0 && cell_bad == 0);
+    CHECK(ruins > 0 && ruins_with * 10 >= ruins * 9 && shafts > 0 && by_shaft * 4 >= shafts * 3);
+    CHECK(lairs > 0 && lairs_with > 0 && lairs_with < lairs);
+    CHECK(cells_ruin > 0 && dead_ruin > 0 && dead_ruin < cells_ruin && cells_lived > 0 && dead_lived < cells_lived);
+    CHECK(dead_ruin * cells_lived > dead_lived * cells_ruin); // mas seguido en las abandonadas
 }
 
 int main(void) {
@@ -11653,6 +11745,8 @@ int main(void) {
     RUN(test_naufragios_mundo);
     RUN(test_naufragios_restos_botin);
     RUN(test_restos_ruinas);
+    RUN(test_lingote_cobre);
+    RUN(test_cuevas_esqueletos);
     printf("\n%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }

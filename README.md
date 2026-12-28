@@ -274,6 +274,22 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Los restos en las cuevas y el lingote de cobre (v0.27.1):
+- **Esqueletos en las cuevas:** de uno a tres en el suelo de las cuevas abandonadas, el primero junto a lo que se derrumbó
+  bajo el agujero de la bóveda (quien cayó por él), y a veces el de un cazador en las guaridas de las fieras
+  (`CDEC_SKELETON`, al final del decorado: lo de antes no se mueve).
+- **El preso que murió en su celda:** en las celdas vacías (seis de cada diez en las abandonadas, tres de cada diez en
+  las habitadas), tendido a lo largo de la pared, detrás de los barrotes (`cave_cell_remains`). El esqueleto se tiende
+  donde cabe, con el medio del cuerpo en su lugar (`ng_draw_esqueleto_tendido`).
+- **El lingote de cobre** (`utileria.material.lingote_cobre`): se funde en el horno de bronce con dos de mineral y uno de
+  carbón (`CRAFT_SMELT_COPPER`), vale 11 (el mineral, 4) y es la carga de los pecios, en lugar del mineral.
+- **La veta en el mapa:** al encontrar una veta de hierro, su marca quedaba sin poner si ya había otra marca cualquiera
+  en el mapa (`forge_update` pasaba la hora como radio). Ya se pone, salvo que haya otra a menos de 60 m.
+- **La hierba tapa los restos, a propósito:** en verano, el pasto alto esconde a veces a los esqueletos tendidos; en
+  invierno se los ve de lejos (`docs/MUNDO.md`, «Los naufragios»).
+
+Pruebas: `test_lingote_cobre` y `test_cuevas_esqueletos`, nuevas.
+
 Los naufragios y los restos (v0.27.0):
 - **Los naufragios:** de 16 a 18 por mundo, varados en la orilla del mar, del canal del bosque y de los lagos y ríos que
   desaguan en ellos (`world_river_open`, `world_lake_open`), en seco con el agua alta, lejos de la gente y entre sí

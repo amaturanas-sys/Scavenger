@@ -278,6 +278,10 @@ shot naufragio_mar 60 --dia 11 --minuto 7 --ir naufragio-2 --giro-camara 30 --vi
 shot naufragio_registrar 60 --dia 11 --minuto 7 --ir naufragio-6-cerca --giro-camara 30 --vista media --tecla f 30
 shot restos_kurgan 60 --dia 11 --minuto 7 --ir restos-kurgan --giro-camara 30
 shot restos_ciudad 60 --dia 11 --minuto 7 --ir restos-ciudad --giro-camara 30
+# Los esqueletos de las cuevas (v0.27.1, docs/PLAN_CUEVAS_GRANDES.md, seccion 7): el del suelo de una abandonada, junto a
+# lo que cayo del agujero, y el preso que murio en su celda.
+shot restos_cueva 40 --cueva abandonada:esqueleto --antorcha --vista media
+shot restos_celda 40 --cueva abandonada:esqueleto_celda --antorcha --camara 0.7 --giro-camara -25 --vista cerca
 # Las ciudadelas (docs/PLAN_CIUDADELAS.md): cada capital desde arriba, para compararla con su vista
 # (arte/fuentes/mundo/ciudadelas); un fuerte de la estepa seca y las escaleras derechas del bosque.
 for r in estepa bosque altiplano fiordos desierto; do

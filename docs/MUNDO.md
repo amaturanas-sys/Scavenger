@@ -574,7 +574,8 @@ pecio llevan a veces su pila de ánforas a un extremo, del lado de la tierra.
   las tablas de la nave (`utileria.restos.esqueleto_tablas`, la malla del usuario).
 - **Su botín** (`naufragio_botin`), que se toma con F y queda en la partida (`GameActions.naufragios`):
   - la plata: de 12 a 40 en el mar, de 6 a 20 en lo demás;
-  - en el pecio, el cobre de su carga (de 2 a 5); en los demás, a veces cobre, estaño o bronce;
+  - en el pecio, los lingotes de cobre de su carga (de 2 a 5, `utileria.material.lingote_cobre`, desde la v0.27.1); en
+    los demás, a veces lingotes de cobre, estaño o bronce;
   - a veces una gema del agua: perlas o coral en el mar, ámbar en lo demás;
   - a veces una joya: el anillo, el brazalete, el collar o los aretes, de bronce, de plata o, una de cada ocho, de oro;
   - si hay muertos, a veces el casco y el sable de bronce de uno de ellos.
@@ -598,6 +599,15 @@ son de un esqueleto.
   - el asentamiento antiguo, de 2 a 4: en sus cuartos, su patio y sus calles, a más de metro y medio de los muros de
     su planta (`ancient_plan`, con la misma variante que el dibujo: `bk_site_variant`).
 - **Las tierras quemadas:** uno de cada cuatro soldados caídos (`quemada_cuerpo_esqueleto`).
+- **Las cuevas** (desde la v0.27.1; el detalle, en [PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), «Los esqueletos»):
+  de uno a tres en el suelo de las abandonadas, el primero junto a lo que cayó del agujero de la bóveda; a veces uno en
+  las guaridas de las fieras, y el preso que murió en una celda vacía, tendido a lo largo de la pared, detrás de los
+  barrotes.
+
+**La vegetación los tapa, a propósito.** Los esqueletos, las tablas y las ánforas quedan sobre el suelo, y la hierba de su
+celda crece alrededor como en cualquier otro lado (la capa 4 no sabe de ellos): en verano, el pasto alto y la stipa
+tapan a veces a los tendidos, y en invierno, con la hierba baja o la nieve, se los ve desde lejos. Es lo que pasa con los
+restos de verdad, y le da al mundo su realismo: hay que acercarse para encontrarlos.
 
 Para verlos:
 - `--ir naufragio`: el más cercano al campamento;
@@ -606,6 +616,9 @@ Para verlos:
 - con `-cerca` al final, a 4 m en vez de 9;
 - `--ir restos-fortaleza`, `restos-kurgan`, `restos-ciudad` o `restos-asentamiento`: a unos pasos del primer esqueleto
   de esa ruina.
+- `--cueva abandonada:esqueleto` (o `animal:esqueleto`): ante el primer esqueleto del suelo de esa clase de cueva;
+- `--cueva abandonada:esqueleto_celda` (o `forajidos:`, `tribu:`, `imperio:`): ante la primera celda con su preso
+  muerto.
 
 ## Las colisiones
 

@@ -90,7 +90,7 @@ static const IconRule RULES[] = {
     { "anillo", ICON_ANILLO },       { "brazalete", ICON_BRAZALETE },  { "collar", ICON_COLLAR },
     { "aretes", ICON_ARETE },        { "hebilla", ICON_HEBILLA },      { "gema", ICON_GEMA },
     { "agua.coral", ICON_GEMA },     { "material.oro", ICON_MONEDAS }, { "material.plata", ICON_MONEDAS },
-    { "material.bronce", ICON_LINGOTE },
+    { "material.bronce", ICON_LINGOTE }, { "lingote_cobre", ICON_LINGOTE }, // antes que «cobre» (el mineral)
     { "arreo.alforjas", ICON_ALFORJAS }, { "arreo", ICON_ENSILLAR },  { "armadura.montura", ICON_ENSILLAR },
     { "sombrero", ICON_SOMBRERO },   { "gorro", ICON_SOMBRERO },       { "espalda", ICON_CAPA },
     { "vestimenta.torso", ICON_ROPA }, { "piel.", ICON_PIELES },       { "material.seda", ICON_ROPA },

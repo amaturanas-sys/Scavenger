@@ -1,6 +1,14 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: los naufragios y los restos
+## Novedades: los restos en las cuevas y el lingote de cobre
+
+- **Esqueletos en las cuevas:** las cuevas abandonadas tienen de uno a tres muertos en el suelo; el primero, junto a lo que se derrumbó bajo el agujero de la bóveda. En algunas guaridas yace un cazador que no tuvo suerte.
+- **El preso olvidado:** en muchas celdas vacías, el esqueleto del que murió allí, tendido detrás de los barrotes.
+- **El lingote de cobre:** se funde en el horno de bronce con dos de mineral y uno de carbón, y se vende casi al triple que el mineral. Los pecios cargan lingotes.
+- **La veta en el mapa:** al encontrar una veta de hierro, ahora sí queda marcada en tu mapa (M), aunque ya tengas otras marcas.
+- **La hierba esconde:** en verano, el pasto alto tapa a veces a los muertos tendidos; hay que acercarse para encontrarlos.
+
+## De la v0.27.0: los naufragios y los restos
 
 - **Naufragios en la orilla:** el casco partido de una nave, un tramo de casco, un pecio con su carga o una pila de ánforas, varados en la costa del mar, en el canal del bosque y en los lagos y ríos que desaguan en ellos. Hay de 16 a 18 por mundo, en seco todo el año.
 - **Sus muertos:** esqueletos con casco y coraza de bronce, tendidos junto a la nave; a veces, uno sobre sus tablas.

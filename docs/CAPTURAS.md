@@ -330,6 +330,8 @@ en verano (`--dia 11 --minuto 7`, mundo 1206):
 | ![Registrarlo](capturas/naufragio_registrar.png) | **Registrarlo** (`--ir naufragio-6-cerca --giro-camara 30 --vista media --tecla f 30`): F toma su botín (plata y coral rojo, en el mar) y lo deja registrado en la partida. Atrás, un esqueleto sobre la roca. |
 | ![En el kurgan](capturas/restos_kurgan.png) | **Los restos de un kurgan** (`--ir restos-kurgan --giro-camara 30`): el esqueleto tendido junto al sendero, afuera del anillo de piedras. |
 | ![En la ciudad enterrada](capturas/restos_ciudad.png) | **Los de la ciudad enterrada** (`--ir restos-ciudad --giro-camara 30`): en la arena, afuera de sus casas. |
+| ![En una cueva abandonada](capturas/restos_cueva.png) | **En una cueva abandonada** (v0.27.1, `--cueva abandonada:esqueleto --antorcha --vista media`): en la Cisterna, bajo la luz del agujero de la bóveda, el que cayó por él tendido junto a lo que se derrumbó; atrás, a la izquierda, otro. |
+| ![En su celda](capturas/restos_celda.png) | **El preso que murió en su celda** (v0.27.1, `--cueva abandonada:esqueleto_celda --antorcha --camara 0.7 --giro-camara -25 --vista cerca`): tendido a lo largo de la pared, sobre la paja, detrás de los barrotes. La celda de al lado está vacía. |
 
 ### Las ciudadelas
 

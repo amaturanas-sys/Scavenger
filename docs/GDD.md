@@ -566,7 +566,9 @@ Todas las acciones las puede hacer el jugador y también los NPCs (la IA que las
   - los arrecifes de coral de los lagos dan coral y perlas (se agotan);
   - las trincheras desentierran lapislázuli, ámbar, plata y oro;
   - en la orilla se criba ("Cribar en el agua") para sacar piedras rodadas y oro;
-  - el lingote de bronce se funde en el horno de bronce.
+  - el lingote de bronce se funde en el horno de bronce;
+  - el lingote de cobre también (v0.27.1, `CRAFT_SMELT_COPPER`): con el herrero, 2 de mineral de cobre y 1 de carbón dan
+    1 lingote, que vale 11 (el mineral, 4). Los pecios de los naufragios cargan lingotes.
 
 ### Combate montado y botín (implementado — `src/sim/combat.*`, en juego `src/game/combat_game.*`)
 - **A caballo solo se golpea con el arma** (V; mantener: golpe pesado). Patadas, agarres, ganchos y cargas con escudo son a pie.
