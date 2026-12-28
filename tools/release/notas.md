@@ -1,6 +1,16 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: el agua estilizada
+## Novedades: las texturas de la gente y los brutos
+
+- **La gente, sin manchas:** las 68 personas, rehechas. Lo que no se ve de frente sale de su propia parte de la malla pintada: las espaldas claras de los mantos ya no salen a manchas pardas. Las manos llevan el tono de la piel de la cara.
+- **La piel, solo donde va:** la cara, el cuello y las manos, y el pecho y los brazos de los que van al aire. Un velo, una túnica o una camisa del tono de la cara ya no se tiñen como piel.
+- **Los brutos, con textura:** los seis, con el detalle de sus imágenes (las escamas, las placas, las pieles) en lugar de un color por cara, más claros, como en sus imágenes, y sin el humo rosado de los hombros.
+- **La corriente arrastra:** los ríos llevan aguas abajo a quien vadea o nada, a ti, a los tuyos y a los enemigos; en los lagos y el mar, solo la deriva del viento. La textura del agua se mueve con la misma corriente.
+- **Las naves flotan:** se mecen, cabecean y se escoran con las olas, y los remeros y el pescador se mueven con ellas.
+- **Las cascadas, sin rendijas:** la cortina llega siempre al agua que la recibe, también en crecida.
+- **La entrada a la cueva:** al explorar una boca, la cámara se pone de costado; desenfundas la espada, enciendes la antorcha y te acercas con cautela hasta que el negro da paso a la cueva.
+
+## De la v0.24.0: el agua estilizada
 
 - **La hondura tiñe el agua:** clara y transparente junto a la orilla, con el lecho a la vista, y teal oscuro y opaca en lo hondo; el mar conserva su color de siempre.
 - **Las caústicas:** dos capas cruzan despacio sobre el lecho en lo bajo, en ríos, lagos y mar; el hielo las apaga.

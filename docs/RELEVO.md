@@ -7,22 +7,25 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.24.0, el agua estilizada (PR #219, de Freebuff): publicada el 26/12 con el APK y el ZIP de
-  Windows. Antes, la v0.23.0 (las armas de la gente, la segunda de las tres partes del pedido del 25/12, desde
+- **La versión:** v0.25.0, las texturas de la gente y los brutos (la parte 3 del pedido del 25/12, desde
+  `claude/scavenger-meal-prep-3f4kri`), con su PR y su release; con ella salen la física del agua (#222) y la escena de
+  la entrada a la cueva (#225) de Freebuff, fusionadas el 27/12. Antes, la v0.24.0, el agua estilizada (PR #219, de
+  Freebuff), publicada el 26/12 con el APK y el ZIP de Windows, y la v0.23.0 (las armas de la gente, la segunda de las tres partes del pedido del 25/12, desde
   `claude/scavenger-meal-prep-3f4kri`) y la v0.22.0 (las monturas y los corrales, PR #220, con lo del PR #218 de
   Freebuff), publicadas el 26/12 con su release.
-- **Abierto:** el PR de `freebuff/agua-fisica` (la física del agua: corrientes, flotación y cascadas sin rendijas),
-  con el CI y a la espera del OK del usuario; ver [AGUA.md](AGUA.md), «La física del agua». También el PR de
-  `freebuff/cueva-entrada`: la escena de la entrada a la cueva (de costado y algo inclinada hacia la boca, el jugador
-  desenfunda la espada, enciende la antorcha, se acerca con cautela y el negro da el cambio adentro), con su CI y a la
-  espera del OK del usuario; ver [PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), «Explorar y la carga aparte».
-- **La escena de la entrada a la cueva (Freebuff, `freebuff/cueva-entrada`):** al pulsar F en la boca de cualquier
+- **Abierto:** cuatro PR de Freebuff, a la espera del OK del usuario: #223 (`freebuff/agua-lamina`, la lámina de los
+  ríos sobre el terreno donde no hay hondura), #224 (`freebuff/cuevas-caminante`, los pasillos del caminante al azar),
+  #226 (`freebuff/llamas-fuego`, las llamas en gota por capas) y #227 (`freebuff/fauna-combate`, los cánidos que
+  escoltan y cargan, y las manadas). El usuario pidió el 28/12 que Claude Code revise lo último de Freebuff y lo mejore:
+  va después de la v0.25.0, en su propio PR.
+- **La escena de la entrada a la cueva (Freebuff, PR #225, fusionado el 27/12; sale con la v0.25.0):** al pulsar F en la boca de cualquier
   cueva, a cualquier hora, se juega la escena antes de cargar la cueva (`src/sim/cave_cine.h/.c`: las fases y sus
   tiempos, la espada y la antorcha en cada mano, el paso delante de la boca al umbral y el negro; `src/game/cave_game.c`:
   la camara de costado y algo inclinada hacia la entrada, los clips `desenfundar`, `encender` y `acechar`, el negro y el
   fade-in adentro; `ga_set_forced_clip` en `src/game/actions_game.c` para el clip fijo del cuerpo). El mundo y el HUD
   esperan mientras dura, sin entrada del jugador. Prueba nueva: `test_cave_cine_entry`.
-- **La física del agua (Freebuff, `freebuff/agua-fisica`), según las instrucciones del usuario:** `src/sim/corriente.h`
+- **La física del agua (Freebuff, PR #222, fusionado el 27/12; sale con la v0.25.0), según las instrucciones del
+  usuario:** `src/sim/corriente.h`
   (la corriente de los ríos y la deriva del viento, la misma que mueve la textura del agua; arrastra al jugador, a la
   tribu y a los enemigos al vadear o nadar), `src/sim/flotacion.h` (flotación multi-marca: Arquímedes, cabeceo,
   escora, amortiguación, el arrastre de la corriente y el sueño; las naves se mecen con las olas del shader) y
@@ -99,11 +102,30 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   - **Falta:** los modelos del escudo de mimbre, el pavés y la guja (los genera el usuario con los prompts que le
     pasé; cuando lleguen, se ven solos: el suplente es solo para lo que no tiene modelo); la gente de las ciudades y de
     las tribus sigue con lo de antes (la guardia, con la lanza en la mano).
-- **Lo que sigue: la parte 3, las texturas** (la v0.25.0): la ficha de las 80 figuras de frente, de lado y de
-  espaldas, antes y después; los arreglos de `personajes.py` (lo que no se ve, del color de la ropa; las manos del tono
-  de la cara; el color sin correr el tono; la piel solo en la cara, el cuello y las manos; sin triángulos sueltos ni
-  dados vuelta); rearmar las 68 personas sin volver a pintar, y la textura de 256 px de los brutos, con el oscurecido
-  corregido.
+- **Lo de la v0.25.0: las texturas de la gente y los brutos** (la parte 3; ver
+  [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md), «Lo hecho en la fase 3», y [MUNDO.md](MUNDO.md),
+  «Las tierras quemadas»):
+  - **la ficha de las 80 figuras** (las 68 personas, los 6 brutos, los 2 caídos, los 3 cuerpos base y el protagonista),
+    de frente, de lado y de espaldas, antes y después, con su referencia, y la de las capas de color de las personas;
+    se le mandó al usuario en PDF (no está en el repo);
+  - **la gente** (`tools/modelos/personajes.py`; las 68, rearmadas sin volver a pintar): lo que no se ve de frente lee
+    la pintada en su propio triángulo (`gemelas`; lo que no tiene gemela, del más cercano de cara al mismo lado:
+    `color_pintado` con normales), así las espaldas claras ya no salen a manchas pardas (de #22 a #24); las manos, con
+    el matiz y la saturación de la piel de la cara; la piel, solo en la cara, el cuello y las manos (`zona_piel`), y el
+    cuerpo en `PIEL_CUERPO` (#60, #64, #66 y #67); el tono, de las manos en `PIEL_DE_MANOS` (los de cara tapada, #56 y
+    #68). El velo de #27, la túnica de #56 y la camisa de #68 ya no son piel;
+  - **los brutos** (`tools/modelos/brutos.py`): una textura de 256 px como la de la gente (`hornear`: el atlas de
+    xatlas, la pintada leída con normales y la luz de su imagen por el mismo factor en los tres canales; la pintada
+    salía un 20 a 25 % más oscura), sin el humo de los hombros texel por texel (`quitar_humo`), y la luz del sol en el
+    color de los vértices, que el juego quita (`rigs.escribir` con textura). El alto, 2,7 m fijo (`ALTO`): leído del
+    inventario, el de bronce bajaba en cada armado (2,68 a 2,62 m); vuelve a 2,68 y los seis salen idénticos;
+  - **los triángulos rotos:** las agujas de las manos (86, de 55 cm a 1,3 m, en ocho mallas) ya las deja sin área
+    `membranas`, y las mallas fuente tienen el orden de sus caras consistente (dar vuelta las que parecían invertidas
+    lo rompía: eran pliegues). No hizo falta tocarlos;
+  - **las pruebas:** seis nuevas en `tools/modelos/test_modelos.py` (56/56); las capturas `texturas_espalda` y
+    `texturas_bruto`, nuevas, y `gente_persona`, `quemadas_bruto` y `armas_bruto`, rehechas;
+  - **Falta:** el chaleco de #54 sigue verdoso por detrás (la pintada lo hizo así y la calibración no lo alcanza); las
+    rayas pardas de la espalda de #26 son de la pintura de Hunyuan3D.
 - **Lo de la v0.21.0: las tierras quemadas,** el bioma que pidió el usuario el 24/12 (lo que eligió: una mancha por
   región, el fuego que quema, los brutos con sus modelos y, antes, las laderas; ver [MUNDO.md](MUNDO.md), «Las tierras
   quemadas»):
@@ -350,6 +372,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la parte 3 del pedido del 25/12, las texturas: la ficha de las 80 figuras antes y después (en PDF, al usuario); las 68 personas rearmadas sin volver a pintar, con lo de atrás leído en su propio triángulo de la pintada, las manos del tono de la cara y la piel solo donde va; los seis brutos con su textura de 256 px, con la luz de su imagen y sin el humo de los hombros, y el de bronce otra vez de 2,68 m. Con la v0.25.0 y su release, que llevan también la física del agua (#222) y la escena de la cueva (#225) de Freebuff. Sigue: revisar y mejorar lo último de Freebuff (los PR #223, #224, #226 y #227 y lo fusionado), que pidió el usuario el 28/12.
 - **2026-12-27 · Freebuff · `freebuff/cueva-entrada`:** la escena de la entrada a la cueva, pedida por el usuario: al entrar a cualquier cueva, a cualquier hora, desde un costado y algo inclinada hacia la boca, el jugador desenfunda la espada con una mano, enciende la antorcha con la otra y se acerca con cautela hasta el umbral; el cuadro se funde a negro y ahi carga la cueva, con un fade-in adentro. Los tiempos y las manos en `src/sim/cave_cine.c` (prueba `test_cave_cine_entry`); la camara, los clips y el negro en `src/game/cave_game.c` y `src/main.c`; el clip fijo del cuerpo con `ga_set_forced_clip` en `src/game/actions_game.c`. **Falta:** el CI (Linux, Windows y Android), revisar las capturas de la escena (dia y noche, y los cinco tipos de cueva) y la fusion con el OK del usuario. Sigue: lo de «Ahora».
 - **2026-12-26 · Freebuff · `freebuff/agua-fisica`:** la física del agua según las instrucciones del usuario (física del agua en `src/sim/`, sin raylib): la corriente (`corriente.c`, hasta 1,4 m/s aguas abajo por el cauce, la deriva leve del viento en lagos y mar, quieta en lo seco y en lo helado; la usa también la textura del shader) arrastra al jugador, a la tribu y a los enemigos al vadear o nadar; la flotación multi-marca (`flotacion.c`: Arquímedes por cuatro marcas, cabeceo, escora, amortiguación, sueño y arrastre) hace mecerse a las naves con las olas del shader; la cortina de las cascadas (`world_fall_curtain`) llega al agua que las recibe, sin rendijas. Pruebas nuevas en `tests/test_main.c`: `test_water_current`, `test_buoyancy_equilibrium` y `test_waterfall_no_gap` (sim_tests compila sin avisos con `-Wall -Wextra -Wpedantic` y pasa en local). **Falta:** el CI (Linux, Windows y Android), revisar las capturas del agua en el CI o en el PC y la fusión con el OK del usuario. Sigue: la parte 3 del pedido del 25/12, las texturas (v0.25.0), y los tres modelos que genera el usuario.
 
