@@ -3528,6 +3528,60 @@
       },
       "tris": 5000,
       "updated_at": "2026-12-22T02:43:46+00:00"
+    },
+    "arma.larga.guja": {
+      "file": "arte/fuentes/props/modelos/guja.glb",
+      "category": "arma",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "c4268997806b75106c6b8dcd58650a9cf211f568fe8f210f76377bb738257210"
+      },
+      "params": {
+        "malla": "guja",
+        "forma": "arma",
+        "img": "guja-1",
+        "punta": "arriba",
+        "agarre": 0.35,
+        "plana": true
+      },
+      "updated_at": "2026-12-28T11:13:17+00:00"
+    },
+    "escudo.mano.mimbre": {
+      "file": "arte/fuentes/props/modelos/escudo_mimbre.glb",
+      "category": "escudo",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "1ea56217693908ecb122cd8d1af916e5b2133d7cf3475c0fa802c75373d3b34a"
+      },
+      "params": {
+        "malla": "escudo_mimbre",
+        "forma": "escudo",
+        "img": "escudo_mimbre-4"
+      },
+      "updated_at": "2026-12-28T11:08:47+00:00"
+    },
+    "escudo.grande.paves": {
+      "file": "arte/fuentes/props/modelos/paves.glb",
+      "category": "escudo",
+      "has_rig": false,
+      "source": {
+        "tool": "patron",
+        "url": "",
+        "file": "arte/fuentes/patron/model_equipped_01.glb",
+        "sha256": "9724ed386405672527bcb88c5f1051e6c20397c4e368c849cc6e9d967b4992ed"
+      },
+      "params": {
+        "malla": "paves",
+        "forma": "escudo",
+        "img": "paves-1"
+      },
+      "updated_at": "2026-12-28T11:08:49+00:00"
     }
   }
 }

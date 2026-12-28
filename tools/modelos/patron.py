@@ -1043,6 +1043,7 @@ RECETAS = [
          plana=True),
     dict(id="arma.larga.alabarda", malla="alabarda", forma="arma", img="hacha_asta-2", punta="arriba", agarre=0.35,
          patron="white_mesh(26)", plana=True),
+    dict(id="arma.larga.guja", malla="guja", forma="arma", img="guja-1", punta="arriba", agarre=0.35, plana=True),
     dict(id="arma.distancia.arco_simple", malla="arco", forma="arco", img="arco_simple-2", agarre=0.5, patron="white_mesh(27)",
          plana=True),
     dict(id="utileria.objeto.antorcha", malla="antorcha", forma="arma", img="antorcha-2", punta="arriba", agarre=0.25,
@@ -1051,6 +1052,8 @@ RECETAS = [
     dict(id="escudo.mano.cuero", malla="escudo_redondo_3", forma="escudo", img="escudo_madera-1", patron="hy3d-model(3)"),
     dict(id="escudo.mano.umbo", malla="escudo_redondo_1", forma="escudo", img="escudo_bronce-4"),
     dict(id="escudo.mano.culto", malla="escudo_redondo_2", forma="escudo", img="escudo_bronce-3"),
+    dict(id="escudo.mano.mimbre", malla="escudo_mimbre", forma="escudo", img="escudo_mimbre-4"),
+    dict(id="escudo.grande.paves", malla="paves", forma="escudo", img="paves-1"),
 ]
 PRENDAS = ("torso", "botas")
 # Los anclajes (el orden, el de GearSocket en src/world/props.h): el hueso y de que pieza del patron sale su lugar.

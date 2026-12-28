@@ -3,7 +3,7 @@
 > Generado por `tools/assets/inventario.py doc` a partir de [`assets/inventario.tsv`](../assets/inventario.tsv).
 > No editar a mano: edita el TSV y regenera.
 
-**906 objetos** · 509 con modelo · 397 pendientes.
+**906 objetos** · 512 con modelo · 394 pendientes.
 
 Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego lo carga solo y, mientras falte, dibuja un marcador con sus medidas. Convenciones de importación: [assets/models/README.md](../assets/models/README.md).
 
@@ -15,9 +15,9 @@ Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego
 | [Estructuras](#estructura) | 175 | 62 | 1 | 112 | 0 |
 | [Vehículos](#vehiculo) | 14 | 9 | 0 | 5 | 0 |
 | [Animales](#animal) | 56 | 18 | 0 | 38 | 0 |
-| [Armas](#arma) | 44 | 36 | 0 | 8 | 0 |
+| [Armas](#arma) | 44 | 35 | 0 | 9 | 0 |
 | [Proyectiles](#proyectil) | 6 | 6 | 0 | 0 | 0 |
-| [Escudos](#escudo) | 6 | 2 | 0 | 4 | 0 |
+| [Escudos](#escudo) | 6 | 0 | 0 | 6 | 0 |
 | [Tótems](#totem) | 10 | 10 | 0 | 0 | 0 |
 | [Armaduras (por piezas)](#armadura) | 48 | 34 | 0 | 14 | 0 |
 | [Vestimenta (personalización)](#vestimenta) | 29 | 29 | 0 | 0 | 0 |
@@ -512,7 +512,7 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `arma.corta.hacha_mano` | Hacha de mano | 0.24x0.6x0.04 | 100 | importado | `uso:equipable` `manos:una` | Low-poly con textura (estilo PS2) desde una hoja de tres vistas generada por el usuario con Canva (tools/modelos/piezas.py --forma plana); las medidas, las de la imagen. |
 | `arma.corta.maza` | Maza | 0.27x0.7x0.27 | 300 | importado | `uso:equipable` `manos:una` | Low-poly con textura (estilo PS2) desde una hoja de tres vistas generada por el usuario con Canva (tools/modelos/piezas.py --forma revolucion); las medidas, las de la imagen. Del patron (tools/modelos/patron.py): la malla maza_pinchos de arte/fuentes/props/modelos, a la medida del inventario, con la textura de su render (maza_pinchos-1); se lleva en los anclajes de src/world/anclajes.inc. |
 | `arma.larga.lanza` | Lanza ligera | 0.1x2.4x0.1 | 80 | importado | `uso:equipable` `manos:una` | A pie y a caballo; en ristre (L), la carga. Del patron (tools/modelos/patron.py): la malla lanza de arte/fuentes/props/modelos, a la medida del inventario, con la textura de su render (lanza-1); se lleva en los anclajes de src/world/anclajes.inc. |
-| `arma.larga.guja` | Guja | 0.2x2.2x0.05 | 120 | pendiente | `uso:equipable` `manos:dos` |  |
+| `arma.larga.guja` | Guja | 0.2x2.2x0.05 | 120 | importado | `uso:equipable` `manos:dos` | Del patron (tools/modelos/patron.py): la malla guja de arte/fuentes/props/modelos, a la medida del inventario, con la textura de su render (guja-1); se lleva en los anclajes de src/world/anclajes.inc. |
 | `arma.larga.pica` | Pica imperial | 0.1x4.5x0.1 | 80 | pendiente | `uso:equipable` `faccion:imperio` `manos:dos` |  |
 | `arma.larga.alabarda` | Alabarda | 0.3x2.2x0.05 | 140 | importado | `uso:equipable` `faccion:imperio` `manos:dos` | Del patron (tools/modelos/patron.py): la malla alabarda de arte/fuentes/props/modelos, a la medida del inventario, con la textura de su render (hacha_asta-2); se lleva en los anclajes de src/world/anclajes.inc. |
 | `arma.larga.espada_larga` | Espada larga | 0.23x1.2x0.03 | 240 | importado | `uso:equipable` `manos:una` | Low-poly con textura (estilo PS2) desde una hoja de tres vistas generada por el usuario con Canva (tools/modelos/piezas.py --forma plana); las medidas, las de la imagen. Del patron (tools/modelos/patron.py): la malla espada de arte/fuentes/props/modelos, a la medida del inventario, con la textura de su render (espada-3); se lleva en los anclajes de src/world/anclajes.inc. |
@@ -570,10 +570,10 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 
 | Id | Nombre | Medidas (m) | Tris | Estado | Etiquetas | Notas |
 |---|---|---|---|---|---|---|
-| `escudo.mano.mimbre` | Escudo redondo de mimbre | 0.6x0.6x0.08 | 80 | pendiente | `uso:equipable` `faccion:nomada` `material:madera` `manos:escudo` |  |
+| `escudo.mano.mimbre` | Escudo redondo de mimbre | 0.6x0.6x0.08 | 80 | importado | `uso:equipable` `faccion:nomada` `material:madera` `manos:escudo` | Del patron (tools/modelos/patron.py): la malla escudo_mimbre de arte/fuentes/props/modelos, a la medida del inventario, con la textura de su render (escudo_mimbre-4); se lleva en los anclajes de src/world/anclajes.inc. |
 | `escudo.mano.cuero` | Escudo de cuero endurecido | 0.55x0.55x0.06 | 240 | importado | `uso:equipable` `faccion:nomada` `material:cuero` `manos:escudo` | Del patron (tools/modelos/patron.py): la malla escudo_redondo_3 de arte/fuentes/props/modelos, a la medida del inventario, con la textura de su render (escudo_madera-1); se lleva en los anclajes de src/world/anclajes.inc. |
 | `escudo.mano.umbo` | Escudo de madera con umbo | 0.8x0.8x0.18 | 300 | importado | `uso:equipable` `faccion:neutral` `material:madera` `manos:escudo` | Low-poly con textura (estilo PS2) desde una hoja de tres vistas generada por el usuario con Canva (tools/modelos/piezas.py --forma disco); las medidas, las de la imagen. Del patron (tools/modelos/patron.py): la malla escudo_redondo_1 de arte/fuentes/props/modelos, a la medida del inventario, con la textura de su render (escudo_bronce-4); se lleva en los anclajes de src/world/anclajes.inc. |
-| `escudo.grande.paves` | Pavés imperial | 0.7x1.5x0.15 | 120 | pendiente | `uso:equipable` `faccion:imperio` `material:madera` `manos:escudo` |  |
+| `escudo.grande.paves` | Pavés imperial | 0.7x1.5x0.15 | 120 | importado | `uso:equipable` `faccion:imperio` `material:madera` `manos:escudo` | Del patron (tools/modelos/patron.py): la malla paves de arte/fuentes/props/modelos, a la medida del inventario, con la textura de su render (paves-1); se lleva en los anclajes de src/world/anclajes.inc. |
 | `escudo.mano.lamina` | Escudo de láminas de hierro | 0.51x0.8x0.21 | 120 | importado | `uso:equipable` `faccion:imperio` `material:hierro` `manos:escudo` | Low-poly con textura (estilo PS2) desde una hoja de tres vistas generada por el usuario con Canva (tools/modelos/piezas.py --forma disco); las medidas, las de la imagen. La hoja lo dibuja de tablas, con borde y umbo de hierro. |
 | `escudo.mano.culto` | Escudo ceremonial del culto | 0.7x0.9x0.08 | 400 | importado | `uso:equipable` `faccion:culto` `material:bronce` `manos:escudo` | Del patron (tools/modelos/patron.py): la malla escudo_redondo_2 de arte/fuentes/props/modelos, a la medida del inventario, con la textura de su render (escudo_bronce-3); se lleva en los anclajes de src/world/anclajes.inc. |
 
