@@ -65,6 +65,7 @@ static const SpeciesDef SPECIES[SPECIES_COUNT] = {
 #define RIVAL_RANGE 20.0f    // m: territorio de un solitario
 #define STALK_POUNCE 7.0f    // m: el acecho termina en un salto
 #define HUNGER_RATE (1.0f / 420.0f)
+#define ANIMAL_HANDLER_SKIP (-1)
 
 const SpeciesDef *species_def(Species s) { return s >= 0 && s < SPECIES_COUNT ? &SPECIES[s] : NULL; }
 
@@ -77,6 +78,10 @@ bool species_is_prey(Species s) {
 }
 
 bool species_carrion(Species s) { return s == SPECIES_WOLF || s == SPECIES_DOG || s == SPECIES_HYENA || s == SPECIES_COYOTE; }
+
+bool species_canid(Species s) { return s == SPECIES_WOLF || s == SPECIES_DOG || s == SPECIES_HYENA || s == SPECIES_COYOTE; }
+
+float animal_grapple_damage(float base, bool guarding) { return guarding ? base * ANIMAL_GRAPPLE_GUARD : base; }
 
 int species_find(const char *name) {
     if (!name || !name[0]) return -1;
@@ -277,7 +282,7 @@ static void water_step(Animal *a, const FaunaCtx *c, float x0, float z0) {
     if (!c || !c->water_depth || !walks_on_land(d)) return;
     float wade = species_wade(d), depth = water_at(c, a->x, a->z), from = water_at(c, x0, z0);
     if (depth > wade && depth > from) { // se mete en lo hondo (y no venia de ahi: el que esta en el agua, que salga)
-        bool hurry = a->mode == MODE_FLEE || a->mode == MODE_CHASE || a->mode == MODE_FOLLOW;
+        bool hurry = a->mode == MODE_FLEE || a->mode == MODE_CHASE || a->mode == MODE_CHARGE || a->mode == MODE_LUNGE || a->mode == MODE_FOLLOW;
         if (!hurry || d->size < 0.4f || !narrow_water(c, x0, z0, a->x, a->z, wade)) {
             float dx = a->x - x0, dz = a->z - z0;
             static const float TURN[8] = { 0.5f, -0.5f, 1.0f, -1.0f, 1.5f, -1.5f, 2.0f, -2.0f };
@@ -417,17 +422,35 @@ static void wander(Animal *a, const FaunaCtx *c, Rng *rng, float radius, float d
     move_towards(a, a->tx, a->tz, d->walk, dt);
 }
 
-static int nearest_human(const FaunaCtx *c, float x, float z, float range, bool sneak_aware, float *out_d) {
+static int nearest_human_except(const FaunaCtx *c, float x, float z, float range, bool sneak_aware, int skip, float *out_d) {
     int best = -1;
     float bd = range;
     for (int h = 0; h < c->human_count; h++) {
         const FaunaHuman *hu = &c->humans[h];
-        if (hu->down) continue;
+        if (h == skip || hu->down) continue;
         float d = dist_xz(x, z, hu->x, hu->z);
         float lim = sneak_aware && hu->sneaking ? range * 0.45f : range;
         if (d < lim && d < bd) bd = d, best = h;
     }
     if (out_d) *out_d = bd;
+    return best;
+}
+
+static int nearest_human(const FaunaCtx *c, float x, float z, float range, bool sneak_aware, float *out_d) {
+    return nearest_human_except(c, x, z, range, sneak_aware, ANIMAL_HANDLER_SKIP, out_d);
+}
+
+// El comandante de un canido salvaje: la persona enemiga mas cercana (indice 1 en adelante; el jugador es el 0).
+static int canid_handler(const FaunaCtx *c, const Animal *a) {
+    if (!c || !species_canid(a->species) || a->state != ANIMAL_WILD) return -1;
+    int best = -1;
+    float bd = ANIMAL_PAIR_RANGE;
+    for (int h = 1; h < c->human_count; h++) {
+        const FaunaHuman *hu = &c->humans[h];
+        if (hu->down || !hu->enemy) continue;
+        float d = dist_xz(a->x, a->z, hu->x, hu->z);
+        if (d < bd) bd = d, best = h;
+    }
     return best;
 }
 
@@ -439,9 +462,11 @@ int animal_hurt(Animal *a, int n, int idx, Rng *rng, float damage, WoundKind kin
     const SpeciesDef *d = &SPECIES[t->species];
     int w = health_hit(&t->h, rng, damage, kind, part);
     t->hit_anim = 0.3f;
+    bool stealth_howl = t->mode == MODE_SLEEP && species_canid(t->species) && by_human;
     if (t->h.down || t->h.dead) {
         if (t->ridden) t->ridden = false;
         die(t, by_human);
+        if (stealth_howl) t->fleeing = true; // marca para el aullido de muerte (y su animacion)
         return w;
     }
     t->weakened = t->h.hp < WEAK * t->h.hp_max;
@@ -564,7 +589,8 @@ static void pick_target(Animal *a, int i, Animal *all, int n, const FaunaCtx *c)
     float best = 1e9f;
     if (a->state == ANIMAL_WILD) {
         float dh;
-        int h = nearest_human(c, a->x, a->z, human_aggro(d), true, &dh);
+        int handler = canid_handler(c, a);
+        int h = nearest_human_except(c, a->x, a->z, human_aggro(d), true, handler, &dh);
         if (h >= 0 && (d->leash <= 0.0f || dist_xz(c->humans[h].x, c->humans[h].z, a->home_x, a->home_z) <= d->leash))
             best = dh, a->tkind = TGT_HUMAN, a->target = h;
     }
@@ -621,27 +647,106 @@ static void strike(Animal *a, int i, Animal *all, int n, Rng *rng, FaunaEvents *
     }
 }
 
+// Las fieras de tierra que cazan personas (canidos, felinos, osos): carga directa y rapida, con zigzag para que cueste
+// seguirlas con la mira. El cocodrilo y las aves tienen su propia conducta.
+static bool land_predator(const SpeciesDef *d) { return d->hunt_max > 0.0f && !d->flier && !d->aquatic; }
+
+static void start_grapple(Animal *a, int i, Rng *rng, FaunaEvents *ev) {
+    const SpeciesDef *d = &SPECIES[a->species];
+    a->mode = MODE_GRAPPLE;
+    a->timer = 0.0f;
+    a->cooldown = ANIMAL_GRAPPLE_TICK * 0.5f;
+    a->attack_anim = 0.35f;
+    // El mordisco del salto: entra una vez; despues, el agarre muerde cada ANIMAL_GRAPPLE_TICK s.
+    float dmg = fmaxf(1.0f, d->damage * ANIMAL_GRAPPLE_DAMAGE) * (0.8f + 0.4f * rng_float(rng)) * health_attack_scale(&a->h);
+    push(ev, FEV_BITE_HUMAN, i, a->target, dmg, d->wound);
+    if (ev && ev->n > 0) ev->ev[ev->n - 1].venom = d->venom;
+    push(ev, FEV_GRAPPLE_START, i, a->target, 0.0f, WOUND_BITE);
+}
+
+// El agarre: el animal queda pegado a la persona (la sigue si se mueve), sin moverse por su cuenta, y la muerde cada
+// ANIMAL_GRAPPLE_TICK s. Solo termina si el animal muere (die lo saca del modo) o si la persona cae (target_valid).
+static void grapple_step(Animal *a, int i, const FaunaCtx *c, float dt, FaunaEvents *ev) {
+    (void)dt;
+    const SpeciesDef *d = &SPECIES[a->species];
+    if (a->tkind != TGT_HUMAN) {
+        a->mode = MODE_GRAZE;
+        clear_target(a);
+        return;
+    }
+    float tx, tz;
+    target_pos(a, NULL, c, &tx, &tz);
+    float dx = a->x - tx, dz = a->z - tz, l = sqrtf(dx * dx + dz * dz);
+    if (l < 0.01f) dx = sinf(a->yaw + 3.14159265f), dz = cosf(a->yaw + 3.14159265f), l = 1.0f;
+    a->x = tx + dx / l * ANIMAL_GRAPPLE_DIST;
+    a->z = tz + dz / l * ANIMAL_GRAPPLE_DIST;
+    a->yaw = atan2f(tx - a->x, tz - a->z);
+    if (a->cooldown <= 0.0f) {
+        a->cooldown = ANIMAL_GRAPPLE_TICK;
+        a->attack_anim = 0.4f;
+        float dmg = fmaxf(1.0f, d->damage * ANIMAL_GRAPPLE_DAMAGE) * health_attack_scale(&a->h);
+        push(ev, FEV_GRAPPLE_BITE, i, a->target, dmg, d->wound);
+        if (ev && ev->n > 0) ev->ev[ev->n - 1].venom = d->venom;
+    }
+}
+
 static void hunt(Animal *a, int i, Animal *all, int n, const FaunaCtx *c, Rng *rng, float dt, FaunaEvents *ev) {
     const SpeciesDef *d = &SPECIES[a->species];
     float tx, tz;
     target_pos(a, all, c, &tx, &tz);
     float dist = dist_xz(a->x, a->z, tx, tz);
+    if (a->mode == MODE_GRAPPLE) {
+        grapple_step(a, i, c, dt, ev);
+        return;
+    }
+    if (a->mode == MODE_LUNGE) {
+        a->timer -= dt;
+        a->yaw = atan2f(tx - a->x, tz - a->z);
+        if (a->tkind == TGT_HUMAN && dist <= ANIMAL_GRAPPLE_REACH) {
+            start_grapple(a, i, rng, ev);
+            return;
+        }
+        if (a->timer <= 0.0f) {
+            a->mode = MODE_CHARGE;
+            return;
+        }
+        move_towards(a, tx, tz, run_speed(a) * ANIMAL_LUNGE_SPEED, dt);
+        if (a->tkind == TGT_HUMAN && dist_xz(a->x, a->z, tx, tz) <= ANIMAL_GRAPPLE_REACH) start_grapple(a, i, rng, ev);
+        return;
+    }
     float reach = d->reach + (a->tkind == TGT_ANIMAL ? SPECIES[all[a->target].species].size * 0.3f : 0.3f);
     bool unaware = a->tkind == TGT_ANIMAL && all[a->target].alert <= 0.0f;
-    if (!d->social && unaware && dist > STALK_POUNCE) {
+    bool person = a->tkind == TGT_HUMAN;
+    bool charging = person && land_predator(d);
+    if (!d->social && !person && unaware && dist > STALK_POUNCE) {
         // Acecho: despacio, sin que lo noten, hasta saltar de cerca.
         a->mode = MODE_STALK;
         move_towards(a, tx, tz, run_speed(a) * 0.28f, dt);
         return;
     }
-    a->mode = MODE_CHASE;
+    a->mode = charging ? MODE_CHARGE : MODE_CHASE;
+    // Canidos: a distancia de salto, se echan encima y se agarran a la persona.
+    if (person && species_canid(a->species) && a->cooldown <= 0.0f && dist > reach * 0.9f && dist <= ANIMAL_LUNGE_RANGE) {
+        a->mode = MODE_LUNGE;
+        a->timer = ANIMAL_LUNGE_SECONDS;
+        a->cooldown = d->cooldown;
+        return;
+    }
     if (dist > reach * 0.9f) {
         float gx = tx, gz = tz;
-        if (d->social && dist > 4.0f) { // la manada rodea: cada uno por su lado
+        if (charging) {
+            if (dist > 0.01f) { // el zigzag: se aparta de la recta a un lado y a otro mientras cierra
+                float ux = (tx - a->x) / dist, uz = (tz - a->z) / dist;
+                float amp = fminf(ANIMAL_EVADE_AMP, 0.4f * dist);
+                float lat = sinf(a->clock * ANIMAL_EVADE_RATE + (float)i * 1.7f) * amp;
+                gx += -uz * lat;
+                gz += ux * lat;
+            }
+        } else if (d->social && dist > 4.0f) { // la manada rodea: cada uno por su lado
             float ang = (float)(i % 5) * 1.25f;
             gx += cosf(ang) * 2.5f, gz += sinf(ang) * 2.5f;
         }
-        move_towards(a, gx, gz, run_speed(a), dt);
+        move_towards(a, gx, gz, run_speed(a) * (charging ? ANIMAL_CHARGE_BOOST : 1.0f), dt);
         if (dist > 0.01f) a->yaw = atan2f(tx - a->x, tz - a->z);
     }
     if (dist <= reach && a->cooldown <= 0.0f && (!d->flier || a->alt < 2.5f)) strike(a, i, all, n, rng, ev, 1.0f, d->wound);
@@ -842,6 +947,20 @@ static void update_wild(Animal *a, int i, Animal *all, int n, const FaunaCtx *c,
     const SpeciesDef *d = &SPECIES[a->species];
     bool critical = a->h.hp < CRITICAL * a->h.hp_max;
     a->fleeing = false;
+    int handler = canid_handler(c, a);
+    // El canido dormido sigue echado hasta que lo despiertan la noche, el hambre, un comandante, una herida o una
+    // persona que se acerca (la que va en sigilo, a menos de la mitad de distancia).
+    if (a->mode == MODE_SLEEP) {
+        float dh;
+        int h = nearest_human_except(c, a->x, a->z, d->sense * ANIMAL_SLEEP_SENSE, true, ANIMAL_HANDLER_SKIP, &dh);
+        bool wake = c->night || handler >= 0 || a->hunger > 0.5f || a->alert > 0.0f || h >= 0 || a->h.hp < a->h.hp_max;
+        if (!wake) {
+            a->speed = 0.0f;
+            return;
+        }
+        a->mode = MODE_GRAZE;
+        a->timer = 0.0f;
+    }
 
     // Presas (y monturas salvajes): huyen de lo que notan, salvo las que se defienden.
     bool defending = d->defends && a->tkind == TGT_HUMAN && target_valid(a, all, n, c, d->sense);
@@ -903,7 +1022,10 @@ static void update_wild(Animal *a, int i, Animal *all, int n, const FaunaCtx *c,
             return;
         }
     }
-    if (!target_valid(a, all, n, c, d->sense)) clear_target(a);
+    if (!target_valid(a, all, n, c, d->sense)) {
+        if (a->mode == MODE_GRAPPLE || a->mode == MODE_LUNGE || a->mode == MODE_CHARGE) a->mode = MODE_GRAZE;
+        clear_target(a);
+    }
     // El carroñero con hambre y sin presa: a los caidos de las tierras quemadas, a comer (como de una presa).
     float cx, cz;
     if (a->tkind == TGT_NONE && species_carrion(a->species) && a->hunger > FAUNA_CARRION_HUNGER && c->carrion &&
@@ -924,6 +1046,30 @@ static void update_wild(Animal *a, int i, Animal *all, int n, const FaunaCtx *c,
         return;
     }
     if (seek_drink(a, c, dt)) return;
+    // Canidos: con un comandante enemigo cerca lo escoltan (su ronda) hasta que ven a quien atacar; si no, de dia y sin
+    // hambre duermen echados en su casa.
+    if (species_canid(a->species) && a->state == ANIMAL_WILD) {
+        if (handler >= 0) {
+            const FaunaHuman *h = &c->humans[handler];
+            float ang = 0.6f + (float)(i % 6) * 1.047f;
+            float px = h->x + cosf(ang) * 2.2f, pz = h->z + sinf(ang) * 2.2f;
+            float dd = dist_xz(a->x, a->z, h->x, h->z);
+            a->mode = MODE_ESCORT;
+            if (dd > 2.6f) {
+                float sp = dd > 10.0f ? run_speed(a) : d->walk * 2.4f;
+                move_towards(a, px, pz, sp, dt);
+            } else {
+                a->yaw = atan2f(h->x - a->x, h->z - a->z);
+            }
+            return;
+        }
+        if (!c->night && a->hunger <= 0.5f) {
+            a->mode = MODE_SLEEP;
+            a->tx = a->x, a->tz = a->z;
+            a->speed = 0.0f;
+            return;
+        }
+    }
     a->mode = MODE_GRAZE;
     float radius = d->leash > 0.0f ? d->leash * 0.5f : d->flier ? 30.0f : WANDER_RADIUS;
     if (!keep_with_group(a, i, all, n, dt)) wander(a, c, rng, radius, dt);
@@ -1099,6 +1245,7 @@ void fauna_update_each(Animal *all, int n, const FaunaCtx *c, void (*current)(vo
         a->rival_timer -= dt;
         if (a->rival_timer < -1000.0f) a->rival_timer = -1000.0f;
         if (a->state == ANIMAL_DEAD) {
+            if (a->fleeing && a->corpse <= 0.0f) push(ev, FEV_DEATH_HOWL, i, -1, 0.0f, WOUND_BITE); // murio dormido: aulla
             a->corpse += dt;
             update_bird_alt(a, dt);
             bool carried = false; // en las garras de una rapaz: la mueve ella
@@ -1107,7 +1254,7 @@ void fauna_update_each(Animal *all, int n, const FaunaCtx *c, void (*current)(vo
             if (!carried && !SPECIES[a->species].flier) a->alt = fmaxf(0.0f, a->alt - 9.0f * dt); // la solto: cae
             continue;
         }
-        health_update(&a->h, rng, dt, a->mode == MODE_GRAZE, 0.0f);
+        health_update(&a->h, rng, dt, a->mode == MODE_GRAZE || a->mode == MODE_SLEEP, 0.0f);
         if (a->h.down || a->h.dead) {
             a->ridden = false;
             die(a, false);
@@ -1164,10 +1311,14 @@ void fauna_update_each(Animal *all, int n, const FaunaCtx *c, void (*current)(vo
         case ANIMAL_SADDLED: update_tamed(a, i, all, n, c, rng, dt, ev); break;
         default: update_wild(a, i, all, n, c, rng, dt, ev); break;
         }
-        if (a->state != ANIMAL_BOUND) water_step(a, c, x0, z0);
-        if (a->penned) pen_keep(a, c, x0, z0);
-        a->speed = dt > 0.0f ? dist_xz(a->x, a->z, x0, z0) / dt : 0.0f;
-        ice_roll(a, i, c, rng, dt, ev);
+        if (a->mode == MODE_GRAPPLE) {
+            a->speed = 0.0f; // lo lleva la persona agarrada; el animal no camina
+        } else {
+            if (a->state != ANIMAL_BOUND) water_step(a, c, x0, z0);
+            if (a->penned) pen_keep(a, c, x0, z0);
+            a->speed = dt > 0.0f ? dist_xz(a->x, a->z, x0, z0) / dt : 0.0f;
+            ice_roll(a, i, c, rng, dt, ev);
+        }
         if (a->speed > d->walk * 2.5f) a->stamina = fmaxf(0.0f, a->stamina - tire_rate(d) * dt);
         else a->stamina = fminf(1.0f, a->stamina + dt / 20.0f);
         update_bird_alt(a, dt);

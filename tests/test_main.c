@@ -1749,6 +1749,171 @@ static void test_animals_flee_only_critical(void) {
     CHECK(!ox.fleeing && ox.tkind == TGT_HUMAN);
 }
 
+// Canidos: carga directa en zigzag, salto, agarre que sigue a la persona y muerde a cada rato; solo lo corta la muerte
+// del uno o del otro. La guardia (K) baja el daño del agarre y el contragolpe (H) es cosa del juego.
+static void test_animals_canid_grapple(void) {
+    Rng r;
+    rng_seed(&r, 41);
+    CHECK(species_canid(SPECIES_WOLF) && species_canid(SPECIES_DOG) && species_canid(SPECIES_COYOTE) && species_canid(SPECIES_HYENA));
+    CHECK(!species_canid(SPECIES_TIGER) && !species_canid(SPECIES_BEAR) && !species_canid(SPECIES_DEER));
+    CHECK(fabsf(animal_grapple_damage(10.0f, false) - 10.0f) < 0.001f);
+    CHECK(fabsf(animal_grapple_damage(10.0f, true) - 3.5f) < 0.001f);
+    FaunaHuman hu = { 16.0f, 0.0f, false, false, false, false };
+    FaunaCtx c = { &hu, 1, 16.0f, 0.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0 };
+    Animal w;
+    animal_init(&w, SPECIES_WOLF, 0, 0);
+    w.hunger = 1.0f;
+    FaunaEvents ev = { .n = 0 };
+    bool charged = false;
+    float max_side = 0.0f;
+    for (int i = 0; i < 4; i++) {
+        ev.n = 0;
+        fauna_update(&w, 1, &c, &r, 0.05f, &ev);
+        charged |= w.mode == MODE_CHARGE;
+        max_side = fmaxf(max_side, fabsf(w.z));
+    }
+    CHECK(charged && max_side > 0.05f); // la carga se aparta de la linea recta
+    CHECK(w.tkind == TGT_HUMAN && w.target == 0);
+    bool latched = false, latch_bite = false;
+    for (int i = 0; i < 120 && !latched; i++) {
+        ev.n = 0;
+        fauna_update(&w, 1, &c, &r, 0.05f, &ev);
+        for (int k = 0; k < ev.n; k++) {
+            latch_bite |= ev.ev[k].kind == FEV_BITE_HUMAN && ev.ev[k].other == 0 && ev.ev[k].damage > 0.0f;
+            latched |= ev.ev[k].kind == FEV_GRAPPLE_START && ev.ev[k].other == 0;
+        }
+    }
+    CHECK(latched && latch_bite && w.mode == MODE_GRAPPLE);
+    CHECK(!strcmp(anim_quadruped(&w), "atacar") || !strcmp(anim_quadruped(&w), "comer_presa"));
+    // El agarre muerde a cada rato y sigue a la persona si se mueve; un daño que no lo mata no lo suelta.
+    int ticks = 0;
+    for (int i = 0; i < 40; i++) {
+        ev.n = 0;
+        fauna_update(&w, 1, &c, &r, 0.05f, &ev);
+        for (int k = 0; k < ev.n; k++) ticks += ev.ev[k].kind == FEV_GRAPPLE_BITE && ev.ev[k].other == 0 && ev.ev[k].damage > 0.0f;
+    }
+    CHECK(ticks >= 2 && w.mode == MODE_GRAPPLE && an_dist(&w, hu.x, hu.z) < 1.0f && an_dist(&w, hu.x, hu.z) > 0.5f);
+    hu.x = 16.0f, hu.z = 5.0f, c.px = 16.0f, c.pz = 5.0f;
+    fauna_update(&w, 1, &c, &r, 0.05f, NULL);
+    CHECK(w.mode == MODE_GRAPPLE && an_dist(&w, 16.0f, 5.0f) < 1.0f);
+    animal_hurt(&w, 1, 0, &r, 4.0f, WOUND_CUT, PART_THORAX, false, -1);
+    fauna_update(&w, 1, &c, &r, 0.05f, NULL);
+    CHECK(w.mode == MODE_GRAPPLE && w.tkind == TGT_HUMAN && w.target == 0);
+    // Muere el animal: se acaba el agarre.
+    animal_hurt(&w, 1, 0, &r, 1000.0f, WOUND_CUT, PART_THORAX, false, -1);
+    CHECK(w.state == ANIMAL_DEAD);
+    ev.n = 0;
+    fauna_update(&w, 1, &c, &r, 0.1f, &ev);
+    for (int k = 0; k < ev.n; k++) CHECK(ev.ev[k].kind != FEV_GRAPPLE_BITE);
+    CHECK(w.mode != MODE_GRAPPLE && w.tkind == TGT_NONE);
+    // Cae la persona: se acaba el agarre.
+    Animal d;
+    animal_init(&d, SPECIES_DOG, 0, 0);
+    d.hunger = 1.0f;
+    FaunaHuman hp = { 14.0f, 0.0f, false, false, false, false };
+    FaunaCtx c2 = { &hp, 1, 14.0f, 0.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0 };
+    bool latch2 = false;
+    for (int i = 0; i < 160 && !latch2; i++) {
+        ev.n = 0;
+        fauna_update(&d, 1, &c2, &r, 0.05f, &ev);
+        for (int k = 0; k < ev.n; k++) latch2 |= ev.ev[k].kind == FEV_GRAPPLE_START;
+    }
+    CHECK(latch2 && d.mode == MODE_GRAPPLE);
+    hp.down = true;
+    fauna_update(&d, 1, &c2, &r, 0.05f, NULL);
+    CHECK(d.mode != MODE_GRAPPLE && d.tkind == TGT_NONE);
+}
+
+// Canidos: dormir de dia (y despertar con la noche, el hambre, un comandante o una persona cerca), escoltar al
+// comandante enemigo y aullar al morir dormidos a manos de una persona sin avisar a la gente.
+static void test_animals_canid_sleep_escort_howl(void) {
+    Rng r;
+    rng_seed(&r, 43);
+    FaunaHuman far = { 500.0f, 500.0f, false, false, false, false };
+    FaunaCtx c = { &far, 1, 500.0f, 500.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0 };
+    Animal w;
+    animal_init(&w, SPECIES_WOLF, 0, 0);
+    w.hunger = 0.2f;
+    for (int i = 0; i < 4; i++) fauna_update(&w, 1, &c, &r, 0.1f, NULL);
+    CHECK(w.mode == MODE_SLEEP && w.speed == 0.0f && !strcmp(anim_quadruped(&w), "echarse"));
+    // En sigilo, a 8 m, no lo despierta; de pie, si (el radio dormido es 35*0,35 = 12,25 m).
+    FaunaHuman sneak = { 8.0f, 0.0f, false, true, false, false };
+    FaunaCtx cs = { &sneak, 1, 8.0f, 0.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0 };
+    Animal s;
+    animal_init(&s, SPECIES_WOLF, 0, 0);
+    s.hunger = 0.2f, s.mode = MODE_SLEEP;
+    fauna_update(&s, 1, &cs, &r, 0.1f, NULL);
+    CHECK(s.mode == MODE_SLEEP);
+    sneak.sneaking = false;
+    fauna_update(&s, 1, &cs, &r, 0.1f, NULL);
+    CHECK(s.mode != MODE_SLEEP);
+    // La noche lo despierta.
+    Animal n;
+    animal_init(&n, SPECIES_DOG, 0, 0);
+    n.hunger = 0.2f, n.mode = MODE_SLEEP;
+    FaunaCtx cn = c;
+    cn.night = true;
+    fauna_update(&n, 1, &cn, &r, 0.1f, NULL);
+    CHECK(n.mode != MODE_SLEEP);
+    // El hambre lo despierta.
+    Animal h;
+    animal_init(&h, SPECIES_COYOTE, 0, 0);
+    h.hunger = 0.9f, h.mode = MODE_SLEEP;
+    fauna_update(&h, 1, &c, &r, 0.1f, NULL);
+    CHECK(h.mode != MODE_SLEEP);
+    // Comandante: lo escolta en su ronda sin atacarlo; al jugador que ve, si.
+    Animal e;
+    animal_init(&e, SPECIES_DOG, 0, 0);
+    e.hunger = 0.2f;
+    FaunaHuman pair[2] = { { 500.0f, 500.0f, false, false, false, false }, { 10.0f, 0.0f, false, false, true, false } };
+    FaunaCtx cp = { pair, 2, 500.0f, 500.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0 };
+    bool escorted = false, attacked_handler = false;
+    for (int i = 0; i < 80; i++) {
+        pair[1].x += 0.1f; // el comandante camina (1 m/s)
+        fauna_update(&e, 1, &cp, &r, 0.1f, NULL);
+        escorted |= e.mode == MODE_ESCORT;
+        attacked_handler |= e.tkind == TGT_HUMAN && e.target == 1;
+    }
+    CHECK(escorted && !attacked_handler && e.tkind == TGT_NONE && an_dist(&e, pair[1].x, pair[1].z) < 5.0f && e.x > 10.0f);
+    pair[0] = (FaunaHuman){ 6.0f, 0.0f, false, false, false, false }; // el jugador se acerca
+    pair[1] = (FaunaHuman){ 1.0f, 0.0f, false, false, true, false };
+    e.x = 0.0f, e.z = 0.0f, e.mode = MODE_GRAZE, e.tkind = TGT_NONE, e.target = -1;
+    cp.px = 6.0f, cp.pz = 0.0f;
+    bool targets_player = false;
+    for (int i = 0; i < 6; i++) {
+        fauna_update(&e, 1, &cp, &r, 0.05f, NULL);
+        targets_player |= e.tkind == TGT_HUMAN && e.target == 0;
+    }
+    CHECK(targets_player);
+    // Muerte dormido a manos de una persona: aulla una vez, sin eventos que avisen a la gente; la animacion dura 0,8 s.
+    Animal k;
+    animal_init(&k, SPECIES_WOLF, 0, 0);
+    k.hunger = 0.2f, k.mode = MODE_SLEEP;
+    animal_hurt(&k, 1, 0, &r, 1000.0f, WOUND_CUT, PART_THORAX, true, 0);
+    CHECK(k.state == ANIMAL_DEAD && !strcmp(anim_quadruped(&k), "aullar"));
+    FaunaEvents ev = { .n = 0 };
+    fauna_update(&k, 1, &c, &r, 0.1f, &ev);
+    int howls = 0, alerts = 0;
+    for (int i = 0; i < ev.n; i++) {
+        howls += ev.ev[i].kind == FEV_DEATH_HOWL;
+        alerts += ev.ev[i].kind == FEV_BITE_HUMAN || ev.ev[i].kind == FEV_GRAPPLE_START || ev.ev[i].kind == FEV_GRAPPLE_BITE;
+    }
+    CHECK(howls == 1 && alerts == 0 && !strcmp(anim_quadruped(&k), "aullar"));
+    ev.n = 0;
+    for (int i = 0; i < 10; i++) fauna_update(&k, 1, &c, &r, 0.1f, &ev);
+    for (int i = 0; i < ev.n; i++) CHECK(ev.ev[i].kind != FEV_DEATH_HOWL);
+    CHECK(!strcmp(anim_quadruped(&k), "morir"));
+    // Muerto despierto, no aulla.
+    Animal q;
+    animal_init(&q, SPECIES_WOLF, 0, 0);
+    q.mode = MODE_GRAZE;
+    animal_hurt(&q, 1, 0, &r, 1000.0f, WOUND_CUT, PART_THORAX, true, 0);
+    ev.n = 0;
+    fauna_update(&q, 1, &c, &r, 0.1f, &ev);
+    for (int i = 0; i < ev.n; i++) CHECK(ev.ev[i].kind != FEV_DEATH_HOWL);
+    CHECK(!strcmp(anim_quadruped(&q), "morir"));
+}
+
 // Ganado: pastoreo, leche, sacrificio y despiece.
 static void test_animals_livestock(void) {
     Rng r;
@@ -10723,6 +10888,8 @@ int main(void) {
     RUN(test_animals_pack_hunt);
     RUN(test_animals_stalk_and_rivals);
     RUN(test_animals_flee_only_critical);
+    RUN(test_animals_canid_grapple);
+    RUN(test_animals_canid_sleep_escort_howl);
     RUN(test_animals_livestock);
     RUN(test_animals_body);
     RUN(test_health_venom);
