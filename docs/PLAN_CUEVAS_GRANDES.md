@@ -264,6 +264,43 @@ las mismas cámaras:
 
 ---
 
+## 1c. El caminante al azar: pasillos más hondos, altos y enrevesados (mejora)
+
+Pedido del usuario (27 de diciembre de 2026): cavar los túneles con un caminante al azar (random walkers o «drunkard's
+walk», túneles garantizados) que avanza por la roca y al que el destino llama, y unirlo al estilo de las cuevas para
+que sean más hondas, más altas y más enrevesadas.
+
+- **El caminante** (`build_walker`, en `src/sim/caves.c`): el de cada pasillo (salvo la bajada) sale en línea recta
+  del borde de su sala (3,8 m, `WALK_DIRECT`), avanza a pasos de 0,8 m (`WALK_STEP`), tuerce al azar hasta ±0,95 rad
+  (`WALK_TURN`) y el destino lo llama un poco en cada paso (`WALK_PULL`); cerca de la sala de llegada, si hay paso
+  recto, entra por él y termina en la línea recta de llegada. Si un paso da contra la roca, prueba otros giros (al
+  final, cualquier rumbo). Se intenta 24 veces (`WALK_TRIES`); si ninguna sirve, queda el respaldo de las vueltas de
+  senos de la v0.14. El eje se muestrea en los mismos 24 tramos (`CAVE_PATH_PTS`): la salida y la llegada quedan fijas
+  en su eje recto (un punto en la mitad de cada tramo, para que `cave_route` entre y salga sin oscilar), y el centro se
+  suaviza dos pases (`WALK_SMOOTH`). Así se dibuja, se camina, se le ponen trampas y puertas y se recorre igual que
+  antes: el eje no pasa por un codo de más de 0,90 rad (`WALK_MAX_BEND`) ni vuelve sobre sí mismo (dos tramos ya
+  separados no se acercan a menos de 2,4 m, `WALK_SELF_MIN`).
+- **Los tramos reservados** (`CavePlan`): antes de cavar, se apuntan la salida y la llegada rectas de todos los
+  pasillos; el caminante no pisa los de los demás (salvo junto a una sala compartida, como manda `path_clear`), y cada
+  tramo muestreado se comprueba cada 12 cm (`WALK_MARGIN` 0,18 m). Así el eje nunca queda más cerca de lo que pide la
+  planta y una vuelta no tapa la abertura de otra sala.
+- **Lo de siempre, igual:** la planta sigue usando los mismos números al azar (`s`), en el mismo orden, que la v0.13;
+  el caminante usa su hilo aparte (`wind`). La huella de los objetos de las partidas viejas (`cave_objects_print`) no
+  cambia.
+- **Más honda y más alta:** la Cisterna queda de 26 a 36 m bajo la boca (antes, 18 a 26; `CAVE_DEPTH_MIN` y
+  `CAVE_DEPTH_SPAN`); las recámaras tienen la bóveda a 12 m (antes, 9), la pared recta a 8 m (antes, 6), el techo de
+  los pasillos a 3,8 m (antes, 2,8) y el vestíbulo a 4,4 m (antes, 3,6). La Cisterna sigue al doble de alto.
+- **Los pasillos más enrevesados:** en el banco local de 960 cuevas sueltas (8.084 pasillos), todos los pasillos
+  no-bajada rodean más de 1,03 veces al camino recto; el 85% más de 1,08 y el 28% más de 1,2; el rodeo medio es 1,17
+  y el mayor 2,18 (antes, las vueltas de senos no pasaban de `WIND_MAX` = 12 m de costado). La prueba del juego
+  recorre todas las salas de ida y vuelta por los pasillos nuevos (`cave_route`), y pasa igual que con los viejos.
+- **La prueba:** `test_cave_walker`, nueva (en cuevas sueltas de los tres tipos de semilla, deterministas, con
+  `cave_layout_valid`, la hondura y las alturas medidas, y los giros de los pasillos). Las pruebas de antes no se
+  tocaron: `test_caves`, `test_caves_big` y `test_cave_style` siguen pasando con las medidas nuevas y la huella de la
+  v0.13.
+
+---
+
 ## 2. Las referencias
 
 Las once imágenes del pedido **no están en el repositorio**: el repositorio es público y la mayoría son fotos de

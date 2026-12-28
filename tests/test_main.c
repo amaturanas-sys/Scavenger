@@ -10309,6 +10309,49 @@ static void test_caves(void) {
     free(text);
 }
 
+// Los tuneles del caminante (docs/PLAN_CUEVAS_GRANDES.md, «El caminante al azar»): cada cueva se cava con un caminante
+// que tuerce al azar y el destino llama; la planta es mas honda, las salas y los pasillos mas altos, y los pasillos
+// (salvo la bajada) mas enrevesados. Se prueba con cuevas sueltas, de todos los tipos, y siempre las mismas.
+static void test_cave_walker(void) {
+    static Cave a, b;
+    const unsigned seeds[] = { 1206u, 42u, 7u };
+    int kinds[CAVE_KINDS] = { 0 }, corridors = 0, tort = 0, tort120 = 0;
+    double sum = 0.0;
+    float max_ratio = 0.0f;
+    CHECK(CAVE_ROOM_HEIGHT >= 12.0f - 1e-3f && CAVE_WALL_HEIGHT >= 8.0f - 1e-3f && CAVE_CORRIDOR_HEIGHT >= 3.8f - 1e-3f &&
+          CAVE_VEST_HEIGHT >= 4.4f - 1e-3f && CAVE_DEPTH_MIN >= 26.0f);
+    for (int si = 0; si < 3; si++)
+        for (int i = 0; i < 16; i++) {
+            cave_generate(&a, seeds[si], i, 120.0f + 7.0f * (float)i, -80.0f - 3.0f * (float)i, (si + i) % REGION_COUNT, 1 + (i % 4));
+            cave_generate(&b, seeds[si], i, 120.0f + 7.0f * (float)i, -80.0f - 3.0f * (float)i, (si + i) % REGION_COUNT, 1 + (i % 4));
+            CHECK(memcmp(&a, &b, sizeof(Cave)) == 0);
+            CHECK(cave_layout_valid(&a));
+            kinds[a.kind]++;
+            // Mas honda y mas alta: la Cisterna pasa de 26 m bajo la boca; las salas y los pasillos, mas altos.
+            CHECK(-a.rooms[0].floor_y >= CAVE_DEPTH_MIN - 1.0f);
+            CHECK(cave_ceiling(&a, 0, a.rooms[0].floor_y) - a.rooms[0].floor_y >= 2.0f * 12.0f - 1e-3f);
+            for (int r = 1; r < a.room_count; r++)
+                CHECK(cave_ceiling(&a, r, a.rooms[r].floor_y) - a.rooms[r].floor_y >= 12.0f - 1e-3f);
+            CHECK(cave_ceiling(&a, CAVE_IN_CORRIDOR + 1, -2.0f) - (-2.0f) >= 3.8f - 1e-3f);
+            CHECK(cave_ceiling(&a, CAVE_VESTIBULE, 0.0f) >= 4.4f - 1e-3f);
+            // Los pasillos: todos los que no son la bajada, con vueltas; la mayoria rodea bastante al camino recto.
+            for (int k = 1; k < a.corridor_count; k++) {
+                float ax, az, ay, bx, bz, by;
+                cave_corridor_ends(&a, k, &ax, &az, &ay, &bx, &bz, &by);
+                float chord = sqrtf((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+                double ratio = (double)a.corridors[k].length / (double)chord;
+                corridors++;
+                sum += ratio;
+                if (ratio > 1.06) tort++;
+                if (ratio > 1.2) tort120++;
+                if (ratio > max_ratio) max_ratio = (float)ratio;
+            }
+        }
+    for (int k = 0; k < CAVE_KINDS; k++) CHECK(kinds[k] > 0);
+    CHECK(corridors > 0 && tort * 10 >= corridors * 9 && tort120 * 5 >= corridors);
+    CHECK(sum / (double)corridors > 1.15 && max_ratio > 1.5f);
+}
+
 // ---------------------------------------------------------------- las monturas y los corrales (v0.22.0)
 // Las razas (src/sim/animals.h): cada una con su modelo en el inventario y de una especie de montura, siempre la misma
 // para el mismo id. Las caravanas van en camellos; en las capitales, la mitad son caballos de guerra; en las aldeas, la
@@ -10790,6 +10833,7 @@ int main(void) {
     RUN(test_world_river_banks);
     RUN(test_world_water_never_floats);
     RUN(test_caves);
+    RUN(test_cave_walker);
     RUN(test_swarms);
     RUN(test_fire_spread_and_rain);
     RUN(test_weather_hazards_random);
