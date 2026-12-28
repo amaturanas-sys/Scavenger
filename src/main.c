@@ -2037,6 +2037,11 @@ int main(int argc, char **argv) {
             // Con el menu de acciones abierto el jugador no se mueve (las flechas eligen).
             bool menu = ga_menu_open(&g_actions) || hud_picker_open();
             bool cutscene = cv_cutscene_active();
+            // La escena de la entrada a la cueva se salta con Esc, Enter, F, un clic o un toque. Se mira antes de
+            // cv_update: la F que exploro (y empezo la escena en este cuadro) no la salta.
+            if (cutscene && (input_pressed(IN_PAUSE) || input_enter_pressed() || input_action_pressed(KA_INTERACT) ||
+                             IsMouseButtonPressed(MOUSE_BUTTON_LEFT)))
+                cv_cutscene_skip();
             bool blocked = cutscene || hud_picker_open() || ga_blocks_input(&g_actions) || hz_blocks_input(&g_hazards) || cb_blocks_input(&g_combat) || orbital;
             PlayerInput in = blocked ? (PlayerInput){ 0 } : player_read_input();
             if (start_ride && strcmp(start_ride, "quieto") && frame > 6 && g_actions.mounted >= 0) { // prueba: al galope, por su rumbo
@@ -2592,7 +2597,7 @@ int main(int argc, char **argv) {
             if (cv_loading()) cv_draw_loading(&terrain, VIRTUAL_W, VIRTUAL_H); // explorar: la cueva se carga aparte
         }
         }
-        if (cv_cutscene_transition()) cv_draw_transition(VIRTUAL_W, VIRTUAL_H); // el negro de la entrada (o el fade-in de adentro)
+        if (cv_cutscene_transition()) cv_draw_transition(VIRTUAL_W, VIRTUAL_H, platform_touch_ui() || g_force_touch); // el negro de la entrada (o el fade-in de adentro)
         menu_draw(&menu, in_game,
                   TextFormat("v%s (build %d) · %d fps%s", ESTEPA_VERSION, ESTEPA_BUILD_CODE, GetFPS(),
                              in_game ? TextFormat(" · %s: %+d", T(overlord.name), (int)overlord.relation) : ""),

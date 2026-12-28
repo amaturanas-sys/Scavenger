@@ -219,6 +219,10 @@ bool terrain_bridge_waypoint(const Terrain *t, Vector3 from, Vector3 to, Vector3
 // direccion (de orilla a orilla) y su tablero (--ir puente-largo, --ir puente-canal). NULL si no hay.
 const PuenteLargo *terrain_find_long_bridge(const Terrain *t, bool canal);
 bool terrain_near_feature(const Terrain *t, float x, float z, float margin);
+// Un refugio natural cerca de (x, z) para el tiempo duro (FaunaCtx.shelter): la boca de una cueva, una roca o formacion
+// de roca, o la copa de un arbol. En *sx, *sz, el punto al resguardo (junto a la boca, a la roca o al tronco) del lado
+// de (x, z). El mas cercano a (x, z) a menos de range m; false si no hay.
+bool terrain_shelter_near(const Terrain *t, float x, float z, float range, float *sx, float *sz);
 // Las colisiones, sin fisica: los obstaculos del suelo a menos de range de (x, z), como formas en la planta para
 // barrer y deslizar (src/sim/sweep.h; docs/PLAN_MOTOR_PRESTADO.md, paso 4). Para un cuerpo con los pies a y:
 // - el tronco de los arboles (circulos);

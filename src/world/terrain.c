@@ -1041,6 +1041,64 @@ bool terrain_near_feature(const Terrain *t, float x, float z, float margin) {
     }
     return false;
 }
+#define SHELTER_STANDOFF 0.9f // m: del borde de la roca (o del tronco) hacia afuera, para el tiempo duro
+// El punto al resguardo de una roca o formacion de radio rad en (cx, cz), del lado de (x, z), a un paso de su borde.
+static bool shelter_beside(float cx, float cz, float rad, float x, float z, float *best, float *sx, float *sz) {
+    float dx = x - cx, dz = z - cz, d = sqrtf(dx * dx + dz * dz), off = rad + SHELTER_STANDOFF;
+    if (d - *best > rad + 2.0f) return false;
+    if (d > 0.05f) dx = dx / d * off, dz = dz / d * off;
+    else dx = off, dz = 0.0f;
+    float px = cx + dx, pz = cz + dz, dd = sqrtf((x - px) * (x - px) + (z - pz) * (z - pz));
+    if (dd >= *best) return false;
+    *best = dd, *sx = px, *sz = pz;
+    return true;
+}
+
+bool terrain_shelter_near(const Terrain *t, float x, float z, float range, float *sx, float *sz) {
+    if (!t || range <= 0.0f) return false;
+    float best = range;
+    bool found = false;
+    if (t->world) { // las cuevas: el umbral, delante de la boca
+        for (int i = 0; i < t->world->cave_count; i++) {
+            const Cave *c = &t->world->caves[i];
+            float px = c->x - sinf(c->yaw) * 2.6f, pz = c->z - cosf(c->yaw) * 2.6f;
+            float dx = x - px, dz = z - pz, d = sqrtf(dx * dx + dz * dz);
+            if (d < best) best = d, *sx = px, *sz = pz, found = true;
+        }
+    }
+    for (int i = 0; i < CHUNK_SLOTS; i++) {
+        const Chunk *ch = &t->slots[i];
+        if (!ch->loaded) continue;
+        for (int k = 0; k < ch->tree_count; k++) { // bajo la copa, junto al tronco
+            const ChunkTree *tr = &ch->trees[k];
+            float dx = x - tr->x, dz = z - tr->z, d = sqrtf(dx * dx + dz * dz);
+            if (d - best > 3.0f) continue;
+            float off = SHELTER_STANDOFF + 0.35f * tr->scale;
+            if (d > 0.05f) dx = dx / d * off, dz = dz / d * off;
+            else dx = off, dz = 0.0f;
+            float px = tr->x + dx, pz = tr->z + dz, dd = sqrtf((x - px) * (x - px) + (z - pz) * (z - pz));
+            if (dd < best) best = dd, *sx = px, *sz = pz, found = true;
+        }
+        for (int k = 0; k < ch->rock_count; k++) { // las rocas que se alzan (las de prop_slot)
+            const ChunkRock *rk = &ch->rocks[k];
+            if (shelter_beside(rk->x, rk->z, rk->r, x, z, &best, sx, sz)) found = true;
+        }
+        for (int k = 0; k < ch->feat_count; k++) { // las formaciones de roca de los voxeles (no el hielo)
+            const ChunkFeature *f = &ch->feat[k];
+            int kind = f->kind;
+            if (kind != VF_BASALT && kind != VF_SEA_STACK && kind != VF_BOULDER && kind != VF_HOODOO && kind != VF_MESA &&
+                kind != VF_CHALK && kind != VF_ARCH) continue;
+            if (shelter_beside(f->x, f->z, feature_radius(kind) * f->scale, x, z, &best, sx, sz)) found = true;
+        }
+        for (int k = 0; k < ch->decor_count; k++) { // las rocas del decorado (de la cresta a la roca baja)
+            const ChunkDecor *d = &ch->decor[k];
+            if (!decor_climbable((DecorKind)d->kind)) continue;
+            if (shelter_beside(d->x, d->z, chunk_decor_radius(d) * 0.85f, x, z, &best, sx, sz)) found = true;
+        }
+    }
+    return found;
+}
+
 // Las rocas de un trozo como cupulas sobre su planta: las de prop_slot (circulos) y las del decorado que se trepan
 // (capsulas a lo largo de su X), de su base a su punta.
 typedef struct {
@@ -1278,6 +1336,12 @@ static void free_water(Chunk *ch) {
     memset(ch->has_water, 0, sizeof(ch->has_water));
 }
 
+// La lamina de los rios sobre el terreno (docs/AGUA.md, la fisica del agua; world_river_film en src/sim/world.h):
+// donde el agua pasa por una loma o un banco de grava sin hondura, una cara fina la sigue sobre el suelo y el
+// shader la pinta como agua baja (traslucida, con cauticas) para que el rio no se corte.
+#define RIVER_FILM_LIFT 0.05f  // m sobre el suelo: la cara no se mete en el terreno ni pelea con el
+#define RIVER_FILM_DEPTH 0.25f // m de hondura que se le dice al shader: agua baja, sin espuma de orilla
+
 // Las mallas del agua del chunk en la estacion de las mallas (t->meshed).
 static void mesh_water(const Terrain *t, Chunk *ch) {
     enum { N = CHUNK_CELLS, V = CHUNK_CELLS + 1, MAXT = N * N * 2 };
@@ -1300,6 +1364,7 @@ static void mesh_water(const Terrain *t, Chunk *ch) {
     const float cell = CHUNK_SIZE / N, ox = ch->cx * CHUNK_SIZE, oz = ch->cz * CHUNK_SIZE;
     static float lv[V][V], ice[V][V], flow[V][V][2];
     static unsigned char wk[V][V], dry[V][V];
+    static short rv[V][V]; // el tramo de rio del agua de cada vertice, o -1
     static float verts[W_MESHES][MAXT * 9];
     static unsigned char cols[W_MESHES][MAXT * 12];
     static float wuv[MAXT * 6], wuv2[MAXT * 6], wnorm[MAXT * 9]; // la malla del agua, con el shader
@@ -1312,6 +1377,7 @@ static void mesh_water(const Terrain *t, Chunk *ch) {
             const WaterBodies *wb = &ch->wbody[j * V + i];
             lv[j][i] = world_water_resolve(w, wb, ox + i * cell, oz + j * cell, s, &n);
             wk[j][i] = (unsigned char)n.kind, ice[j][i] = n.ice;
+            rv[j][i] = (short)(n.kind == WATER_RIVER ? n.river : -1);
             dry[j][i] = n.kind == WATER_RIVER && world_river_share(w, n.river, s) < WORLD_DRY_SHARE; // un charco
             // La corriente que se ve es la misma que arrastra a quien vadea o nada (src/sim/corriente.h): aguas abajo
             // por el cauce, mas rapida en lo empinado y en los arroyos, y mas lenta con poca agua y en lo bajo; en
@@ -1328,7 +1394,7 @@ static void mesh_water(const Terrain *t, Chunk *ch) {
             const int ci[4][2] = { { i, j }, { i, j + 1 }, { i + 1, j }, { i + 1, j + 1 } };
             float sum = 0.0f, ice_sum = 0.0f, lowest = 1e9f, low_lv = 1e9f;
             int wet = 0, kind = WATER_NONE;
-            bool use[4] = { false, false, false, false }, puddle = false;
+            bool use[4] = { false, false, false, false }, film[4] = { false, false, false, false }, puddle = false;
             for (int c = 0; c < 4; c++) {
                 int x = ci[c][0], z = ci[c][1];
                 lowest = fminf(lowest, ch->wground[z * V + x]);
@@ -1343,17 +1409,25 @@ static void mesh_water(const Terrain *t, Chunk *ch) {
                 sum += lv[z][x], ice_sum += ice[z][x], wet++;
                 puddle = puddle || dry[z][x];
                 if (kind == WATER_NONE || wk[z][x] == WATER_SEA) kind = wk[z][x];
+                if (wk[z][x] == WATER_RIVER) // el rio pasa por encima del suelo, a ras: lamina
+                    film[c] = world_river_film(w, &ch->wbody[z * V + x], rv[z][x], ox + x * cell, oz + z * cell, s, NULL);
             }
             if (!wet) continue;
             float avg = sum / (float)wet, avg_ice = ice_sum / (float)wet;
-            if (avg <= lowest) continue; // el agua no llega a esta celda
+            bool lamina = false; // toda la celda bajo el suelo: solo queda la lamina del rio
+            if (avg <= lowest) { // el agua no llega a esta celda
+                for (int c = 0; c < 4; c++) lamina = lamina || film[c];
+                if (!lamina) continue;
+                kind = WATER_RIVER, puddle = false;
+            }
             Color base = kind == WATER_SEA ? sea : kind == WATER_LAKE ? lake : river;
             if (kind != WATER_SEA && (ch->wcell[j * N + i] & WC_GLACIAL)) base = glacial;
-            int m = hazard_ice_walkable(avg_ice) ? W_ICE : W_WATER;
+            int m = hazard_ice_walkable(avg_ice) && !lamina ? W_ICE : W_WATER;
             float q[4][3], qi[4];
             for (int c = 0; c < 4; c++) {
                 int x = ci[c][0], z = ci[c][1];
-                q[c][0] = ox + x * cell, q[c][1] = use[c] ? lv[z][x] : avg, q[c][2] = oz + z * cell; // seco: bajo la orilla
+                q[c][0] = ox + x * cell, q[c][2] = oz + z * cell;
+                q[c][1] = film[c] ? ch->wground[z * V + x] + RIVER_FILM_LIFT : (use[c] ? lv[z][x] : avg); // seco: bajo la orilla
                 qi[c] = use[c] ? ice[z][x] : avg_ice;
             }
             const int tri[6] = { 0, 1, 2, 2, 1, 3 };
@@ -1373,6 +1447,7 @@ static void mesh_water(const Terrain *t, Chunk *ch) {
                 if (shaded && m == W_WATER) { // hondura, espuma, corriente, que agua y su hielo (ver el shader)
                     int x = ci[c][0], z = ci[c][1];
                     float depth = q[c][1] - ch->wground[z * V + x], rocks = (float)ch->wfoam[z * V + x] / 255.0f;
+                    if (film[c]) depth = fmaxf(depth, RIVER_FILM_DEPTH); // la lamina se ve agua baja, sin espuma de orilla
                     // Los rapidos: en lo bajo de los rios con cantos (como la malla de espuma de antes).
                     float rapids = (ch->wcell[j * N + i] & WC_RAPIDS) && kind == WATER_RIVER ? 0.6f * (1.0f - Clamp((depth - 0.25f) / 0.6f, 0.0f, 1.0f)) : 0.0f;
                     wuv[o * 2 + 0] = depth;

@@ -1,6 +1,7 @@
 #include "game/fauna_game.h"
 #include "sim/riding.h"
 
+#include "game/audio_game.h"
 #include "game/camp_game.h"
 #include "game/fx_game.h"
 #include "game/inventory_game.h"
@@ -21,6 +22,7 @@
 #include "sim/anim_index.h"
 #include "sim/apparel.h"
 #include "sim/clock.h"
+#include "sim/climate.h"
 #include "sim/coats.h"
 #include "sim/hazards.h"
 #include "world/model_light.h"
@@ -145,6 +147,11 @@ static float burnt_cb(void *ud, float x, float z) {
 static bool carrion_cb(void *ud, float x, float z, float range, float *cx, float *cz) {
     (void)ud;
     return qg_caido_cerca(x, z, range, cx, cz);
+}
+
+// Los refugios del tiempo duro (src/world/terrain.c, terrain_shelter_near): cuevas, rocas y arboles.
+static bool shelter_cb(void *ud, float x, float z, float range, float *sx, float *sz) {
+    return terrain_shelter_near((const Terrain *)ud, x, z, range, sx, sz);
 }
 
 static int free_slot(GameActions *ga) {
@@ -336,6 +343,14 @@ void fg_test_corral(GameActions *ga, Props *props, const Terrain *t, const Playe
 // ------------------------------------------------------------------ combate
 static float animal_ground(const GameActions *ga, const Animal *a, const Terrain *t) { return floor_at(t, (int)(a - ga->animals), a->x, a->z); }
 
+int fg_grapple_on_player(const GameActions *ga) {
+    for (int i = 0; i < ga->animal_count; i++) {
+        const Animal *a = &ga->animals[i];
+        if (alive(a) && a->mode == MODE_GRAPPLE && a->tkind == TGT_HUMAN && a->target == 0) return i;
+    }
+    return -1;
+}
+
 int fg_melee_target(const GameActions *ga, const Terrain *t, Vector3 pos, float yaw, float reach, float *dist) {
     Vector3 fwd = { sinf(yaw), 0, cosf(yaw) };
     int best = -1;
@@ -346,7 +361,9 @@ int fg_melee_target(const GameActions *ga, const Terrain *t, Vector3 pos, float 
         if (fabsf(animal_ground(ga, a, t) - pos.y) > 3.0f) continue;
         float d = adist(a, pos) - species_def(a->species)->size * 0.3f;
         Vector3 to = Vector3Normalize((Vector3){ a->x - pos.x, 0, a->z - pos.z });
-        if (d < reach + 0.6f && d < best_d && (d < 0.8f || Vector3DotProduct(fwd, to) > 0.3f)) best_d = d, best = i;
+        // El que te tiene agarrado se puede apuñalar aunque este detras o fuera del angulo del golpe.
+        bool on_me = a->mode == MODE_GRAPPLE && a->tkind == TGT_HUMAN && a->target == 0;
+        if (d < (on_me ? reach + 0.8f : reach + 0.6f) && d < best_d && (on_me || d < 0.8f || Vector3DotProduct(fwd, to) > 0.3f)) best_d = d, best = i;
     }
     if (dist) *dist = best_d;
     return best;
@@ -934,30 +951,33 @@ static void update_hint(GameActions *ga, const Player *p) {
 void fg_update(GameActions *ga, Combat *cb, Player *p, Troop *troop, const Terrain *t, MemoryMap *mem, float now,
                float temp, bool input_ok, float dt, char *log, size_t len) {
     bool night = clock_is_night(now);
+    // El tiempo duro (ventisca o tormenta): los animales de tierra buscan refugio en cuevas, rocas y arboles.
+    Climate clim = climate_at(now, t->seed);
+    bool harsh = climate_harsh(&clim);
     // Las personas que ven los animales.
     FaunaHuman hu[MAX_HUMANS];
     int n = 0;
     hu[n] = (FaunaHuman){ p->pos.x, p->pos.z, cb->player.down, p->sneaking || p->crouching || ga->hidden, false,
-                          cb->player.hp < 0.6f * cb->player.hp_max || health_bleeding(&cb->player) };
+                          cb->player.hp < 0.6f * cb->player.hp_max || health_bleeding(&cb->player), ga->mounted >= 0 };
     g_refs[n++] = (HumanRef){ 0, 0 };
     for (int k = 0; k < troop->count && k < TROOP_MAX; k++) {
         const Member *m = &troop->members[k];
         const Npc *np = &ga->npcs[k];
         if (m->status != STATUS_ACTIVE || np->member_id != m->id || ga_away(ga, m)) continue; // de viaje o de salida: fuera del mundo
         hu[n] = (FaunaHuman){ np->pos.x, np->pos.z, m->health.down, false, false,
-                              m->health.hp < 0.6f * m->health.hp_max || health_bleeding(&m->health) };
+                              m->health.hp < 0.6f * m->health.hp_max || health_bleeding(&m->health), false };
         g_refs[n++] = (HumanRef){ 1, m->id };
     }
     for (int e = 0; e < CB_MAX_ENEMIES; e++) {
         const Enemy *en = &cb->enemies[e];
         if (!en->used || en->state == EN_DEAD) continue;
-        hu[n] = (FaunaHuman){ en->pos.x, en->pos.z, false, false, true, false };
+        hu[n] = (FaunaHuman){ en->pos.x, en->pos.z, false, false, true, false, en->mounted };
         g_refs[n++] = (HumanRef){ 2, e };
     }
     g_ref_count = n;
     bool caravan = ga_marching(ga) >= 0; // la tribu migra: el rebaño va con ella (src/sim/camps.h)
     FaunaCtx ctx = { hu, n, p->pos.x, p->pos.z, p->moving && ga->mounted < 0, 0.0f, 0.0f, night, water_depth_cb, (void *)t, ga->grass, caravan, ice_cb,
-                     burnt_cb, carrion_cb, g_pens, g_npens };
+                     burnt_cb, carrion_cb, g_pens, g_npens, harsh, shelter_cb };
     // El agua la decide la fauna (src/sim/animals.c): vadean hasta su talla, cruzan nadando un rio al huir, al
     // perseguir o siguiendo a la tribu, rodean los lagos y pueden romper el hielo.
     FaunaEvents ev = { .n = 0 };
@@ -976,7 +996,29 @@ void fg_update(GameActions *ga, Combat *cb, Player *p, Troop *troop, const Terra
             const HumanRef *r = &g_refs[f->other];
             Vector3 from = { a->x, floor_at(t, f->animal, a->x, a->z), a->z };
             cb_beast_strike(cb, p, ga, troop, r->kind, r->id, from, f->damage, f->wound, f->venom,
-                            T(species_def(a->species)->name), log, len);
+                            T(species_def(a->species)->name), log, len, false);
+            break;
+        }
+        case FEV_GRAPPLE_START: {
+            if (f->other < 0 || f->other >= g_ref_count) break;
+            const HumanRef *r = &g_refs[f->other];
+            if (r->kind == 0 && adist(a, p->pos) < 30.0f)
+                snprintf(log, len, T("¡Un %s se te echa encima y te agarra! Mantén K para cubrirte · H para apuñalarlo."), who);
+            break;
+        }
+        case FEV_GRAPPLE_BITE: {
+            if (f->other < 0 || f->other >= g_ref_count) break;
+            const HumanRef *r = &g_refs[f->other];
+            Vector3 from = { a->x, floor_at(t, f->animal, a->x, a->z), a->z };
+            cb_beast_strike(cb, p, ga, troop, r->kind, r->id, from, f->damage, f->wound, f->venom,
+                            T(species_def(a->species)->name), log, len, true);
+            break;
+        }
+        case FEV_DEATH_HOWL: {
+            // El aullido de muerte se oye fuerte, pero no avisa a las personas: solo es un sonido (no se propaga a la IA).
+            Vector3 at = { a->x, floor_at(t, f->animal, a->x, a->z), a->z };
+            au_play(SND_QUEJIDO, &at, 1.0f);
+            if (adist(a, p->pos) < 45.0f) snprintf(log, len, T("El %s aúlla al morir; el grito no alerta a la gente."), who);
             break;
         }
         case FEV_KILL: {
@@ -1403,6 +1445,12 @@ void fg_draw_world(const GameActions *ga, Props *props, const Terrain *t, float 
             DrawCylinderEx(stake, (Vector3){ stake.x, stake.y + 0.5f, stake.z }, 0.04f, 0.04f, 4, (Color){ 110, 80, 50, 255 });
             DrawLine3D((Vector3){ stake.x, stake.y + 0.45f, stake.z }, (Vector3){ pos.x, pos.y + top * 0.7f, pos.z },
                        (Color){ 200, 170, 110, 255 });
+        }
+        if (a->mode == MODE_SLEEP && animal_sleeps_at_bowl(a)) { // su cuenco de comida, al lado
+            float bx = pos.x + sinf(a->yaw + 1.3f) * 0.78f, bz = pos.z + cosf(a->yaw + 1.3f) * 0.78f;
+            Vector3 base = { bx, floor_at(t, i, bx, bz) + 0.02f, bz };
+            DrawCylinderEx(base, (Vector3){ bx, base.y + 0.09f, bz }, 0.17f, 0.21f, 8, (Color){ 128, 86, 52, 255 });
+            DrawCylinderEx((Vector3){ bx, base.y + 0.09f, bz }, (Vector3){ bx, base.y + 0.1f, bz }, 0.18f, 0.18f, 8, (Color){ 64, 44, 28, 255 });
         }
         if (a->state == ANIMAL_WILD && a->weakened && d->cls == CLASS_TAMEABLE) // debil: se puede atar
             DrawCube((Vector3){ pos.x, y + 0.15f, pos.z }, 0.1f, 0.1f, 0.1f, UI_GOLD);

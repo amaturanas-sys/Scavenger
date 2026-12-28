@@ -9,6 +9,7 @@
 #include "game/cave_props.h"
 #include "game/cave_scene.h"
 #include "game/dialog.h"
+#include "game/fauna_game.h"
 #include "game/input.h"
 #include "game/inventory_game.h"
 #include "game/water_game.h"
@@ -715,7 +716,8 @@ static void cutscene_camera_goal(const Terrain *t, const Cave *c, const Player *
     cave_to_world(c, side, g_cine.cine.z - back, &wx, &wz);
     cave_to_world(c, 0.0f, g_cine.cine.z + ahead, &tx, &tz);
     *pos = (Vector3){ wx, fmaxf(terrain_height(t, wx, wz) + 1.1f, p->pos.y + height), wz };
-    *tgt = (Vector3){ tx, p->pos.y + look_h, tz };
+    // A la altura del medio entre los pies del jugador y el suelo de adelante: la boca suele estar en una ladera que sube.
+    *tgt = (Vector3){ tx, 0.5f * (p->pos.y + terrain_height(t, tx, tz)) + look_h, tz };
 }
 
 static bool start_cutscene(GameActions *ga, Player *p, const Terrain *t, int idx, float *cam_yaw) {
@@ -795,13 +797,15 @@ static void outside(GameActions *ga, Combat *cb, const Props *props, Player *p, 
     const Cave *c = &w->caves[g_mouth];
     Vector3 mouth = { c->x, 0.0f, c->z };
     bool guarded = cb_hostiles_near(cb, mouth, GUARD_BLOCK) > 0;
+    bool held = fg_grapple_on_player(ga) >= 0; // un animal agarrado al jugador no entra con el a la escena
     snprintf(g_hint, sizeof(g_hint), "%s", ga->mounted >= 0 ? T("A caballo no se entra en la cueva: desmonta primero.")
+                                           : held          ? T("Un animal te tiene agarrado: quítatelo de encima primero.")
                                            : guarded       ? T("Hay enemigos en pie junto a la boca: no te dejan entrar.")
                                                            : T("F: explorar la cueva"));
     bool press = input_ok && ga->doing < 0 && (input_action_pressed(KA_INTERACT) || ui_click(g_hint_rect));
     if (!press || props_nearest(props, p->pos, REACH, true) >= 0) return; // con algo a mano, F lo toma (actions_game.c)
     g_claimed = true;
-    if (ga->mounted >= 0 || guarded) {
+    if (ga->mounted >= 0 || held || guarded) {
         if (world_time - g_block_told > 2.0f) g_block_told = world_time, snprintf(log, len, "%s", g_hint);
         return;
     }
@@ -833,19 +837,27 @@ float cv_air(float outside, float *fire) {
 bool cv_loading(void) { return g_loading >= 0; }
 bool cv_claimed_interact(void) { return g_claimed; }
 bool cv_cutscene_active(void) { return g_cine.active; }
+void cv_cutscene_skip(void) {
+    if (g_cine.active) cave_cine_skip(&g_cine.cine);
+}
 bool cv_cutscene_transition(void) { return g_cine.active || g_cine.fade_in > 0.0f; }
 void cv_cutscene_camera(Camera3D *cam) {
     if (!g_cine.cam_init) return;
     cam->position = g_cine.cam_pos;
     cam->target = g_cine.cam_target;
 }
-void cv_draw_transition(int w, int h) {
+void cv_draw_transition(int w, int h, bool touch) {
     float a = 0.0f;
     if (g_cine.active) a = g_cine.cine.fade;
     else if (g_cine.fade_in > 0.0f) a = g_cine.fade_in / CAVE_CINE_IN_S;
-    if (a <= 0.0f) return;
     if (a > 1.0f) a = 1.0f;
-    DrawRectangle(0, 0, w, h, (Color){ 0, 0, 0, (unsigned char)(255.0f * a + 0.5f) });
+    if (a > 0.0f) DrawRectangle(0, 0, w, h, (Color){ 0, 0, 0, (unsigned char)(255.0f * a + 0.5f) });
+    // Mientras la escena se ve (no en el negro del final), como saltarla (cv_cutscene_skip).
+    if (g_cine.active && a < 0.5f && g_cine.cine.phase != CAVE_CINE_DONE) {
+        const char *s = touch ? T("Toca la pantalla para saltar") : T("Esc, Enter o F: saltar");
+        int tw = MeasureText(s, 10);
+        ui_text(s, w - tw - 12, h - 18, 10, UI_BONE_DIM);
+    }
 }
 
 void cv_reset(void) {

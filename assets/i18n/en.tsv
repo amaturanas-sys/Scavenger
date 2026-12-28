@@ -1033,6 +1033,7 @@ Dejarlo	Leave him
 Enciendes la antorcha de la pared.	You light the wall torch.
 Enciendes la fogata: la recámara se ilumina.	You light the fire: the chamber lights up.
 Enter: hablar con el prisionero (un %s)	Enter: talk to the prisoner (a %s)
+Esc, Enter o F: saltar	Esc, Enter or F: skip
 Explorando la cueva...	Exploring the cave...
 F es para las cosas: para hablar con el prisionero, Enter.	F is for things: to talk to the prisoner, Enter.
 F: abrir el cofre	F: open the chest
@@ -1081,9 +1082,11 @@ Se lo ve sincero.	He seems sincere.
 Se une a la tribu, o te traiciona y huye	He joins the tribe, or betrays you and flees
 Sigue encadenado: puedes volver	He stays chained: you can come back
 Tiene mirada de lobo: puede traicionarte.	He has a wolf's look: he may betray you.
+Toca la pantalla para saltar	Tap the screen to skip
 Tomas %d × %s (el resto no te cabe).	You take %d × %s (the rest doesn't fit).
 Tomas %d × %s.	You take %d × %s.
 Trabas la losa con una piedra: ya no se hunde.	You jam the slab with a stone: it won't sink now.
+Un animal te tiene agarrado: quítatelo de encima primero.	An animal has hold of you: shake it off first.
 Un relieve del imperio: soldados en fila ante un rey, y una lista de lo que guardan aquí.	An imperial relief: soldiers lined up before a king, and a list of what is stored here.
 Una antorcha apagada: enciende la tuya para prenderla	An unlit torch: light yours to kindle it
 Una fogata apagada: hace falta tu antorcha encendida	A cold fire: it needs your lit torch
@@ -1270,6 +1273,7 @@ Objetivo: %s.	Target: %s.
 Parar con el arma	Parry with the weapon
 Paras con el arma el ataque del %s: aguanta la mitad.	You parry the %s's attack with your weapon: it stops half.
 Paras con el arma el golpe del %s: aguanta la mitad y cansa.	You parry the %s's blow with your weapon: it stops half and tires you.
+Paras el agarre del %s: el mordisco hace menos daño.	You parry the %s's grapple: the bite does less damage.
 Paras el ataque del %s con el escudo.	You block the %s's attack with your shield.
 Paras el golpe del %s.	You block the %s's blow.
 Parry	Parry
@@ -1312,6 +1316,7 @@ Tu arma cae al suelo (F para recogerla).	Your weapon falls to the ground (F to p
 Tu arma no tiene gancho (hacha, guja o alabarda).	Your weapon has no hook (axe, glaive or halberd).
 Tu golpe pesado rompe la guardia del %s.	Your heavy strike breaks the %s's guard.
 Un %s mata a un %s.	A %s kills a %s.
+Un %s te muerde agarrado: %s.	A %s bites you while grappling: %s.
 Un %s tumba a un %s.	A %s knocks down a %s.
 Un virote alcanza a %s en %s.	A bolt hits %s in the %s.
 Una %s alcanza a %s en %s.	A %s hits %s in %s.
@@ -1361,6 +1366,8 @@ patada con el escudo: pierde la guardia	kick with the shield: loses guard
 ¡Te muerde un %s: veneno! Véndate con hierbas (B).	A %s bites you: poison! Bind it with herbs (B).
 ¡Tu %s se quiebra en el golpe! El temple había salido mal.	Your %s shatters on the blow! The temper had gone wrong.
 ¡Un %s derriba a %s! Acércate y pulsa B.	A %s knocks down %s! Get close and press B.
+¡Un %s te agarra! K: cubrirte · H: apuñalarlo	A %s has you! K: guard · H: stab it
+¡Un %s te muerde agarrado: veneno! Véndate con hierbas (B).	A %s bites you while grappling: poison! Bandage with herbs (B).
 ¡Un virote te alcanza! %s.	A bolt hits you! %s.
 ¡Una %s te alcanza! %s.	A %s hits you! %s.
 Último aliento	Last breath
@@ -1399,6 +1406,7 @@ Cortas hierba alta: +%d forraje para los animales.	You cut tall grass: +%d fodde
 Das de beber al %s.	You give the %s water.
 Das de comer al %s.	You feed the %s.
 Despiezas	You butcher
+El %s aúlla al morir; el grito no alerta a la gente.	The %s howls as it dies; the cry does not alert people.
 El %s de la tribu tiene hambre: dale carne (F) o déjalo cazar.	The tribe's %s is hungry: give it meat (F) or let it hunt.
 El %s de la tribu tiene hambre: llévalo a pastar o dale forraje (F).	The tribe's %s is hungry: take it to graze or give it fodder (F).
 El %s de la tribu tiene sed: llévalo al agua o dale de beber (F, con agua).	The tribe's %s is thirsty: take it to water or give it a drink (F, with water).
@@ -1462,6 +1470,7 @@ macho	male
 ¡Sacaste un pez por el agujero! (+1 carne fresca)	You pulled a fish through the hole! (+1 fresh meat)
 ¡Sacaste un pez por el agujero! Pero no te cabe: lo sueltas.	You pulled a fish through the hole! But you have no room: you let it go.
 ¡Tu montura cayó! Sigues a pie.	Your mount fell! You go on foot.
+¡Un %s se te echa encima y te agarra! Mantén K para cubrirte · H para apuñalarlo.	A %s leaps on you and grapples you! Hold K to guard · H to stab it.
 # --- src/game/forge_game.c
 Encuentras hierro de pantano en la orilla: lo marcas en tu mapa (M). F para sacarlo.	You find bog iron on the shore: you mark it on your map (M). F to dig it out.
 Encuentras una veta de hierro a cielo abierto: la marcas en tu mapa (M). F para picarla.	You find an open-air iron vein: you mark it on your map (M). F to mine it.

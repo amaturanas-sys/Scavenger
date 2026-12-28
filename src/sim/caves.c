@@ -11,11 +11,26 @@
 #define RING_SPAN 3.6652f    // rad: el anillo va de un lado de la boca al otro (210 grados)
 #define RING_START 1.8326f   // rad: la primera recamara (a), a 105 grados del frente
 #define RING_RMAX 9.5f       // m: la recamara mas grande
-#define WIND_TRIES 8         // las vueltas de un pasillo: intentos antes de dejarlo recto
+#define WIND_TRIES 8         // las vueltas de un pasillo (respaldo): intentos antes de dejarlo recto
 #define WIND_MAX 12.0f       // m: lo mas que se aparta un pasillo de la recta
-#define CLEAR_ROOM 1.5f      // m: lo menos que pasa un pasillo de una sala que no es suya (ademas de su medio ancho)
+#define CLEAR_ROOM 1.5f      // m: lo menos que pasa un pasillo de una sala (ademas de su medio ancho)
 #define CLEAR_PASS 0.8f      // m: lo menos que hay entre dos pasillos (ademas de sus anchos)
 #define SHARED_NEAR 4.0f     // m: junto a la sala que comparten, dos pasillos pueden acercarse (salen de ella)
+// El caminante al azar que cava cada pasillo (salvo la bajada): avanza a pasos cortos, tuerce al azar y el destino lo
+// llama un poco en cada paso. Sale y entra en linea recta (WALK_DIRECT) para que la abertura de la sala quede cubierta.
+#define WALK_STEP 0.8f       // m: lo que avanza cada paso
+#define WALK_TURN 0.95f      // rad: lo mas que tuerce la direccion en un paso
+#define WALK_PULL 0.14f      // rad: cuanto lo endereza hacia el destino en un paso
+#define WALK_TRIES 24        // intentos antes de caer en las vueltas de senos
+#define WALK_MAX 384         // pasos maximos de un intento
+#define WALK_DIRECT 3.8f     // m: lo recto que sale y entra de las salas (menos que SHARED_NEAR: cabe en la franja comun)
+#define WALK_MIN_TORT 1.06f  // x: lo que debe rodear al camino recto para servir
+#define WALK_MAX_TORT 2.6f   // x: lo mas largo que puede quedar (respecto de la recta)
+#define WALK_MARGIN 0.18f    // m: holgura de mas al cavar, para que el eje muestreado no roce al pasar (codos)
+#define WALK_SMOOTH 2        // pases de suavado del eje muestreado (quita los codos vivos del caminante)
+#define WALK_MAX_BEND 0.90f  // rad: lo mas que puede torcer el eje muestreado entre dos tramos
+#define WALK_SELF_ARC 4.5f   // m: lo que hay que recorrer para que dos partes del mismo pasillo puedan estar cerca
+#define WALK_SELF_MIN 2.4f   // m: lo minimo que se acercan dos partes del mismo pasillo ya separadas
 
 static uint32_t mix(uint32_t x) {
     x ^= x >> 16;
@@ -156,17 +171,278 @@ static bool path_clear(const Cave *c, int k, int upto) {
     return true;
 }
 
-// Un pasillo nuevo: recto si no hay azar (la bajada); si no, con vueltas, las primeras que no pisen nada (cada intento
-// mas suave; al final, recto).
-static void add_corridor(Cave *c, int from, int to, bool one_way, uint32_t *wind) {
+static float walk_wrap(float a) {
+    while (a > CAVE_PI) a -= 2.0f * CAVE_PI;
+    while (a < -CAVE_PI) a += 2.0f * CAVE_PI;
+    return a;
+}
+
+static float walk_seg_dist(float x, float z, float ax, float az, float bx, float bz) {
+    float dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz, u = l2 > 1e-8f ? ((x - ax) * dx + (z - az) * dz) / l2 : 0.0f;
+    u = u < 0.0f ? 0.0f : u > 1.0f ? 1.0f : u;
+    return dist_xz(x, z, ax + dx * u, az + dz * u);
+}
+
+// Los tramos rectos de salida y de llegada de todos los pasillos que se van a cavar: el caminante no los pisa (salvo
+// junto a una sala que comparta), para que la salida y la llegada de los que vienen despues queden libres.
+typedef struct {
+    int room; // la sala del extremo (el tramo sale de ella o entra a ella)
+    float ax, az, bx, bz;
+} CaveLeg;
+
+typedef struct {
+    int n;
+    int from[CAVE_CORRIDORS_MAX], to[CAVE_CORRIDORS_MAX];
+    CaveLeg leg[CAVE_CORRIDORS_MAX][2];
+} CavePlan;
+
+static void plan_points(const Cave *c, int from, int to, float *ax, float *az, float *bx, float *bz) {
+    float fx, fz, tx, tz;
+    room_center(c, from, &fx, &fz);
+    room_center(c, to, &tx, &tz);
+    float d = dist_xz(fx, fz, tx, tz);
+    float ux = d > 1e-4f ? (tx - fx) / d : 0.0f, uz = d > 1e-4f ? (tz - fz) / d : 1.0f;
+    *ax = fx + ux * room_radius(c, from), *az = fz + uz * room_radius(c, from);
+    *bx = tx - ux * room_radius(c, to), *bz = tz - uz * room_radius(c, to);
+}
+
+static void plan_add(CavePlan *p, const Cave *c, int from, int to) {
+    if (p->n >= CAVE_CORRIDORS_MAX) return;
+    int k = p->n++;
+    p->from[k] = from, p->to[k] = to;
+    float ax, az, bx, bz;
+    plan_points(c, from, to, &ax, &az, &bx, &bz);
+    float fx, fz, tx, tz;
+    room_center(c, from, &fx, &fz);
+    room_center(c, to, &tx, &tz);
+    float d = dist_xz(fx, fz, tx, tz), ux = d > 1e-4f ? (tx - fx) / d : 0.0f, uz = d > 1e-4f ? (tz - fz) / d : 1.0f;
+    p->leg[k][0] = (CaveLeg){ from, ax, az, ax + ux * WALK_DIRECT, az + uz * WALK_DIRECT };
+    p->leg[k][1] = (CaveLeg){ to, bx - ux * WALK_DIRECT, bz - uz * WALK_DIRECT, bx, bz };
+}
+
+// Si (x, z) sirve para el caminante del pasillo k (que va de from a to): en roca maciza, a CLEAR_ROOM de las salas que
+// no son suyas (y de las suyas tambien, salvo en la salida y la llegada: own_loose) y a CLEAR_PASS de los otros
+// pasillos. Junto a la sala que comparten dos pasillos pueden acercarse, pero cada vertice del viejo que queda fuera de
+// esa franja tiene que seguir lejos del nuevo (es lo que mira path_clear, en los dos sentidos).
+static bool walker_clear(const Cave *c, int k, int from, int to, float x, float z, bool own_loose, const CavePlan *plan) {
+    for (int r = -1; r < c->room_count; r++) {
+        float rx, rz, rad = room_radius(c, r), d;
+        room_center(c, r, &rx, &rz);
+        d = dist_xz(x, z, rx, rz);
+        bool own = r == from || r == to;
+        if (own && own_loose) {
+            if (d < rad - 0.05f) return false;
+        } else if (d < rad + CAVE_CORRIDOR_HALF + CLEAR_ROOM + WALK_MARGIN) return false;
+    }
+    const float need = 2.0f * CAVE_CORRIDOR_HALF + CLEAR_PASS + WALK_MARGIN;
+    for (int m = 0; m < k; m++) {
+        const CaveCorridor *o = &c->corridors[m];
+        int shared = o->from == from || o->to == from ? from : o->from == to || o->to == to ? to : -99;
+        if (shared == -99) {
+            if (path_nearest(o, x, z, NULL) < need) return false;
+            continue;
+        }
+        float sx, sz;
+        room_center(c, shared, &sx, &sz);
+        float safe = room_radius(c, shared) + SHARED_NEAR;
+        if (dist_xz(x, z, sx, sz) >= safe && path_nearest(o, x, z, NULL) < need) return false;
+        for (int j = 1; j < CAVE_PATH_PTS - 1; j++)
+            if (dist_xz(o->px[j], o->pz[j], sx, sz) >= safe && dist_xz(x, z, o->px[j], o->pz[j]) < need) return false;
+    }
+    for (int m = k + 1; m < plan->n; m++) { // los tramos rectos de los pasillos que faltan (fuera de la franja comun)
+        bool near_shared = false;
+        for (int e = 0; e < 2 && !near_shared; e++) {
+            int rm = e ? plan->to[m] : plan->from[m];
+            if (rm != from && rm != to) continue;
+            float rx, rz;
+            room_center(c, rm, &rx, &rz);
+            near_shared = dist_xz(x, z, rx, rz) < room_radius(c, rm) + SHARED_NEAR;
+        }
+        if (near_shared) continue;
+        for (int e = 0; e < 2; e++) {
+            const CaveLeg *lg = &plan->leg[m][e];
+            if (walk_seg_dist(x, z, lg->ax, lg->az, lg->bx, lg->bz) < need) return false;
+        }
+    }
+    return true;
+}
+
+// El tramo recto de salida (o de llegada) del caminante, desde el borde de la sala hasta WALK_DIRECT adentro de la roca.
+static bool walker_leg_clear(const Cave *c, int k, int from, int to, float sx, float sz, float ex, float ez, const CavePlan *plan) {
+    for (int i = 0; i <= 24; i++) {
+        float u = (float)i / 24.0f;
+        if (!walker_clear(c, k, from, to, sx + (ex - sx) * u, sz + (ez - sz) * u, true, plan)) return false;
+    }
+    return true;
+}
+
+static float walk_ss_dist(float ax, float az, float bx, float bz, float cx, float cz, float dx, float dz) {
+    float o1 = (bx - ax) * (cz - az) - (bz - az) * (cx - ax), o2 = (bx - ax) * (dz - az) - (bz - az) * (dx - ax);
+    float o3 = (dx - cx) * (az - cz) - (dz - cz) * (ax - cx), o4 = (dx - cx) * (bz - cz) - (dz - cz) * (bx - cx);
+    if (((o1 > 0.0f && o2 < 0.0f) || (o1 < 0.0f && o2 > 0.0f)) && ((o3 > 0.0f && o4 < 0.0f) || (o3 < 0.0f && o4 > 0.0f))) return 0.0f;
+    float d = walk_seg_dist(ax, az, cx, cz, dx, dz);
+    float e = walk_seg_dist(bx, bz, cx, cz, dx, dz);
+    if (e < d) d = e;
+    e = walk_seg_dist(cx, cz, ax, az, bx, bz);
+    if (e < d) d = e;
+    e = walk_seg_dist(dx, dz, ax, az, bx, bz);
+    return e < d ? e : d;
+}
+
+// El eje muestreado tiene que poder recorrerse: sin codos vivos y sin volver sobre si mismo (dos tramos ya separados no
+// se acercan mas de WALK_SELF_MIN), para que cave_route lo siga sin saltar de un tramo a otro.
+static bool walker_shape_ok(const CaveCorridor *cr) {
+    float acc[CAVE_PATH_PTS];
+    acc[0] = 0.0f;
+    for (int j = 1; j < CAVE_PATH_PTS; j++) {
+        acc[j] = acc[j - 1] + dist_xz(cr->px[j], cr->pz[j], cr->px[j - 1], cr->pz[j - 1]);
+        if (j < CAVE_PATH_PTS - 1) {
+            float ax = cr->px[j] - cr->px[j - 1], az = cr->pz[j] - cr->pz[j - 1];
+            float bx = cr->px[j + 1] - cr->px[j], bz = cr->pz[j + 1] - cr->pz[j];
+            float la = sqrtf(ax * ax + az * az), lb = sqrtf(bx * bx + bz * bz);
+            float dot = la > 1e-6f && lb > 1e-6f ? (ax * bx + az * bz) / (la * lb) : 1.0f;
+            if (acosf(dot > 1.0f ? 1.0f : dot < -1.0f ? -1.0f : dot) > WALK_MAX_BEND) return false;
+        }
+    }
+    for (int i = 0; i < CAVE_PATH_PTS - 1; i++)
+        for (int j = i + 2; j < CAVE_PATH_PTS - 1; j++)
+            if (acc[j] - acc[i + 1] > WALK_SELF_ARC && walk_ss_dist(cr->px[i], cr->pz[i], cr->px[i + 1], cr->pz[i + 1], cr->px[j], cr->pz[j], cr->px[j + 1], cr->pz[j + 1]) < WALK_SELF_MIN)
+                return false;
+    return true;
+}
+
+// Un pasillo cavado por el caminante: sale en linea recta de from, vaga a pasos cortos torciendo al azar y con el destino
+// llamandolo, y entra en linea recta a to. Se prueba varias veces; la primera que queda en roca maciza, que rodea al
+// camino recto (WALK_MIN_TORT) y que no se pasa de largo, sirve. El eje se muestrea en CAVE_PATH_PTS puntos parejos.
+static bool build_walker(Cave *c, int k, uint32_t *w, const CavePlan *plan) {
+    const CaveCorridor *cr = &c->corridors[k];
+    int from = cr->from, to = cr->to;
+    float fx, fz, tx, tz;
+    room_center(c, from, &fx, &fz);
+    room_center(c, to, &tx, &tz);
+    float d = dist_xz(fx, fz, tx, tz);
+    float ux = d > 1e-4f ? (tx - fx) / d : 0.0f, uz = d > 1e-4f ? (tz - fz) / d : 1.0f;
+    float ax = fx + ux * room_radius(c, from), az = fz + uz * room_radius(c, from);
+    float bx = tx - ux * room_radius(c, to), bz = tz - uz * room_radius(c, to);
+    float chord = dist_xz(ax, az, bx, bz);
+    if (chord <= 2.0f * WALK_DIRECT + WALK_STEP) return false;
+    float aox = ax + ux * WALK_DIRECT, aoz = az + uz * WALK_DIRECT;
+    float bix = bx - ux * WALK_DIRECT, biz = bz - uz * WALK_DIRECT;
+    if (!walker_leg_clear(c, k, from, to, ax, az, aox, aoz, plan)) return false;
+    if (!walker_leg_clear(c, k, from, to, bix, biz, bx, bz, plan)) return false;
+    static float px[WALK_MAX + 6], pz[WALK_MAX + 6]; // estaticos: un solo hilo, y no pesan en la pila
+    for (int tryn = 0; tryn < WALK_TRIES; tryn++) {
+        int np = 0;
+        px[np] = ax, pz[np] = az, np++;
+        px[np] = aox, pz[np] = aoz, np++;
+        float cx = aox, cz = aoz, heading = atan2f(uz, ux);
+        bool arrived = false, failed = false;
+        float spread = WALK_TURN * (0.72f + 0.4f * (float)tryn / (float)WALK_TRIES);
+        for (int step = 0; step < WALK_MAX && !failed; step++) {
+            float dx = bix - cx, dz = biz - cz, dt = sqrtf(dx * dx + dz * dz);
+            if (dt <= WALK_STEP * 3.0f) { // cerca del destino: si hay paso recto, entra por el
+                bool straight = true;
+                for (int i = 1; i <= 16 && straight; i++) {
+                    float u = (float)i / 16.0f;
+                    straight = walker_clear(c, k, from, to, cx + (bix - cx) * u, cz + (biz - cz) * u, false, plan);
+                }
+                if (straight || dt <= WALK_STEP * 1.05f) {
+                    px[np] = bix, pz[np] = biz, np++;
+                    px[np] = bx, pz[np] = bz, np++;
+                    arrived = true;
+                    break;
+                }
+            }
+            float ta = atan2f(dz, dx), walked = 2.0f * WALK_DIRECT + (float)(np - 2) * WALK_STEP;
+            if (walked > chord * WALK_MAX_TORT) { failed = true; break; }
+            bool moved = false;
+            for (int turn = 0; turn < 16 && !moved; turn++) {
+                float span = turn < 8 ? spread : CAVE_PI;
+                float h = heading + (unit(w) * 2.0f - 1.0f) * span;
+                h += walk_wrap(ta - h) * (turn < 8 ? fminf(WALK_PULL * (float)(turn + 1), 0.55f) : 0.08f);
+                float nx = cx + cosf(h) * WALK_STEP, nz = cz + sinf(h) * WALK_STEP;
+                if (!walker_clear(c, k, from, to, nx, nz, false, plan)) continue;
+                if (!walker_clear(c, k, from, to, (cx + nx) * 0.5f, (cz + nz) * 0.5f, false, plan)) continue;
+                cx = nx, cz = nz, heading = h;
+                px[np] = cx, pz[np] = cz, np++;
+                moved = true;
+            }
+            if (!moved) failed = true;
+        }
+        if (!arrived) continue;
+        float total = 0.0f;
+        for (int i = 1; i < np; i++) total += dist_xz(px[i], pz[i], px[i - 1], pz[i - 1]);
+        if (total < chord * WALK_MIN_TORT || total > chord * WALK_MAX_TORT) continue;
+        CaveCorridor *out = &c->corridors[k];
+        // Los extremos y la mitad de cada tramo recto quedan fijos y en su eje: cave_route entra y sale por ahi, y asi no
+        // oscila entre el umbral de la sala y el primer punto del centro. El resto (de un tramo recto al otro) se muestrea.
+        out->px[0] = ax, out->pz[0] = az;
+        out->px[1] = ax + ux * WALK_DIRECT * 0.5f, out->pz[1] = az + uz * WALK_DIRECT * 0.5f;
+        out->px[CAVE_PATH_PTS - 2] = bx - ux * WALK_DIRECT * 0.5f, out->pz[CAVE_PATH_PTS - 2] = bz - uz * WALK_DIRECT * 0.5f;
+        out->px[CAVE_PATH_PTS - 1] = bx, out->pz[CAVE_PATH_PTS - 1] = bz;
+        out->px[2] = px[1], out->pz[2] = pz[1];
+        out->px[CAVE_PATH_PTS - 3] = px[np - 2], out->pz[CAVE_PATH_PTS - 3] = pz[np - 2];
+        float core = 0.0f;
+        for (int i = 2; i <= np - 2; i++) core += dist_xz(px[i], pz[i], px[i - 1], pz[i - 1]);
+        int seg = 2;
+        float seg0 = 0.0f, sl = dist_xz(px[2], pz[2], px[1], pz[1]);
+        for (int j = 3; j < CAVE_PATH_PTS - 2; j++) {
+            float want = core * (float)(j - 2) / (float)(CAVE_PATH_PTS - 5);
+            while (seg < np - 2 && seg0 + sl < want) {
+                seg0 += sl;
+                seg++;
+                sl = dist_xz(px[seg], pz[seg], px[seg - 1], pz[seg - 1]);
+            }
+            float u = sl > 1e-6f ? (want - seg0) / sl : 0.0f;
+            u = u < 0.0f ? 0.0f : u > 1.0f ? 1.0f : u;
+            out->px[j] = px[seg - 1] + (px[seg] - px[seg - 1]) * u;
+            out->pz[j] = pz[seg - 1] + (pz[seg] - pz[seg - 1]) * u;
+        }
+        for (int pass = 0; pass < WALK_SMOOTH; pass++) { // suavado: un codo vivo no se puede recorrer
+            float sx[CAVE_PATH_PTS], sz[CAVE_PATH_PTS];
+            sx[0] = out->px[0], sz[0] = out->pz[0], sx[1] = out->px[1], sz[1] = out->pz[1];
+            sx[CAVE_PATH_PTS - 2] = out->px[CAVE_PATH_PTS - 2], sz[CAVE_PATH_PTS - 2] = out->pz[CAVE_PATH_PTS - 2];
+            sx[CAVE_PATH_PTS - 1] = out->px[CAVE_PATH_PTS - 1], sz[CAVE_PATH_PTS - 1] = out->pz[CAVE_PATH_PTS - 1];
+            for (int j = 2; j < CAVE_PATH_PTS - 2; j++) {
+                sx[j] = 0.25f * out->px[j - 1] + 0.5f * out->px[j] + 0.25f * out->px[j + 1];
+                sz[j] = 0.25f * out->pz[j - 1] + 0.5f * out->pz[j] + 0.25f * out->pz[j + 1];
+            }
+            memcpy(out->px, sx, sizeof sx), memcpy(out->pz, sz, sizeof sz);
+        }
+        out->length = 0.0f;
+        for (int j = 1; j < CAVE_PATH_PTS; j++) out->length += dist_xz(out->px[j], out->pz[j], out->px[j - 1], out->pz[j - 1]);
+        if (out->length < chord * WALK_MIN_TORT || out->length > chord * WALK_MAX_TORT) continue;
+        if (!walker_shape_ok(out)) continue;
+        out->slope = fabsf(room_floor(c, to) - room_floor(c, from)) / fmaxf(out->length, 0.5f);
+        bool clear = path_clear(c, k, k);
+        for (int j = 1; j < CAVE_PATH_PTS && clear; j++) { // tambien a lo largo de cada tramo, cada 12 cm (los codos)
+            float sx = out->px[j - 1], sz = out->pz[j - 1], ex = out->px[j], ez = out->pz[j];
+            int sub = 1 + (int)ceilf(dist_xz(sx, sz, ex, ez) / 0.12f);
+            for (int i = 0; i <= sub; i++) {
+                float u = (float)i / (float)sub;
+                if (!walker_clear(c, k, from, to, sx + (ex - sx) * u, sz + (ez - sz) * u, true, plan)) { clear = false; break; }
+            }
+        }
+        if (clear) return true;
+    }
+    return false;
+}
+
+// Un pasillo nuevo: recto si no hay azar (la bajada). Si no, lo cava el caminante al azar; si no encuentra paso, cae en
+// las vueltas de senos de siempre, cada intento mas suave (al final, recto).
+static void add_corridor(Cave *c, int from, int to, bool one_way, uint32_t *wind, const CavePlan *plan) {
     if (c->corridor_count >= CAVE_CORRIDORS_MAX) return;
     int k = c->corridor_count++;
     CaveCorridor *cr = &c->corridors[k];
     memset(cr, 0, sizeof(*cr));
     cr->from = from, cr->to = to, cr->one_way = one_way;
     const float straight[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    if (!wind) {
+        build_path(c, cr, straight);
+        return;
+    }
+    if (build_walker(c, k, wind, plan)) return;
     build_path(c, cr, straight);
-    if (!wind) return;
     float chord = cr->length;
     static const float LO[4] = { 0.05f, 0.05f, 0.04f, 0.03f }, HI[4] = { 0.12f, 0.12f, 0.09f, 0.07f }; // de la recta, en cada onda
     for (int tryn = 0; tryn < WIND_TRIES; tryn++) {
@@ -311,7 +587,7 @@ void cave_generate(Cave *c, uint32_t world_seed, int index, float x, float z, in
     c->kind = k < 0.40f ? CAVE_ANIMAL : k < 0.55f ? CAVE_ABANDONED : k < 0.75f ? CAVE_BANDITS : k < 0.87f ? CAVE_TRIBE : CAVE_EMPIRE;
     // La bajada, la mas empinada: del vestibulo a la Cisterna (de 13 a 17 m de radio), D metros abajo con una pendiente
     // de 1,1 a 1,3. Cada medida sale del mismo numero al azar que en la v0.13 (antes, la Cisterna de 7 a 9 m).
-    float cr = 13.0f + unit(&s) * 4.0f, depth = 18.0f + unit(&s) * 8.0f, steep = 1.1f + unit(&s) * 0.2f;
+    float cr = 13.0f + unit(&s) * 4.0f, depth = CAVE_DEPTH_MIN + unit(&s) * CAVE_DEPTH_SPAN, steep = 1.1f + unit(&s) * 0.2f;
     const float start = CAVE_VEST_Z + CAVE_VEST_R; // donde empieza la bajada
     float cz = start + cr + depth / steep;
     int ring = 3 + (int)(unit(&s) * 7.0f);
@@ -341,14 +617,23 @@ void cave_generate(Cave *c, uint32_t world_seed, int index, float x, float z, in
     c->rooms[0].z = start + cr + (1.5f - deepest) / steep;
     for (int i = 1; i < c->room_count; i++) c->rooms[i].z += c->rooms[0].z - cz;
     // Los pasillos: la bajada (sin vuelta, recta), las dos salidas (a e i), el anillo y las subidas de la Cisterna; todos
-    // menos la bajada, con vueltas.
-    add_corridor(c, CAVE_MOUTH, 0, true, NULL);
-    add_corridor(c, CAVE_MOUTH, 1, false, &wind);
-    add_corridor(c, CAVE_MOUTH, ring, false, &wind);
-    for (int i = 1; i < ring; i++) add_corridor(c, i, i + 1, false, &wind);
+    // menos la bajada, los cava el caminante. Primero el plan de los tramos rectos de cada uno (las salidas y llegadas),
+    // para que ninguno los pise.
     int mid = 1 + (ring - 1) / 2;
-    add_corridor(c, 0, mid, false, &wind);
-    if (ring % 2 == 0) add_corridor(c, 0, mid + 1, false, &wind); // con un anillo par, las dos del fondo estan igual de hondas
+    CavePlan plan;
+    memset(&plan, 0, sizeof(plan));
+    plan_add(&plan, c, CAVE_MOUTH, 0);
+    plan_add(&plan, c, CAVE_MOUTH, 1);
+    plan_add(&plan, c, CAVE_MOUTH, ring);
+    for (int i = 1; i < ring; i++) plan_add(&plan, c, i, i + 1);
+    plan_add(&plan, c, 0, mid);
+    if (ring % 2 == 0) plan_add(&plan, c, 0, mid + 1); // con un anillo par, las dos del fondo estan igual de hondas
+    add_corridor(c, CAVE_MOUTH, 0, true, NULL, &plan);
+    add_corridor(c, CAVE_MOUTH, 1, false, &wind, &plan);
+    add_corridor(c, CAVE_MOUTH, ring, false, &wind, &plan);
+    for (int i = 1; i < ring; i++) add_corridor(c, i, i + 1, false, &wind, &plan);
+    add_corridor(c, 0, mid, false, &wind, &plan);
+    if (ring % 2 == 0) add_corridor(c, 0, mid + 1, false, &wind, &plan);
     furnish(c, &s);
 }
 

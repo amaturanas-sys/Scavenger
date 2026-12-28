@@ -274,6 +274,29 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Lo de Freebuff, revisado (v0.26.0):
+- **Las llamas en gota:** las antorchas, las lámparas, la punta de las flechas encendidas, las puertas que arden y las
+  fogatas dejan las esferas y los conos: lenguas en gota por capas, de la roja de fuera al corazón casi blanco, que
+  tiemblan y se doblan con el viento (`hearth_draw_flame`; PR #226 de Freebuff). No cuestan más: con `--perf` en
+  `--incendio`, el dibujo pasa de 30,7 a 28,4 ms.
+- **Las cuevas, más hondas y enrevesadas:** cada pasillo lo cava un caminante al azar que va hacia su destino; los
+  pasillos tienen 3,8 m de alto (antes 2,8), las salas 12 (antes 9) y la Cisterna baja de 26 a 36 m (antes de 18 a 26;
+  `build_walker`, PR #224).
+- **La lámina de los ríos:** donde el río pasa a ras del suelo (un banco de grava del trenzado), una cara fina de agua
+  lo continúa (`world_river_film`, PR #223).
+- **Los cánidos:** el lobo, el perro asilvestrado, el coyote y la hiena cargan en zigzag, saltan desde 4,6 m y se
+  agarran: muerden cada 0,65 s hasta que mueren o caes; `K` cubre (el mordisco queda en el 35 %) y, con `K`, `H` los
+  apuñala. Escoltan al comandante enemigo más cercano, rondan el mundo en manada y, con ventisca o tormenta, los animales
+  se guarecen en cuevas, bajo rocas y árboles; los de la tribu duermen de día junto a su cuenco (PR #227).
+- **Lo que arregló la revisión:** la escena de la entrada a la cueva se salta (Esc, Enter, F, un clic o un toque) y
+  encuadra la boca entera; la flotación mide lo hundido en cada subpaso; el cánido que escolta no ataca a los otros
+  enemigos; nadie se agarra a un jinete (lo muerden al paso, y sueltan al que monta); el peligro despierta al que duerme
+  junto a su cuenco; y no se entra a una cueva con un animal agarrado.
+
+Pruebas: `test_cave_cine_skip` y `test_animals_canid_escort_rider_wake`, nuevas; de Freebuff, `test_river_film`,
+`test_cave_walker`, `test_animals_canid_grapple`, `test_animals_canid_sleep_escort_howl` y
+`test_animals_pack_roam_and_shelter`.
+
 Las texturas de la gente y los brutos (v0.25.0):
 - **La gente, sin manchas:** las 68 personas, rearmadas sin volver a pintarlas. Lo que no se ve de frente sale de su
   pintada, cada texel de su propio triángulo: antes, del triángulo más cercano, que podía ser la cara de adentro del

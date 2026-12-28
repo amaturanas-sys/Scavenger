@@ -9,6 +9,7 @@
 #include "sim/clock.h"
 #include "sim/hazards.h"
 #include "sim/lang.h"
+#include "world/hearth.h"
 
 #define WILDFIRE_MIN 60.0f
 #define WILDFIRE_MAX 140.0f
@@ -308,10 +309,8 @@ void dz_draw_world(const Disasters *dz, const Terrain *t, float time) {
         if (!c->used) continue;
         float y = terrain_height(t, c->x, c->z);
         float tall = c->kind == FUEL_TREE ? 3.5f : c->kind == FUEL_STRUCTURE ? 2.5f : 1.0f;
-        float flick = 0.8f + 0.2f * sinf(time * 11.0f + (float)i * 1.7f);
-        float h = tall * c->heat * flick, r = (c->kind == FUEL_GRASS ? 0.9f : 1.3f) * (0.5f + 0.5f * c->heat);
-        DrawCylinder((Vector3){ c->x, y, c->z }, 0.0f, r, h, 5, (Color){ 236, 120, 34, 230 });
-        DrawCylinder((Vector3){ c->x, y, c->z }, 0.0f, r * 0.55f, h * 0.7f, 5, (Color){ 255, 214, 90, 240 });
+        hearth_draw_flame((Vector3){ c->x, y, c->z }, fmaxf(0.35f, tall * c->heat * 0.8f), time, 0.28f, 0.16f,
+                          0x770u + (uint32_t)i * 37u);
         float sm = fmodf(time * 0.8f + (float)i * 0.37f, 1.0f); // humo que sube
         DrawSphere((Vector3){ c->x + sm * 1.5f, y + tall + sm * 6.0f, c->z + sm * 0.8f }, 0.6f + sm * 1.4f,
                    (Color){ 70, 66, 62, (unsigned char)(150.0f * (1.0f - sm)) });

@@ -344,6 +344,13 @@ void world_fall_curtain(const World *w, const Waterfall *f, const WaterSeason *s
 // orilla baja, 0 lejos), para rios de meandro, tributarios y arroyos; width (si no es NULL): el
 // ancho de ese rio. Los trenzados ya son de grava.
 float world_river_bank(const World *w, float x, float z, float *width);
+// La lamina de un rio sobre el terreno (docs/AGUA.md, la fisica del agua): donde el rio pasa por una loma o un
+// banco de grava y el agua queda a ras del suelo (el suelo hasta RIVER_FILM_GAP sobre ella), una cara fina de agua
+// la continua (mesh_water, src/world/terrain.c). true si el tramo river (de los que llegan a (x, z) en b) tiene
+// agua (no seco ni helado que aguante) y el suelo queda entre 0 y RIVER_FILM_GAP m sobre ella; level (si no es
+// NULL), el nivel del agua ahi.
+#define RIVER_FILM_GAP 0.15f // m: a ras del suelo (los bancos de grava del trenzado quedan 12 cm sobre el agua)
+bool world_river_film(const World *w, const WaterBodies *b, int river, float x, float z, const WaterSeason *s, float *level);
 // Lo abierto del bosque en (x, z) (docs/MUNDO.md, «El bosque desde arriba»), de 0 (un rodal cerrado) a 1 (un claro de
 // pasto): los claros grandes, de bordes desparejos (un ruido torcido de la semilla), la vega de los rios y la orilla de
 // los lagos (en unos tramos el bosque llega hasta el agua). Solo cuenta donde hay bosque: quien lo usa lo pesa con

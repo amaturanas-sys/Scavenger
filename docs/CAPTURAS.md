@@ -118,7 +118,8 @@ Una por guarida ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md), B1 a B3, 
 | ![Boca de una tribu](capturas/cueva_boca_tribu.png) | **La boca de un refugio de una tribu** (`--ir boca-tribu`): la cortina de cuero corrida, el sol pintado sobre el arco y el bastidor con un cuero. |
 | ![Boca abandonada](capturas/cueva_boca_abandonada.png) | **La boca de una cueva abandonada** (`--ir boca-abandonada`): en el desierto, la arenisca en estratos; la fachada de una civilización desaparecida (jambas, dintel, nichos y hornacina), la escalera rota y la reja caída a un costado. |
 | ![Explorar](capturas/cueva_explorar.png) | **Junto a la boca, F explora** (`--ir boca-abandonada --caminar adelante`; con `--explorar`, como si se pulsara): el aviso «F: explorar la cueva». La cueva se carga aparte, con «Explorando la cueva...» en pantalla. |
-| ![Pasillo](capturas/cueva_pasillo.png) | **Un pasillo con sus vueltas** (`--cueva tribu:pasillo3 --antorcha`): de 10 m o más, alumbrado por la antorcha, en la roca ocre y lisa de la tribu. |
+| ![La escena de la entrada](capturas/cueva_escena.png) | **La escena de la entrada** (`--ir boca-abandonada --explorar`, v0.26.0): el jugador saca el sable y la antorcha y camina hacia la boca, que la cámara encuadra entera (la fachada, la escalera rota); abajo a la derecha, «Esc, Enter o F: saltar» (en táctil, «Toca la pantalla para saltar»): el salto va al fundido a negro. |
+| ![Pasillo](capturas/cueva_pasillo.png) | **Un pasillo con sus vueltas** (`--cueva tribu:pasillo3 --antorcha`): de 10 m o más, alumbrado por la antorcha, en la roca ocre y lisa de la tribu; desde la v0.26.0 lo cava el caminante al azar, más alto (3,8 m) y enrevesado (en el minimapa). |
 | ![Guarida](capturas/cueva_fieras.png) | **Adentro de una guarida de fieras** (`--cueva animal:nido --antorcha`): el nido con sus huevos, una osamenta con su cráneo y su costillar y los hongos que brillan, sobre la grava mojada. |
 | ![Cisterna](capturas/cueva_habitada.png) | **La Cisterna de los forajidos** (`--cueva forajidos:0 --antorcha`): a lo lejos, la fogata con sus jergones y, en la pared, las antorchas en sus soportes; la sala, de unos 15 m de radio, se pierde en lo oscuro más allá de la luz. |
 | ![Prisionero](capturas/cueva_prisionero.png) | **Un prisionero** (`--cueva forajidos:dialogo`): lo que dice, si se lo ve sincero, y romper las cadenas o dejarlo. |
@@ -133,7 +134,7 @@ Una por guarida ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md), B1 a B3, 
 | ![Tribu](capturas/cueva_tipo_tribu.png) | **El refugio de una tribu** (`--cueva tribu:alfombra --antorcha`): las alfombras de fieltro junto al hogar, con su anillo de piedras sueltas, sobre la tierra roja; en la pared, los tapices y las antorchas. |
 | ![Pinturas](capturas/cueva_tipo_tribu_pintura.png) | **Las pinturas de la tribu** (`--cueva tribu:pintura --antorcha`): manos en negativo y cazadores con un ciervo. |
 | ![Imperio](capturas/cueva_tipo_imperio.png) | **El salón de un almacén del imperio** (`--cueva imperio:0 --antorcha --dron 9 --camara 0.35`): los braseros en ronda, las columnas y las losas en hiladas, entre muros de sillares. |
-| ![Túnel](capturas/cueva_tipo_imperio_tunel.png) | **Un túnel labrado** (`--cueva imperio:pasillo2 --antorcha`): sillares, la bóveda de cañón de ladrillo y el suelo de losas en hiladas. |
+| ![Túnel](capturas/cueva_tipo_imperio_tunel.png) | **Un túnel labrado** (`--cueva imperio:pasillo2 --antorcha`): sillares, la bóveda de cañón de ladrillo y el suelo de losas en hiladas; más alto desde la v0.26.0. |
 | ![Cofre](capturas/cueva_cofre.png) | **Un cofre** (`--cueva forajidos:cofre --antorcha --dron 3 --camara 0.35`): de vóxeles, de tablas con flejes y cerradura de hierro; F lo abre y queda con la tapa levantada contra el fondo, vacío. Al lado, una estalagmita y, en la pared, una antorcha. |
 | ![Estalagmita](capturas/cueva_estalagmita.png) | **Una estalagmita** (`--cueva animal:estalagmita --antorcha --dron 3 --camara 0.25`): de calcita, en la caliza gris azulada de una guarida; detrás, otras y una columna. |
 | ![Derrumbe](capturas/cueva_derrumbe.png) | **Un derrumbe** (`--cueva abandonada:derrumbe --antorcha --dron 5 --camara 0.3`): bloques y piedras caídos junto a la pared, con musgo encima; tapa el paso. |
@@ -417,6 +418,17 @@ tierras quemadas»). En la galería (`--ver`):
 |---|---|
 | ![La espalda de un manto](capturas/texturas_espalda.png) | **La espalda de un manto** (`--ver personaje.gente.p24 --desde atras --vista cerca`): cada texel, de su propio triángulo de la pintada; antes, el triángulo más cercano podía ser la cara de adentro del manto, y la espalda salía a manchas pardas. |
 | ![Un bruto con su textura](capturas/texturas_bruto.png) | **Un bruto con su textura** (`--ver personaje.bruto.puas --desde tres_cuartos --vista cerca`): el de púas, con las escamas y las púas de su imagen, más claro (la pintada salía un 20 a 25 % más oscura) y sin el humo rosado de los hombros. Hasta la v0.23.0, un color plano por cara. |
+
+### Las llamas y los cánidos (v0.26.0)
+
+Lo de Freebuff, revisado: las llamas en gota de antorchas, lámparas y fogatas (`hearth_draw_flame`) y los cánidos que
+cargan, saltan y se agarran ([GDD.md](GDD.md), «Fauna»):
+
+| | |
+|---|---|
+| ![La fogata](capturas/llamas_fogata.png) | **La fogata de una tribu** (`--cueva tribu:fogata --antorcha --dron 5 --camara 0.3`): lenguas en gota por capas, de la roja de fuera al corazón casi blanco, que tiemblan; antes, conos y esferas. |
+| ![La antorcha](capturas/llamas_antorcha.png) | **La antorcha en la mano** (`--cueva abandonada:1 --antorcha`): la llama en gota sobre la cabeza de trapo; antes, una bola naranja. |
+| ![El agarre](capturas/fauna_agarre.png) | **Un lobo te agarra** (`--enemigos lobos --vista media`, 100 cuadros): saltó desde menos de 4,6 m y quedó prendido; muerde cada 0,65 s («Un lobo te muerde agarrado: mordida en el antebrazo derecho»). El aviso: «K: cubrirte · H: apuñalarlo». Al jinete no se le agarra, y lo suelta si monta. |
 
 ### El bosque desde arriba
 

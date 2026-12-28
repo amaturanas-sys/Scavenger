@@ -1549,11 +1549,10 @@ static void draw_corral(const GameActions *ga, Props *props, const Terrain *t, c
     }
 }
 
-// Una llama: conos rojo y amarillo que tiemblan, y una bocanada de humo que sube.
-static void flames(Vector3 at, float h, float r, float time, int seed) {
-    float flick = 0.8f + 0.2f * sinf(time * 11.0f + (float)seed * 1.7f);
-    DrawCylinder(at, 0.0f, r, h * flick, 5, (Color){ 236, 120, 34, 230 });
-    DrawCylinder(at, 0.0f, r * 0.55f, h * 0.7f * flick, 5, (Color){ 255, 214, 90, 240 });
+// Una llama: las lenguas en gota y por capas de hearth.c, que tiemblan y se mecen con el viento, y una bocanada de humo
+// que sube.
+static void flames(Vector3 at, float h, float time, int seed) {
+    hearth_draw_flame(at, h * 0.8f, time, 0.28f, 0.16f, (uint32_t)(seed + 64) * 2654435761u + 0x5Au);
     float sm = fmodf(time * 0.8f + (float)seed * 0.37f, 1.0f);
     DrawSphere((Vector3){ at.x + sm * 1.5f, at.y + h + sm * 5.0f, at.z + sm * 0.8f }, 0.5f + sm * 1.2f,
                (Color){ 70, 66, 62, (unsigned char)(150.0f * (1.0f - sm)) });
@@ -1589,7 +1588,7 @@ static void draw_leaves(Props *props, const InvItem *izq, const InvItem *der, co
         props_set_tint(WHITE);
         for (int k = -1; k <= 1; k++) {
             float lx = f->hoja_x + 0.4f, lz = (float)k * 0.8f;
-            flames((Vector3){ q->x + ux * lx - uz * lz, q->y + 0.2f, q->z + uz * lx + ux * lz }, 3.6f, 1.2f, time, seed + k);
+            flames((Vector3){ q->x + ux * lx - uz * lz, q->y + 0.2f, q->z + uz * lx + ux * lz }, 3.6f, time, seed + k);
         }
     }
 }
@@ -2003,7 +2002,7 @@ void ct_draw_world(const GameActions *ga, Props *props, const Terrain *t, const 
     }
     for (int i = 0; i < CITY_FIRES; i++) // los techos que arden
         if (g_fires[i].t > 0.0f && dist_xz(g_fires[i].at.x, g_fires[i].at.z, p->pos.x, p->pos.z) < CITY_DRAW)
-            flames(g_fires[i].at, 3.0f * fminf(1.0f, g_fires[i].t / 5.0f), 1.4f, time, 30 + i);
+            flames(g_fires[i].at, 3.0f * fminf(1.0f, g_fires[i].t / 5.0f), time, 30 + i);
 }
 
 // ------------------------------------------------------------------ pruebas
