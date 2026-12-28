@@ -45,11 +45,15 @@ una por rama y por PR, en orden. Claude verifica cada PR, lo fusiona y publica u
 - **Junto a la boca** (en el umbral o en el túnel oscuro) aparece «F: explorar la cueva». Al pulsar F:
   - se juega la escena de la entrada, de cualquier tipo de cueva y a cualquier hora (`src/sim/cave_cine.h/.c`): el
     jugador se para delante de la boca, desenfunda la espada con la derecha, enciende la antorcha con la izquierda y se
-    acerca con cautela hasta el umbral, con la camara de costado y algo inclinada hacia la entrada;
+    acerca con cautela hasta el umbral, con la camara de costado y algo inclinada hacia la entrada. Desde la v0.26.0 la
+    camara mira mas adelante cuanto mas le falta al jugador para el umbral (`CAVE_CINE_CAM_TOWARD`) y queda un poco mas
+    lejos (`CAVE_CINE_CAM_SIDE`, 6,2 m): la boca entra entera en el cuadro, con el jugador;
   - el cuadro se funde a negro (el negro tapa el cambio) y se arma la escena (`cave_scene.c`) y se entra; adentro, el
-    negro se abre en un fade-in corto. Mientras dura la escena el mundo y el HUD esperan, sin entrada del jugador.
-- **Al salir** caminando por la boca, la escena se libera. Ya no se entra caminando. Los guardias en pie y la montura
-  siguen cerrando el paso.
+    negro se abre en un fade-in corto. Mientras dura la escena el mundo y el HUD esperan, sin entrada del jugador, salvo
+    para saltarla (v0.26.0): Esc, Enter, F o un clic (en tactil, tocar la pantalla) la llevan al fundido a negro
+    (`cave_cine_skip`). El aviso va abajo a la derecha: «Esc, Enter o F: saltar» o «Toca la pantalla para saltar».
+- **Al salir** caminando por la boca, la escena se libera. Ya no se entra caminando. Los guardias en pie, la montura y
+  un animal que tiene agarrado al jugador siguen cerrando el paso.
 - **Mientras se está adentro, el mundo de afuera no se dibuja.** La cueva es otro espacio: sus túneles y salas no se
   cruzan con el terreno.
 - **La escena:**
