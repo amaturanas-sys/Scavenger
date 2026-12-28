@@ -9,6 +9,7 @@
 #include "game/cave_props.h"
 #include "game/cave_scene.h"
 #include "game/dialog.h"
+#include "game/fauna_game.h"
 #include "game/input.h"
 #include "game/inventory_game.h"
 #include "game/water_game.h"
@@ -796,13 +797,15 @@ static void outside(GameActions *ga, Combat *cb, const Props *props, Player *p, 
     const Cave *c = &w->caves[g_mouth];
     Vector3 mouth = { c->x, 0.0f, c->z };
     bool guarded = cb_hostiles_near(cb, mouth, GUARD_BLOCK) > 0;
+    bool held = fg_grapple_on_player(ga) >= 0; // un animal agarrado al jugador no entra con el a la escena
     snprintf(g_hint, sizeof(g_hint), "%s", ga->mounted >= 0 ? T("A caballo no se entra en la cueva: desmonta primero.")
+                                           : held          ? T("Un animal te tiene agarrado: quítatelo de encima primero.")
                                            : guarded       ? T("Hay enemigos en pie junto a la boca: no te dejan entrar.")
                                                            : T("F: explorar la cueva"));
     bool press = input_ok && ga->doing < 0 && (input_action_pressed(KA_INTERACT) || ui_click(g_hint_rect));
     if (!press || props_nearest(props, p->pos, REACH, true) >= 0) return; // con algo a mano, F lo toma (actions_game.c)
     g_claimed = true;
-    if (ga->mounted >= 0 || guarded) {
+    if (ga->mounted >= 0 || held || guarded) {
         if (world_time - g_block_told > 2.0f) g_block_told = world_time, snprintf(log, len, "%s", g_hint);
         return;
     }

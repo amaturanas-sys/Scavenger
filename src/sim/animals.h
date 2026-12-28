@@ -123,7 +123,7 @@ typedef enum {
     MODE_RIVAL,  // pelea con un rival de su especie
     MODE_FOLLOW, // sigue al jugador (domado, ganado pastoreado)
     MODE_DRINK,  // con sed: va a la orilla (tx, tz) y bebe desde tierra
-    // La conducta de los canidos (perro, lobo, coyote, hiena) y de las fieras contra personas (v0.25.0):
+    // La conducta de los canidos (perro, lobo, coyote, hiena) y de las fieras contra personas (v0.26.0):
     MODE_SLEEP,   // echado de dia junto a su cuenco (canido o fiera domada de tierra): cuesta verlo
     MODE_ESCORT,  // junto a un comandante (persona enemiga) hasta que ve a quien atacar
     MODE_CHARGE,  // carga directa y rapida contra una persona, en zigzag
@@ -137,8 +137,9 @@ typedef enum {
 #define ANIMAL_WADE_MAX 0.3f
 #define ANIMAL_NARROW_WATER 40.0f // m: un agua con tierra a menos de esto (en la direccion del paso) se cruza
 #define ANIMAL_SUNK_COLD 2.5f     // vida por segundo que quita el agua helada a quien cayo por el hielo
-// La caza de los canidos y las fieras contra personas (v0.25.0): dormir, escoltar, carga en zigzag, salto y agarre.
-#define ANIMAL_SLEEP_SENSE 0.35f  // multiplica el sentido mientras duerme (y el sigilo, otra vez 0,45)
+// La caza de los canidos y las fieras contra personas (v0.26.0): dormir, escoltar, carga en zigzag, salto y agarre.
+#define ANIMAL_SLEEP_SENSE 0.35f  // multiplica el sentido mientras duerme (y el sigilo, otra vez 0,45): una persona
+                                  // enemiga o una fiera salvaje a menos de eso lo despierta (el peligro)
 #define ANIMAL_PAIR_RANGE 26.0f   // m: a esto sigue a un comandante enemigo
 #define ANIMAL_CHARGE_BOOST 1.12f // la carga directa corre mas que la carrera normal
 #define ANIMAL_EVADE_AMP 1.8f     // m: cuanto se aparta de la linea recta, a un lado y a otro
@@ -146,13 +147,14 @@ typedef enum {
 #define ANIMAL_LUNGE_RANGE 4.6f   // m: distancia a la que salta sobre una persona
 #define ANIMAL_LUNGE_SECONDS 0.42f
 #define ANIMAL_LUNGE_SPEED 1.45f  // multiplica la carrera durante el salto
-#define ANIMAL_GRAPPLE_REACH 1.15f // m: al caer, si la persona sigue a esta distancia, se agarra
+#define ANIMAL_GRAPPLE_REACH 1.15f // m: al caer, si la persona sigue a esta distancia, se agarra (a pie: a quien va
+                                   // montado no se le agarra, lo muerde al paso; si monta, lo suelta)
 #define ANIMAL_GRAPPLE_DIST 0.8f  // m: a esta distancia queda del cuerpo agarrado
 #define ANIMAL_GRAPPLE_TICK 0.65f // s entre mordiscos del agarre
 #define ANIMAL_GRAPPLE_DAMAGE 0.5f // fraccion del daño de la mordedura por cada mordisco del agarre
 #define ANIMAL_GRAPPLE_GUARD 0.35f // fraccion del daño del agarre si el jugador mantiene la guardia
 #define ANIMAL_HOWL_SECONDS 0.8f  // s de aullido al morir dormido a manos de una persona
-// Manadas y tiempo duro (v0.25.0): los cazadores sociales de tierra (canidos y demas jaurias) rondan el mundo y cazan
+// Manadas y tiempo duro (v0.26.0): los cazadores sociales de tierra (canidos y demas jaurias) rondan el mundo y cazan
 // en manada; los solitarios (tigre, puma, oso) se quedan en su territorio. Con ventisca o tormenta, los animales de
 // tierra se guarecen en una cueva, bajo una roca o bajo un arbol.
 #define ANIMAL_PACK_ROAM 110.0f    // m: rumbo maximo de cada tramo de ronda de una manada
@@ -231,6 +233,7 @@ typedef struct {
     bool sneaking; // acechando: cuesta mas verla
     bool enemy;    // enemigo de la tribu: los animales domados la atacan
     bool hurt;     // malherida o sangrando: los cuervos la rondan
+    bool mounted;  // a caballo: los canidos no se le agarran (la muerden al paso) y sueltan al que monta
 } FaunaHuman;
 
 typedef struct {

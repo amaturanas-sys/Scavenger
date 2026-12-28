@@ -426,12 +426,16 @@ static void wander(Animal *a, const FaunaCtx *c, Rng *rng, float radius, float d
     move_towards(a, a->tx, a->tz, d->walk, dt);
 }
 
+// El canido que escolta a un comandante enemigo (handler >= 0) no se vuelve contra los suyos: ni contra el comandante ni
+// contra los demas enemigos de la tribu, que van con el.
+static bool spares_human(const FaunaCtx *c, int handler, int h) { return handler >= 0 && (h == handler || c->humans[h].enemy); }
+
 static int nearest_human_except(const FaunaCtx *c, float x, float z, float range, bool sneak_aware, int skip, float *out_d) {
     int best = -1;
     float bd = range;
     for (int h = 0; h < c->human_count; h++) {
         const FaunaHuman *hu = &c->humans[h];
-        if (h == skip || hu->down) continue;
+        if (spares_human(c, skip, h) || hu->down) continue;
         float d = dist_xz(x, z, hu->x, hu->z);
         float lim = sneak_aware && hu->sneaking ? range * 0.45f : range;
         if (d < lim && d < bd) bd = d, best = h;
@@ -591,9 +595,9 @@ static float human_aggro(const SpeciesDef *d) { return d->flier ? 10.0f : d->sen
 static void pick_target(Animal *a, int i, Animal *all, int n, const FaunaCtx *c) {
     const SpeciesDef *d = &SPECIES[a->species];
     float best = 1e9f;
+    int handler = canid_handler(c, a);
     if (a->state == ANIMAL_WILD) {
         float dh;
-        int handler = canid_handler(c, a);
         int h = nearest_human_except(c, a->x, a->z, human_aggro(d), true, handler, &dh);
         if (h >= 0 && (d->leash <= 0.0f || dist_xz(c->humans[h].x, c->humans[h].z, a->home_x, a->home_z) <= d->leash))
             best = dh, a->tkind = TGT_HUMAN, a->target = h;
@@ -616,6 +620,7 @@ static void pick_target(Animal *a, int i, Animal *all, int n, const FaunaCtx *c)
             const Animal *o = &all[k];
             if (k == i || !alive(o) || o->group != a->group || o->tkind == TGT_NONE || adist(a, o) > 30.0f) continue;
             if (o->tkind == TGT_ANIMAL && (o->target < 0 || !alive(&all[o->target]))) continue;
+            if (o->tkind == TGT_HUMAN && spares_human(c, handler, o->target)) continue;
             a->tkind = o->tkind;
             a->target = o->target;
             break;
@@ -679,6 +684,11 @@ static void grapple_step(Animal *a, int i, const FaunaCtx *c, float dt, FaunaEve
         clear_target(a);
         return;
     }
+    if (c->humans[a->target].mounted) { // la persona monto: el caballo se la lleva y el animal la suelta
+        a->mode = MODE_CHARGE;
+        a->cooldown = d->cooldown;
+        return;
+    }
     float tx, tz;
     target_pos(a, NULL, c, &tx, &tz);
     float dx = a->x - tx, dz = a->z - tz, l = sqrtf(dx * dx + dz * dz);
@@ -705,9 +715,11 @@ static void hunt(Animal *a, int i, Animal *all, int n, const FaunaCtx *c, Rng *r
         return;
     }
     if (a->mode == MODE_LUNGE) {
+        // Solo se agarra a quien va a pie: si monto en pleno salto, cae a su lado y sigue la carga.
+        bool afoot = a->tkind == TGT_HUMAN && !c->humans[a->target].mounted;
         a->timer -= dt;
         a->yaw = atan2f(tx - a->x, tz - a->z);
-        if (a->tkind == TGT_HUMAN && dist <= ANIMAL_GRAPPLE_REACH) {
+        if (afoot && dist <= ANIMAL_GRAPPLE_REACH) {
             start_grapple(a, i, rng, ev);
             return;
         }
@@ -716,7 +728,7 @@ static void hunt(Animal *a, int i, Animal *all, int n, const FaunaCtx *c, Rng *r
             return;
         }
         move_towards(a, tx, tz, run_speed(a) * ANIMAL_LUNGE_SPEED, dt);
-        if (a->tkind == TGT_HUMAN && dist_xz(a->x, a->z, tx, tz) <= ANIMAL_GRAPPLE_REACH) start_grapple(a, i, rng, ev);
+        if (afoot && dist_xz(a->x, a->z, tx, tz) <= ANIMAL_GRAPPLE_REACH) start_grapple(a, i, rng, ev);
         return;
     }
     float reach = d->reach + (a->tkind == TGT_ANIMAL ? SPECIES[all[a->target].species].size * 0.3f : 0.3f);
@@ -730,8 +742,9 @@ static void hunt(Animal *a, int i, Animal *all, int n, const FaunaCtx *c, Rng *r
         return;
     }
     a->mode = charging ? MODE_CHARGE : MODE_CHASE;
-    // Canidos: a distancia de salto, se echan encima y se agarran a la persona.
-    if (person && species_canid(a->species) && a->cooldown <= 0.0f && dist > reach * 0.9f && dist <= ANIMAL_LUNGE_RANGE) {
+    // Canidos: a distancia de salto, se echan encima y se agarran a la persona que va a pie (al jinete lo muerden al paso).
+    if (person && !c->humans[a->target].mounted && species_canid(a->species) && a->cooldown <= 0.0f && dist > reach * 0.9f &&
+        dist <= ANIMAL_LUNGE_RANGE) {
         a->mode = MODE_LUNGE;
         a->timer = ANIMAL_LUNGE_SECONDS;
         a->cooldown = d->cooldown;
@@ -1087,7 +1100,7 @@ static void update_wild(Animal *a, int i, Animal *all, int n, const FaunaCtx *c,
             return;
         }
     }
-    if (!target_valid(a, all, n, c, d->sense)) {
+    if (!target_valid(a, all, n, c, d->sense) || (a->tkind == TGT_HUMAN && spares_human(c, handler, a->target))) {
         if (a->mode == MODE_GRAPPLE || a->mode == MODE_LUNGE || a->mode == MODE_CHARGE) a->mode = MODE_GRAZE;
         clear_target(a);
     }
@@ -1179,6 +1192,21 @@ static void pen_keep(Animal *a, const FaunaCtx *c, float x0, float z0) {
     pen_world(p, u, v, &a->x, &a->z);
 }
 
+// El peligro para el que duerme junto a su cuenco: una persona enemiga o una fiera salvaje a menos de su sentido
+// (sense) por ANIMAL_SLEEP_SENSE; a la persona que acecha, a menos de la mitad (0,45) de eso.
+static bool sleeper_danger(const Animal *a, int i, const Animal *all, int n, const FaunaCtx *c, float sense) {
+    float r = sense * ANIMAL_SLEEP_SENSE;
+    for (int h = 0; h < c->human_count; h++) {
+        const FaunaHuman *hu = &c->humans[h];
+        if (hu->enemy && !hu->down && dist_xz(a->x, a->z, hu->x, hu->z) < (hu->sneaking ? r * 0.45f : r)) return true;
+    }
+    for (int k = 0; k < n; k++) {
+        const Animal *o = &all[k];
+        if (k != i && alive(o) && o->state == ANIMAL_WILD && SPECIES[o->species].hunt_max > 0.0f && adist(a, o) < r) return true;
+    }
+    return false;
+}
+
 static void update_tamed(Animal *a, int i, Animal *all, int n, const FaunaCtx *c, Rng *rng, float dt, FaunaEvents *ev) {
     const SpeciesDef *d = &SPECIES[a->species];
     a->fleeing = false;
@@ -1204,17 +1232,19 @@ static void update_tamed(Animal *a, int i, Animal *all, int n, const FaunaCtx *c
     // Cazadores domados: defienden al jugador de las fieras y cazan liebres a su lado.
     if (d->hunt_max > 0.0f) {
         // Los cazadores y guardianes de la tribu (canidos domesticados y fieras domadas de tierra) duermen de dia junto
-        // a su cuenco, lejos del jugador. Los despiertan la noche, el tiempo duro, el hambre, una herida o el peligro.
+        // a su cuenco, lejos del jugador. Los despiertan la noche, el tiempo duro, el hambre, una herida o el peligro (una
+        // persona enemiga o una fiera a menos de su sentido dormido: sleeper_danger).
         if (animal_sleeps_at_bowl(a) && dp >= FOLLOW_RANGE) {
+            bool rest = !c->night && !c->harsh && a->hunger <= 0.5f && a->alert <= 0.0f && a->hit_anim <= 0.0f &&
+                        !sleeper_danger(a, i, all, n, c, 14.0f);
             if (a->mode == MODE_SLEEP) {
-                if (!c->night && !c->harsh && a->hunger <= 0.5f && a->alert <= 0.0f && a->hit_anim <= 0.0f) {
+                if (rest) {
                     a->speed = 0.0f;
                     return;
                 }
                 a->mode = MODE_GRAZE;
                 a->timer = 0.0f;
-            } else if (!c->night && !c->harsh && a->hunger <= 0.5f && a->alert <= 0.0f && a->hit_anim <= 0.0f &&
-                       a->tkind == TGT_NONE) {
+            } else if (rest && a->tkind == TGT_NONE) {
                 a->mode = MODE_SLEEP;
                 a->tx = a->x, a->tz = a->z;
                 a->speed = 0.0f;
@@ -1405,7 +1435,7 @@ void fauna_update_each(Animal *all, int n, const FaunaCtx *c, void (*current)(vo
 }
 
 void animal_update(Animal *a, float dt, float px, float pz, Rng *rng) {
-    FaunaHuman h = { px, pz, false, false, false, false };
+    FaunaHuman h = { px, pz, false, false, false, false, false };
     FaunaCtx c = { &h, 1, px, pz, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     fauna_update(a, 1, &c, rng, dt, NULL);
 }

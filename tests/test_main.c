@@ -1522,7 +1522,7 @@ static void test_animals_flee_and_wander(void) {
     // Herida por una persona: huye de ella, y su grupo tambien.
     Animal herd[3];
     for (int i = 0; i < 3; i++) animal_init(&herd[i], SPECIES_DEER, (float)i * 2.0f, 0), herd[i].group = 7;
-    FaunaHuman hu = { 5.0f, 0.0f, false, false, false, false };
+    FaunaHuman hu = { 5.0f, 0.0f, false, false, false, false, false };
     FaunaCtx c = { &hu, 1, 5.0f, 0.0f, false, 100.0f, 100.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     animal_hurt(herd, 3, 2, &r, 10.0f, WOUND_CUT, PART_THORAX, true, 0);
     CHECK(herd[2].fear_humans > 0.0f && herd[0].fear_humans > 0.0f && herd[1].fear_humans > 0.0f);
@@ -1542,7 +1542,7 @@ static void test_animals_birds(void) {
         Animal b;
         animal_init(&b, sp, 0, 0);
         b.hunger = 1.0f;
-        FaunaHuman hu = { 1.0f, 0.0f, false, false, false, true };
+        FaunaHuman hu = { 1.0f, 0.0f, false, false, false, true, false };
         FaunaCtx c = { &hu, 1, 1.0f, 0.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
         FaunaEvents ev = { .n = 0 };
         int bites = 0;
@@ -1559,7 +1559,7 @@ static void test_animals_birds(void) {
     animal_init(&z[0], SPECIES_EAGLE, 0, 0);
     animal_init(&z[1], SPECIES_HARE, 25.0f, 0);
     z[0].hunger = 1.0f;
-    FaunaHuman far = { 500.0f, 500.0f, false, false, false, false };
+    FaunaHuman far = { 500.0f, 500.0f, false, false, false, false, false };
     FaunaCtx c = { &far, 1, 500.0f, 500.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     bool dived = false, killed = false, carried = false;
     for (int i = 0; i < 900 && z[1].used; i++) {
@@ -1579,7 +1579,7 @@ static void test_animals_birds(void) {
     CHECK(k[0].mode == MODE_EAT && an_dist(&k[0], 30.0f, 0.0f) < 2.0f);
     Animal rv;
     animal_init(&rv, SPECIES_RAVEN, 0, 0);
-    FaunaHuman hurt = { 20.0f, 0.0f, false, false, false, true };
+    FaunaHuman hurt = { 20.0f, 0.0f, false, false, false, true, false };
     FaunaCtx ch = { &hurt, 1, 20.0f, 0.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     for (int i = 0; i < 400; i++) fauna_update(&rv, 1, &ch, &r, 0.05f, NULL);
     CHECK(rv.mode == MODE_STALK && an_dist(&rv, 20.0f, 0.0f) < 13.0f && rv.alt > 3.0f);
@@ -1627,7 +1627,7 @@ static void test_animals_tame_predator(void) {
     // Sin comer, se suelta.
     Animal w2 = w;
     FaunaEvents ev = { .n = 0 };
-    FaunaHuman hu = { 50.0f, 50.0f, false, false, false, false };
+    FaunaHuman hu = { 50.0f, 50.0f, false, false, false, false, false };
     FaunaCtx c = { &hu, 1, 50.0f, 50.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     for (int i = 0; i < 650 && w2.state == ANIMAL_BOUND; i++) fauna_update(&w2, 1, &c, &r, 0.1f, &ev);
     CHECK(w2.state == ANIMAL_WILD && ev.n > 0 && ev.ev[ev.n - 1].kind == FEV_BREAK_FREE);
@@ -1636,7 +1636,7 @@ static void test_animals_tame_predator(void) {
     // Domado, defiende al jugador: va a por un enemigo de la tribu y lo ataca.
     Animal pack[1] = { w };
     pack[0].x = 0, pack[0].z = 0;
-    FaunaHuman people[2] = { { 0.0f, 0.0f, false, false, false, false }, { 6.0f, 0.0f, false, false, true, false } };
+    FaunaHuman people[2] = { { 0.0f, 0.0f, false, false, false, false, false }, { 6.0f, 0.0f, false, false, true, false, false } };
     FaunaCtx c2 = { people, 2, 0.0f, 0.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     ev.n = 0;
     bool bit_enemy = false;
@@ -1658,7 +1658,7 @@ static void test_animals_pack_hunt(void) {
         a[i].group = 1, a[i].hunger = 1.0f;
     }
     for (int i = 3; i < 7; i++) animal_init(&a[i], SPECIES_DEER, (float)(i - 3) * 2.0f, 3.0f), a[i].group = 2;
-    FaunaHuman hu = { 500.0f, 500.0f, false, false, false, false };
+    FaunaHuman hu = { 500.0f, 500.0f, false, false, false, false, false };
     FaunaCtx c = { &hu, 1, 500.0f, 500.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     bool shared = false, alarmed = false, killed = false, ate = false;
     for (int step = 0; step < 1800 && !(killed && ate); step++) {
@@ -1684,7 +1684,7 @@ static void test_animals_pack_hunt(void) {
 static void test_animals_stalk_and_rivals(void) {
     Rng r;
     rng_seed(&r, 13);
-    FaunaHuman hu = { 500.0f, 500.0f, false, false, false, false };
+    FaunaHuman hu = { 500.0f, 500.0f, false, false, false, false, false };
     FaunaCtx c = { &hu, 1, 500.0f, 500.0f, false, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     Animal a[2];
     animal_init(&a[0], SPECIES_TIGER, 0, 0);
@@ -1720,7 +1720,7 @@ static void test_animals_stalk_and_rivals(void) {
 static void test_animals_flee_only_critical(void) {
     Rng r;
     rng_seed(&r, 17);
-    FaunaHuman hu = { 3.0f, 0.0f, false, false, false, false };
+    FaunaHuman hu = { 3.0f, 0.0f, false, false, false, false, false };
     FaunaCtx c = { &hu, 1, 3.0f, 0.0f, false, 50, 50, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     Animal w;
     animal_init(&w, SPECIES_BEAR, 0, 0);
@@ -1758,7 +1758,7 @@ static void test_animals_canid_grapple(void) {
     CHECK(!species_canid(SPECIES_TIGER) && !species_canid(SPECIES_BEAR) && !species_canid(SPECIES_DEER));
     CHECK(fabsf(animal_grapple_damage(10.0f, false) - 10.0f) < 0.001f);
     CHECK(fabsf(animal_grapple_damage(10.0f, true) - 3.5f) < 0.001f);
-    FaunaHuman hu = { 16.0f, 0.0f, false, false, false, false };
+    FaunaHuman hu = { 16.0f, 0.0f, false, false, false, false, false };
     FaunaCtx c = { &hu, 1, 16.0f, 0.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     Animal w;
     animal_init(&w, SPECIES_WOLF, 0, 0);
@@ -1810,7 +1810,7 @@ static void test_animals_canid_grapple(void) {
     Animal d;
     animal_init(&d, SPECIES_DOG, 0, 0);
     d.hunger = 1.0f;
-    FaunaHuman hp = { 14.0f, 0.0f, false, false, false, false };
+    FaunaHuman hp = { 14.0f, 0.0f, false, false, false, false, false };
     FaunaCtx c2 = { &hp, 1, 14.0f, 0.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     bool latch2 = false;
     for (int i = 0; i < 160 && !latch2; i++) {
@@ -1830,7 +1830,7 @@ static void test_animals_canid_grapple(void) {
 static void test_animals_canid_sleep_escort_howl(void) {
     Rng r;
     rng_seed(&r, 43);
-    FaunaHuman far = { 500.0f, 500.0f, false, false, false, false };
+    FaunaHuman far = { 500.0f, 500.0f, false, false, false, false, false };
     FaunaCtx c = { &far, 1, 500.0f, 500.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     // El lobo salvaje (feral) no duerme junto a un cuenco: con el dia y sin hambre, ronda y caza.
     Animal w;
@@ -1876,7 +1876,7 @@ static void test_animals_canid_sleep_escort_howl(void) {
     fauna_update(&u, 1, &c, &r, 0.1f, NULL);
     CHECK(u.mode != MODE_SLEEP);
     // El jugador que se acerca lo despierta: ya no duerme a su lado.
-    FaunaHuman nearp = { 3.0f, 0.0f, false, false, false, false };
+    FaunaHuman nearp = { 3.0f, 0.0f, false, false, false, false, false };
     FaunaCtx cnp = { &nearp, 1, 3.0f, 0.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     Animal dr = b;
     dr.x = 0.0f, dr.z = 0.0f, dr.mode = MODE_SLEEP;
@@ -1886,7 +1886,7 @@ static void test_animals_canid_sleep_escort_howl(void) {
     Animal e;
     animal_init(&e, SPECIES_DOG, 0, 0);
     e.hunger = 0.2f;
-    FaunaHuman pair[2] = { { 500.0f, 500.0f, false, false, false, false }, { 10.0f, 0.0f, false, false, true, false } };
+    FaunaHuman pair[2] = { { 500.0f, 500.0f, false, false, false, false, false }, { 10.0f, 0.0f, false, false, true, false, false } };
     FaunaCtx cp = { pair, 2, 500.0f, 500.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     bool escorted = false, attacked_handler = false;
     for (int i = 0; i < 80; i++) {
@@ -1896,8 +1896,8 @@ static void test_animals_canid_sleep_escort_howl(void) {
         attacked_handler |= e.tkind == TGT_HUMAN && e.target == 1;
     }
     CHECK(escorted && !attacked_handler && e.tkind == TGT_NONE && an_dist(&e, pair[1].x, pair[1].z) < 5.0f && e.x > 10.0f);
-    pair[0] = (FaunaHuman){ 6.0f, 0.0f, false, false, false, false }; // el jugador se acerca
-    pair[1] = (FaunaHuman){ 1.0f, 0.0f, false, false, true, false };
+    pair[0] = (FaunaHuman){ 6.0f, 0.0f, false, false, false, false, false }; // el jugador se acerca
+    pair[1] = (FaunaHuman){ 1.0f, 0.0f, false, false, true, false, false };
     e.x = 0.0f, e.z = 0.0f, e.mode = MODE_GRAZE, e.tkind = TGT_NONE, e.target = -1;
     cp.px = 6.0f, cp.pz = 0.0f;
     bool targets_player = false;
@@ -1963,7 +1963,7 @@ static void test_animals_pack_roam_and_shelter(void) {
     CHECK(!climate_harsh(&cl));
     cl.weather = WEATHER_CLEAR;
     CHECK(!climate_harsh(&cl));
-    FaunaHuman far = { 500.0f, 500.0f, false, false, false, false };
+    FaunaHuman far = { 500.0f, 500.0f, false, false, false, false, false };
     FaunaCtx c = { &far, 1, 500.0f, 500.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     // La manada ronda lejos de su casa (radio 110 m) y no se pierde: sus miembros van juntos.
     Animal pack[3];
@@ -2042,6 +2042,110 @@ static void test_animals_pack_roam_and_shelter(void) {
     CHECK(dog.mode != MODE_SHELTER);
 }
 
+// Lo que corrigio la revision de la fauna (v0.26.0): el canido que escolta a un comandante enemigo no se vuelve contra
+// los demas enemigos, que van con el; al jinete no se le agarra (lo muerde al paso) y suelta a quien monta; y el peligro
+// (una persona enemiga o una fiera a menos de su sentido dormido) despierta al que duerme junto a su cuenco.
+static void test_animals_canid_escort_rider_wake(void) {
+    Rng r;
+    rng_seed(&r, 47);
+    // La escolta: el comandante (1) y otro enemigo (2), a 3 y a 6 m; el jugador, lejos. No ataca a ninguno de los dos.
+    Animal e;
+    animal_init(&e, SPECIES_WOLF, 0, 0);
+    e.hunger = 0.2f;
+    FaunaHuman band[3] = { { 500.0f, 500.0f, false, false, false, false, false },
+                           { 3.0f, 0.0f, false, false, true, false, false },
+                           { 6.0f, 2.0f, false, false, true, false, false } };
+    FaunaCtx cb = { band, 3, 500.0f, 500.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
+    bool escorted = false, turned = false;
+    for (int i = 0; i < 60; i++) {
+        fauna_update(&e, 1, &cb, &r, 0.1f, NULL);
+        escorted |= e.mode == MODE_ESCORT;
+        turned |= e.tkind == TGT_HUMAN;
+    }
+    CHECK(escorted && !turned && e.tkind == TGT_NONE);
+    // Si ya iba contra uno de los del comandante, lo deja; al jugador que se acerca, si lo ataca.
+    e.tkind = TGT_HUMAN, e.target = 2, e.mode = MODE_CHARGE;
+    fauna_update(&e, 1, &cb, &r, 0.1f, NULL);
+    CHECK(!(e.tkind == TGT_HUMAN && e.target == 2) && e.mode != MODE_CHARGE);
+    band[0].x = e.x + 6.0f, band[0].z = e.z, cb.px = band[0].x, cb.pz = band[0].z;
+    bool player = false;
+    for (int i = 0; i < 6; i++) {
+        fauna_update(&e, 1, &cb, &r, 0.05f, NULL);
+        player |= e.tkind == TGT_HUMAN && e.target == 0;
+    }
+    CHECK(player);
+    // El jinete: el lobo lo muerde al paso, pero no salta a agarrarse.
+    Animal w;
+    animal_init(&w, SPECIES_WOLF, 0, 0);
+    w.hunger = 1.0f;
+    FaunaHuman rider = { 8.0f, 0.0f, false, false, false, false, true };
+    FaunaCtx cr = { &rider, 1, 8.0f, 0.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
+    FaunaEvents ev = { .n = 0 };
+    bool bit = false, latched = false;
+    for (int i = 0; i < 160; i++) {
+        ev.n = 0;
+        fauna_update(&w, 1, &cr, &r, 0.05f, &ev);
+        latched |= w.mode == MODE_GRAPPLE || w.mode == MODE_LUNGE;
+        for (int k = 0; k < ev.n; k++) {
+            bit |= ev.ev[k].kind == FEV_BITE_HUMAN && ev.ev[k].other == 0 && ev.ev[k].damage > 0.0f;
+            latched |= ev.ev[k].kind == FEV_GRAPPLE_START;
+        }
+    }
+    CHECK(bit && !latched);
+    // A pie se le agarra (desmonta a 20 m: el que llega con el mordisco aun en espera, o ya esta al lado, muerde y no
+    // salta); si monta, el caballo se lo lleva y el lobo lo suelta, sin mas mordiscos del agarre.
+    rider.mounted = false, rider.x = w.x + 20.0f, rider.z = w.z, cr.px = rider.x, cr.pz = rider.z;
+    for (int i = 0; i < 160 && w.mode != MODE_GRAPPLE; i++) fauna_update(&w, 1, &cr, &r, 0.05f, NULL);
+    CHECK(w.mode == MODE_GRAPPLE);
+    rider.mounted = true;
+    int holds = 0;
+    bool kept = false;
+    for (int i = 0; i < 40; i++) {
+        ev.n = 0;
+        fauna_update(&w, 1, &cr, &r, 0.05f, &ev);
+        kept |= w.mode == MODE_GRAPPLE || w.mode == MODE_LUNGE;
+        for (int k = 0; k < ev.n; k++) holds += ev.ev[k].kind == FEV_GRAPPLE_BITE || ev.ev[k].kind == FEV_GRAPPLE_START;
+    }
+    CHECK(!kept && holds == 0 && w.tkind == TGT_HUMAN && w.target == 0);
+    // El peligro: el perro de la tribu duerme con un enemigo a 12 m; a 3 m (menos de 14 x 0,35 = 4,9 m), despierta.
+    FaunaHuman watch[2] = { { 500.0f, 500.0f, false, false, false, false, false },
+                            { 12.0f, 0.0f, false, false, true, false, false } };
+    FaunaCtx cw = { watch, 2, 500.0f, 500.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
+    Animal base;
+    animal_init(&base, SPECIES_DOG, 0, 0);
+    base.state = ANIMAL_TAMED, base.mode = MODE_SLEEP, base.hunger = 0.2f;
+    Animal s = base;
+    fauna_update(&s, 1, &cw, &r, 0.1f, NULL);
+    CHECK(s.mode == MODE_SLEEP);
+    watch[1].x = 3.0f;
+    fauna_update(&s, 1, &cw, &r, 0.1f, NULL);
+    CHECK(s.mode != MODE_SLEEP);
+    for (int i = 0; i < 3; i++) { // y no vuelve a dormirse mientras siga ahi
+        fauna_update(&s, 1, &cw, &r, 0.1f, NULL);
+        CHECK(s.mode != MODE_SLEEP);
+    }
+    // Al que acecha lo nota de mas cerca (4,9 x 0,45 = 2,2 m): a 3 m sigue dormido; a 1,5 m, despierta.
+    watch[1].sneaking = true;
+    Animal q = base;
+    fauna_update(&q, 1, &cw, &r, 0.1f, NULL);
+    CHECK(q.mode == MODE_SLEEP);
+    watch[1].x = 1.5f;
+    fauna_update(&q, 1, &cw, &r, 0.1f, NULL);
+    CHECK(q.mode != MODE_SLEEP);
+    // Una fiera salvaje a 3 m tambien lo despierta.
+    FaunaHuman far = { 500.0f, 500.0f, false, false, false, false, false };
+    FaunaCtx cf = { &far, 1, 500.0f, 500.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
+    Animal pair[2];
+    pair[0] = base;
+    animal_init(&pair[1], SPECIES_WOLF, 30.0f, 0.0f);
+    pair[1].hunger = 0.0f;
+    fauna_update(pair, 2, &cf, &r, 0.1f, NULL);
+    CHECK(pair[0].mode == MODE_SLEEP);
+    pair[0].mode = MODE_SLEEP, pair[1].x = 3.0f, pair[1].z = 0.0f;
+    fauna_update(pair, 2, &cf, &r, 0.1f, NULL);
+    CHECK(pair[0].mode != MODE_SLEEP);
+}
+
 // Ganado: pastoreo, leche, sacrificio y despiece.
 static void test_animals_livestock(void) {
     Rng r;
@@ -2051,7 +2155,7 @@ static void test_animals_livestock(void) {
     animal_init(&g[1], SPECIES_CALF, 2, 0);
     CHECK(g[0].state == ANIMAL_TAMED && g[1].state == ANIMAL_TAMED); // de la tribu desde el principio
     // El pastor camina cerca: lo siguen; se para: se quedan donde estan.
-    FaunaHuman hu = { 4.0f, 0.0f, false, false, false, false };
+    FaunaHuman hu = { 4.0f, 0.0f, false, false, false, false, false };
     FaunaCtx c = { &hu, 1, 4.0f, 0.0f, true, 0, 0, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     for (int i = 0; i < 300; i++) {
         hu.x = c.px = 4.0f + (float)i * 0.1f; // 1 m/s
@@ -2452,7 +2556,7 @@ static float test_round_lake(void *ud, float x, float z) {
 static void test_animals_keep_out_of_lakes(void) {
     Rng r;
     rng_seed(&r, 77);
-    FaunaHuman hu = { 500.0f, 500.0f, false, false, false, false };
+    FaunaHuman hu = { 500.0f, 500.0f, false, false, false, false, false };
     FaunaCtx c = { &hu, 1, 500.0f, 500.0f, false, 100, 100, false, test_round_lake, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     Animal herd[4];
     for (int i = 0; i < 4; i++) {
@@ -2506,7 +2610,7 @@ static float test_frozen_ice(void *ud, float x, float z) {
 static void test_animals_swim_and_ice(void) {
     Rng r;
     rng_seed(&r, 5);
-    FaunaHuman hu = { -500.0f, 500.0f, false, false, false, false };
+    FaunaHuman hu = { -500.0f, 500.0f, false, false, false, false, false };
     FaunaCtx c = { &hu, 1, -500.0f, 500.0f, false, 0, 0, false, test_river, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     // Pastando, con su territorio del otro lado del rio: no lo cruza.
     Animal deer;
@@ -2546,7 +2650,7 @@ static void test_animals_swim_and_ice(void) {
 
     // El hielo: delgado (0,55), lo cruzan una y otra vez un caballo (pesado) y una cabra (liviana).
     float ice = 0.55f;
-    FaunaHuman nobody = { 500.0f, 500.0f, false, false, false, false };
+    FaunaHuman nobody = { 500.0f, 500.0f, false, false, false, false, false };
     FaunaCtx ci = { &nobody, 1, 500.0f, 500.0f, false, 0, 0, false, test_frozen_depth, &ice, false, false, test_frozen_ice, NULL, NULL, NULL, 0, false, NULL };
     int falls[2] = { 0, 0 };
     for (int k = 0; k < 2; k++) {
@@ -2594,7 +2698,7 @@ static void test_animals_swim_and_ice(void) {
 static void test_animals_water_and_venom(void) {
     Rng r;
     rng_seed(&r, 31);
-    FaunaHuman hu = { 6.0f, 0.0f, false, false, false, false };
+    FaunaHuman hu = { 6.0f, 0.0f, false, false, false, false, false };
     FaunaCtx c = { &hu, 1, 6.0f, 0.0f, false, 100, 100, false, test_lake, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     Animal croc;
     animal_init(&croc, SPECIES_CROCODILE, -2.0f, 0.0f); // en el agua, junto a la orilla
@@ -4078,7 +4182,7 @@ static void test_backpacks_and_feeding(void) {
     herd[0].state = ANIMAL_TAMED;
     animal_init(&herd[1], SPECIES_DOG, 3.0f, 0.0f);
     herd[1].state = ANIMAL_TAMED;
-    FaunaHuman hu = { 200.0f, 200.0f, false, false, false, false };
+    FaunaHuman hu = { 200.0f, 200.0f, false, false, false, false, false };
     FaunaCtx bare = { &hu, 1, 200.0f, 200.0f, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     herd[0].hunger = herd[1].hunger = 0.5f;
     for (int i = 0; i < 600; i++) fauna_update(herd, 2, &bare, &rng, 0.5f, NULL); // 5 minutos sin pasto
@@ -4272,7 +4376,7 @@ static void test_water_spirits_and_drink(void) {
     a.thirst = 1.2f;
     CHECK(animal_give_water(&a) && a.thirst == 0.0f);
     // En seco la sed sube (y avisa); junto al agua bebe solo.
-    FaunaHuman hu = { 300.0f, 300.0f, false, false, false, false };
+    FaunaHuman hu = { 300.0f, 300.0f, false, false, false, false, false };
     FaunaCtx dry;
     memset(&dry, 0, sizeof(dry));
     dry.humans = &hu, dry.human_count = 1, dry.px = dry.pz = 300.0f, dry.grass = true;
@@ -6123,7 +6227,7 @@ static void test_camp_migration_and_pastures(void) {
     CHECK(pasture_hunger(pasture_quality(REGION_STEPPE, SEASON_WINTER)) > 0.0f && pasture_hunger(pasture_quality(REGION_DESERT, SEASON_SUMMER)) > 0.0f);
     CHECK(pasture_hunger(pasture_quality(REGION_HIGHLAND, SEASON_WINTER)) > pasture_hunger(pasture_quality(REGION_STEPPE, SEASON_WINTER)));
     // En marcha, el ganado de la tribu sigue al jugador aunque pare, y desde mas lejos; sin marcha, se queda.
-    FaunaHuman hu = { 0.0f, 0.0f, false, false, false, false };
+    FaunaHuman hu = { 0.0f, 0.0f, false, false, false, false, false };
     float dist_end[2];
     for (int caravan = 0; caravan < 2; caravan++) {
         Animal goat;
@@ -9398,7 +9502,7 @@ static void test_quemadas_fauna(void) {
     rng_seed(&r, 1206);
     CHECK(species_carrion(SPECIES_WOLF) && species_carrion(SPECIES_DOG) && species_carrion(SPECIES_HYENA) && species_carrion(SPECIES_COYOTE));
     CHECK(!species_carrion(SPECIES_DEER) && !species_carrion(SPECIES_HORSE) && !species_carrion(SPECIES_TIGER));
-    FaunaHuman lejos = { 900.0f, 900.0f, false, false, false, false };
+    FaunaHuman lejos = { 900.0f, 900.0f, false, false, false, false, false };
     FaunaCtx c = { &lejos, 1, 900.0f, 900.0f, false, 0, 0, false, NULL, NULL, true, false, NULL, fauna_burnt_test, fauna_carrion_test, NULL, 0, false, NULL };
     // Un ciervo adentro (y su querencia tambien): sale, y despues no vuelve a entrar.
     Animal deer;
@@ -10763,7 +10867,7 @@ static void test_corrales_encierro(void) {
     rng_seed(&r, 31);
     AnimalPen pen = { 0.0f, 0.0f, 0.3f, 5.0f, 5.0f };
     float pc = cosf(pen.yaw), ps = sinf(pen.yaw);
-    FaunaHuman hu = { 12.0f, 4.0f, false, false, false, false };
+    FaunaHuman hu = { 12.0f, 4.0f, false, false, false, false, false };
     FaunaCtx c = { &hu, 1, 12.0f, 4.0f, false, 0, 0, false, NULL, NULL, true, false, NULL, NULL, NULL, &pen, 1, false, NULL };
     Animal a[2];
     animal_init(&a[0], SPECIES_SHEEP, -12.0f, 3.0f); // detras del corral
@@ -10796,7 +10900,7 @@ static void test_corrales_encierro(void) {
     for (int i = 0; i < 600; i++) fauna_update(t2, 2, &c, &r, 0.5f, NULL);
     CHECK(t2[0].thirst < 0.1f && t2[1].thirst > 0.9f && t2[0].penned);
     // El lobo con hambre no caza al encerrado; al suelto, si (con el jugador lejos: si no, va por el).
-    FaunaHuman away = { 500.0f, 500.0f, false, false, false, false };
+    FaunaHuman away = { 500.0f, 500.0f, false, false, false, false, false };
     FaunaCtx cw = c;
     cw.humans = &away, cw.px = cw.pz = 500.0f;
     for (int penned = 1; penned >= 0; penned--) {
@@ -11147,6 +11251,7 @@ int main(void) {
     RUN(test_animals_canid_grapple);
     RUN(test_animals_canid_sleep_escort_howl);
     RUN(test_animals_pack_roam_and_shelter);
+    RUN(test_animals_canid_escort_rider_wake);
     RUN(test_animals_livestock);
     RUN(test_animals_body);
     RUN(test_health_venom);
