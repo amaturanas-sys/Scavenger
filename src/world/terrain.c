@@ -1041,6 +1041,64 @@ bool terrain_near_feature(const Terrain *t, float x, float z, float margin) {
     }
     return false;
 }
+#define SHELTER_STANDOFF 0.9f // m: del borde de la roca (o del tronco) hacia afuera, para el tiempo duro
+// El punto al resguardo de una roca o formacion de radio rad en (cx, cz), del lado de (x, z), a un paso de su borde.
+static bool shelter_beside(float cx, float cz, float rad, float x, float z, float *best, float *sx, float *sz) {
+    float dx = x - cx, dz = z - cz, d = sqrtf(dx * dx + dz * dz), off = rad + SHELTER_STANDOFF;
+    if (d - *best > rad + 2.0f) return false;
+    if (d > 0.05f) dx = dx / d * off, dz = dz / d * off;
+    else dx = off, dz = 0.0f;
+    float px = cx + dx, pz = cz + dz, dd = sqrtf((x - px) * (x - px) + (z - pz) * (z - pz));
+    if (dd >= *best) return false;
+    *best = dd, *sx = px, *sz = pz;
+    return true;
+}
+
+bool terrain_shelter_near(const Terrain *t, float x, float z, float range, float *sx, float *sz) {
+    if (!t || range <= 0.0f) return false;
+    float best = range;
+    bool found = false;
+    if (t->world) { // las cuevas: el umbral, delante de la boca
+        for (int i = 0; i < t->world->cave_count; i++) {
+            const Cave *c = &t->world->caves[i];
+            float px = c->x - sinf(c->yaw) * 2.6f, pz = c->z - cosf(c->yaw) * 2.6f;
+            float dx = x - px, dz = z - pz, d = sqrtf(dx * dx + dz * dz);
+            if (d < best) best = d, *sx = px, *sz = pz, found = true;
+        }
+    }
+    for (int i = 0; i < CHUNK_SLOTS; i++) {
+        const Chunk *ch = &t->slots[i];
+        if (!ch->loaded) continue;
+        for (int k = 0; k < ch->tree_count; k++) { // bajo la copa, junto al tronco
+            const ChunkTree *tr = &ch->trees[k];
+            float dx = x - tr->x, dz = z - tr->z, d = sqrtf(dx * dx + dz * dz);
+            if (d - best > 3.0f) continue;
+            float off = SHELTER_STANDOFF + 0.35f * tr->scale;
+            if (d > 0.05f) dx = dx / d * off, dz = dz / d * off;
+            else dx = off, dz = 0.0f;
+            float px = tr->x + dx, pz = tr->z + dz, dd = sqrtf((x - px) * (x - px) + (z - pz) * (z - pz));
+            if (dd < best) best = dd, *sx = px, *sz = pz, found = true;
+        }
+        for (int k = 0; k < ch->rock_count; k++) { // las rocas que se alzan (las de prop_slot)
+            const ChunkRock *rk = &ch->rocks[k];
+            if (shelter_beside(rk->x, rk->z, rk->r, x, z, &best, sx, sz)) found = true;
+        }
+        for (int k = 0; k < ch->feat_count; k++) { // las formaciones de roca de los voxeles (no el hielo)
+            const ChunkFeature *f = &ch->feat[k];
+            int kind = f->kind;
+            if (kind != VF_BASALT && kind != VF_SEA_STACK && kind != VF_BOULDER && kind != VF_HOODOO && kind != VF_MESA &&
+                kind != VF_CHALK && kind != VF_ARCH) continue;
+            if (shelter_beside(f->x, f->z, feature_radius(kind) * f->scale, x, z, &best, sx, sz)) found = true;
+        }
+        for (int k = 0; k < ch->decor_count; k++) { // las rocas del decorado (de la cresta a la roca baja)
+            const ChunkDecor *d = &ch->decor[k];
+            if (!decor_climbable((DecorKind)d->kind)) continue;
+            if (shelter_beside(d->x, d->z, chunk_decor_radius(d) * 0.85f, x, z, &best, sx, sz)) found = true;
+        }
+    }
+    return found;
+}
+
 // Las rocas de un trozo como cupulas sobre su planta: las de prop_slot (circulos) y las del decorado que se trepan
 // (capsulas a lo largo de su X), de su base a su punta.
 typedef struct {

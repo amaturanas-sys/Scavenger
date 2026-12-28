@@ -22,6 +22,7 @@
 #include "sim/anim_index.h"
 #include "sim/apparel.h"
 #include "sim/clock.h"
+#include "sim/climate.h"
 #include "sim/coats.h"
 #include "sim/hazards.h"
 #include "world/model_light.h"
@@ -146,6 +147,11 @@ static float burnt_cb(void *ud, float x, float z) {
 static bool carrion_cb(void *ud, float x, float z, float range, float *cx, float *cz) {
     (void)ud;
     return qg_caido_cerca(x, z, range, cx, cz);
+}
+
+// Los refugios del tiempo duro (src/world/terrain.c, terrain_shelter_near): cuevas, rocas y arboles.
+static bool shelter_cb(void *ud, float x, float z, float range, float *sx, float *sz) {
+    return terrain_shelter_near((const Terrain *)ud, x, z, range, sx, sz);
 }
 
 static int free_slot(GameActions *ga) {
@@ -945,6 +951,9 @@ static void update_hint(GameActions *ga, const Player *p) {
 void fg_update(GameActions *ga, Combat *cb, Player *p, Troop *troop, const Terrain *t, MemoryMap *mem, float now,
                float temp, bool input_ok, float dt, char *log, size_t len) {
     bool night = clock_is_night(now);
+    // El tiempo duro (ventisca o tormenta): los animales de tierra buscan refugio en cuevas, rocas y arboles.
+    Climate clim = climate_at(now, t->seed);
+    bool harsh = climate_harsh(&clim);
     // Las personas que ven los animales.
     FaunaHuman hu[MAX_HUMANS];
     int n = 0;
@@ -968,7 +977,7 @@ void fg_update(GameActions *ga, Combat *cb, Player *p, Troop *troop, const Terra
     g_ref_count = n;
     bool caravan = ga_marching(ga) >= 0; // la tribu migra: el rebaño va con ella (src/sim/camps.h)
     FaunaCtx ctx = { hu, n, p->pos.x, p->pos.z, p->moving && ga->mounted < 0, 0.0f, 0.0f, night, water_depth_cb, (void *)t, ga->grass, caravan, ice_cb,
-                     burnt_cb, carrion_cb, g_pens, g_npens };
+                     burnt_cb, carrion_cb, g_pens, g_npens, harsh, shelter_cb };
     // El agua la decide la fauna (src/sim/animals.c): vadean hasta su talla, cruzan nadando un rio al huir, al
     // perseguir o siguiendo a la tribu, rodean los lagos y pueden romper el hielo.
     FaunaEvents ev = { .n = 0 };
@@ -1437,7 +1446,7 @@ void fg_draw_world(const GameActions *ga, Props *props, const Terrain *t, float 
             DrawLine3D((Vector3){ stake.x, stake.y + 0.45f, stake.z }, (Vector3){ pos.x, pos.y + top * 0.7f, pos.z },
                        (Color){ 200, 170, 110, 255 });
         }
-        if (a->state == ANIMAL_WILD && a->mode == MODE_SLEEP && species_canid(a->species)) { // su cuenco de comida, al lado
+        if (a->mode == MODE_SLEEP && animal_sleeps_at_bowl(a)) { // su cuenco de comida, al lado
             float bx = pos.x + sinf(a->yaw + 1.3f) * 0.78f, bz = pos.z + cosf(a->yaw + 1.3f) * 0.78f;
             Vector3 base = { bx, floor_at(t, i, bx, bz) + 0.02f, bz };
             DrawCylinderEx(base, (Vector3){ bx, base.y + 0.09f, bz }, 0.17f, 0.21f, 8, (Color){ 128, 86, 52, 255 });

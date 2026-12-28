@@ -10,6 +10,7 @@
 #ifndef ESTEPA_CLIMATE_H
 #define ESTEPA_CLIMATE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 // El tiempo cambia en bloques de 7.5 minutos (4 por dia), con transicion suave.
@@ -60,6 +61,8 @@ typedef struct {
 
 Climate climate_at(float t, uint32_t seed);
 const char *weather_name(WeatherKind w); // UTF-8, en minuscula
+// Tiempo duro: ventisca o lluvia fuerte (tormenta). La fauna de tierra busca refugio (src/sim/animals.h).
+bool climate_harsh(const Climate *c);
 
 // Detalle (expuesto para tests y depuracion).
 float climate_year(float t);

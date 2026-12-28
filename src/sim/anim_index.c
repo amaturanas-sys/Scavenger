@@ -164,6 +164,7 @@ const char *anim_quadruped(const Animal *a) {
     if (a->fleeing || a->speed > 4.5f) return "galopar";
     if (a->speed > 2.0f) return "trotar";
     if (a->speed > 0.2f) return "caminar";
+    if (a->mode == MODE_SHELTER) return "echarse"; // guarecido del tiempo duro
     if (a->mode == MODE_EAT) return "comer_presa";
     if (a->mode == MODE_DRINK) return "pastar"; // la cabeza baja al agua
     // Quieto: los herbivoros pastan, los cazadores esperan.

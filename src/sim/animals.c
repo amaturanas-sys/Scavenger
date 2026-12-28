@@ -81,6 +81,10 @@ bool species_carrion(Species s) { return s == SPECIES_WOLF || s == SPECIES_DOG |
 
 bool species_canid(Species s) { return s == SPECIES_WOLF || s == SPECIES_DOG || s == SPECIES_HYENA || s == SPECIES_COYOTE; }
 
+bool species_pack_hunter(Species s) {
+    return s >= 0 && s < SPECIES_COUNT && SPECIES[s].social && SPECIES[s].hunt_max > 0.0f && !SPECIES[s].flier && !SPECIES[s].aquatic;
+}
+
 float animal_grapple_damage(float base, bool guarding) { return guarding ? base * ANIMAL_GRAPPLE_GUARD : base; }
 
 int species_find(const char *name) {
@@ -594,7 +598,8 @@ static void pick_target(Animal *a, int i, Animal *all, int n, const FaunaCtx *c)
         if (h >= 0 && (d->leash <= 0.0f || dist_xz(c->humans[h].x, c->humans[h].z, a->home_x, a->home_z) <= d->leash))
             best = dh, a->tkind = TGT_HUMAN, a->target = h;
     }
-    if (d->hunt_max > 0.0f && (a->hunger > 0.5f || a->state != ANIMAL_WILD)) {
+    float hunt_at = species_pack_hunter(a->species) ? ANIMAL_PACK_HUNGER : 0.5f; // la manada sale a cazar antes
+    if (d->hunt_max > 0.0f && (a->hunger > hunt_at || a->state != ANIMAL_WILD)) {
         for (int k = 0; k < n; k++) {
             const Animal *p = &all[k];
             if (k == i || !alive(p) || p->ridden || p->penned || !species_is_prey(p->species)) continue; // el encerrado, a salvo
@@ -943,24 +948,84 @@ static void update_wild_bird(Animal *a, int i, Animal *all, int n, const FaunaCt
     if (!keep_with_group(a, i, all, n, dt)) wander(a, c, rng, 30.0f, dt);
 }
 
+// El tiempo duro (FaunaCtx.harsh): los animales de tierra buscan un refugio (cueva, roca o arbol) y esperan alli a que
+// pase. Mientras dura, dejan la caza, la ronda y la huida. Los de la tribu se guarecen solo si andan lejos del jugador
+// (cerca de el lo siguen). true mientras se ocupa de guarecerse.
+static bool seek_shelter(Animal *a, const FaunaCtx *c, float dt) {
+    const SpeciesDef *d = &SPECIES[a->species];
+    bool wild = a->state == ANIMAL_WILD;
+    if ((!wild && !animal_domestic(a)) || !walks_on_land(d)) return false;
+    if (!c->harsh || (!wild && dist_xz(a->x, a->z, c->px, c->pz) < FOLLOW_RANGE)) {
+        if (a->mode == MODE_SHELTER) a->mode = MODE_GRAZE, a->timer = 0.0f;
+        return false;
+    }
+    if (a->mode == MODE_GRAPPLE || a->mode == MODE_LUNGE) return false; // ya tiene a alguien agarrado
+    if (a->mode != MODE_SHELTER) {
+        a->timer -= dt; // no busca un refugio en cada cuadro si no hay
+        if (a->timer > 0.0f) return false;
+        float sx, sz;
+        if (!c->shelter || !c->shelter(c->water_ud, a->x, a->z, ANIMAL_SHELTER_RANGE, &sx, &sz)) {
+            a->timer = 2.5f;
+            return false;
+        }
+        a->tx = sx, a->tz = sz;
+        a->mode = MODE_SHELTER;
+        a->timer = 0.0f;
+        a->alert = 0.0f;
+        clear_target(a);
+    }
+    if (dist_xz(a->x, a->z, a->tx, a->tz) > 0.6f) { // al refugio, al paso vivo
+        move_towards(a, a->tx, a->tz, fmaxf(d->walk, run_speed(a) * 0.65f), dt);
+    } else {
+        a->speed = 0.0f; // guarecido, quieto
+    }
+    return true;
+}
+
+// La manada ronda: el de menor indice del grupo elige el rumbo (a 25-110 m de donde esta, fuera de lo quemado) y los
+// demas lo siguen a un lado; cada 14-24 s cambian de rumbo, asi la manada recorre el mundo junta en vez de quedarse
+// alrededor de su casa.
+static void roam_pack(Animal *a, int i, const Animal *all, const FaunaCtx *c, Rng *rng, float dt) {
+    const SpeciesDef *d = &SPECIES[a->species];
+    bool leader = true;
+    const Animal *L = NULL;
+    for (int k = 0; k < i; k++) {
+        const Animal *o = &all[k];
+        if (!alive(o) || o->state != ANIMAL_WILD || o->group != a->group) continue;
+        leader = false, L = o;
+        break;
+    }
+    if (leader) {
+        a->timer -= dt;
+        if (a->timer <= 0.0f || dist_xz(a->x, a->z, a->tx, a->tz) < 1.5f) {
+            for (int k = 0; k < 4; k++) {
+                float ang = rng_float(rng) * 6.2831853f, r = 25.0f + rng_float(rng) * (ANIMAL_PACK_ROAM - 25.0f);
+                a->tx = a->x + cosf(ang) * r, a->tz = a->z + sinf(ang) * r;
+                if (!avoids_burnt(a, c) || c->burnt(c->water_ud, a->tx, a->tz) <= FAUNA_BURNT_AVOID) break;
+            }
+            if (avoids_burnt(a, c) && c->burnt(c->water_ud, a->tx, a->tz) > FAUNA_BURNT_AVOID) a->tx = a->x, a->tz = a->z;
+            a->timer = 14.0f + rng_float(rng) * 10.0f;
+        }
+        move_towards(a, a->tx, a->tz, d->walk, dt);
+        return;
+    }
+    if (!L) { // sin lider a la vista: como cualquiera
+        wander(a, c, rng, ANIMAL_PACK_ROAM, dt);
+        return;
+    }
+    float ang = 1.0f + (float)(i % 6) * 1.047f;
+    float gx = L->tx + cosf(ang) * 2.2f, gz = L->tz + sinf(ang) * 2.2f;
+    if (dist_xz(a->x, a->z, gx, gz) > 1.0f) move_towards(a, gx, gz, d->walk * 1.15f, dt);
+    else a->yaw = atan2f(L->x - a->x, L->z - a->z);
+}
+
 static void update_wild(Animal *a, int i, Animal *all, int n, const FaunaCtx *c, Rng *rng, float dt, FaunaEvents *ev) {
     const SpeciesDef *d = &SPECIES[a->species];
     bool critical = a->h.hp < CRITICAL * a->h.hp_max;
     a->fleeing = false;
     int handler = canid_handler(c, a);
-    // El canido dormido sigue echado hasta que lo despiertan la noche, el hambre, un comandante, una herida o una
-    // persona que se acerca (la que va en sigilo, a menos de la mitad de distancia).
-    if (a->mode == MODE_SLEEP) {
-        float dh;
-        int h = nearest_human_except(c, a->x, a->z, d->sense * ANIMAL_SLEEP_SENSE, true, ANIMAL_HANDLER_SKIP, &dh);
-        bool wake = c->night || handler >= 0 || a->hunger > 0.5f || a->alert > 0.0f || h >= 0 || a->h.hp < a->h.hp_max;
-        if (!wake) {
-            a->speed = 0.0f;
-            return;
-        }
-        a->mode = MODE_GRAZE;
-        a->timer = 0.0f;
-    }
+    // El tiempo duro: a buscar refugio (cueva, roca o arbol) y esperar alli.
+    if (seek_shelter(a, c, dt)) return;
 
     // Presas (y monturas salvajes): huyen de lo que notan, salvo las que se defienden.
     bool defending = d->defends && a->tkind == TGT_HUMAN && target_valid(a, all, n, c, d->sense);
@@ -1046,33 +1111,26 @@ static void update_wild(Animal *a, int i, Animal *all, int n, const FaunaCtx *c,
         return;
     }
     if (seek_drink(a, c, dt)) return;
-    // Canidos: con un comandante enemigo cerca lo escoltan (su ronda) hasta que ven a quien atacar; si no, de dia y sin
-    // hambre duermen echados en su casa.
-    if (species_canid(a->species) && a->state == ANIMAL_WILD) {
-        if (handler >= 0) {
-            const FaunaHuman *h = &c->humans[handler];
-            float ang = 0.6f + (float)(i % 6) * 1.047f;
-            float px = h->x + cosf(ang) * 2.2f, pz = h->z + sinf(ang) * 2.2f;
-            float dd = dist_xz(a->x, a->z, h->x, h->z);
-            a->mode = MODE_ESCORT;
-            if (dd > 2.6f) {
-                float sp = dd > 10.0f ? run_speed(a) : d->walk * 2.4f;
-                move_towards(a, px, pz, sp, dt);
-            } else {
-                a->yaw = atan2f(h->x - a->x, h->z - a->z);
-            }
-            return;
+    // Canidos: con un comandante enemigo cerca lo escoltan (su ronda) hasta que ven a quien atacar. Los salvajes
+    // (ferales) no duermen: rondan y cazan en manada (wander, mas abajo); los solitarios se quedan en su territorio.
+    if (species_canid(a->species) && a->state == ANIMAL_WILD && handler >= 0) {
+        const FaunaHuman *h = &c->humans[handler];
+        float ang = 0.6f + (float)(i % 6) * 1.047f;
+        float px = h->x + cosf(ang) * 2.2f, pz = h->z + sinf(ang) * 2.2f;
+        float dd = dist_xz(a->x, a->z, h->x, h->z);
+        a->mode = MODE_ESCORT;
+        if (dd > 2.6f) {
+            float sp = dd > 10.0f ? run_speed(a) : d->walk * 2.4f;
+            move_towards(a, px, pz, sp, dt);
+        } else {
+            a->yaw = atan2f(h->x - a->x, h->z - a->z);
         }
-        if (!c->night && a->hunger <= 0.5f) {
-            a->mode = MODE_SLEEP;
-            a->tx = a->x, a->tz = a->z;
-            a->speed = 0.0f;
-            return;
-        }
+        return;
     }
     a->mode = MODE_GRAZE;
-    float radius = d->leash > 0.0f ? d->leash * 0.5f : d->flier ? 30.0f : WANDER_RADIUS;
-    if (!keep_with_group(a, i, all, n, dt)) wander(a, c, rng, radius, dt);
+    float radius = d->leash > 0.0f ? d->leash * 0.5f : d->flier ? 30.0f : species_pack_hunter(a->species) ? ANIMAL_PACK_ROAM : WANDER_RADIUS;
+    if (species_pack_hunter(a->species) && a->group >= 0) roam_pack(a, i, all, c, rng, dt);
+    else if (!keep_with_group(a, i, all, n, dt)) wander(a, c, rng, radius, dt);
     start_rivalry(a, i, all, n);
 }
 
@@ -1129,6 +1187,8 @@ static void update_tamed(Animal *a, int i, Animal *all, int n, const FaunaCtx *c
         pen_step(a, &c->pens[pen], c, rng, dt);
         return;
     }
+    // El tiempo duro: si andan lejos del jugador, tambien se guarecen (cueva, roca o arbol).
+    if (seek_shelter(a, c, dt)) return;
     // Las presas domadas (monturas, ganado) tambien huyen de los cazadores.
     if (species_is_prey(a->species) && !d->defends) {
         float fx, fz;
@@ -1143,6 +1203,24 @@ static void update_tamed(Animal *a, int i, Animal *all, int n, const FaunaCtx *c
     float dp = dist_xz(a->x, a->z, c->px, c->pz);
     // Cazadores domados: defienden al jugador de las fieras y cazan liebres a su lado.
     if (d->hunt_max > 0.0f) {
+        // Los cazadores y guardianes de la tribu (canidos domesticados y fieras domadas de tierra) duermen de dia junto
+        // a su cuenco, lejos del jugador. Los despiertan la noche, el tiempo duro, el hambre, una herida o el peligro.
+        if (animal_sleeps_at_bowl(a) && dp >= FOLLOW_RANGE) {
+            if (a->mode == MODE_SLEEP) {
+                if (!c->night && !c->harsh && a->hunger <= 0.5f && a->alert <= 0.0f && a->hit_anim <= 0.0f) {
+                    a->speed = 0.0f;
+                    return;
+                }
+                a->mode = MODE_GRAZE;
+                a->timer = 0.0f;
+            } else if (!c->night && !c->harsh && a->hunger <= 0.5f && a->alert <= 0.0f && a->hit_anim <= 0.0f &&
+                       a->tkind == TGT_NONE) {
+                a->mode = MODE_SLEEP;
+                a->tx = a->x, a->tz = a->z;
+                a->speed = 0.0f;
+                return;
+            }
+        }
         if (!target_valid(a, all, n, c, 14.0f) || (a->tkind == TGT_HUMAN && !c->humans[a->target].enemy)) clear_target(a);
         if (a->tkind == TGT_NONE && dp < 25.0f) {
             float best = 14.0f;
@@ -1328,7 +1406,7 @@ void fauna_update_each(Animal *all, int n, const FaunaCtx *c, void (*current)(vo
 
 void animal_update(Animal *a, float dt, float px, float pz, Rng *rng) {
     FaunaHuman h = { px, pz, false, false, false, false };
-    FaunaCtx c = { &h, 1, px, pz, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0 };
+    FaunaCtx c = { &h, 1, px, pz, false, 0.0f, 0.0f, false, NULL, NULL, false, false, NULL, NULL, NULL, NULL, 0, false, NULL };
     fauna_update(a, 1, &c, rng, dt, NULL);
 }
 
@@ -1367,6 +1445,12 @@ bool animal_try_tame(Animal *a, Rng *rng, float bonus, float camp_x, float camp_
 }
 
 bool animal_domestic(const Animal *a) { return a->used && (a->state == ANIMAL_TAMED || a->state == ANIMAL_SADDLED); }
+
+bool animal_sleeps_at_bowl(const Animal *a) {
+    if (!a || !animal_domestic(a)) return false;
+    const SpeciesDef *d = &SPECIES[a->species];
+    return !d->flier && d->hunt_max > 0.0f; // canidos domesticados y fieras domadas de tierra (no aves ni ganado)
+}
 
 bool species_eats_meat(Species s) { return s >= 0 && s < SPECIES_COUNT && SPECIES[s].hunt_max > 0.0f; }
 
