@@ -984,7 +984,6 @@ Somos %d en %s. Elige a uno o dos y dales una tarea: acompañados corren menos r
 Una obra con el acopio de este campamento	A work using this camp's store
 Vamos en marcha con todo cargado (%d viviendas y el acopio). ¿Plantamos aquí el campamento?	We are on the march with everything loaded (%d dwellings and the store). Shall we pitch the camp here?
 Volver	Back
-agua	water
 aprende %s (%d%%)	learning %s (%d%%)
 aprendiendo un oficio	learning a trade
 buscando reclutas	finding recruits
@@ -995,7 +994,6 @@ explorando	scouting
 hace la ronda	on patrol
 hierro de pantano	bog iron
 la ciudadela de %s	the citadel of %s
-malherido	badly hurt
 nada	nothing
 nada nuevo a la vista.	nothing new in sight.
 ocupado en una tarea	busy with a task
@@ -1181,7 +1179,6 @@ Abatido: F lo toma prisionero · H lo remata	Downed: F takes them prisoner · H 
 Acércate a un fuego (fogata, hoguera o algo que arda) para encender la flecha.	Get near a fire (campfire, bonfire or anything burning) to light the arrow.
 Agarrar: rehén	Grab: hostage
 Agarras al %s por el cuello: es tu rehén.	You grab the %s by the neck: your hostage.
-Agarre	Grapple
 Arma	Weapon
 Arrojar la lanza	Throw the spear
 Arrojas la lanza.	You throw the spear.
@@ -1192,7 +1189,6 @@ Atas al %s y lo tomas prisionero; lo que llevaba queda en el suelo (F).	You tie 
 Bajar el arma	Lower the weapon
 Caes	You fall
 Caes de rodillas: es tu último aliento. Nadie remata a quien está así; respira...	You drop to your knees: this is your last breath. No one finishes off a fighter like this; breathe...
-Carga con escudo	Shield charge
 Caíste sin haber sanado de tu último aliento.	You fell before healing from your last breath.
 Con esta lluvia la flecha no prende.	The arrow won't light in this rain.
 Con un arma a distancia en las manos no puedes agarrar a nadie.	You can't grab anyone with a ranged weapon in your hands.
@@ -1226,9 +1222,6 @@ G: lo agarras por el cuello y te cubres con él; los suyos no se acercan ni disp
 G: lo sueltas.	G: let them go.
 Ganas el combate (racha de %d): %s.	You win the fight (streak of %d): %s.
 Gancho	Hook
-Golpe	Strike
-Golpe de escudo	Shield bash
-Golpe pesado	Heavy strike
 H junto a un abatido: lo rematas (a la tribu no le es indiferente).	H next to a downed foe: you finish them (the tribe cares).
 H: golpe (encadena hasta tres). Mantener: golpe pesado.	H: strike (chains up to three). Hold: heavy strike.
 H: lo ejecutas delante de los suyos.	H: you execute them in front of their own.
@@ -1270,21 +1263,17 @@ Objetivo: %s.	Target: %s.
 Parar con el arma	Parry with the weapon
 Paras con el arma el ataque del %s: aguanta la mitad.	You parry the %s's attack with your weapon: it stops half.
 Paras con el arma el golpe del %s: aguanta la mitad y cansa.	You parry the %s's blow with your weapon: it stops half and tires you.
+Paras el agarre del %s: el mordisco hace menos daño.	You parry the %s's grapple: the bite does less damage.
 Paras el ataque del %s con el escudo.	You block the %s's attack with your shield.
 Paras el golpe del %s.	You block the %s's blow.
-Parry	Parry
 Parry a destiempo: ¡quedas expuesto!	Mistimed parry: you're exposed!
 Parry al aire: nadie te está golpeando. Quedas expuesto.	Parry at thin air: no one is striking you. You're exposed.
 Parry con escudo	Shield parry
-Patada	Kick
-Patada a la carrera	Running kick
-Por la espalda	From behind
 Por la espalda: H lo ejecuta en silencio · G lo toma de rehén	From behind: H kills silently · G takes a hostage
 Por la espalda: el %s cae sin un grito.	From behind: the %s falls without a cry.
 Por la espalda: el %s cae sin un grito... pero alguien lo oyó.	From behind: the %s falls without a cry... but someone heard it.
 Puñetazo	Punch
 Rehén: G lo suelta · H lo ejecuta · J lo empuja	Hostage: G lets go · H executes · J shoves
-Rematar	Finish off
 Rematas al %s de un flechazo. Deja botín (F).	You finish the %s with an arrow. It leaves loot (F).
 Rematas al %s de un lanzazo. Deja botín (F).	You finish the %s with a thrown spear. It leaves loot (F).
 Rematas al %s: deja botín (F).	You finish off the %s: it leaves loot (F).
@@ -1312,6 +1301,7 @@ Tu arma cae al suelo (F para recogerla).	Your weapon falls to the ground (F to p
 Tu arma no tiene gancho (hacha, guja o alabarda).	Your weapon has no hook (axe, glaive or halberd).
 Tu golpe pesado rompe la guardia del %s.	Your heavy strike breaks the %s's guard.
 Un %s mata a un %s.	A %s kills a %s.
+Un %s te muerde agarrado: %s.	A %s bites you while grappling: %s.
 Un %s tumba a un %s.	A %s knocks down a %s.
 Un virote alcanza a %s en %s.	A bolt hits %s in the %s.
 Una %s alcanza a %s en %s.	A %s hits %s in %s.
@@ -1361,6 +1351,8 @@ patada con el escudo: pierde la guardia	kick with the shield: loses guard
 ¡Te muerde un %s: veneno! Véndate con hierbas (B).	A %s bites you: poison! Bind it with herbs (B).
 ¡Tu %s se quiebra en el golpe! El temple había salido mal.	Your %s shatters on the blow! The temper had gone wrong.
 ¡Un %s derriba a %s! Acércate y pulsa B.	A %s knocks down %s! Get close and press B.
+¡Un %s te agarra! K: cubrirte · H: apuñalarlo	A %s has you! K: guard · H: stab it
+¡Un %s te muerde agarrado: veneno! Véndate con hierbas (B).	A %s bites you while grappling: poison! Bandage with herbs (B).
 ¡Un virote te alcanza! %s.	A bolt hits you! %s.
 ¡Una %s te alcanza! %s.	A %s hits you! %s.
 Último aliento	Last breath
@@ -1399,6 +1391,7 @@ Cortas hierba alta: +%d forraje para los animales.	You cut tall grass: +%d fodde
 Das de beber al %s.	You give the %s water.
 Das de comer al %s.	You feed the %s.
 Despiezas	You butcher
+El %s aúlla al morir; el grito no alerta a la gente.	The %s howls as it dies; the cry does not alert people.
 El %s de la tribu tiene hambre: dale carne (F) o déjalo cazar.	The tribe's %s is hungry: give it meat (F) or let it hunt.
 El %s de la tribu tiene hambre: llévalo a pastar o dale forraje (F).	The tribe's %s is hungry: take it to graze or give it fodder (F).
 El %s de la tribu tiene sed: llévalo al agua o dale de beber (F, con agua).	The tribe's %s is thirsty: take it to water or give it a drink (F, with water).
@@ -1462,6 +1455,7 @@ macho	male
 ¡Sacaste un pez por el agujero! (+1 carne fresca)	You pulled a fish through the hole! (+1 fresh meat)
 ¡Sacaste un pez por el agujero! Pero no te cabe: lo sueltas.	You pulled a fish through the hole! But you have no room: you let it go.
 ¡Tu montura cayó! Sigues a pie.	Your mount fell! You go on foot.
+¡Un %s se te echa encima y te agarra! Mantén K para cubrirte · H para apuñalarlo.	A %s leaps on you and grapples you! Hold K to guard · H to stab it.
 # --- src/game/forge_game.c
 Encuentras hierro de pantano en la orilla: lo marcas en tu mapa (M). F para sacarlo.	You find bog iron on the shore: you mark it on your map (M). F to dig it out.
 Encuentras una veta de hierro a cielo abierto: la marcas en tu mapa (M). F para picarla.	You find an open-air iron vein: you mark it on your map (M). F to mine it.
@@ -1585,7 +1579,6 @@ Acopio y armería del campamento	Camp store and armory
 Acopio y armería, cargados en la columna	Store and armory, loaded in the column
 Alforjas (%s)	Saddlebags (%s)
 Armadura	Armour
-Bolsillos	Pockets
 Cambias de mochila: ahora llevas la %s.	You switch backpacks: now carrying the %s.
 Cargas tu mochila en el lomo del %s.	You load your backpack on the %s's back.
 Cargas tu mochila en la carreta (Mayús+G junto a ella para recogerla).	You load your backpack onto the cart (Shift+G next to it to pick it up).
@@ -2292,6 +2285,7 @@ Una en cada mano, a dos manos, arma y escudo...	One in each hand, two-handed, we
 Una fogata pequeña para una persona o dos.	A small campfire for one or two people.
 a dos manos	two-handed
 a una mano	one-handed
+agua	water
 agujero en el hielo	hole in the ice
 animal salvaje	wild animal
 arma y escudo	weapon and shield
@@ -2619,6 +2613,7 @@ socavón de nieve	snow sinkhole
 Congelación	Frostbite
 Corte	Cut
 Fractura	Fracture
+Golpe	Strike
 Mordida	Bite
 Quemadura	Burn
 abatido	downed
@@ -2650,6 +2645,7 @@ la pelvis	the pelvis
 la pierna derecha	the right leg
 la pierna izquierda	the left leg
 leve	light
+malherido	badly hurt
 moderada	moderate
 muerto	dead
 sano	healthy
@@ -2689,10 +2685,20 @@ velocidad	speed
 vida	health
 vista	sight
 # --- src/sim/melee.c
+Agarre	Grapple
+Carga con escudo	Shield charge
 Desvío	Deflect
 Gancho al escudo	Shield hook
+Golpe de escudo	Shield bash
+Golpe pesado	Heavy strike
+Parry	Parry
+Patada	Kick
+Patada a la carrera	Running kick
+Por la espalda	From behind
+Rematar	Finish off
 # --- src/sim/storage.c
 Acopio del campamento	Camp store
+Bolsillos	Pockets
 Carreta	Cart
 Mochila	Backpack
 mochila grande	large backpack

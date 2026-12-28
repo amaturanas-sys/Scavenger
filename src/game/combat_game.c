@@ -1384,7 +1384,9 @@ static void player_move(Combat *cb, Player *p, GameActions *ga, const Terrain *t
     // Un animal mas cerca que el enemigo: el golpe (o la patada) es para el.
     float ad;
     int an = m == MOVE_GRAPPLE || m == MOVE_HOOK || m == MOVE_SHIELD_BASH || g_cave ? -1 : fg_melee_target(ga, t, p->pos, p->yaw, reach, &ad);
-    if (an >= 0 && (!e || ad < ed)) {
+    // El que te tiene agarrado es siempre el blanco del contragolpe, aunque haya un enemigo mas cerca.
+    bool on_me = an >= 0 && ga->animals[an].mode == MODE_GRAPPLE && ga->animals[an].tkind == TGT_HUMAN && ga->animals[an].target == 0;
+    if (an >= 0 && (!e || ad < ed || on_me)) {
         float base = m == MOVE_LIGHT || m == MOVE_HEAVY ? w.damage * (m == MOVE_HEAVY ? 1.8f : melee_combo_scale(step)) : md->damage;
         float dmg = combat_damage(base, hand * momentum * (1.0f + ig_stat(ga, STAT_MELEE)) * (1.0f - 0.35f * wg_clumsy(ga)), player_attack_scale(cb),
                                   false, &cb->rng);
@@ -1647,14 +1649,20 @@ static float player_guard(Combat *cb, const Player *p, const GameActions *ga, Ve
 }
 
 void cb_beast_strike(Combat *cb, Player *p, GameActions *ga, Troop *troop, int kind, int id, Vector3 from, float dmg,
-                     WoundKind wound, float venom, const char *who, char *log, size_t len) {
+                     WoundKind wound, float venom, const char *who, char *log, size_t len, bool grapple) {
     char name[48];
     lower_name(who, name, sizeof(name));
     if (kind == 0) { // el jugador: el escudo y la armadura cuentan
         if (cb->player.down) return;
-        float guard = player_guard(cb, p, ga, from, false, dmg);
-        bool blocked = guard < 1.0f;
-        dmg *= guard;
+        bool blocked = false;
+        if (grapple) { // agarrado: mantener K (cb->blocking) reduce cada mordisco; no hace falta encarar al animal
+            blocked = cb->blocking;
+            dmg = animal_grapple_damage(dmg, blocked);
+        } else {
+            float guard = player_guard(cb, p, ga, from, false, dmg);
+            blocked = guard < 1.0f;
+            dmg *= guard;
+        }
         float absorbed = 0.0f;
         bool broke = false;
         int wi = combat_apply_hit(&cb->player, &cb->armor, &cb->rng, dmg, wound, PART_RANDOM, false, &absorbed, &broke);
@@ -1663,7 +1671,10 @@ void cb_beast_strike(Combat *cb, Player *p, GameActions *ga, Troop *troop, int k
         if (!blocked && wi >= 0) health_poison(&cb->player, venom);
         cb->hit_anim = 0.3f;
         char d[128];
-        if (blocked && player_has_shield(ga)) snprintf(log, len, T("Paras el ataque del %s con el escudo."), name);
+        if (grapple && blocked) snprintf(log, len, T("Paras el agarre del %s: el mordisco hace menos daño."), name);
+        else if (grapple && wi >= 0 && venom > 0.0f) snprintf(log, len, T("¡Un %s te muerde agarrado: veneno! Véndate con hierbas (B)."), name);
+        else if (grapple) describe_hit(&cb->player, wi, absorbed, broke, d, sizeof(d)), snprintf(log, len, T("Un %s te muerde agarrado: %s."), name, d);
+        else if (blocked && player_has_shield(ga)) snprintf(log, len, T("Paras el ataque del %s con el escudo."), name);
         else if (blocked) snprintf(log, len, T("Paras con el arma el ataque del %s: aguanta la mitad."), name);
         else if (wi >= 0 && venom > 0.0f) snprintf(log, len, T("¡Te muerde un %s: veneno! Véndate con hierbas (B)."), name);
         else describe_hit(&cb->player, wi, absorbed, broke, d, sizeof(d)), snprintf(log, len, T("Te ataca un %s: %s."), name, d);
@@ -3191,6 +3202,12 @@ static void player_melee_input(Combat *cb, Player *p, GameActions *ga, Troop *tr
     }
     bool ready = cb->attack_cd <= 0.0f;
     bool riding = ga->mounted >= 0;
+    // Agarradera de un animal (MODE_GRAPPLE): con K mantenida, un toque de H apuñala al que te sujeta.
+    if (h_press && cb->blocking && !cb->hostage && !riding && cb->attack_cd <= 0.0f && cb->charge_timer <= 0.0f &&
+        fg_grapple_on_player(ga) >= 0) {
+        player_move(cb, p, ga, t, props, MOVE_LIGHT, log, len);
+        return;
+    }
     // A caballo: con una lanza, L la pone en ristre (la carga); el parry, la carga con escudo y las
     // patadas, a pie.
     if (riding && charge_press && lance_in_hand(ga)) {
@@ -3603,9 +3620,11 @@ void cb_update(Combat *cb, Player *p, GameActions *ga, Troop *troop, Props *prop
     bool shield = player_has_shield(ga);
     bool melee_weapon = !rd && hands_attack_weapon(&ga->hands, 1, NULL)[0] != '\0';
     bool guard_key = input_action_down(KA_BLOCK) || g_hud_block;
+    int grappled = fg_grapple_on_player(ga);
     bool was_blocking = cb->blocking;
-    cb->blocking = can_act && guard_key && !ga->hands.sheathed && cb->stagger <= 0.0f && cb->exposed <= 0.0f && !cb->hostage &&
-                   cb->guard_break <= 0.0f && (shield || melee_weapon) && !player_winded();
+    // Agarrado por un animal: K cubre aunque no lleves arma en la mano (se forcejea con el brazo).
+    cb->blocking = can_act && guard_key && (grappled >= 0 || !ga->hands.sheathed) && cb->stagger <= 0.0f && cb->exposed <= 0.0f &&
+                   !cb->hostage && cb->guard_break <= 0.0f && (shield || melee_weapon || grappled >= 0) && !player_winded();
     if (was_blocking && guard_key && player_winded() && !cb->player.down) { // el brazo ya no aguanta: la guardia cae
         cb->blocking = false;
         cb->guard_break = GUARD_BREAK_SECONDS;
@@ -3631,7 +3650,11 @@ void cb_update(Combat *cb, Player *p, GameActions *ga, Troop *troop, Props *prop
                                         : T("G agarra por la espalda (sin que te vean, o a uno aturdido). La mochila va con Mayús+G."));
     }
     g_jolt = false;
-    if (cb->hostage) snprintf(g_hint, sizeof(g_hint), "%s", T("Rehén: G lo suelta · H lo ejecuta · J lo empuja"));
+    if (grappled >= 0 && !cb->player.down && can_act) {
+        char who[48];
+        lower_name(T(species_def(ga->animals[grappled].species)->name), who, sizeof(who));
+        snprintf(g_hint, sizeof(g_hint), T("¡Un %s te agarra! K: cubrirte · H: apuñalarlo"), who);
+    } else if (cb->hostage) snprintf(g_hint, sizeof(g_hint), "%s", T("Rehén: G lo suelta · H lo ejecuta · J lo empuja"));
     else if (back) snprintf(g_hint, sizeof(g_hint), "%s", T("Por la espalda: H lo ejecuta en silencio · G lo toma de rehén"));
     if (rd && can_act && input_action_pressed(KA_LIGHT_ARROW)) light_arrow(cb, ga, rd, log, log_len);
     if (cb->arrow_lit) {
@@ -3642,8 +3665,15 @@ void cb_update(Combat *cb, Player *p, GameActions *ga, Troop *troop, Props *prop
         }
     }
     if (rd) {
-        if (guard_key && can_act) cb->aiming = false, cb->draw = 0.0f; // J baja el arma
-        else player_ranged(cb, p, ga, props, rd, can_act && cb->exposed <= 0.0f && !cb->hostage, cam_yaw, cam_pitch, dt, log, log_len);
+        if (guard_key && can_act) {
+            cb->aiming = false, cb->draw = 0.0f; // J baja el arma
+            // Agarradera con el arma a distancia en las manos: K + H apuñala al que te sujeta.
+            if (grappled >= 0 && (input_action_pressed(KA_ATTACK) || g_hud_attack_press) && cb->attack_cd <= 0.0f &&
+                cb->stagger <= 0.0f && ga->mounted < 0)
+                player_move(cb, p, ga, t, props, MOVE_LIGHT, log, log_len);
+        } else {
+            player_ranged(cb, p, ga, props, rd, can_act && cb->exposed <= 0.0f && !cb->hostage, cam_yaw, cam_pitch, dt, log, log_len);
+        }
         // K con el arma a distancia: patada.
         bool kick = input_action_pressed(KA_CHARGE) || g_hud_charge;
         if (kick && can_act && cb->attack_cd <= 0.0f && cb->stagger <= 0.0f && ga->mounted < 0)

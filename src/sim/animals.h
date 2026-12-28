@@ -123,6 +123,13 @@ typedef enum {
     MODE_RIVAL,  // pelea con un rival de su especie
     MODE_FOLLOW, // sigue al jugador (domado, ganado pastoreado)
     MODE_DRINK,  // con sed: va a la orilla (tx, tz) y bebe desde tierra
+    // La conducta de los canidos (perro, lobo, coyote, hiena) y de las fieras contra personas (v0.25.0):
+    MODE_SLEEP,   // echado de dia junto a su cuenco (canido o fiera domada de tierra): cuesta verlo
+    MODE_ESCORT,  // junto a un comandante (persona enemiga) hasta que ve a quien atacar
+    MODE_CHARGE,  // carga directa y rapida contra una persona, en zigzag
+    MODE_LUNGE,   // salto hacia la persona; si al caer sigue cerca, la agarra
+    MODE_GRAPPLE, // agarrado a una persona: la muerde cada ANIMAL_GRAPPLE_TICK s hasta que muera uno
+    MODE_SHELTER, // con tiempo duro (ventisca o tormenta): guarecido en una cueva, una roca o un arbol
 } AnimalMode;
 
 // Lo menos que vadea un animal de tierra (m); los grandes, mas (species_wade). Mas hondo nadan: al huir, al
@@ -130,6 +137,27 @@ typedef enum {
 #define ANIMAL_WADE_MAX 0.3f
 #define ANIMAL_NARROW_WATER 40.0f // m: un agua con tierra a menos de esto (en la direccion del paso) se cruza
 #define ANIMAL_SUNK_COLD 2.5f     // vida por segundo que quita el agua helada a quien cayo por el hielo
+// La caza de los canidos y las fieras contra personas (v0.25.0): dormir, escoltar, carga en zigzag, salto y agarre.
+#define ANIMAL_SLEEP_SENSE 0.35f  // multiplica el sentido mientras duerme (y el sigilo, otra vez 0,45)
+#define ANIMAL_PAIR_RANGE 26.0f   // m: a esto sigue a un comandante enemigo
+#define ANIMAL_CHARGE_BOOST 1.12f // la carga directa corre mas que la carrera normal
+#define ANIMAL_EVADE_AMP 1.8f     // m: cuanto se aparta de la linea recta, a un lado y a otro
+#define ANIMAL_EVADE_RATE 5.2f    // rad/s: rapidez del zigzag
+#define ANIMAL_LUNGE_RANGE 4.6f   // m: distancia a la que salta sobre una persona
+#define ANIMAL_LUNGE_SECONDS 0.42f
+#define ANIMAL_LUNGE_SPEED 1.45f  // multiplica la carrera durante el salto
+#define ANIMAL_GRAPPLE_REACH 1.15f // m: al caer, si la persona sigue a esta distancia, se agarra
+#define ANIMAL_GRAPPLE_DIST 0.8f  // m: a esta distancia queda del cuerpo agarrado
+#define ANIMAL_GRAPPLE_TICK 0.65f // s entre mordiscos del agarre
+#define ANIMAL_GRAPPLE_DAMAGE 0.5f // fraccion del daño de la mordedura por cada mordisco del agarre
+#define ANIMAL_GRAPPLE_GUARD 0.35f // fraccion del daño del agarre si el jugador mantiene la guardia
+#define ANIMAL_HOWL_SECONDS 0.8f  // s de aullido al morir dormido a manos de una persona
+// Manadas y tiempo duro (v0.25.0): los cazadores sociales de tierra (canidos y demas jaurias) rondan el mundo y cazan
+// en manada; los solitarios (tigre, puma, oso) se quedan en su territorio. Con ventisca o tormenta, los animales de
+// tierra se guarecen en una cueva, bajo una roca o bajo un arbol.
+#define ANIMAL_PACK_ROAM 110.0f    // m: rumbo maximo de cada tramo de ronda de una manada
+#define ANIMAL_PACK_HUNGER 0.35f   // hambre desde la que un cazador de manada sale a cazar (el solitario, 0,5)
+#define ANIMAL_SHELTER_RANGE 90.0f // m: a esto busca un refugio para el tiempo duro
 
 // Objetivo: un animal (indice) o una persona (indice en FaunaCtx.humans).
 typedef enum { TGT_NONE, TGT_ANIMAL, TGT_HUMAN } TargetKind;
@@ -228,6 +256,11 @@ typedef struct {
     // Los corrales (v0.22.0): los encerrados quedan adentro del suyo. NULL: ninguno.
     const AnimalPen *pens;
     int pen_count;
+    // El tiempo duro (src/sim/climate.h, climate_harsh): los animales de tierra buscan refugio. shelter: el refugio
+    // natural mas cercano a (x, z), hasta range m (true con el punto donde meterse: sx, sz; una cueva, una roca o un
+    // arbol); NULL: no hay refugios. Sin refugio cerca siguen con lo suyo.
+    bool harsh;
+    bool (*shelter)(void *ud, float x, float z, float range, float *sx, float *sz);
 } FaunaCtx;
 
 typedef enum {
@@ -242,6 +275,9 @@ typedef enum {
     FEV_PARCHED,     // un animal de la tribu se fue por sed
     FEV_ICE,         // rompio el hielo y cayo al agua helada (forcejea: sunk)
     FEV_DROWNED,     // se ahogo bajo el hielo
+    FEV_DEATH_HOWL,    // murio durmiendo a manos de una persona: aulla; no avisa a la gente
+    FEV_GRAPPLE_START, // se echo encima de una persona y la agarro
+    FEV_GRAPPLE_BITE,  // mordisco del agarre (cada ANIMAL_GRAPPLE_TICK s)
 } FaunaEventKind;
 
 typedef struct {
@@ -261,6 +297,17 @@ typedef struct {
 
 const SpeciesDef *species_def(Species s);
 bool species_is_prey(Species s); // presa de los cazadores (monturas, presas y ganado)
+// Canidos: el lobo, el perro asilvestrado, el coyote y la hiena. Los salvajes (ferales) cazan y rondan en manada,
+// siguen a un comandante enemigo y atacan con carga en zigzag, salto y agarre (MODE_ESCORT, MODE_LUNGE, MODE_GRAPPLE).
+bool species_canid(Species s);
+// Cazador social de tierra (manada): lobo, perro, coyote, hiena. Ronda el mundo en manada y caza desde
+// ANIMAL_PACK_HUNGER; los solitarios (tigre, puma, oso) son territoriales y se quedan cerca de su guarida.
+bool species_pack_hunter(Species s);
+// Duerme de dia junto a su cuenco: el canido domesticado y la fiera domada de tierra (animal_domestic y de caza, no
+// aves). Solo ellos duermen junto al cuenco; los animales salvajes no duermen.
+bool animal_sleeps_at_bowl(const Animal *a);
+// Daño de un mordisco del agarre: la guardia del jugador lo deja en ANIMAL_GRAPPLE_GUARD (0,35).
+float animal_grapple_damage(float base, bool guarding);
 // Come de los muertos: el lobo, el perro salvaje, la hiena y el coyote entran a las tierras quemadas por los caidos.
 bool species_carrion(Species s);
 #define FAUNA_BURNT_AVOID 0.2f    // lo quemado (FaunaCtx.burnt) desde donde los demas no van

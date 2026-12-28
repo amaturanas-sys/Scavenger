@@ -61,6 +61,8 @@ const char *weather_name(WeatherKind w) {
     return (unsigned)w < WEATHER_COUNT ? T(names[w]) : "?";
 }
 
+bool climate_harsh(const Climate *c) { return c && (c->weather == WEATHER_BLIZZARD || c->weather == WEATHER_STORM); }
+
 typedef struct {
     float clouds, rain, snow, wind, storm;
 } WeatherFx;
