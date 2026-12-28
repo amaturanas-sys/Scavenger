@@ -326,6 +326,12 @@ shot armas_guardadas 60 --dia 11 --minuto 7 --pos 400 400 --rumbo 0 --escolta se
 # bruto con su textura de 256 px.
 shot texturas_espalda 40 --ver personaje.gente.p24 --desde atras --vista cerca
 shot texturas_bruto 40 --ver personaje.bruto.puas --desde tres_cuartos --vista cerca
+# Lo de Freebuff, revisado (v0.26.0): la escena de la entrada a la cueva con su aviso para saltarla, las llamas en gota
+# de la fogata y de la antorcha, y el lobo que se agarra al jugador (el pasillo del caminante, cueva_pasillo, arriba).
+shot cueva_escena 60 --ir boca-abandonada --explorar
+shot llamas_fogata 40 --cueva tribu:fogata --antorcha --dron 5 --camara 0.3
+shot llamas_antorcha 40 --cueva abandonada:1 --antorcha
+shot fauna_agarre 100 --enemigos lobos --vista media
 # El bosque desde arriba (docs/MUNDO.md): los rodales y los claros, un sendero, el lago del bosque en verano y en
 # invierno y la playa de cantos de una curva.
 shot bosque_arriba 150 --dia 11 --minuto 7 --ir bosque --dron 300 --camara 1.3

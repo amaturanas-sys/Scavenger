@@ -1574,8 +1574,7 @@ void ga_draw_world(GameActions *ga, Props *props, const Terrain *t, const Troop 
         if (!n->guarding || troop->members[i].status != STATUS_ACTIVE || dist2d(n->pos, p->pos) > 150.0f) continue;
         Vector3 hand = { n->pos.x + cosf(n->yaw) * 0.3f, n->pos.y + 1.05f, n->pos.z - sinf(n->yaw) * 0.3f };
         DrawCylinderEx(hand, (Vector3){ hand.x, hand.y + 0.55f, hand.z }, 0.025f, 0.03f, 5, (Color){ 96, 70, 44, 255 });
-        float flick = 0.8f + 0.2f * sinf(time * 17.0f + (float)i);
-        DrawSphere((Vector3){ hand.x, hand.y + 0.62f, hand.z }, 0.1f * flick, (Color){ 250, 160, 50, 255 });
+        hearth_draw_flame((Vector3){ hand.x, hand.y + 0.54f, hand.z }, 0.38f, time, 0.0f, 0.0f, 0x900u + (uint32_t)i);
     }
 
     ga_draw_held(ga, props, p, time, WHITE);
@@ -1602,13 +1601,7 @@ static float g_draft_x, g_draft_z;
 void ga_set_flame_draft(float dx, float dz) { g_draft_x = dx, g_draft_z = dz; }
 
 static void torch_flame(Vector3 tip, float time) {
-    float r = 0.11f * (0.8f + 0.2f * sinf(time * 17.0f)), pull = sqrtf(g_draft_x * g_draft_x + g_draft_z * g_draft_z);
-    DrawSphere((Vector3){ tip.x + g_draft_x * 0.05f, tip.y, tip.z + g_draft_z * 0.05f }, r, (Color){ 250, 160, 50, 255 });
-    if (pull > 0.05f) {
-        float k = 0.9f + 0.1f * sinf(time * 23.0f);
-        DrawSphere((Vector3){ tip.x + g_draft_x * 0.15f * k, tip.y + 0.03f, tip.z + g_draft_z * 0.15f * k }, r * 0.62f, (Color){ 255, 206, 96, 255 });
-        DrawSphere((Vector3){ tip.x + g_draft_x * 0.24f * k, tip.y + 0.05f, tip.z + g_draft_z * 0.24f * k }, r * 0.34f, (Color){ 255, 232, 150, 255 });
-    }
+    hearth_draw_flame((Vector3){ tip.x, tip.y - 0.03f, tip.z }, 0.4f, time, g_draft_x * 0.75f, g_draft_z * 0.75f, 0x701u);
 }
 
 void ga_draw_held(const GameActions *ga, Props *props, const Player *p, float time, Color light) {

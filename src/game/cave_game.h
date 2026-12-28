@@ -68,12 +68,15 @@ void cv_draw_loading(const Terrain *t, int w, int h);
 // La escena de la entrada (src/sim/cave_cine.h): delante de la boca, de costado y algo inclinada hacia ella, el
 // jugador desenfunda la espada, enciende la antorcha, se acerca con cautela y el cuadro se funde a negro para entrar.
 bool cv_cutscene_active(void);
+// Salta lo que falta de la escena: el negro del final cae y se entra (Esc, Enter, F, un clic o un toque).
+void cv_cutscene_skip(void);
 // Hay que tapar el mundo con el negro de la escena (la entrada, o el fade-in ya adentro): el HUD no se dibuja.
 bool cv_cutscene_transition(void);
 // La camara de la escena (de costado, mirando a la entrada), mientras cv_cutscene_active.
 void cv_cutscene_camera(Camera3D *cam);
-// El negro de la escena y el fade-in de adentro, encima de todo.
-void cv_draw_transition(int w, int h);
+// El negro de la escena y el fade-in de adentro, encima de todo; mientras se ve la escena, como saltarla (touch: con un
+// toque, en Android; si no, con Esc, Enter o F).
+void cv_draw_transition(int w, int h, bool touch);
 // Si en este cuadro F fue para explorar (src/game/actions_game.c no la usa para otra cosa).
 bool cv_claimed_interact(void);
 

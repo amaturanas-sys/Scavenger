@@ -56,7 +56,7 @@ void flota_despertar(Flota *f);
 bool flota_paso(Flota *f, FlotaAguaFn agua, const void *ud, float vx, float vz, float dt);
 
 // Las olas chicas de la superficie (m): las mismas que mueven el agua en el shader (0,035 en lagos y rios; 0,10 en
-// el mar), para que una nave se mee con ellas. time: el reloj de la animacion (s).
+// el mar), para que una nave se meza con ellas. time: el reloj de la animacion (s).
 float flota_ola(float x, float z, float time, float amp);
 
 #endif

@@ -150,16 +150,21 @@ const char *anim_quadruped_fight(float speed, bool attacking, bool hit, bool dea
 
 const char *anim_quadruped(const Animal *a) {
     const SpeciesDef *d = species_def(a->species);
-    if (a->state == ANIMAL_DEAD) return "morir";
+    // Muerto dormido a manos de una persona: el aullido de muerte dura ANIMAL_HOWL_SECONDS; despues, el de morir.
+    if (a->state == ANIMAL_DEAD) return a->fleeing && species_canid(a->species) && a->corpse < ANIMAL_HOWL_SECONDS ? "aullar" : "morir";
     if (a->hit_anim > 0.0f) return "recibir_golpe";
     if (a->attack_anim > 0.0f) return "atacar";
     if (a->state == ANIMAL_BOUND) return "forcejear_lazo";
+    if (a->mode == MODE_SLEEP) return "echarse";
+    if (a->mode == MODE_LUNGE) return "saltar";
+    if (a->mode == MODE_GRAPPLE) return "comer_presa"; // agarrado: muerde y tira, entre mordisco y mordisco
     // Montado, la marcha la da la velocidad que mide mount_follow (src/sim/riding.h): con sigilo trota; con W, galopa.
     if (a->ridden) return a->speed > RIDE_GALLOP ? "galopar" : a->speed > MOUNT_TROT ? "trotar" : a->speed > 0.3f ? "caminar" : "montado_idle";
     if (a->mode == MODE_STALK) return "acechar";
     if (a->fleeing || a->speed > 4.5f) return "galopar";
     if (a->speed > 2.0f) return "trotar";
     if (a->speed > 0.2f) return "caminar";
+    if (a->mode == MODE_SHELTER) return "echarse"; // guarecido del tiempo duro
     if (a->mode == MODE_EAT) return "comer_presa";
     if (a->mode == MODE_DRINK) return "pastar"; // la cabeza baja al agua
     // Quieto: los herbivoros pastan, los cazadores esperan.

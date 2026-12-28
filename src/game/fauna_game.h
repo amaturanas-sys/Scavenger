@@ -61,8 +61,10 @@ void fg_home_camp(const GameActions *ga, float x, float z, float *hx, float *hz)
 // Sexo y lo heredado de un animal, para leer: «hembra · velocidad +12 % · aguante −3 %».
 const char *fg_traits_text(const Animal *a);
 
-// Para el combate: el animal al alcance de un golpe delante de pos (o -1).
+// Para el combate: el animal al alcance de un golpe delante de pos (o -1). El que este agarrado al jugador tiene prioridad.
 int fg_melee_target(const GameActions *ga, const Terrain *t, Vector3 pos, float yaw, float reach, float *dist);
+// El animal que tiene agarrado al jugador (MODE_GRAPPLE, TGT_HUMAN 0), o -1. Su mordisco se cubre con K y se responde con H.
+int fg_grapple_on_player(const GameActions *ga);
 // Un proyectil (de a a a + d) contra los animales: indice o -1, con la fraccion y la zona.
 int fg_raycast(const GameActions *ga, const Terrain *t, V3 a, V3 d, float *tt, int *part);
 // Herir un animal. attacker: 0 jugador, >0 id del integrante, -1 otro. Escribe el registro si lo hirio el jugador.

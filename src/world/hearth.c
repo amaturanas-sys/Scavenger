@@ -196,10 +196,54 @@ void hearth_draw_smoke(Camera3D cam, float time, float wind, float light) {
 
 // ---- Llamas, brasas y chispas ----
 
+// La llama en gota (docs/PLAN_CUEVAS_GRANDES.md, referencia 3): roja anaranjada de fuera, naranja, amarilla y
+// un corazon casi blanco. Cada lengua tiene la base angosta, la barriga a un tercio de la altura y la punta fina que
+// tiembla y se dobla con el aire; el viento o la corriente (bend) la inclinan mas cuanto mas alta es.
+static const Color FLAME_LAYER[4] = { { 158, 38, 8, 228 }, { 226, 86, 16, 240 }, { 255, 176, 48, 250 }, { 255, 236, 178, 255 } };
+static const float FLAME_WIDTH[4] = { 0.11f, 0.088f, 0.062f, 0.036f };
+static const float FLAME_TALL[4] = { 1.0f, 0.8f, 0.58f, 0.34f };
+
+static void flame_tongue(Vector3 b, float h, float r, uint32_t seed, int k, int layer, float time, float bend_x,
+                         float bend_z, Color c) {
+    float ph = hash(seed, (uint32_t)(k * 17 + layer * 5 + 1)) * 2.0f * PI;
+    float flick = 0.8f + 0.2f * sinf(time * (8.5f + 2.5f * hash(seed, (uint32_t)(k + 740))) + ph);
+    h *= flick;
+    float sway = sinf(time * 3.1f + ph * 2.3f) * r * 1.8f, sway2 = sinf(time * 4.7f + ph * 1.7f + 0.8f) * r * 1.1f;
+    Vector3 belly = { b.x + sway * 0.2f + bend_x * h * 0.12f, b.y + h * 0.3f, b.z + sway2 * 0.2f + bend_z * h * 0.12f };
+    Vector3 tip = { b.x + sway + bend_x * h, b.y + h, b.z + sway2 + bend_z * h };
+    DrawCylinderEx(b, belly, r * 0.5f, r, 6, c);
+    DrawCylinderEx(belly, tip, r, 0.0f, 6, c);
+}
+
+// Varias lenguas por capas, de la roja de fuera a la blanca del corazon. La lengua 0 es la del centro, la mas alta.
+static void flame_body(Vector3 pos, float s, uint32_t seed, float time, float bend_x, float bend_z, int tongues) {
+    for (int layer = 0; layer < 4; layer++) {
+        for (int k = 0; k < tongues; k++) {
+            if (k > 0 && layer >= 2 && tongues < 4) continue; // en una llama chica, el corazon es una sola lengua
+            if (layer == 3 && k % 2) continue;
+            float ha = hash(seed, (uint32_t)(k + 700)), hb = hash(seed, (uint32_t)(k + 720));
+            float a = ha * 2.0f * PI, rad = (k == 0 ? 0.0f : 0.13f * s * hb) * (layer == 3 ? 0.4f : 1.0f);
+            float hm = (k == 0 ? 1.2f : 0.55f + 0.45f * hash(seed, (uint32_t)(k + 740) + (uint32_t)layer * 3u)) * FLAME_TALL[layer];
+            Vector3 b = { pos.x + cosf(a) * rad, pos.y + 0.05f * s, pos.z + sinf(a) * rad };
+            flame_tongue(b, s * hm, FLAME_WIDTH[layer] * s * (k == 0 ? 1.0f : 0.8f + 0.4f * hb), seed, k, layer, time,
+                         bend_x, bend_z, FLAME_LAYER[layer]);
+        }
+    }
+}
+
+// Una llama suelta: la antorcha en la mano, la de un guardia, una lampara, la punta de una flecha encendida o un
+// fuego que no esta en la cola (una puerta que arde). Los fuegos grandes suman lenguas alrededor, como una fogata.
+void hearth_draw_flame(Vector3 pos, float s, float time, float bend_x, float bend_z, uint32_t seed) {
+    int tongues = s >= 1.0f ? 5 + (int)(s * 1.5f) : 2;
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    flame_body(pos, s, seed, time, bend_x, bend_z, tongues);
+    rlDrawRenderBatchActive();
+    rlEnableDepthMask();
+}
+
 void hearth_draw_flames(float time, float wind) {
     if (!g_count) return;
-    static const Color LAYER[4] = { { 214, 64, 22, 210 }, { 246, 132, 34, 230 }, { 255, 200, 74, 245 }, { 255, 244, 200, 255 } };
-    static const float WIDTH[4] = { 0.13f, 0.1f, 0.07f, 0.04f }, TALL[4] = { 1.0f, 0.8f, 0.58f, 0.32f };
     float push = 0.15f + 0.5f * Clamp(wind, 0.0f, 1.0f);
     // Brasas: cubitos encendidos en el lecho, que laten.
     for (int f = 0; f < g_count; f++) {
@@ -213,28 +257,13 @@ void hearth_draw_flames(float time, float wind) {
             DrawCube((Vector3){ fi->pos.x + cosf(a) * r, fi->pos.y + 0.04f, fi->pos.z + sinf(a) * r }, sz, sz * 0.6f, sz, c);
         }
     }
-    // Lenguas de llama: conos que tiemblan y se mecen; por capas, de la roja de fuera a la
-    // blanca del corazon, sin escribir profundidad para que cada capa se vea sobre la anterior.
+    // Las lenguas de llama: por capas, de la roja de fuera a la blanca del corazon, sin escribir profundidad para que
+    // cada capa se vea sobre la anterior.
     rlDrawRenderBatchActive();
     rlDisableDepthMask();
-    for (int layer = 0; layer < 4; layer++) {
-        for (int f = 0; f < g_count; f++) {
-            const Fire *fi = &g_fires[f];
-            float s = fi->s;
-            int tongues = 5 + (int)(s * 1.5f);
-            for (int k = 0; k < tongues; k++) {
-                if (layer == 3 && k % 2) continue;
-                float ha = hash(fi->seed, k + 700), hb = hash(fi->seed, k + 720);
-                float a = ha * 2.0f * PI, rad = 0.15f * s * hb * (layer == 3 ? 0.4f : 1.0f);
-                Vector3 b = { fi->pos.x + cosf(a) * rad, fi->pos.y + 0.06f * s, fi->pos.z + sinf(a) * rad };
-                float flick = 0.72f + 0.28f * sinf(time * (8.0f + 3.0f * ha) + k * 1.7f) * sinf(time * (5.1f + 2.0f * hb) + (float)k);
-                float h = s * (0.6f + 0.5f * hash(fi->seed, k + 740)) * flick * (k == 0 ? 1.25f : 1.0f) * TALL[layer];
-                float sway = 0.1f * s;
-                Vector3 tip = { b.x + sinf(time * 3.1f + k * 2.3f) * sway + WIND_DIR.x * push * h,
-                                b.y + h, b.z + cosf(time * 2.7f + k * 1.9f) * sway + WIND_DIR.y * push * h };
-                DrawCylinderEx(b, tip, WIDTH[layer] * s * (0.8f + 0.4f * hb), 0.0f, 5, LAYER[layer]);
-            }
-        }
+    for (int f = 0; f < g_count; f++) {
+        const Fire *fi = &g_fires[f];
+        flame_body(fi->pos, fi->s, fi->seed, time, WIND_DIR.x * push, WIND_DIR.y * push, 5 + (int)(fi->s * 1.5f));
     }
     rlDrawRenderBatchActive();
     rlEnableDepthMask();

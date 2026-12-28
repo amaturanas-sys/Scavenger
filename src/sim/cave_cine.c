@@ -13,7 +13,7 @@ static float phase_duration(const CaveCine *c) {
 }
 
 // Lo que se ve en esta fase segun t: la espada sale a la mano a SWORD_AT, la antorcha a TORCH_AT y prende a LIGHT_AT;
-// el paso avanza en linea y el negro del final crese en los ultimos FADE_S segundos.
+// el paso avanza en linea y el negro del final crece en los ultimos FADE_S segundos.
 static void apply_phase(CaveCine *c) {
     float intro = 1.0f - c->total / CAVE_CINE_INTRO_S;
     if (intro < 0.0f) intro = 0.0f;
@@ -93,10 +93,19 @@ const char *cave_cine_clip(const CaveCine *c) {
 }
 
 void cave_cine_camera(const CaveCine *c, float *side, float *back, float *ahead, float *height, float *look_h) {
-    (void)c;
+    float falta = c ? CAVE_CINE_END_Z - c->z : 0.0f; // lo que le falta hasta el umbral
     if (side) *side = CAVE_CINE_CAM_SIDE;
     if (back) *back = CAVE_CINE_CAM_BACK;
-    if (ahead) *ahead = CAVE_CINE_CAM_AHEAD;
+    if (ahead) *ahead = CAVE_CINE_CAM_AHEAD + CAVE_CINE_CAM_TOWARD * (falta > 0.0f ? falta : 0.0f);
     if (height) *height = CAVE_CINE_CAM_H;
     if (look_h) *look_h = CAVE_CINE_LOOK_H;
+}
+
+void cave_cine_skip(CaveCine *c) {
+    if (c->phase == CAVE_CINE_OFF || c->phase == CAVE_CINE_DONE) return;
+    float from = c->walk_s - CAVE_CINE_FADE_S;
+    if (from < 0.0f) from = 0.0f;
+    if (c->phase == CAVE_CINE_WALK && c->t >= from) return; // el negro ya cae
+    c->phase = CAVE_CINE_WALK, c->t = from;
+    apply_phase(c);
 }

@@ -532,9 +532,9 @@ lo largo y su medio ancho, y el tope de los soportes (`src/sim/puentes.inc`, gen
 
 ## La física del agua: corrientes y flotación
 
-Dos sistemas nuevos en `src/sim/` (C puro, sin raylib y con arreglos fijos) salen de las instrucciones del usuario
-sobre la física del agua (diciembre de 2026): la **corriente** que arrastra a lo que está en el agua y la
-**flotación** de los cuerpos rígidos.
+Los sistemas nuevos en `src/sim/` (C puro, sin raylib y con arreglos fijos) salen de las instrucciones del usuario
+sobre la física del agua (diciembre de 2026): la **corriente** que arrastra a lo que está en el agua, la
+**flotación** de los cuerpos rígidos y la **lámina** que continúa un río por encima del terreno.
 
 1. **La corriente** (`src/sim/corriente.h`, `corriente_en` y `corriente_en_punto`):
    - en los ríos, aguas abajo por su cauce (`world_river_flow`), más rápida en lo empinado y en los arroyos y más
@@ -557,10 +557,29 @@ sobre la física del agua (diciembre de 2026): la **corriente** que arrastra a l
 3. **Las cascadas, sin rendijas** (`world_fall_curtain` en `src/sim/world.h`): la cortina tapa toda la caída, de la
    cresta al pie, y su punta de abajo llega al agua que la recibe (o pasa de ella), también en crecida y cuando la
    recibe un lago o el mar. La usan el dibujo (`terrain_draw_falls`, `src/world/terrain.c`) y su prueba.
+4. **La lámina del río sobre el terreno** (`world_river_film` en `src/sim/world.h`; `mesh_water` en
+   `src/world/terrain.c`): donde el río pasa por una loma o un banco de grava sin hondura, el agua queda a ras del
+   suelo y la malla no la dibuja. Ahora una cara fina la continúa:
+   - **cuándo:** donde hay un río con agua (no seco ni helado que aguante) y el suelo queda entre 0 y
+     `RIVER_FILM_GAP` (15 cm) sobre el agua. Los bancos de grava del trenzado quedan 12 cm sobre su nivel base: con
+     el cauce lleno (sin crecida) o al bajar el agua, la lámina los cubre mientras el agua no quede a más de 15 cm;
+     los bancos más altos (20 cm o más), lo hondo y la tierra firme no; con la crecida, el agua los tapa y no hace
+     falta;
+   - **cómo:** la celda que la malla descartaba (`avg <= lowest`) se dibuja si alguna esquina lleva lámina: esa
+     esquina sube a 5 cm sobre el suelo (`RIVER_FILM_LIFT`) y las demás siguen su agua; así la lámina también
+     cose la orilla de un banco con la malla honda de al lado;
+   - **cómo se ve:** la hondura que se pasa al shader es como mínimo `RIVER_FILM_DEPTH` (25 cm): agua baja y
+     traslúcida, con las caústicas y la textura de la corriente encima del lecho y sin espuma de orilla. La
+     corriente es la misma del río (`corriente_en`), así que la textura sigue su camino de un lado al otro;
+   - **solo es el dibujo:** la física, el vadear y la corriente no cambian. Sin el shader, la lámina se ve con el
+     color del río, como el resto de la malla.
 
 **Las pruebas** (`tests/test_main.c`):
 - `test_water_current`: en cada tramo de río (tres mundos) la corriente va aguas abajo y no pasa de `CORRIENTE_MAX`;
   un cauce helado o seco no corre; los lagos solo tienen la deriva leve; en tierra firme no hay;
+- `test_river_film`: en tres mundos y con los cauces llenos, donde el río pasa a ras del suelo (los bancos de grava
+  del trenzado) hay lámina y su nivel es el del agua; en lo hondo, en los bancos de más de 15 cm y en un cauce seco o
+  helado, no;
 - `test_buoyancy_equilibrium`: una caja de 8 × 2,5 m y 6 t queda a flote en su calado (0,3 m) sin oscilaciones que
   crezcan, duerme quieta y despierta si el agua sube 0,2 m; una superficie ladeada la escora con ella (0,01 rad);
   desde el aire o del fondo queda a flote, sin NaN, también con pasos de 0,1 s; la corriente la arrastra a la

@@ -1387,9 +1387,7 @@ static void draw_decor(const Cave *c, const CaveDecor *d, int i, float world_tim
         DrawCylinder(at, 0.26f, 0.3f, 0.14f, 7, cs_shade((Color){ 112, 104, 96, 255 }, at));
         Vector3 b = { at.x, at.y + 0.14f, at.z };
         DrawCylinderEx(b, (Vector3){ b.x, b.y + 0.07f, b.z }, 0.08f, 0.12f, 7, cs_shade((Color){ 164, 92, 60, 255 }, b));
-        float fl = 0.85f + 0.15f * sinf(time * 15.0f + (float)i * 1.3f);
-        DrawSphereEx((Vector3){ b.x + 0.06f, b.y + 0.12f, b.z }, 0.045f * fl, 4, 5, (Color){ 255, 170, 70, 255 });
-        DrawSphereEx((Vector3){ b.x + 0.06f, b.y + 0.14f, b.z }, 0.022f * fl, 4, 5, (Color){ 255, 236, 180, 255 });
+        hearth_draw_flame((Vector3){ b.x + 0.06f, b.y + 0.09f, b.z }, 0.16f, time, 0.0f, 0.0f, 0x1A0u + (uint32_t)i);
         break;
     }
     case CDEC_POTS: { // vasijas: las del imperio, tinajas altas con su tapa; las demas, ollas con una franja

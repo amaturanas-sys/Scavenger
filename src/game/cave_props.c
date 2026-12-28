@@ -229,9 +229,7 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
                 DrawLine3D(ring, (Vector3){ at.x + sinf(a) * 0.26f, ly + 0.08f, at.z + cosf(a) * 0.26f }, chain);
             }
             DrawCylinderEx((Vector3){ at.x, ly - 0.12f, at.z }, (Vector3){ at.x, ly + 0.08f, at.z }, 0.1f, 0.28f, 8, bronze);
-            float fl = 0.85f + 0.15f * sinf(time * 13.0f + (float)i);
-            DrawSphereEx((Vector3){ at.x, ly + 0.14f, at.z }, 0.08f * fl, 5, 6, (Color){ 255, 170, 70, 255 });
-            DrawSphereEx((Vector3){ at.x, ly + 0.17f, at.z }, 0.04f * fl, 4, 5, (Color){ 255, 236, 180, 255 });
+            hearth_draw_flame((Vector3){ at.x, ly + 0.1f, at.z }, 0.18f, time, 0.0f, 0.0f, 0x2B0u + (uint32_t)i);
             break;
         }
         float len = stalactite_len(o);
