@@ -732,3 +732,37 @@ abrigo (D6 y D7) y al final lo que se juega con riesgo (D8 a D10).
 | D10 Los escondites | hecha: en las abandonadas, las del imperio y las de los forajidos, una pared falsa en una recámara (`cave_hideout` en `src/sim/caves.c`, con su propio azar y su prueba en `test_caves`): un tramo de pared sin puertas a menos de 1,5 m, sin nada colgado a menos de 1,4 m y con el suelo de delante libre. Con la antorcha encendida se ve su grieta, con tres ramas; el polvo se mete en ella y la llama de la antorcha se inclina hacia allá (hasta 3,5 m). F: «La pared suena hueca»; otra vez, se rompe y queda el nicho oscuro con su borde de piedras y el escombro. Lo de adentro (`cave_hideout_loot`), según el tipo: un trozo de mapa (el objeto nuevo `utileria.objeto.trozo_mapa`), plata, especias, carne seca o queso, flechas (virotes en las del imperio), un arma y una armadura de las suyas, viejas; pasa a lo que llevas y lo que no cabe queda en una bolsa delante. El trozo de mapa se lee a los 3,5 s: marca en el mapa (M) el lugar más cercano que no conocías de lo que le toca (una ruina, una ciudad enterrada, otra cueva o un oasis; `world_map_piece_place`) y lo descubre alrededor. Se guarda en la partida: un bit por cueva, abierto y vacío (`GameActions.cave_hideouts`; una partida vieja empieza con todos cerrados). El lugar `escondite` |
 | D11 Los sonidos de adentro | hecha, salvo el gruñido: los pasos de adentro vuelven de la roca (`amb_eco` en `src/sim/sonido.c`, con su prueba: afuera nada; en la cueva, cada vez más tarde y más bajo, y la piedra con cuatro ecos, más cola que la tierra); las gotas que llegan al suelo o al agua suenan donde caen, hasta 16 m (`cs_drip_landings`), y los murciélagos, mientras revolotean, desde su ronda (`cs_bats_flying`), las dos sintetizadas por `tools/sonido/sonidos.py` (`gota_1` a `gota_3`, un «plic» que sube con su eco; `aleteo`, cinco pares de alas), que ahora hace lo que los paquetes no traen y rehace solo lo que se le pide (`--solo`); la trampa suena con el arco al disparar, desde la pared de su lado, y con la flecha al clavarse en la otra (`au_play_later`, la cola de sonidos que llegan después, la misma del eco). El gruñido de la fiera espera un sonido que suba el usuario (los paquetes no traen fieras) |
 | D12 Las capturas y los documentos | hecha: las tomas de D1 a D10 en `tools/capturas.sh` (con los montajes `cuevas_vivas.png` y `cuevas_juego.png`, el de las trampas y el escondite), cada una mirada y con su texto en `docs/CAPTURAS.md`; en [PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md), B2 (las trampas, el escondite y el agua, que se guardan aparte) y B3 (adentro se pelea, desde la v0.18.5); este cuadro y la sección 9 de `docs/GUIA_IA.md`. La versión de la segunda tanda, cuando el usuario la pida |
+
+## 7. Los esqueletos (v0.27.1)
+
+Pedido del usuario el 28 de diciembre de 2026, después de los naufragios: «coloca esqueletos también en cuevas y celdas».
+Son los restos de [MUNDO.md](MUNDO.md) («Los naufragios»): el modelo del usuario (`personaje.restos.esqueleto`), en una
+de las posturas de los caídos que salen de las referencias del usuario (`arte/fuentes/restos`, `tools/modelos/posturas.py`),
+con la luz de donde está (`draw_skeletons`, en `src/game/cave_game.c`).
+- **En el suelo** (`CDEC_SKELETON`, al final de `cave_decor` y con su propio azar: lo de antes no se mueve):
+  - en las abandonadas, de uno a tres en el suelo de sus salas. El primero cae junto a lo que se derrumbó bajo el agujero
+    de la bóveda, si lo hay: quien cayó por él. Con las semillas 1206, 7 y 42, las 15 abandonadas tienen esqueletos, y en
+    las 7 que tienen el derrumbe el primero quedó junto a él;
+  - en las de fieras, a veces el de un cazador, junto a la osamenta de la guarida (19 de 61);
+  - en las habitadas, ninguno.
+
+  No tapan el paso. Quedan lejos de las puertas, de los objetos y de lo demás del decorado, y pueden quedar sobre el
+  musgo. Yacen tendidos en una de las cuatro posturas de las cuevas (`variant`, de 0 a 3: las primeras de
+  `restos_postura`). `x, z` es el medio del cuerpo y `yaw`, hacia dónde queda la cabeza: `ng_draw_esqueleto_tendido`
+  (`src/game/naufragios_game.c`) gira el modelo y lo corre según sus huesos.
+- **El sentado contra la pared** (`CDEC_SKELETON_SEATED`): en la mitad de las abandonadas (131 de 263, con
+  cuarenta semillas), uno más, recostado contra la pared de una sala con las piernas estiradas hacia el centro (la
+  referencia `sentado_madero`, en la postura `yacer_sentado`). Va después de los tendidos y con su propio azar, así que
+  ellos no se mueven. Busca un tramo de la pared sin puertas y sin nada de la pared a menos de 2 m (celdas, vetas,
+  marcos, antorchas, tapices), y sus piernas, como el pie de lo que va contra la pared, en el suelo y lejos del resto.
+  `x, z` es el medio del cuerpo, en el suelo como todo el decorado, y `yaw`, hacia dónde mira; la espalda queda a
+  `size / 2` detrás, a `CAVE_REMAINS_DEPTH` de la roca: `ng_draw_esqueleto_sentado`.
+- **El preso que murió en su celda** (`cave_cell_remains`): es de la celda, no del decorado del suelo, porque el
+  interior de la celda queda más cerca de la pared que el suelo por el que se camina. Solo en las celdas vacías: en las
+  abandonadas, seis de cada diez (20 de 32), y en las habitadas, tres de cada diez (18 de 53). Está sentado y encogido
+  contra el muro (`yacer_encogido`: tendido o con las piernas estiradas no cabe), la espalda a `CAVE_REMAINS_DEPTH`
+  (6 cm) de las piedras, mirando a la sala, dentro de los barrotes, sobre la paja y las cadenas sueltas: llega a 0,78 m
+  del muro, y los barrotes están a 0,85.
+- **Los lugares** `esqueleto` (el primero del suelo), `esqueleto_celda` (la primera celda con su preso muerto) y
+  `esqueleto_sentado` (el sentado contra la pared, en la abandonada más cercana que lo tiene), con las pruebas
+  `test_cuevas_esqueletos` y `test_cuevas_esqueleto_sentado`.

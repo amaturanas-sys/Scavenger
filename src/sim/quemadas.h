@@ -101,7 +101,7 @@ typedef enum {
 #define QUEMADA_RUINAS 56     // las ruinas de una mancha
 #define QUEMADA_ARBOLES 5     // los arboles muertos del usuario (QCOSA_ARBOL: su variante elige cual)
 #define QUEMADA_SOLDADOS 5    // los soldados de la gente: #48 a #51 y #55 (los de casco o armadura)
-#define QUEMADA_POSTURAS 8    // las posturas quietas de los soldados caidos
+#define QUEMADA_POSTURAS 14   // las posturas quietas de los soldados caidos (quemada_postura; las seis ultimas, desde la v0.27.1)
 #define QUEMADA_LIBRE 42.0f   // m: el recinto del medio y lo que lo rodea, sin ruinas (muralla_sitio: MURALLA_RECINTO)
 #define QUEMADA_LADERA 2.0f   // m: lo que puede subir el suelo bajo una ruina (los campos, la mitad)
 

@@ -78,6 +78,7 @@ static const PriceRule RULES[] = {
     { "utileria.material.estano", 5.0f, HIGH, STEPPE | DESERT },
     { "utileria.material.hierro", 6.0f, HIGH, STEPPE | DESERT },
     { "utileria.material.bronce", 14.0f, HIGH, STEPPE | DESERT },
+    { "utileria.material.lingote_cobre", 11.0f, HIGH, STEPPE | DESERT }, // dos de mineral y uno de carbon, fundidos
     { "utileria.material.seda", 15.0f, DESERT, FOREST | FJORD | HIGH },
     // Objetos.
     { "utileria.objeto.vela", 1.0f, 0, 0 },

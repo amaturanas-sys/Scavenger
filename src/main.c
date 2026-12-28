@@ -966,14 +966,33 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
     for (int i = 0; i < w->site_count && !ok; i++) { // quemada-<region>: la tierra quemada de esa region (src/sim/quemadas.h),
         // adentro de su borde, mirando la fortaleza que arde en el medio; quemada-<region>-cerca: a unos pasos de ella;
         // quemada-<region>-bruto: a unos pasos de donde empieza a rondar su primer bruto, mirandolo; quemada-<region>-ruina-<n>:
-        // a unos pasos de su ruina n (desde el lado del medio de la mancha), mirandola
+        // a unos pasos de su ruina n (desde el lado del medio de la mancha), mirandola; quemada-<region>-caidos: a unos pasos del
+        // soldado caido con mas caidos alrededor (desde el lado del medio), mirandolo
         const WorldSite *st = &w->sites[i];
         if (st->kind != SITE_QUEMADA || strncmp(what, "quemada-", 8) || (unsigned)st->region >= REGION_COUNT) continue;
         size_t n = strlen(REG[st->region]);
         int cual = -1;
         bool bruto = what[8 + n] && !strcmp(what + 8 + n, "-bruto"), ruina = what[8 + n] && sscanf(what + 8 + n, "-ruina-%d", &cual) == 1;
-        if (strncmp(what + 8, REG[st->region], n) || (what[8 + n] && strcmp(what + 8 + n, "-cerca") && !bruto && !ruina)) continue;
+        bool caidos = what[8 + n] && !strcmp(what + 8 + n, "-caidos");
+        if (strncmp(what + 8, REG[st->region], n) || (what[8 + n] && strcmp(what + 8 + n, "-cerca") && !bruto && !ruina && !caidos)) continue;
         static Quemada q; // grande: fuera de la pila
+        if (caidos && quemada_armar(w, i, &q)) {
+            int mejor = -1, mas = 0;
+            for (int k = 0; k < q.cosas; k++) {
+                if (q.cosa[k].kind != QCOSA_CUERPO) continue;
+                int cerca = 0; // los soldados caidos a menos de 8 m (el mismo, tambien)
+                for (int j = 0; j < q.cosas; j++) {
+                    float dx = q.cosa[j].x - q.cosa[k].x, dz = q.cosa[j].z - q.cosa[k].z;
+                    cerca += q.cosa[j].kind == QCOSA_CUERPO && dx * dx + dz * dz < 64.0f;
+                }
+                if (cerca > mas) mas = cerca, mejor = k;
+            }
+            if (mejor >= 0) {
+                float cx = q.cosa[mejor].x, cz = q.cosa[mejor].z, dx = st->x - cx, dz = st->z - cz, l = fmaxf(sqrtf(dx * dx + dz * dz), 1.0f);
+                x = cx + dx / l * 6.0f, z = cz + dz / l * 6.0f, lx = cx, lz = cz, ok = true;
+                continue;
+            }
+        }
         if ((bruto || ruina) && quemada_armar(w, i, &q) && (bruto ? q.brutos > 0 : cual >= 0 && cual < q.ruinas)) {
             float bx = bruto ? q.bruto_x[0] : q.ruina[cual].x, bz = bruto ? q.bruto_z[0] : q.ruina[cual].z, dx = st->x - bx, dz = st->z - bz;
             float l = fmaxf(sqrtf(dx * dx + dz * dz), 1.0f), lejos = bruto ? 9.0f : quemada_ruina_forma(q.ruina[cual].kind)->radio + 12.0f;
@@ -2204,8 +2223,8 @@ int main(int argc, char **argv) {
                            !menu && !hz_blocks_input(&g_hazards) && !ig_blocks_input(&g_actions), dt, log, sizeof(log));
             if (live && !cave) td_update(&g_actions, &g_combat, &troop, &g_props, &terrain, &player, world_time, dt, log, sizeof(log));
             if (live) ag_update(&g_actions, &troop, &g_climate, g_hazards.seed, world_time, dt, log, sizeof(log));
-            if (live && !cave) forge_update(&terrain, &player, &g_memory, world_time, log, sizeof(log)); // las vetas de hierro que pasas
-            if (live && !cave) ng_update(&terrain, &player, &g_memory, world_time, log, sizeof(log)); // los naufragios que ves, al mapa
+            if (live && !cave) forge_update(&terrain, &player, &g_memory, log, sizeof(log)); // las vetas de hierro que pasas
+            if (live && !cave) ng_update(&terrain, &player, &g_memory, log, sizeof(log)); // los naufragios que ves, al mapa
             if (live && !cave) wd_update(&g_actions, &g_combat, &terrain, &player, &g_memory, log, sizeof(log));
             if (live)
                 wg_update(&g_actions, &troop, &player, &g_props, &g_hazards, &g_climate, tribe_fire, &terrain,

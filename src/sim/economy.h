@@ -182,6 +182,8 @@ typedef enum {
     CRAFT_TEMPER_DAGGER,
     // El asedio (fase 8b, src/sim/army.h): la escala para la muralla.
     CRAFT_SIEGE_LADDER,
+    // El cobre (fase 7b): el mineral se funde en lingotes en el horno de bronce.
+    CRAFT_SMELT_COPPER,
     CRAFT_COUNT
 } CraftId;
 

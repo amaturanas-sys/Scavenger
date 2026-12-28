@@ -1530,6 +1530,8 @@ static void draw_decor(const Cave *c, const CaveDecor *d, int i, float world_tim
     case CDEC_SPRING: draw_spring(c, d, i, time); break;
     case CDEC_DOOR: draw_door(c, d, i, time); break;
     case CDEC_ARCH: draw_arch(c, d); break;
+    case CDEC_SKELETON:
+    case CDEC_SKELETON_SEATED: break; // el modelo de los restos, con lo de adentro (cv_draw, en src/game/cave_game.c)
     default: break; // la luz del agujero va aparte (draw_shafts: transparente, al final)
     }
     (void)world_time;

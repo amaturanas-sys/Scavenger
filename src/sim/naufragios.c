@@ -59,7 +59,7 @@ int naufragio_restos(const World *w, const Wreck *wr, Resto *out, int max) {
 }
 
 int naufragio_botin(const World *w, const Wreck *wr, CaveLoot *out, int max) {
-    static const char *const METAL[3] = { "utileria.material.cobre", "utileria.material.estano", "utileria.material.bronce" };
+    static const char *const METAL[3] = { "utileria.material.lingote_cobre", "utileria.material.estano", "utileria.material.bronce" };
     static const char *const JOYA[4][3] = {
         { "accesorio.anillo.bronce", "accesorio.anillo.plata", "accesorio.anillo.oro" },
         { "accesorio.brazalete.bronce", "accesorio.brazalete.plata", "accesorio.brazalete.oro" },
@@ -161,4 +161,14 @@ bool quemada_cuerpo_esqueleto(uint32_t semilla, int i) {
     uint32_t h = (semilla ^ 0x5CE1E7u) + (uint32_t)i * 2654435761u;
     h ^= h >> 15, h *= 2246822519u, h ^= h >> 13;
     return (h & 3u) == 0u;
+}
+
+const QuemadaPostura *restos_postura(int postura) {
+    static const int DE[RESTOS_POSTURAS] = { 8, 13, 12, 11, 9, 10, 0 }; // en quemada_postura
+    return quemada_postura(DE[((postura % RESTOS_POSTURAS) + RESTOS_POSTURAS) % RESTOS_POSTURAS]);
+}
+
+const QuemadaPostura *restos_sentada(RestosSentada s) {
+    static const QuemadaPostura S[RESTOS_SENTADAS] = { { "yacer_sentado", 0.25f, 0.0f }, { "yacer_encogido", 0.25f, 0.0f } };
+    return &S[s >= 0 && s < RESTOS_SENTADAS ? s : 0];
 }

@@ -7,16 +7,25 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.27.0, los naufragios y los restos (pedido del 28/12, desde `claude/scavenger-meal-prep-3f4kri`),
-  con su PR y su release:
-  - de 16 a 18 naufragios por mundo en la orilla del agua abierta (el mar, el canal y los lagos y ríos que desaguan en
-    ellos), en seco con el agua alta, con las cuatro piezas del usuario pintadas, sus esqueletos tendidos y su botín, que
-    F registra una vez (`GameActions.naufragios`);
-  - el esqueleto del usuario, con el esqueleto del cuerpo común (`brutos.py`), también en las ruinas y entre los caídos
-    de las tierras quemadas;
-  - el escudo de mimbre, el pavés y la guja del usuario.
+- **La versión:** v0.27.1, los restos en las cuevas, las posturas de los caídos y el lingote de cobre (lo que quedó
+  afuera de los naufragios, que el usuario decidió el 28/12, y las ocho referencias de posturas que pasó ese día; desde
+  `claude/scavenger-meal-prep-3f4kri`), en un solo PR con su release, como pidió:
+  - las posturas de las referencias (`arte/fuentes/restos`), hechas clips quietos del cuerpo común y del de la mujer por
+    `tools/modelos/posturas.py` (`yacer_*`): para los esqueletos (`restos_postura`, `restos_sentada`) y los soldados de
+    las tierras quemadas (`quemada_postura`, dos de cada tres en las nuevas); la del que cae sobre un madero queda para
+    más adelante (pide algo de medio metro donde apoyarse);
+  - esqueletos en el suelo de las cuevas abandonadas (el primero, junto al derrumbe bajo el agujero) y de algunas guaridas
+    (`CDEC_SKELETON`, al final de `cave_decor`), uno sentado contra la pared en la mitad de las abandonadas
+    (`CDEC_SKELETON_SEATED`) y el preso que murió en su celda vacía, sentado y encogido (`cave_cell_remains`); ver
+    [PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), sección 7;
+  - el lingote de cobre (`utileria.material.lingote_cobre`): se funde en el horno de bronce (`CRAFT_SMELT_COPPER`) y es
+    la carga de los pecios;
+  - la marca de la veta en el mapa, que con otra marca cualquiera no se ponía (`forge_update` pasaba la hora como radio);
+  - la hierba alta que tapa los restos queda así, a propósito ([MUNDO.md](MUNDO.md), «Los naufragios»).
 
-  Ver [MUNDO.md](MUNDO.md), «Los naufragios», y [CAPTURAS.md](CAPTURAS.md), «Los naufragios y los restos». Antes, la
+  Antes, la v0.27.0, los naufragios y los restos (desde `claude/scavenger-meal-prep-3f4kri`), con su PR y su release:
+  de 16 a 18 naufragios por mundo en la orilla del agua abierta, con las piezas, el esqueleto y el escudo de mimbre, el
+  pavés y la guja del usuario. Antes, la
   v0.26.0, lo de Freebuff revisado (desde `claude/scavenger-meal-prep-3f4kri`), con su PR y su release: trae los PR
   #223, #224, #226 y #227 de Freebuff, que se cierran con un comentario que lo enlaza. Antes, la
   v0.25.0, las texturas de la gente y los brutos (la parte 3 del pedido del 25/12, desde
@@ -25,13 +34,15 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   Freebuff), publicada el 26/12 con el APK y el ZIP de Windows, y la v0.23.0 (las armas de la gente, la segunda de las tres partes del pedido del 25/12, desde
   `claude/scavenger-meal-prep-3f4kri`) y la v0.22.0 (las monturas y los corrales, PR #220, con lo del PR #218 de
   Freebuff), publicadas el 26/12 con su release.
-- **Sigue:** lo que pida el usuario. De los naufragios quedó afuera, para decidir:
-  - los esqueletos en las cuevas abandonadas y en las celdas;
-  - en verano, el pasto alto tapa a veces a los tendidos en las ruinas;
-  - no hay lingote de cobre en el inventario: el pecio da mineral de cobre, que se funde en la forja.
-
-  Visto de paso, sin tocar: `forge_update` (`src/game/forge_game.c`) pasa `now` como radio a `memmap_add_marker`, así
-  que, con cualquier marca en el mapa, la veta nueva no se marca aunque el aviso lo diga.
+- **Sigue:** lo que pida el usuario. De los planes, lo que queda abierto en [ROADMAP.md](ROADMAP.md):
+  - la gente en todos los lugares, los props y los cardúmenes (las personas en las caravanas, las ciudades, las tribus y
+    las cuevas; los niños a su escala; los legendarios en el mundo; el cofre como carga de los camellos; el pez de los
+    cardúmenes; un galope de zancada más larga);
+  - lo que queda de las hojas: las bestias terribles (el tipo B de cueva), la comida desde la barra, el gancho en las
+    torres y la cuerda como tirolesa;
+  - trepar árboles y rocas sin trepa (la fase 2);
+  - lo que espera al usuario: el gruñido de la fiera de las cuevas (D11, un sonido que suba él) y los modelos de la
+    lista de las ciudades ([MODELOS_CIUDADES.md](MODELOS_CIUDADES.md)).
 - **La revisión de lo último de Freebuff (Claude Code, 28/12, pedida por el usuario):**
   - **lo fusionado:** el agua estilizada (#219) se ve bien; en la física del agua (#222), `flota_paso` medía lo hundido
     una sola vez por paso y ahora lo vuelve a medir en cada subpaso (el arrastre de la corriente, también); la escena de
@@ -400,6 +411,8 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** las posturas de los caídos, con las ocho referencias que pasó el usuario (v0.27.1, en el mismo PR y la misma release, como pidió): `tools/modelos/posturas.py` hace ocho clips quietos del cuerpo común y del de la mujer (`yacer_*`: seis tendidas y dos sentadas, ya apoyados en el suelo; la del que cae sobre un madero queda para más adelante); los esqueletos yacen en las seis tendidas y en la del final de `morir` (`restos_postura`); los soldados de las tierras quemadas suman las seis (1109 de 1623 con las semillas 1206, 7 y 42); el preso de la celda, ahora sentado y encogido contra el muro (tendido no cabía); uno sentado contra la pared en la mitad de las abandonadas (131 de 263 con cuarenta semillas, `CDEC_SKELETON_SEATED`); los lugares `--ir quemada-<región>-caidos` y `--cueva abandonada:esqueleto_sentado`, las capturas `restos_sentado` y `quemadas_caidos`, y las de los restos, rehechas. Pruebas nuevas: `test_cuevas_esqueleto_sentado`, `test_posturas_caidos` y `test_posturas` (`tools/modelos/test_modelos.py`). Sigue: lo de «Ahora».
+- **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** lo que quedó afuera de los naufragios, decidido por el usuario (v0.27.1): esqueletos en el suelo de las cuevas abandonadas (el primero junto al derrumbe bajo el agujero; las 15 de las semillas 1206, 7 y 42 tienen) y de algunas guaridas (19 de 61), y el preso que murió en su celda vacía (20 de 32 celdas vacías en las abandonadas, 18 de 53 en las habitadas), tendidos con su medio en su lugar (`ng_draw_esqueleto_tendido`); el lingote de cobre (vale 11, se funde en el horno de bronce con 2 de mineral y 1 de carbón, y lo cargan los pecios); la marca de la veta en el mapa, arreglada; la hierba que tapa los restos, documentada como a propósito; y las tareas C1 a C16 de las cuevas, marcadas como hechas en el ROADMAP. Pruebas nuevas: `test_lingote_cobre` y `test_cuevas_esqueletos`. Sigue: lo de «Ahora».
 - **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los naufragios y los restos, pedido del usuario con sus mallas y sus imágenes (v0.27.0). Las nueve mallas y diez imágenes, en `arte/fuentes/naufragios` y `arte/fuentes/props` con su procedencia; pintadas con `hunyuan_pintar.py --naufragios`. El escudo de mimbre, el pavés y la guja (enderezada), con `patron.py`. El esqueleto, con el del cuerpo común (`brutos.py esqueleto`, `person_class`), tendido solo en las cinco posturas de los caídos del todo (`RESTOS_POSTURAS`). Los naufragios (`place_wrecks`, `world_river_open`, `world_lake_open`): de 16 a 18 por mundo, en seco con el agua alta (`WORLD_WRECK_FLOOD`), con sus esqueletos, sus ánforas y su botín, que F registra una vez (`naufragios_game.c`, `GameActions.naufragios`); los restos de las ruinas, sin nada encima (`restos_en_sitio`, `bk_site_variant`), y uno de cada cuatro caídos de las tierras quemadas. Pruebas nuevas: `test_naufragios_mundo`, `test_naufragios_restos_botin` y `test_restos_ruinas`. Las capturas, en CAPTURAS.md. Queda para decidir: los restos en las cuevas.
 - **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la revisión de lo último de Freebuff, pedida por el usuario: trae sus PR #223, #224, #226 y #227 y los arregla y completa. La escena de la cueva (#225) se salta (Esc, Enter, F, clic o toque; `cave_cine_skip`) y encuadra la boca entera; la flotación (#222) vuelve a medir lo hundido en cada subpaso; en la fauna (#227), la escolta ya no ataca a los demás enemigos, nadie se agarra a un jinete (`FaunaHuman.mounted`) y el peligro despierta al que duerme junto a su cuenco (`ANIMAL_SLEEP_SENSE`); no se entra a la cueva con un animal agarrado. Pruebas nuevas: `test_cave_cine_skip` y `test_animals_canid_escort_rider_wake`; capturas nuevas (`cueva_escena`, `llamas_fogata`, `llamas_antorcha`, `fauna_agarre`) y dos rehechas. Con el OK del usuario: el PR, la v0.26.0 y su release, y los cuatro PR de Freebuff cerrados con un comentario que lo enlaza. **Falta:** la lámina no se ve en `--ir trenzado` (ahí no hay celdas a ras): mirarla en un banco de grava en verano.
 - **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la parte 3 del pedido del 25/12, las texturas: la ficha de las 80 figuras antes y después (en PDF, al usuario); las 68 personas rearmadas sin volver a pintar, con lo de atrás leído en su propio triángulo de la pintada, las manos del tono de la cara y la piel solo donde va; los seis brutos con su textura de 256 px, con la luz de su imagen y sin el humo de los hombros, y el de bronce otra vez de 2,68 m. Con la v0.25.0 y su release, que llevan también la física del agua (#222) y la escena de la cueva (#225) de Freebuff. Sigue: revisar y mejorar lo último de Freebuff (los PR #223, #224, #226 y #227 y lo fusionado), que pidió el usuario el 28/12.

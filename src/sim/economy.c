@@ -391,6 +391,9 @@ static const CraftDef CRAFTS[CRAFT_COUNT] = {
                               "arma.corta.daga_anillo_fragil" },
     [CRAFT_SIEGE_LADDER] = { N_("Escala de asedio"), "utileria.herramienta.escala_asedio", NULL, ROLE_NONE,
                              { { "utileria.material.troncos", 2 }, { "utileria.material.cuerda", 2 }, { NULL, 0 } }, 60.0f, 1 },
+    // El cobre se funde en el horno de bronce: el lingote se vende mejor que el mineral (y es lo que cargan los pecios).
+    [CRAFT_SMELT_COPPER] = { N_("Lingote de cobre (fundir el mineral)"), "utileria.material.lingote_cobre", BRONZE, ROLE_SMITH,
+                             { { "utileria.material.cobre", 2 }, { "utileria.material.carbon", 1 }, { NULL, 0 } }, 90.0f },
 };
 
 bool craft_by_hand(const CraftDef *c) { return c->role == ROLE_NONE; }

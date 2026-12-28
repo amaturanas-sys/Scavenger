@@ -126,7 +126,9 @@ static QuemadaCosa *cosa(const World *w, Rng *rng, Quemada *q, QuemadaCosaKind k
     case QCOSA_CUERPO: { // un soldado caido: su malla y su postura, de un solo azar
         uint32_t az = rng_next(rng);
         c->variante = (uint8_t)(az % QUEMADA_SOLDADOS);
-        c->pose = (uint8_t)((az / QUEMADA_SOLDADOS) % QUEMADA_POSTURAS);
+        // Las tendidas de las referencias, tres veces mas que las de antes (v0.27.1): la mayoria, como en ellas.
+        static const uint8_t REPARTO[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12, 12, 13, 13, 13 };
+        c->pose = REPARTO[(az / QUEMADA_SOLDADOS) % (sizeof(REPARTO) / sizeof(REPARTO[0]))];
         c->inclina = 0.0f;
         break;
     }
@@ -160,10 +162,14 @@ const char *quemada_soldado_id(int modelo) {
 
 const QuemadaPostura *quemada_postura(int postura) {
     // El morir termina tendido (3,9 s); sus cuadros cercanos son el cuerpo cayendo y asentandose. Abatido y derribado
-    // quedan de rodillas o derrumbados. El giro y el tinte los pone cada cosa.
+    // quedan de rodillas o derrumbados. Desde la v0.27.1, las tendidas de las referencias del usuario (arte/fuentes/restos;
+    // tools/modelos/posturas.py): clips quietos, ya apoyados en el suelo y con el medio del cuerpo en su origen. El giro y
+    // el tinte los pone cada cosa.
     static const QuemadaPostura P[QUEMADA_POSTURAS] = {
         { "morir", 4.50f, 0.03f }, { "morir", 3.92f, 0.03f }, { "morir", 3.78f, 0.04f }, { "morir", 3.66f, 0.05f },
         { "morir", 3.52f, 0.05f }, { "morir", 3.32f, 0.04f }, { "abatido", 0.45f, 0.02f }, { "derribado", 0.45f, 0.02f },
+        { "yacer_boca_arriba", 0.25f, 0.0f }, { "yacer_rodilla", 0.25f, 0.0f }, { "yacer_brazo", 0.25f, 0.0f },
+        { "yacer_boca_abajo", 0.25f, 0.0f }, { "yacer_estirado", 0.25f, 0.0f }, { "yacer_costado", 0.25f, 0.0f },
     };
     return &P[postura >= 0 && postura < QUEMADA_POSTURAS ? postura : 0];
 }

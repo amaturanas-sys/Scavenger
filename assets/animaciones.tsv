@@ -79,6 +79,14 @@ humanoide	recargar_mosquete	Recargar el mosquete.	no	*	opcional	combate a distan
 humanoide	recibir_golpe	Reacción al golpe.	no	*	obligatoria	combate
 humanoide	morir	Caer muerto (el jugador, si se queda sin vida otra vez antes de sanar del último aliento).	no	*	obligatoria	combate
 humanoide	abatido	De rodillas, herido sin poder levantarse (respira, se queja); el último aliento del jugador.	si	*	obligatoria	salud
+humanoide	yacer_boca_arriba	Muerto boca arriba, abierto de brazos y de piernas, la cabeza echada atras y a un lado (quieto).	si	id:personaje.base.cuerpo_comun,id:personaje.base.cuerpo_mujer	opcional	los caidos: los restos y los muertos de las tierras quemadas (tools/modelos/posturas.py)
+humanoide	yacer_rodilla	Muerto boca arriba con una rodilla levantada y una mano en el vientre (quieto).	si	id:personaje.base.cuerpo_comun,id:personaje.base.cuerpo_mujer	opcional	los caidos: los restos y los muertos de las tierras quemadas (tools/modelos/posturas.py)
+humanoide	yacer_brazo	Muerto boca arriba, estirado, con un brazo sobre la cabeza (quieto).	si	id:personaje.base.cuerpo_comun,id:personaje.base.cuerpo_mujer	opcional	los caidos: los restos y los muertos de las tierras quemadas (tools/modelos/posturas.py)
+humanoide	yacer_boca_abajo	Muerto boca abajo, un brazo abierto adelante y el otro junto a la cabeza, la cara de lado (quieto).	si	id:personaje.base.cuerpo_comun,id:personaje.base.cuerpo_mujer	opcional	los caidos: los restos y los muertos de las tierras quemadas (tools/modelos/posturas.py)
+humanoide	yacer_estirado	Muerto boca abajo, estirandose hacia adelante como quien se arrastraba (quieto).	si	id:personaje.base.cuerpo_comun,id:personaje.base.cuerpo_mujer	opcional	los caidos: los restos y los muertos de las tierras quemadas (tools/modelos/posturas.py)
+humanoide	yacer_costado	Muerto de costado y encogido, las rodillas hacia el pecho (quieto).	si	id:personaje.base.cuerpo_comun,id:personaje.base.cuerpo_mujer	opcional	los caidos: los restos y los muertos de las tierras quemadas (tools/modelos/posturas.py)
+humanoide	yacer_sentado	Muerto sentado contra algo (una pared, un madero), recostado, con la cabeza caida a un lado (quieto).	si	id:personaje.base.cuerpo_comun,id:personaje.base.cuerpo_mujer	opcional	los caidos: los restos y los muertos de las tierras quemadas (tools/modelos/posturas.py)
+humanoide	yacer_encogido	Muerto sentado contra la pared con las rodillas recogidas y la cabeza sobre ellas: el preso de una celda (quieto).	si	id:personaje.base.cuerpo_comun,id:personaje.base.cuerpo_mujer	opcional	los caidos: los restos y los muertos de las tierras quemadas (tools/modelos/posturas.py)
 humanoide	cojear	Caminar cojeando por una herida en la pierna.	si	*	obligatoria	salud
 humanoide	vendar	Vendar una herida (propia o ajena).	no	*	opcional	salud
 humanoide	hablar	Gesticular al hablar.	si	*	obligatoria	diálogos

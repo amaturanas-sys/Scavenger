@@ -8,7 +8,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "caves.h" // CaveLoot: una cosa del botin y cuantas
+#include "caves.h"    // CaveLoot: una cosa del botin y cuantas
+#include "quemadas.h" // QuemadaPostura: las posturas de los caidos
 #include "world.h"
 
 #define NAUFRAGIO_RESTOS 3     // hasta cuantos esqueletos junto a un naufragio
@@ -16,10 +17,21 @@
 #define NAUFRAGIO_ALCANCE 4.5f // m: a esto del naufragio se lo registra con F
 #define RESTOS_SITIO 6         // hasta cuantos esqueletos en una ruina
 #define ESQUELETO_ID "personaje.restos.esqueleto"
-#define RESTOS_POSTURAS 5      // las posturas de los restos: las de los caidos tendidos del todo (quemada_postura 0 a 4; las
-                               // demas, a media caida o de rodillas, no son de un esqueleto)
+#define RESTOS_POSTURAS 7      // las posturas de los restos (restos_postura): las tendidas del todo
 
-// Un resto: un esqueleto tendido en el suelo, en seco, en una de las posturas de los caidos tendidos (0..RESTOS_POSTURAS-1).
+// Las posturas de los restos (v0.27.1): las seis tendidas de las referencias del usuario (arte/fuentes/restos;
+// tools/modelos/posturas.py) y la del morir, boca abajo. En este orden: boca arriba abierto, de costado encogido,
+// estirandose boca abajo, boca abajo abierto (las cuatro de las cuevas: CaveDecor.variant), boca arriba con una rodilla
+// levantada, con un brazo sobre la cabeza, y el morir. Las demas posturas de los caidos (a media caida o de rodillas) no
+// son de un esqueleto: cualquier numero pasa a una de estas.
+const QuemadaPostura *restos_postura(int postura);
+// Las sentadas contra algo, sin azar (donde hay en que apoyarse): recostado, contra un madero o una pared, con las piernas
+// estiradas; y encogido, con las rodillas recogidas (el preso de una celda: cave_cell_remains). El origen del clip, en lo
+// de mas atras de la espalda; el cuerpo, hacia su frente (+X del modelo).
+typedef enum { RESTOS_SENTADO, RESTOS_ENCOGIDO, RESTOS_SENTADAS } RestosSentada;
+const QuemadaPostura *restos_sentada(RestosSentada s);
+
+// Un resto: un esqueleto tendido en el suelo, en seco, en una de las posturas de los restos (0..RESTOS_POSTURAS-1).
 typedef struct {
     float x, z, yaw;
     int postura;

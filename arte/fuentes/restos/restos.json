@@ -1,0 +1,51 @@
+{
+ "_origen": "Las paso el usuario el 28/12/2026, durante la v0.27.1, como referencia para tender a los caidos (los esqueletos y los guerreros): mas variedad y mas realismo. Imagenes generadas, de 1152x864; aca, en JPEG. Cada una dice el archivo que subio el usuario y su sha256, y el clip del cuerpo comun que sale de ella (tools/modelos/posturas.py).",
+ "sentado_madero": {
+  "que": "sentado en el suelo y recostado contra un madero: las piernas estiradas y abiertas hacia adelante, la cabeza caida a un lado, un brazo sobre el madero y la mano del otro en el muslo",
+  "imagen": "1798496942788863234609855265660.jpg",
+  "sha256_imagen": "b0b81a595bc62045a7ad502aee9545a4e6d5513675e76befc3ae505fe4365b5b",
+  "clip": "yacer_sentado"
+ },
+ "costado_encogido": {
+  "que": "tendido de costado y encogido: las rodillas dobladas hacia el pecho, los brazos recogidos delante y la cabeza apoyada en una tabla",
+  "imagen": "99c6dfaa-560b-4f42-9d6f-828d7ee99724.webp",
+  "sha256_imagen": "6d5f0cf7e340c7602d8449d2dc9df87579467db16e5ee2cff6b8c96ed619dc71",
+  "clip": "yacer_costado"
+ },
+ "boca_abajo_abierto": {
+  "que": "boca abajo sobre la arena y las tablas: un brazo abierto hacia adelante, el otro doblado junto a la cabeza, las piernas estiradas y algo abiertas, la cabeza vuelta a un lado",
+  "imagen": "1a3417e2-b271-4936-975a-47e22a53930b.webp",
+  "sha256_imagen": "82b4235d2ff69dc2d5f3573c2e07fb57c55a8fb513ac6a24881b8e3def69923a",
+  "clip": "yacer_boca_abajo"
+ },
+ "boca_arriba_abierto": {
+  "que": "boca arriba sobre tablas cruzadas: los brazos abiertos a los costados, las piernas abiertas y la cabeza echada atras y a un lado",
+  "imagen": "4630714c-710b-4576-88c4-94dcf3d59f0f.webp",
+  "sha256_imagen": "83df9d2922645cab5622370f701f2acff2b4e8ba2f58dfe1f055e32f69a786b5",
+  "clip": "yacer_boca_arriba"
+ },
+ "sobre_madero": {
+  "que": "caido sobre un madero: de rodillas detras de las vigas, el pecho y los brazos colgando por encima, la cabeza ladeada",
+  "imagen": "96155ee8-702a-46e4-abee-69e0b63a23ec.webp",
+  "sha256_imagen": "ce39274d0ce8fa2b723e039f1543f5774f47971ea22e0f13e580686311126928",
+  "clip": "(para mas adelante: pide algo de medio metro donde apoyarse)"
+ },
+ "boca_arriba_rodilla": {
+  "que": "boca arriba con una rodilla levantada: un brazo abierto hacia arriba, la mano del otro sobre el vientre, la cabeza ladeada",
+  "imagen": "523f0bfc-0b33-42bd-baad-347e2c596a1d.webp",
+  "sha256_imagen": "261c0099c41ff6d96c791cc4d056730755a8a69166008bcd5958a761d911192d",
+  "clip": "yacer_rodilla"
+ },
+ "boca_arriba_brazo": {
+  "que": "boca arriba, estirado: un brazo sobre la cabeza, el otro junto al cuerpo, las piernas casi juntas y un poco dobladas",
+  "imagen": "31bea8b2-cbcb-44e1-91d0-515578b66a85.webp",
+  "sha256_imagen": "faf008277844a2a0b66384f46014b70e340b98d489d6bce57ea3133befc617b7",
+  "clip": "yacer_brazo"
+ },
+ "boca_abajo_estirado": {
+  "que": "boca abajo, estirandose hacia adelante como quien se arrastraba: los dos brazos al frente, las piernas estiradas atras y la cara contra el suelo",
+  "imagen": "ad6547e9-8485-4088-b44c-47897f363897.webp",
+  "sha256_imagen": "9db88b605ba048f4b59b6eaaf7bd10339522800a7871fcdc3a2ec66d96bd3a54",
+  "clip": "yacer_estirado"
+ }
+}

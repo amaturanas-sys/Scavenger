@@ -1532,6 +1532,27 @@ def test_brutos_hornear(tmp):
     assert np.allclose(c / c.sum(1, keepdims=True), pardo / pardo.sum(), atol=0.01), c
 
 
+def test_posturas(tmp):
+    """Las posturas de los caidos (posturas.py): los dos cuerpos traen las siete, cada una apoyada en el suelo (lo mas
+    bajo de la malla, entre 0 y 2 cm) y tendida (o sentada), y distintas entre si; y escribir el cuerpo otra vez con
+    ellas lo deja del mismo tamano y con los mismos clips (los reemplaza, no los suma)."""
+    import posturas
+    assert posturas.revisar() == []
+    c = posturas.Cuerpo(os.path.join(posturas.ROOT, posturas.CUERPOS[0]))
+    poses = {n: c.piel(*c.esq.pose_inicial(n)) for n in posturas.POSTURAS}
+    nombres = list(poses)
+    for i, a in enumerate(nombres):
+        for b in nombres[i + 1:]:
+            assert np.abs(poses[a] - poses[b]).max() > 0.2, (a, b)
+    copia = os.path.join(tmp, "cuerpo.glb")
+    shutil.copy(c.path, copia)
+    antes = os.path.getsize(copia)
+    cc = posturas.Cuerpo(copia)
+    posturas.escribir(cc, [posturas.clip(cc, *cc.esq.pose_inicial(n), n) for n in posturas.POSTURAS])
+    nombres_glb = [a["name"] for a in posturas.Cuerpo(copia).doc["animations"]]
+    assert os.path.getsize(copia) == antes and len(nombres_glb) == len(set(nombres_glb)) == len(c.doc["animations"])
+
+
 def main():
     tests = [test_convertir, test_convertir_textura, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -1544,7 +1565,7 @@ def main():
              test_hunyuan_lado_de, test_hunyuan_imagen_propia, test_animales_calibrar, test_hunyuan_rasterizar,
              test_remar_remo_de_pie, test_puentes, test_puentes_cimiento, test_murallas, test_murallas_vano,
              test_alisar_aristas, test_personajes_tela_delgada, test_personajes_gemelas, test_personajes_piel_de_manos,
-             test_rigs_escribir_textura, test_brutos_quitar_humo, test_brutos_hornear]
+             test_rigs_escribir_textura, test_brutos_quitar_humo, test_brutos_hornear, test_posturas]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

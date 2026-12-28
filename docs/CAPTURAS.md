@@ -325,11 +325,15 @@ en verano (`--dia 11 --minuto 7`, mundo 1206):
 
 | | |
 |---|---|
-| ![En el canal](capturas/naufragio_canal.png) | **El casco partido, en la orilla del canal** (`--ir naufragio-10-cerca --giro-camara 180 --vista media`): con su roda y sus cuadernas, la pila de ánforas desparramada a un lado y dos esqueletos tendidos en el pasto. Abajo, lo que hace F. |
+| ![En el canal](capturas/naufragio_canal.png) | **El casco partido, en la orilla del canal** (`--ir naufragio-10-cerca --giro-camara 180 --vista media`): con su roda y sus cuadernas, la pila de ánforas desparramada a un lado y dos esqueletos tendidos en el pasto, desde la v0.27.1 en las posturas de las referencias del usuario (uno boca arriba con los brazos abiertos). Abajo, lo que hace F. |
 | ![En el mar](capturas/naufragio_mar.png) | **El pecio, en la costa de los fiordos** (`--ir naufragio-2 --giro-camara 30 --vista media`): la quilla y el fondo aplastados entre las rocas, sobre la playa negra. |
 | ![Registrarlo](capturas/naufragio_registrar.png) | **Registrarlo** (`--ir naufragio-6-cerca --giro-camara 30 --vista media --tecla f 30`): F toma su botín (plata y coral rojo, en el mar) y lo deja registrado en la partida. Atrás, un esqueleto sobre la roca. |
 | ![En el kurgan](capturas/restos_kurgan.png) | **Los restos de un kurgan** (`--ir restos-kurgan --giro-camara 30`): el esqueleto tendido junto al sendero, afuera del anillo de piedras. |
 | ![En la ciudad enterrada](capturas/restos_ciudad.png) | **Los de la ciudad enterrada** (`--ir restos-ciudad --giro-camara 30`): en la arena, afuera de sus casas. |
+| ![En una cueva abandonada](capturas/restos_cueva.png) | **En una cueva abandonada** (v0.27.1, `--cueva abandonada:esqueleto --antorcha --vista media`): en la Cisterna, bajo la luz del agujero de la bóveda, el que cayó por él tendido junto a lo que se derrumbó, con los brazos abiertos; atrás, a la izquierda, otro. |
+| ![En su celda](capturas/restos_celda.png) | **El preso que murió en su celda** (v0.27.1, `--cueva abandonada:esqueleto_celda --antorcha --camara 0.7 --giro-camara -25 --vista cerca`): sentado y encogido contra el muro, con la cabeza caída sobre las rodillas, sobre la paja, detrás de los barrotes. La celda de al lado está vacía. |
+| ![Sentado contra la pared](capturas/restos_sentado.png) | **El sentado contra la pared** (v0.27.1, `--cueva abandonada:esqueleto_sentado --antorcha --camara 0.5 --giro-camara -40 --vista cerca`): recostado contra la roca de una sala, con las piernas estiradas y abiertas y la cabeza caída, como en la referencia `sentado_madero` del usuario. Lo tiene la mitad de las cuevas abandonadas. |
+| ![Los caídos](capturas/quemadas_caidos.png) | **Los soldados caídos de una refriega** (v0.27.1, `--ir quemada-estepa-caidos --vista media --giro-camara 25`): en el borde de la mancha de la estepa, tendidos como en las referencias del usuario: uno estirado boca abajo a la izquierda, dos con sus escudos a la derecha, y más atrás, entre las lanzas y los focos. |
 
 ### Las ciudadelas
 

@@ -86,18 +86,65 @@ static void armar_naufragio(Props *props, const Terrain *t, int i) {
 }
 
 // Los esqueletos (ESQUELETO_ID) llevan los clips del cuerpo comun (src/world/props.c, person_class): cada postura guarda su
-// track (el clip congelado en su tiempo), como los soldados caidos de las tierras quemadas. Solo las tendidas del todo
-// (RESTOS_POSTURAS): la postura de un caido de las tierras quemadas que es un esqueleto pasa a una de ellas.
-static AnimTrack g_track[RESTOS_POSTURAS];
+// track (el clip congelado en su tiempo), como los soldados caidos de las tierras quemadas. Solo las de los restos
+// (restos_postura): la postura de un caido de las tierras quemadas que es un esqueleto pasa a una de ellas.
+static AnimTrack g_track[RESTOS_POSTURAS], g_track_sentado[RESTOS_SENTADAS];
 
 bool ng_draw_esqueleto(Props *props, float x, float y, float z, float yaw, int postura) {
     modelos(props);
     if (!props || !g_m.esqueleto || !props_has_model(props, g_m.esqueleto)) return false;
     int po = ((postura % RESTOS_POSTURAS) + RESTOS_POSTURAS) % RESTOS_POSTURAS;
-    const QuemadaPostura *post = quemada_postura(po);
+    const QuemadaPostura *post = restos_postura(po);
     AnimTrack *tr = &g_track[po];
     if (!tr->clip) tr->clip = post->clip, tr->start = -post->tiempo, tr->rate = 1.0f;
     props_draw_item_track(props, g_m.esqueleto, (Vector3){ x, y + post->sube, z }, yaw, post->clip, 0.0f, 0.0f, tr);
+    return true;
+}
+
+// Lo que ocupa un esqueleto tendido en cada postura, a yaw 0 y desde su origen (de sus huesos, una vez): el medio del cuerpo
+// y hacia donde queda la cabeza vista desde los pies (como el yaw del mundo: (sin, cos)). El medio, entre los talones (10 cm
+// detras de los tobillos) y la coronilla (20 cm mas alla del hueso de la cabeza): 1,7 m de punta a punta.
+static struct {
+    bool hecho, ok;
+    float mx, mz, a;
+} g_tendido[RESTOS_POSTURAS];
+
+static bool tendido(Props *props, int po) {
+    if (g_tendido[po].hecho) return g_tendido[po].ok;
+    g_tendido[po].hecho = true;
+    const QuemadaPostura *post = restos_postura(po);
+    AnimTrack tr = { 0 };
+    tr.clip = post->clip, tr.start = -post->tiempo, tr.rate = 1.0f;
+    Vector3 o = { 0.0f, post->sube, 0.0f }, h, fl, fr;
+    if (!props_bone_point(props, g_m.esqueleto, o, 0.0f, &tr, 0.0f, "head", &h) || !props_bone_point(props, g_m.esqueleto, o, 0.0f, &tr, 0.0f, "foot_l", &fl) ||
+        !props_bone_point(props, g_m.esqueleto, o, 0.0f, &tr, 0.0f, "foot_r", &fr))
+        return false;
+    float px = (fl.x + fr.x) * 0.5f, pz = (fl.z + fr.z) * 0.5f, a = atan2f(h.x - px, h.z - pz);
+    g_tendido[po].mx = (h.x + px) * 0.5f + sinf(a) * 0.05f, g_tendido[po].mz = (h.z + pz) * 0.5f + cosf(a) * 0.05f;
+    g_tendido[po].a = a, g_tendido[po].ok = true;
+    return true;
+}
+
+bool ng_draw_esqueleto_tendido(Props *props, float x, float y, float z, float yaw, int postura) {
+    modelos(props);
+    if (!props || !g_m.esqueleto || !props_has_model(props, g_m.esqueleto)) return false;
+    int po = ((postura % RESTOS_POSTURAS) + RESTOS_POSTURAS) % RESTOS_POSTURAS;
+    if (!tendido(props, po)) return ng_draw_esqueleto(props, x, y, z, yaw, po);
+    // El modelo, girado para que de los pies a la cabeza quede hacia yaw, y corrido para que su medio caiga en (x, z).
+    float giro = yaw - g_tendido[po].a, c = cosf(giro), s = sinf(giro);
+    float ox = g_tendido[po].mx * c + g_tendido[po].mz * s, oz = -g_tendido[po].mx * s + g_tendido[po].mz * c;
+    return ng_draw_esqueleto(props, x - ox, y, z - oz, giro, po);
+}
+
+bool ng_draw_esqueleto_sentado(Props *props, float x, float y, float z, float yaw, RestosSentada s) {
+    modelos(props);
+    if (!props || !g_m.esqueleto || !props_has_model(props, g_m.esqueleto)) return false;
+    int k = s >= 0 && s < RESTOS_SENTADAS ? (int)s : 0;
+    const QuemadaPostura *post = restos_sentada((RestosSentada)k);
+    AnimTrack *tr = &g_track_sentado[k];
+    if (!tr->clip) tr->clip = post->clip, tr->start = -post->tiempo, tr->rate = 1.0f;
+    // Su frente (+X del modelo) hacia yaw: el giro del modelo suma al angulo (sin, cos) del mundo, y +X esta en PI/2.
+    props_draw_item_track(props, g_m.esqueleto, (Vector3){ x, y + post->sube, z }, yaw - 0.5f * PI, post->clip, 0.0f, 0.0f, tr);
     return true;
 }
 
@@ -207,8 +254,7 @@ bool ng_try_search(GameActions *ga, const Props *props, const Terrain *t, const 
     return true;
 }
 
-void ng_update(const Terrain *t, const Player *p, MemoryMap *mem, float now, char *log, size_t len) {
-    (void)now;
+void ng_update(const Terrain *t, const Player *p, MemoryMap *mem, char *log, size_t len) {
     if (!t || !t->world || !mem) return;
     const World *w = t->world;
     for (int i = 0; i < w->wreck_count; i++) {

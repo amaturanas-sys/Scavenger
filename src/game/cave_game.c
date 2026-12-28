@@ -12,6 +12,7 @@
 #include "game/fauna_game.h"
 #include "game/input.h"
 #include "game/inventory_game.h"
+#include "game/naufragios_game.h"
 #include "game/water_game.h"
 #include "raymath.h"
 #include "rlgl.h"
@@ -1009,6 +1010,52 @@ void cv_camera(const Terrain *t, Camera3D *cam, float yaw, float pitch, float di
     cam->target = target;
 }
 
+// Un esqueleto tendido (los restos, src/game/naufragios_game.h), con la luz de donde esta: el medio del cuerpo en (x, z) y la
+// cabeza hacia yaw. Sin su modelo, unos huesos (las piernas, el costillar y el craneo), como la osamenta de las guaridas.
+static void draw_remains(Props *props, float x, float y, float z, float yaw, int pose) {
+    if (Vector3Distance((Vector3){ x, y, z }, g_in.pos) > CS_VIEW) return;
+    props_set_tint(cs_shade(WHITE, (Vector3){ x, y + 0.3f, z }));
+    bool drawn = ng_draw_esqueleto_tendido(props, x, y, z, yaw, pose);
+    props_set_tint(WHITE);
+    if (drawn) return;
+    Color bone = (Color){ 214, 204, 180, 255 };
+    float hx = sinf(yaw), hz = cosf(yaw), sx = hz * 0.11f, sz = -hx * 0.11f;
+    for (int side = -1; side <= 1; side += 2)
+        cs_long_bone((Vector3){ x + sx * (float)side, y + 0.04f, z + sz * (float)side },
+                     (Vector3){ x - hx * 0.78f + sx * 1.8f * (float)side, y + 0.04f, z - hz * 0.78f + sz * 1.8f * (float)side }, 0.028f, bone);
+    cs_ribcage((Vector3){ x + hx * 0.3f, y + 0.03f, z + hz * 0.3f }, yaw, 1.4f, bone);
+    cs_skull((Vector3){ x + hx * 0.72f, y, z + hz * 0.72f }, yaw, 1.3f, bone);
+}
+
+// Un esqueleto sentado contra la pared, con la luz de donde esta (x, z: donde su espalda toca la roca): el preso que murio
+// en su celda (cave_cell_remains), encogido, o el de la pared de una sala (CDEC_SKELETON_SEATED), recostado. Sin su modelo,
+// los huesos tendidos a lo largo de la pared.
+static void draw_seated_remains(Props *props, float x, float y, float z, float yaw, RestosSentada s) {
+    if (Vector3Distance((Vector3){ x, y, z }, g_in.pos) > CS_VIEW) return;
+    props_set_tint(cs_shade(WHITE, (Vector3){ x + sinf(yaw) * 0.3f, y + 0.4f, z + cosf(yaw) * 0.3f }));
+    bool drawn = ng_draw_esqueleto_sentado(props, x, y, z, yaw, s);
+    props_set_tint(WHITE);
+    if (!drawn) draw_remains(props, x + sinf(yaw) * 0.3f, y, z + cosf(yaw) * 0.3f, yaw + PI * 0.5f, 0);
+}
+
+// Los esqueletos de la cueva: los del suelo (CDEC_SKELETON, en una de las cuatro posturas de las cuevas: las primeras de
+// restos_postura), el sentado contra la pared de una sala (CDEC_SKELETON_SEATED: su espalda, a size / 2 detras de su medio)
+// y los presos que murieron en su celda.
+static void draw_skeletons(const Cave *c, Props *props) {
+    int nd = 0;
+    const CaveDecor *d = cs_decor(&nd);
+    for (int i = 0; i < nd; i++) {
+        if (d[i].kind == CDEC_SKELETON) draw_remains(props, d[i].x, d[i].y, d[i].z, d[i].yaw, d[i].variant);
+        if (d[i].kind != CDEC_SKELETON_SEATED) continue;
+        float back = d[i].size * 0.5f;
+        draw_seated_remains(props, d[i].x - sinf(d[i].yaw) * back, d[i].y, d[i].z - cosf(d[i].yaw) * back, d[i].yaw, RESTOS_SENTADO);
+    }
+    for (int i = 0; i < c->object_count; i++) {
+        float x, z, yaw;
+        if (cave_cell_remains(c, i, &x, &z, &yaw)) draw_seated_remains(props, x, c->rooms[c->objects[i].room].floor_y, z, yaw, RESTOS_ENCOGIDO);
+    }
+}
+
 void cv_draw(GameActions *ga, const Combat *cb, Props *props, const Terrain *t, float world_time, float time) {
     const Cave *c = cave_at(t, g_cave);
     if (!c || cs_cave() != g_cave) return;
@@ -1021,6 +1068,7 @@ void cv_draw(GameActions *ga, const Combat *cb, Props *props, const Terrain *t, 
     rlDrawRenderBatchActive();
     rlDisableBackfaceCulling();
     cp_draw(c, done, g_in.pos, time); // src/game/cave_props.c
+    draw_skeletons(c, props);
     float age[CAVE_TRAPS_MAX];
     for (int i = 0; i < CAVE_TRAPS_MAX; i++) age[i] = g_trap_shot[i] >= 0.0f ? g_clock - g_trap_shot[i] : -1.0f;
     cs_draw_traps(c, g_traps, g_ntraps, trap_bits(ga), age, ga->torch_lit, g_in.pos); // D9
@@ -1153,7 +1201,7 @@ bool cv_test_enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, con
         { "pilar", CDEC_PILLAR },       { "lago", CDEC_POOL },          { "escombro", CDEC_RUBBLE }, // los nombres del plan
         { "columna_rota", CDEC_RUIN_COLUMN }, { "marco", CDEC_TIMBER }, { "antorcha_pared", CDEC_WALL_TORCH }, { "tapiz", CDEC_TAPESTRY },
         { "poste", CDEC_POST },         { "fuente", CDEC_SPRING },      { "puerta", CDEC_DOOR },              { "arco", CDEC_ARCH },
-        { "murcielagos", CDEC_BATS },
+        { "murcielagos", CDEC_BATS },   { "esqueleto", CDEC_SKELETON },   { "esqueleto_sentado", CDEC_SKELETON_SEATED },
     };
     char kind[48]; // «forajidos:antorcha_pared» no cabia en 24: se cortaba y se quedaba en la boca
     snprintf(kind, sizeof(kind), "%s", spec);
@@ -1163,14 +1211,21 @@ bool cv_test_enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, con
     int want = -1; // el objeto pedido: la cueva mas cercana que lo tenga
     for (size_t k = 0; k < sizeof(SPOTS) / sizeof(SPOTS[0]); k++)
         if (!strcmp(where, SPOTS[k].name)) want = (int)SPOTS[k].kind;
+    bool remains = !strcmp(where, "esqueleto_celda"); // el preso que murio en su celda (cave_cell_remains)
+    bool seated = !strcmp(where, "esqueleto_sentado"); // el sentado contra la pared: solo lo tiene la mitad de las abandonadas
     const World *w = t->world;
     int best = -1;
     float bd = 1e30f;
     for (int i = 0; i < w->cave_count && i < GA_CAVES; i++) {
         const Cave *c = &w->caves[i];
-        bool has = want < 0;
-        for (int o = 0; o < c->object_count && !has; o++)
-            has = c->objects[o].kind == want && (want != COBJ_CELL || c->objects[o].prisoner);
+        bool has = want < 0 && !remains && !seated;
+        for (int o = 0; o < c->object_count && !has && !seated; o++)
+            has = remains ? cave_cell_remains(c, o, NULL, NULL, NULL) : c->objects[o].kind == want && (want != COBJ_CELL || c->objects[o].prisoner);
+        if (seated && !strcmp(KINDS[c->kind], kind)) { // su decorado: solo al elegir la cueva (--cueva)
+            static CaveDecor dec[CAVE_DECOR_MAX];
+            int nd = cave_decor(c, dec, CAVE_DECOR_MAX);
+            for (int k = 0; k < nd && !has; k++) has = dec[k].kind == CDEC_SKELETON_SEATED;
+        }
         if (strcmp(KINDS[c->kind], kind) != 0 || !has) continue;
         float d = c->x * c->x + c->z * c->z;
         if (d < bd) bd = d, best = i;
@@ -1239,6 +1294,20 @@ bool cv_test_enter(GameActions *ga, Combat *cb, Player *p, const Terrain *t, con
         g_in.yaw = a + PI;
         *cam_yaw = g_in.yaw;
         g_seen |= 1u << room;
+        return true;
+    }
+    if (remains) { // ante la celda, de costado, como «celda»
+        for (int i = 0; i < c->object_count; i++) {
+            if (!cave_cell_remains(c, i, NULL, NULL, NULL)) continue;
+            const CaveRoom *rm = &c->rooms[c->objects[i].room];
+            Vector3 at = obj_pos(c, i);
+            float a = atan2f(rm->x - at.x, rm->z - at.z);
+            g_in.pos = (Vector3){ at.x + sinf(a) * 1.5f, rm->floor_y, at.z + cosf(a) * 1.5f };
+            g_in.yaw = a + PI;
+            *cam_yaw = g_in.yaw + 0.6f;
+            g_seen |= 1u << c->objects[i].room;
+            return true;
+        }
         return true;
     }
     for (size_t k = 0; k < sizeof(DECOR_SPOTS) / sizeof(DECOR_SPOTS[0]); k++) { // ante lo primero de ese decorado, mirandolo
