@@ -12,6 +12,7 @@
 #include "game/talents_game.h"
 #include "game/trade_game.h"
 #include "game/forge_game.h"
+#include "game/naufragios_game.h"
 #include "game/city_game.h"
 #include "game/audio_game.h"
 #include "game/fx_game.h"
@@ -965,6 +966,7 @@ static void interact(GameActions *ga, Troop *troop, Props *props, const Terrain 
     }
     if (near < 0 && t && ct_try_interact(ga, props, t, p, log, len)) return; // la escala, la puerta (src/game/city_game.c)
     if (near < 0 && td_try_loot(ga, t, p)) return;
+    if (near < 0 && t && !loot_near(ga, p) && ng_try_search(ga, props, t, p, log, len)) return; // un naufragio (src/game/naufragios_game.c)
     if (near < 0 && t && wg_at_well(t, p->pos.x, p->pos.z)) {
         start_action(ga, ACTION_FILL_WATER, props, p, log, len);
         return;

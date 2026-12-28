@@ -240,6 +240,13 @@ struct:
 Las armas de los enemigos y de la tribu, y su destreza para parar, no se guardan: salen de su tipo, de su oficio y de su
 id. Las partidas de referencia cargan con el mismo resumen.
 
+La v0.27.0 (los naufragios y los restos) agregó, sin migraciones y al final de su struct:
+- a `GameActions`, `naufragios`: un bit por naufragio del mundo (el i de `World.wrecks`, hasta 32) ya registrado, con su
+  botín tomado. En cero, todos sin tocar.
+
+Los naufragios, sus esqueletos, su botín y los restos de las ruinas no se guardan: salen de la semilla del mundo
+(`docs/MUNDO.md`, «Los naufragios»). Las partidas de referencia cargan con el mismo resumen.
+
 ## El esquema congelado de las partidas planas
 
 `src/game/save_v1.inc` describe con números fijos los structs de las partidas planas (formato 1, hasta la v0.4.3). Se volcó una sola vez, con `sf_dump_c`, desde el esquema de la v0.4.4, que era idéntico al de la v0.4.3, y **no se regenera**: describe archivos viejos, no los structs de hoy.

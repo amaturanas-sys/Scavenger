@@ -7,19 +7,31 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.26.0, lo de Freebuff revisado (desde `claude/scavenger-meal-prep-3f4kri`), con su PR y su
-  release: trae los PR #223, #224, #226 y #227 de Freebuff, que se cierran con un comentario que lo enlaza. Antes, la
+- **La versión:** v0.27.0, los naufragios y los restos (pedido del 28/12, desde `claude/scavenger-meal-prep-3f4kri`),
+  con su PR y su release:
+  - de 16 a 18 naufragios por mundo en la orilla del agua abierta (el mar, el canal y los lagos y ríos que desaguan en
+    ellos), en seco con el agua alta, con las cuatro piezas del usuario pintadas, sus esqueletos tendidos y su botín, que
+    F registra una vez (`GameActions.naufragios`);
+  - el esqueleto del usuario, con el esqueleto del cuerpo común (`brutos.py`), también en las ruinas y entre los caídos
+    de las tierras quemadas;
+  - el escudo de mimbre, el pavés y la guja del usuario.
+
+  Ver [MUNDO.md](MUNDO.md), «Los naufragios», y [CAPTURAS.md](CAPTURAS.md), «Los naufragios y los restos». Antes, la
+  v0.26.0, lo de Freebuff revisado (desde `claude/scavenger-meal-prep-3f4kri`), con su PR y su release: trae los PR
+  #223, #224, #226 y #227 de Freebuff, que se cierran con un comentario que lo enlaza. Antes, la
   v0.25.0, las texturas de la gente y los brutos (la parte 3 del pedido del 25/12, desde
   `claude/scavenger-meal-prep-3f4kri`), con su PR y su release; con ella salen la física del agua (#222) y la escena de
   la entrada a la cueva (#225) de Freebuff, fusionadas el 27/12. Antes, la v0.24.0, el agua estilizada (PR #219, de
   Freebuff), publicada el 26/12 con el APK y el ZIP de Windows, y la v0.23.0 (las armas de la gente, la segunda de las tres partes del pedido del 25/12, desde
   `claude/scavenger-meal-prep-3f4kri`) y la v0.22.0 (las monturas y los corrales, PR #220, con lo del PR #218 de
   Freebuff), publicadas el 26/12 con su release.
-- **Sigue:** los naufragios y los esqueletos (pedido del 28/12, en su propio PR, como v0.27.0): el escudo de mimbre,
-  el pavés y la guja que hizo el usuario; el esqueleto con armadura, riggeado y tendido con las posturas de los caídos;
-  los restos de naves y las ánforas en la orilla del mar, del canal y de las aguas que desaguan al mar, con esqueletos
-  y botín guardado en la partida; y restos también en ruinas, cuevas y tierras quemadas. Las mallas y las imágenes del
-  usuario van a `arte/fuentes/naufragios/` con su procedencia.
+- **Sigue:** lo que pida el usuario. De los naufragios quedó afuera, para decidir:
+  - los esqueletos en las cuevas abandonadas y en las celdas;
+  - en verano, el pasto alto tapa a veces a los tendidos en las ruinas;
+  - no hay lingote de cobre en el inventario: el pecio da mineral de cobre, que se funde en la forja.
+
+  Visto de paso, sin tocar: `forge_update` (`src/game/forge_game.c`) pasa `now` como radio a `memmap_add_marker`, así
+  que, con cualquier marca en el mapa, la veta nueva no se marca aunque el aviso lo diga.
 - **La revisión de lo último de Freebuff (Claude Code, 28/12, pedida por el usuario):**
   - **lo fusionado:** el agua estilizada (#219) se ve bien; en la física del agua (#222), `flota_paso` medía lo hundido
     una sola vez por paso y ahora lo vuelve a medir en cada subpaso (el arrastre de la corriente, también); la escena de
@@ -388,6 +400,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los naufragios y los restos, pedido del usuario con sus mallas y sus imágenes (v0.27.0). Las nueve mallas y diez imágenes, en `arte/fuentes/naufragios` y `arte/fuentes/props` con su procedencia; pintadas con `hunyuan_pintar.py --naufragios`. El escudo de mimbre, el pavés y la guja (enderezada), con `patron.py`. El esqueleto, con el del cuerpo común (`brutos.py esqueleto`, `person_class`), tendido solo en las cinco posturas de los caídos del todo (`RESTOS_POSTURAS`). Los naufragios (`place_wrecks`, `world_river_open`, `world_lake_open`): de 16 a 18 por mundo, en seco con el agua alta (`WORLD_WRECK_FLOOD`), con sus esqueletos, sus ánforas y su botín, que F registra una vez (`naufragios_game.c`, `GameActions.naufragios`); los restos de las ruinas, sin nada encima (`restos_en_sitio`, `bk_site_variant`), y uno de cada cuatro caídos de las tierras quemadas. Pruebas nuevas: `test_naufragios_mundo`, `test_naufragios_restos_botin` y `test_restos_ruinas`. Las capturas, en CAPTURAS.md. Queda para decidir: los restos en las cuevas.
 - **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la revisión de lo último de Freebuff, pedida por el usuario: trae sus PR #223, #224, #226 y #227 y los arregla y completa. La escena de la cueva (#225) se salta (Esc, Enter, F, clic o toque; `cave_cine_skip`) y encuadra la boca entera; la flotación (#222) vuelve a medir lo hundido en cada subpaso; en la fauna (#227), la escolta ya no ataca a los demás enemigos, nadie se agarra a un jinete (`FaunaHuman.mounted`) y el peligro despierta al que duerme junto a su cuenco (`ANIMAL_SLEEP_SENSE`); no se entra a la cueva con un animal agarrado. Pruebas nuevas: `test_cave_cine_skip` y `test_animals_canid_escort_rider_wake`; capturas nuevas (`cueva_escena`, `llamas_fogata`, `llamas_antorcha`, `fauna_agarre`) y dos rehechas. Con el OK del usuario: el PR, la v0.26.0 y su release, y los cuatro PR de Freebuff cerrados con un comentario que lo enlaza. **Falta:** la lámina no se ve en `--ir trenzado` (ahí no hay celdas a ras): mirarla en un banco de grava en verano.
 - **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la parte 3 del pedido del 25/12, las texturas: la ficha de las 80 figuras antes y después (en PDF, al usuario); las 68 personas rearmadas sin volver a pintar, con lo de atrás leído en su propio triángulo de la pintada, las manos del tono de la cara y la piel solo donde va; los seis brutos con su textura de 256 px, con la luz de su imagen y sin el humo de los hombros, y el de bronce otra vez de 2,68 m. Con la v0.25.0 y su release, que llevan también la física del agua (#222) y la escena de la cueva (#225) de Freebuff. Sigue: revisar y mejorar lo último de Freebuff (los PR #223, #224, #226 y #227 y lo fusionado), que pidió el usuario el 28/12.
 - **2026-12-28 · Freebuff · `freebuff/fauna-combate`:** lo que pidio el usuario despues del primer PR: solo los canidos domesticados y las fieras domadas de tierra duermen junto a su cuenco (`animal_sleeps_at_bowl`); los canidos salvajes (ferales) y demas predatores sociales cazan y rondan el mundo en manada (rumbos de 25–110 m, hambre 0,35; los solitarios siguen territoriales); con ventisca o tormenta (`climate_harsh`), los animales de tierra (tambien los de la tribu lejos del jugador) se guarecen en cuevas, rocas y bajo arboles (`MODE_SHELTER`, `terrain_shelter_near`, `FaunaCtx.harsh`/`FaunaCtx.shelter`). Pruebas: `test_animals_canid_sleep_escort_howl` al dia y nueva `test_animals_pack_roam_and_shelter`. **Falta:** el CI y el OK del usuario para fusionar el PR.

@@ -10,6 +10,7 @@
 #include "rlgl.h"
 #include "sim/lang.h"
 #include "game/fx_game.h"
+#include "game/naufragios_game.h"
 #include "world/hearth.h"
 
 #define QG_STEP 2.0f // m: cada cuanto se apoya la cinta de una grieta en el suelo
@@ -220,9 +221,11 @@ static void dibujar_mancha(Props *props, const Terrain *t, int s, Vector3 eye) {
             poner(props, g_m.caido[c->kind == QCOSA_CAIDO_BOCA_ABAJO], c->x, y, c->z, c->yaw, 0.0f, 0.0f, 0.02f);
             break;
         }
-        case QCOSA_CUERPO: // un soldado de la gente, quieto en su postura
+        case QCOSA_CUERPO: // un soldado de la gente, quieto en su postura; uno de cada cuatro, ya un esqueleto (v0.27.0)
             props_set_tint(tiznado(luz, k));
-            soldado_caido(props, c, (Vector3){ c->x, y, c->z });
+            if (!quemada_cuerpo_esqueleto(t->world->seed ^ ((uint32_t)g_patch[s].sitio * 2654435761u), i) ||
+                !ng_draw_esqueleto(props, c->x, y, c->z, c->yaw, c->pose))
+                soldado_caido(props, c, (Vector3){ c->x, y, c->z });
             break;
         case QCOSA_LANZA: // clavada: el regaton en el suelo (su origen es el agarre), la punta arriba
             props_set_tint(tiznado(luz, 0.5f * k));

@@ -3,7 +3,7 @@
 > Generado por `tools/assets/inventario.py doc` a partir de [`assets/inventario.tsv`](../assets/inventario.tsv).
 > No editar a mano: edita el TSV y regenera.
 
-**906 objetos** · 512 con modelo · 394 pendientes.
+**912 objetos** · 518 con modelo · 394 pendientes.
 
 Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego lo carga solo y, mientras falte, dibuja un marcador con sus medidas. Convenciones de importación: [assets/models/README.md](../assets/models/README.md).
 
@@ -23,8 +23,8 @@ Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego
 | [Vestimenta (personalización)](#vestimenta) | 29 | 29 | 0 | 0 | 0 |
 | [Accesorios: amuletos, tatuajes, arreos y mensajes](#accesorio) | 33 | 32 | 0 | 1 | 0 |
 | [Maquinaria de asedio](#asedio) | 5 | 5 | 0 | 0 | 0 |
-| [Utilería y consumibles](#utileria) | 179 | 80 | 0 | 99 | 0 |
-| [Personajes y NPCs](#personaje) | 121 | 43 | 0 | 78 | 0 |
+| [Utilería y consumibles](#utileria) | 184 | 80 | 0 | 104 | 0 |
+| [Personajes y NPCs](#personaje) | 122 | 43 | 0 | 79 | 0 |
 
 ## Etiquetas
 
@@ -777,6 +777,11 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `utileria.objeto.lena` | Haz de leña | 0.46x0.22x0.82 | 40 | importado | `uso:recolectable` `material:madera` `formato:voxel` | Material de fogatas, hogueras y hornos. Voxeles armados a mano (tools/voxeles/estructuras.py lena), celdas de 2 cm: los restos de madera lavada de las fotos de referencia del usuario, dos ramas gruesas grises y pardas con su veta, nudos y los cortes claros, cruzadas sobre una mas fina. |
 | `utileria.restos.caido_espaldas` | Caído de espaldas (con su escudo roto) | 0.96x0.80x1.90 | 2500 | importado | `rig:ninguno` `formato:modelo` | Los caídos de las tierras quemadas (src/sim/quemadas.h): la malla del usuario (Hunyuan3D, arte/fuentes/quemadas), pintada desde su imagen. El juego la tiñe (bronce o cuero, sangre o tizne) para que no se repita. |
 | `utileria.restos.caido_boca_abajo` | Caído boca abajo (quemado) | 0.77x0.82x1.90 | 2500 | importado | `rig:ninguno` `formato:modelo` | Los caídos de las tierras quemadas (src/sim/quemadas.h): la malla del usuario (Hunyuan3D, arte/fuentes/quemadas), pintada desde su imagen. El juego la tiñe (bronce o cuero, sangre o tizne) para que no se repita. |
+| `utileria.restos.esqueleto_tablas` | Restos: un esqueleto sobre las tablas | 2.6x0.76x2.57 | 2500 | importado | `rig:ninguno` `formato:modelo` `uso:decorado` `material:madera` | Un esqueleto tendido sobre las tablas de un naufragio, con el casco y la espada al lado: la malla del usuario (Hunyuan3D, arte/fuentes/naufragios: hy3d-model_7.glb), pintada desde su imagen (esqueleto_tablas.jpg). Junto a algunos naufragios, en vez de un esqueleto en el suelo (docs/MUNDO.md, «Los naufragios»). |
+| `utileria.naufragio.casco` | Naufragio: el casco partido | 3.6x3.15x6.5 | 5000 | importado | `bioma:cualquiera` `uso:decorado` `material:madera` `formato:modelo` | Las piezas de los naufragios (docs/MUNDO.md, «Los naufragios»): la malla del usuario (Hunyuan3D, arte/fuentes/naufragios: hy3d-model_3.glb), pintada desde su imagen (casco.jpg). La proa entera con su roda, las cuadernas y los bancos, y la popa rota. |
+| `utileria.naufragio.tramo` | Naufragio: un tramo de casco | 4x1.9x4 | 5000 | importado | `bioma:cualquiera` `uso:decorado` `material:madera` `formato:modelo` | Las piezas de los naufragios (docs/MUNDO.md, «Los naufragios»): la malla del usuario (Hunyuan3D, arte/fuentes/naufragios: hy3d-model_8.glb), pintada desde su imagen (tramo.jpg). Un tramo de casco con sus cuadernas, dos bancos, cabos y piedras. |
+| `utileria.naufragio.pecio` | Naufragio: el pecio con su carga | 4.8x1.47x6.5 | 5000 | importado | `bioma:cualquiera` `uso:decorado` `material:madera` `formato:modelo` | Las piezas de los naufragios (docs/MUNDO.md, «Los naufragios»): la malla del usuario (Hunyuan3D, arte/fuentes/naufragios: hy3d-model_4.glb), pintada desde su imagen (pecio.jpg). La quilla y el fondo aplastados, con anforas rotas y lingotes de cobre en forma de piel de buey. |
+| `utileria.naufragio.anforas` | Naufragio: la carga de anforas | 3.2x1.2x3.2 | 4000 | importado | `bioma:cualquiera` `uso:decorado` `material:barro` `formato:modelo` | Las piezas de los naufragios (docs/MUNDO.md, «Los naufragios»): la malla del usuario (Hunyuan3D, arte/fuentes/naufragios: hy3d-model_5.glb), pintada desde su imagen (anforas.jpg). La carga desparramada: anforas enteras y rotas, con tablas y conchas. |
 | `utileria.material.troncos` | Troncos | 0.4x0.4x2 | 40 | pendiente | `uso:recolectable` `uso:material` `material:madera` | Material del acopio de la tribu. |
 | `utileria.material.piedra` | Piedras | 0.4x0.33x0.48 | 30 | importado | `uso:recolectable` `uso:material` `material:piedra` `formato:voxel` | Material del acopio de la tribu. Voxeles armados a mano (tools/voxeles/estructuras.py piedras), celdas de 2.5 cm: un monton de cinco piedras de campo grises y pardas, facetadas. |
 | `utileria.material.barro` | Barro (adobe) | 0.36x0.3x0.4 | 30 | importado | `uso:recolectable` `uso:material` `material:barro` `formato:voxel` | Material del acopio de la tribu. Voxeles armados a mano (tools/voxeles/estructuras.py barro), celdas de 2 cm: la loma de barro rojizo, mas oscuro donde esta mojado, con dos adobes cortados al costado. |
@@ -1050,4 +1055,5 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `personaje.bruto.bronce` | Bruto de las tierras quemadas (coraza de bronce) | 1.47x2.68x0.63 | 4000 | importado | `rig:humanoide` `clips:clase` `talla:gigante` `faccion:salvaje` | La malla del usuario (Hunyuan3D, arte/fuentes/quemadas: hy3d-model_41.glb), pintada desde su imagen (bruto_bronce.jpg) y horneada en una textura de 256 px con la luz de su imagen, con el esqueleto del gigante a su medida y sus pesos (tools/modelos/brutos.py); sin clips: los del gigante, a su medida. |
 | `personaje.bruto.puas` | Bruto de las tierras quemadas (puas) | 1.53x2.70x0.58 | 4000 | importado | `rig:humanoide` `clips:clase` `talla:gigante` `faccion:salvaje` | La malla del usuario (Hunyuan3D, arte/fuentes/quemadas: hy3d-model_42.glb), pintada desde su imagen (bruto_puas.jpg) y horneada en una textura de 256 px con la luz de su imagen, con el esqueleto del gigante a su medida y sus pesos (tools/modelos/brutos.py); sin clips: los del gigante, a su medida. |
 | `personaje.bruto.jabali` | Bruto de las tierras quemadas (piel de jabali) | 1.50x2.70x0.59 | 4000 | importado | `rig:humanoide` `clips:clase` `talla:gigante` `faccion:salvaje` | La malla del usuario (Hunyuan3D, arte/fuentes/quemadas: hy3d-model_43.glb), pintada desde su imagen (bruto_jabali.jpg) y horneada en una textura de 256 px con la luz de su imagen, con el esqueleto del gigante a su medida y sus pesos (tools/modelos/brutos.py); sin clips: los del gigante, a su medida. |
+| `personaje.restos.esqueleto` | Restos: el esqueleto de un guerrero | 0.96x1.69x0.32 | 2400 | importado | `rig:humanoide` `clips:clase` `talla:comun` `uso:decorado` | La malla del usuario (Hunyuan3D, arte/fuentes/naufragios: hy3d-model_6.glb), pintada desde su imagen (esqueleto.jpg) y horneada en una textura de 256 px con la luz de su imagen, con el esqueleto del cuerpo comun a su medida y sus pesos (tools/modelos/brutos.py); sin clips: los del cuerpo comun, que el juego tiende en el suelo con las posturas de los caidos. |
 

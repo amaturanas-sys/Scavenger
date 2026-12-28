@@ -1702,6 +1702,8 @@ uint32_t bk_variant_seed(BkType t, Region r, int variant) {
     return t == BK_GATE ? (h & ~1u) | (uint32_t)(variant & 1) : h; // la puerta: la paridad de la variante (de que lado cierra)
 }
 
+int bk_site_variant(float x, float z) { return (int)(fabsf(x) * 0.37f + fabsf(z) * 0.61f) % BK_VARIANTS; }
+
 bool bk_build(BkType t, Region r, uint32_t seed, bool small, VoxGrid *g, BkInfo *info) {
     BkInfo dummy;
     if (!info) info = &dummy;

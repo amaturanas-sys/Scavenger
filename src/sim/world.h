@@ -176,6 +176,31 @@ typedef struct {
     SiteKind kind;
 } WorldSite;
 
+// Los naufragios (v0.27.0, docs/MUNDO.md, «Los naufragios»): restos de naves en la orilla del mar, del canal del bosque
+// y de los lagos y rios que desaguan al mar (world_lake_open, world_river_open), al final de todo y con su propio azar.
+// Cada uno, con su pieza, sus esqueletos y su botin (src/sim/naufragios.h).
+#define WRECKS_MAX 24 // las partidas guardan los registrados en una mascara de 32 (GameActions.naufragios)
+typedef enum {
+    WRECK_CASCO,   // el casco partido: la proa con su roda y las cuadernas
+    WRECK_TRAMO,   // un tramo de casco con sus bancos
+    WRECK_PECIO,   // el pecio aplastado, con anforas y lingotes de cobre
+    WRECK_ANFORAS, // la carga desparramada: una pila de anforas
+    WRECK_KINDS
+} WreckKind;
+typedef enum { WRECK_SEA, WRECK_CANAL, WRECK_LAKE, WRECK_RIVER, WRECK_SHORES } WreckShore; // el agua de su orilla
+typedef struct {
+    float x, z;    // en seco, a WORLD_WRECK_DRY m del agua alta (WORLD_WRECK_FLOOD)
+    float yaw;     // el giro de la pieza, como el de los modelos: su +X (su largo) va hacia (cos yaw, -sin yaw), a lo largo de la orilla
+    float ux, uz;  // hacia el agua
+    WreckKind kind;
+    WreckShore shore;
+    uint32_t seed; // de el salen sus esqueletos, sus posturas y su botin
+} Wreck;
+#define WORLD_WRECK_DRY 2.5f    // m de la linea del agua alta, tierra adentro
+#define WORLD_WRECK_FLOOD 3.0f  // la crecida con que se mide esa agua: la mas alta (la de world_footprint_dry), asi los naufragios y
+                                // sus restos quedan en seco todo el año; en la estacion seca, el agua se retira de ellos
+#define WORLD_WRECK_APART 450.0f // m entre dos naufragios
+
 typedef struct {
     uint32_t seed;
     // Mientras world_generate pone los lugares, world_height usa la orilla de los lagos de la v0.14 (sin la cresta):
@@ -212,6 +237,8 @@ typedef struct {
     float camp_height;                // altura del llano del campamento (origen)
     Waterfall falls[FALLS_MAX];
     int fall_count;
+    Wreck wrecks[WRECKS_MAX]; // los naufragios (v0.27.0), al final de todo
+    int wreck_count;
 } World;
 
 // Lo que ocupa cada cosa del mundo (m de radio alrededor de su centro): nada de eso cae en el agua.
@@ -261,6 +288,10 @@ float world_lake_shore(const World *w, int i);
 // rios (el mar no crece). kind (si no es NULL): que agua es. Es el agua completa, la de los cauces llenos:
 // sirve para no construir en un cauce. La de cada estacion (seca o helada) es world_water_now.
 float world_water(const World *w, float x, float z, float flood, WaterKind *kind);
+// El agua abierta (v0.27.0): un tramo de rio que termina en el mar o en el canal, por su cadena de tramos y de lagos; un
+// lago que desagua en uno de esos. Los naufragios van a sus orillas.
+bool world_river_open(const World *w, int river);
+bool world_lake_open(const World *w, int lake);
 
 // ------------------------------------------------------------------ las estaciones del agua
 // docs/AGUA.md, fase 2. Lo que hace falta del clima (src/sim/climate.h) para saber como esta cada agua:

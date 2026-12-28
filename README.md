@@ -274,6 +274,24 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Los naufragios y los restos (v0.27.0):
+- **Los naufragios:** de 16 a 18 por mundo, varados en la orilla del mar, del canal del bosque y de los lagos y ríos que
+  desaguan en ellos (`world_river_open`, `world_lake_open`), en seco con el agua alta, lejos de la gente y entre sí
+  (`place_wrecks`). Son las cuatro mallas del usuario, pintadas desde su imagen: el casco partido, un tramo de casco, el
+  pecio con su carga y la pila de ánforas, apoyadas en la pendiente de la orilla (`src/game/naufragios_game.c`).
+- **Sus muertos:** el esqueleto con armadura del usuario, riggeado con el esqueleto del cuerpo común
+  (`tools/modelos/brutos.py`) y tendido con las posturas de los caídos: de 0 a 3 junto a cada naufragio, del lado de la
+  tierra; a veces, el del usuario sobre las tablas de la nave.
+- **Su botín:** al verlo queda en el mapa, y F lo registra una vez (`GameActions.naufragios`, en la partida): plata (más
+  en el mar), el cobre de la carga, perlas, coral o ámbar, joyas de bronce, plata u oro y, a veces, el casco y el sable de
+  bronce de un muerto (`naufragio_botin`).
+- **Los restos en otros lugares:** esqueletos en la fortaleza derruida, la ciudad enterrada, el kurgan y el asentamiento
+  antiguo, sin nada encima (`restos_en_sitio`), y uno de cada cuatro caídos de las tierras quemadas.
+- **El equipo nuevo del usuario:** el escudo de mimbre (el de los nómadas), el pavés (el de los soldados del imperio) y
+  la guja, pintados desde sus imágenes (`tools/modelos/patron.py`).
+
+Pruebas: `test_naufragios_mundo`, `test_naufragios_restos_botin` y `test_restos_ruinas`, nuevas.
+
 Lo de Freebuff, revisado (v0.26.0):
 - **Las llamas en gota:** las antorchas, las lámparas, la punta de las flechas encendidas, las puertas que arden y las
   fogatas dejan las esferas y los conos: lenguas en gota por capas, de la roja de fuera al corazón casi blanco, que

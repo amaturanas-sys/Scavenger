@@ -270,6 +270,14 @@ shot quemadas_torreon 90 --dia 11 --minuto 7 --ir quemada-estepa-ruina-6 --dron 
 shot quemadas_campo 90 --dia 11 --minuto 7 --ir quemada-estepa-ruina-16 --dron 14 --camara 0.6
 shot quemadas_bruto 90 --dia 11 --minuto 7 --ir quemada-bosque-bruto --vista media
 shot quemadas_brasas 400 --dia 11 --minuto 25 --ir quemada-bosque-cerca --vista media
+# Los naufragios y los restos (docs/MUNDO.md, «Los naufragios»): el casco en la orilla del canal con su pila de anforas y
+# sus esqueletos, el pecio en la costa de los fiordos, F que lo registra (y lo que trae), y los esqueletos del kurgan y de
+# la ciudad enterrada.
+shot naufragio_canal 60 --dia 11 --minuto 7 --ir naufragio-10-cerca --giro-camara 180 --vista media
+shot naufragio_mar 60 --dia 11 --minuto 7 --ir naufragio-2 --giro-camara 30 --vista media
+shot naufragio_registrar 60 --dia 11 --minuto 7 --ir naufragio-6-cerca --giro-camara 30 --vista media --tecla f 30
+shot restos_kurgan 60 --dia 11 --minuto 7 --ir restos-kurgan --giro-camara 30
+shot restos_ciudad 60 --dia 11 --minuto 7 --ir restos-ciudad --giro-camara 30
 # Las ciudadelas (docs/PLAN_CIUDADELAS.md): cada capital desde arriba, para compararla con su vista
 # (arte/fuentes/mundo/ciudadelas); un fuerte de la estepa seca y las escaleras derechas del bosque.
 for r in estepa bosque altiplano fiordos desierto; do
