@@ -11,14 +11,16 @@ arte/fuentes/quemadas/modelos; de donde salio cada una, en quemadas.json), pinta
 2. Lo que salio mal de la imagen (LIMPIAR): el humo y las llamas de los hombros, que Hunyuan3D hizo bultos (los de
    bruto_bronce y bruto_puas, y uno del hombro izquierdo de bruto_jabali), aplastados hasta el alto de la hombrera (lo
    que sube sobre el, a un quinto) y, lo que de ellos tenia color de llama, del color de la armadura de alrededor.
-3. De frente a +X (las mallas miran a +Z), la izquierda a -Z, los pies en el suelo y del alto del inventario (2,7 m).
+3. De frente a +X (las mallas miran a +Z), la izquierda a -Z, los pies en el suelo y de 2,7 m (ALTO; no el alto de su
+   fila del inventario, que es lo medido despues de reducir: con el, cada vez que se rearmaba quedaba mas bajo).
 4. El esqueleto del gigante, a esa altura, llevado a la malla por un warp de placas delgadas (rigs.warp) entre las marcas
    de los dos cuerpos (marcas: la coronilla, el cuello, el pecho, la cadera y, de cada lado, el tobillo, la punta del pie,
    la rodilla, la mano, la punta de los dedos, el codo y el hombro). Los huesos giran como los del gigante: solo se
    corren sus articulaciones.
-5. La malla reducida a su tris_max, con el color de la cara mas cercana de la pintada y la luz del sol horneada
-   (lowres.SUN), y los pesos del punto mas cercano del gigante deformado, de la misma parte del cuerpo (partes: la cabeza,
-   el tronco, cada brazo y cada pierna, por el hueso mas cercano), suavizados (rigs.pesos_de, rigs.suavizar_pesos).
+5. La malla reducida a su tris_max, con su textura de 256 px horneada de la pintada y con la luz de su imagen (hornear;
+   hasta la v0.23.0, el color plano de la cara mas cercana), la luz del sol en el color de los vertices (lowres.SUN), y
+   los pesos del punto mas cercano del gigante deformado, de la misma parte del cuerpo (partes: la cabeza, el tronco,
+   cada brazo y cada pierna, por el hueso mas cercano), suavizados (rigs.pesos_de, rigs.suavizar_pesos).
 Escribe assets/models/personaje/bruto/<id>.glb sin clips (clips:clase: el juego le pone los del gigante a su medida, como
 a la gente: src/world/props.c) y su fila del inventario al dia (su caja e importado). Con --vistas, para revisarlo:
 cada bruto de frente y de lado con su esqueleto, y sus clips de caminar, correr, el golpe pesado y morir, cuadro a cuadro.
@@ -39,6 +41,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "assets"))
 
 QUEMADAS = os.path.join(ROOT, "arte", "fuentes", "quemadas")
 GIGANTE = "personaje.base.cuerpo_gigante"
+ALTO = 2.7  # el alto de los brutos (docs/MUNDO.md), antes de reducir
 # nombre: (id del inventario, lo que se limpia: None, o (el alto de la hombrera en la malla de Hunyuan3D, de -1 a 1, y
 # los lados de sus bultos: +1 el de su +X, -1 el de su -X)).
 BRUTOS = {
@@ -54,8 +57,18 @@ LIMPIAR_QUEDA = 0.2  # lo que queda de lo que sube sobre la hombrera
 FALDON_ABAJO = 0.26  # el faldon (faldon): de la rodilla (de la altura) a la pelvis,
 FALDON_DE = 0.06     # desde esta distancia al eje del muslo (de la altura) va pasando a la pelvis,
 FALDON_A = 0.10      # y desde esta, del todo
-NOTA = ("La malla del usuario (Hunyuan3D, arte/fuentes/quemadas: {malla}), pintada desde su imagen ({imagen}), con el "
-        "esqueleto del gigante a su medida y sus pesos (tools/modelos/brutos.py); sin clips: los del gigante, a su medida.")
+NOTA = ("La malla del usuario (Hunyuan3D, arte/fuentes/quemadas: {malla}), pintada desde su imagen ({imagen}) y horneada "
+        "en una textura de 256 px con la luz de su imagen, con el esqueleto del gigante a su medida y sus pesos "
+        "(tools/modelos/brutos.py); sin clips: los del gigante, a su medida.")
+# La textura (desde la v0.25.0; antes, un color plano por cara): TEX x TEX, como la de la gente, con COLORES colores (el
+# pixelado) y las islas del atlas estiradas TEX_BORDE px. La pintada de Hunyuan3D sale mas oscura que la imagen (la
+# mediana de su brillo de frente, de 43 a 53 contra 56 a 69) y con menos contraste: se lleva a la de la imagen.
+TEX = 256
+TEX_BORDE = 3
+COLORES = 40
+GRIS = np.array([0.299, 0.587, 0.114])
+FONDO_DIST = 40.0  # lo que se aleja esto del color del borde de la imagen (un fondo liso) es la figura
+HUMO_CLARO = 150.0  # en los bultos de los hombros, lo mas claro es humo (el 95 % de la armadura de alrededor, hasta 108)
 # Las partes del cuerpo, por sus huesos (los de humanoide.PARTS, sin repetir: cada uno en la suya).
 PARTES = (("neck_01", "head"), ("pelvis", "spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r"),
           ("upperarm_l", "lowerarm_l", "hand_l"), ("upperarm_r", "lowerarm_r", "hand_r"),
@@ -63,35 +76,123 @@ PARTES = (("neck_01", "head"), ("pelvis", "spine_01", "spine_02", "spine_03", "c
 
 
 def pintada(nombre):
-    """La malla pintada (vertices, caras) y el color de cada cara: el de su textura en el medio de su UV."""
+    """La malla pintada (vertices, caras), el color de cada cara (el de su textura en el medio de su UV), las UV de las
+    esquinas de cada cara (caras, 3, 2) y la textura (alto, ancho, 3)."""
     import trimesh
     m = trimesh.load(os.path.join(QUEMADAS, "pintadas", nombre + ".glb"), force="mesh", process=False)
     v, f = np.asarray(m.vertices, float), np.asarray(m.faces, np.int64)
     img = np.asarray(m.visual.material.baseColorTexture.convert("RGB"), float)
-    c = np.asarray(m.visual.uv, float)[f].mean(1)
+    uvc = np.asarray(m.visual.uv, float)[f]
+    c = uvc.mean(1)
     h, w = img.shape[:2]
     px = np.clip(np.round((c[:, 0] % 1.0) * (w - 1)), 0, w - 1).astype(int)
     py = np.clip(np.round((1.0 - c[:, 1] % 1.0) * (h - 1)), 0, h - 1).astype(int)
-    return v, f, img[py, px]
+    return v, f, img[py, px], uvc, img
 
 
-def soldar(v, f, col):
-    """Los vertices repetidos (las costuras de la UV), uno solo; sin las caras que quedan sin area."""
+def soldar(v, f, col, *junto):
+    """Los vertices repetidos (las costuras de la UV), uno solo; sin las caras que quedan sin area (y sin lo suyo en cada
+    arreglo de junto, uno por cara, que vuelven despues de col)."""
     _, ui, inv = np.unique(np.round(v, 6), axis=0, return_index=True, return_inverse=True)
     f2 = inv.ravel()[f]
     ok = (f2[:, 0] != f2[:, 1]) & (f2[:, 1] != f2[:, 2]) & (f2[:, 0] != f2[:, 2])
-    return v[ui], f2[ok], col[ok]
+    return (v[ui], f2[ok], col[ok]) + tuple(a[ok] for a in junto)
+
+
+def brillo_imagen(ruta):
+    """La luz de la figura en su imagen: la mediana y el rango intercuartil de su brillo, sin el fondo (liso: lo que esta
+    a menos de FONDO_DIST del color de su borde)."""
+    from PIL import Image
+    im = np.asarray(Image.open(ruta).convert("RGB"), float)
+    borde = np.concatenate([im[0], im[-1], im[:, 0], im[:, -1]])
+    luz = im[np.linalg.norm(im - np.median(borde, axis=0), axis=-1) > FONDO_DIST] @ GRIS
+    return float(np.median(luz)), np.percentile(luz, (25, 75))
+
+
+def quitar_humo(tex, uvc, bulto, hombrera, armadura):
+    """La textura tex (alto, ancho, 3) sin el humo ni las llamas de los hombros (uvc: las UV de cada cara (n, 3, 2), con
+    el origen abajo, como las da trimesh). Pasa al color de la armadura de alrededor:
+    - en las caras del bulto (las que limpiar aplasto), cada texel de color de llama o claro (mas de HUMO_CLARO en algun
+      canal: el humo rosado);
+    - en las de la hombrera (hasta 0,2 debajo del bulto), solo lo claro: el bronce de bruto_bronce es de color de llama.
+    Por cara no alcanza: el medio de una cara puede ser de la armadura y lo demas, de humo."""
+    import personajes
+    alto, ancho = tex.shape[:2]
+    tex = tex.copy()
+    for caras, con_llama in ((bulto, True), (hombrera, False)):
+        p2 = np.stack([uvc[caras][..., 0] * ancho, (1.0 - uvc[caras][..., 1]) * alto], axis=-1)
+        for _, fil, col, _, _, _ in personajes.triangulos(p2, ancho, alto):
+            c = tex[fil, col]
+            humo = c.max(1) > HUMO_CLARO
+            if con_llama:
+                humo |= llama(c)
+            tex[fil[humo], col[humo]] = armadura
+    return tex
+
+
+def hornear(vr, fr, Pc, uvc, tex, figura, nombre, tam=TEX):
+    """La textura de tam x tam de la malla reducida (vr, fr), horneada de la pintada (Pc: sus caras (n, 3, 3), en las
+    mismas coordenadas; uvc, sus UV; tex, su textura), con la luz de la imagen (figura: la mediana y el rango
+    intercuartil de su brillo, brillo_imagen):
+    - el atlas, de xatlas, con TEX_BORDE px entre las islas;
+    - cada texel, del triangulo de la pintada mas cercano de cara al mismo lado (personajes.color_pintado con normales:
+      un manto delgado tiene la cara de adentro a milimetros, y ninguna vista de Hunyuan3D la vio);
+    - el brillo, como en personajes.calibrar_pintada: lo de frente (el bruto mira a +X), a la mediana de la imagen y
+      con su contraste (de 0,7 a 1,4 veces), con los tres canales por el mismo factor (el matiz y la saturacion quedan:
+      sumando lo mismo a los tres, el bronce salia palido);
+    - la paleta de COLORES colores, y las islas, estiradas hacia afuera (lo vacio, de su texel mas cercano).
+    Devuelve (los vertices de vr de cada esquina, sus uv (caras, 3, 2), la imagen (tam, tam, 3) y el color del medio de
+    cada cara)."""
+    import xatlas
+    from scipy import ndimage
+    import personajes
+    atlas = xatlas.Atlas()
+    atlas.add_mesh(vr.astype(np.float32), fr.astype(np.uint32))
+    po = xatlas.PackOptions()
+    po.resolution, po.padding, po.bilinear = tam, TEX_BORDE, True
+    atlas.generate(pack_options=po)
+    vmap, fi, uv = atlas[0]
+    fo = np.asarray(vmap, np.int64)[np.asarray(fi, np.int64)]
+    uvf = np.asarray(uv, float)[np.asarray(fi, np.int64)]
+    tri = vr[fo]
+    nf = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    nf /= np.maximum(np.linalg.norm(nf, axis=1, keepdims=True), 1e-12)
+    cara = np.full((tam, tam), -1, np.int64)
+    pos = np.zeros((tam, tam, 3))
+    for t, fil, col, l1, l2, l3 in personajes.triangulos(uvf * tam, tam, tam):
+        cara[fil, col] = t
+        pos[fil, col] = l1[:, None] * tri[t, 0] + l2[:, None] * tri[t, 1] + l3[:, None] * tri[t, 2]
+    hay = cara >= 0
+    F3 = np.arange(3 * len(Pc)).reshape(-1, 3)
+    img = np.zeros((tam, tam, 3))
+    img[hay] = personajes.color_pintado(Pc.reshape(-1, 3), F3, uvc.reshape(-1, 2), tex, pos[hay], n=nf[cara[hay]])
+    frente = hay & (nf[np.maximum(cara, 0)][..., 0] > 0.5)
+    luz = img[frente] @ GRIS
+    qp = np.percentile(luz, (25, 75))
+    g = float(np.clip((figura[1][1] - figura[1][0]) / max(qp[1] - qp[0], 1.0), 0.7, 1.4))
+    luz = img[hay] @ GRIS
+    meta = np.maximum((luz - np.median(img[frente] @ GRIS)) * g + figura[0], 0.0)
+    img[hay] = np.clip(img[hay] * (meta / np.maximum(luz, 1.0))[:, None], 0.0, 255.0)
+    rng = np.random.default_rng(sum(nombre.encode()))
+    C, lab = personajes.paleta(img[hay], COLORES, rng)
+    img[hay] = C[lab]
+    _, (iy, ix) = ndimage.distance_transform_edt(~hay, return_indices=True)
+    img = img[iy, ix]
+    medio = np.clip((uvf.mean(1) * tam).astype(np.int64), 0, tam - 1)
+    return fo, uvf, img, img[medio[:, 1], medio[:, 0]]
 
 
 def llama(col):
-    """Las caras de color de llama: rojo, naranja o rosado, saturado y claro."""
+    """Los colores de llama (de caras o de texeles): rojo, naranja o rosado, saturado y claro."""
     hsv = np.array([colorsys.rgb_to_hsv(*(c / 255.0)) for c in col])
     return ((hsv[:, 0] > 0.93) | (hsv[:, 0] < 0.07)) & (hsv[:, 1] > 0.4) & (hsv[:, 2] > 0.4)
 
 
 def limpiar(v, f, col, tope, lados, log=print):
     """Los bultos de los hombros (LIMPIAR): lo que sube sobre la hombrera (tope), a LIMPIAR_QUEDA; lo de color de llama
-    de lo que se aplasto, del color de la armadura de alrededor (la mediana de lo que no es llama, hasta 0,2 debajo)."""
+    de lo que se aplasto, del color de la armadura de alrededor (la mediana de lo que no es llama, hasta 0,2 debajo).
+    Devuelve los vertices, los colores, las caras del bulto (las que tienen algun vertice aplastado), las de la hombrera
+    (hasta 0,2 debajo) y el color de la armadura (None si no hay armadura alrededor), para quitar_humo."""
     v, col = v.copy(), col.copy()
     movido = np.zeros(len(v), bool)
     for lado in lados:
@@ -101,11 +202,13 @@ def limpiar(v, f, col, tope, lados, log=print):
     c = v[f].mean(1)
     bulto = movido[f].any(1)
     rojas = bulto & llama(col)
+    hombrera = ~bulto & (np.abs(c[:, 0]) > LIMPIAR_X) & (c[:, 1] > tope - 0.2) & (c[:, 1] <= tope)
     alrededor = ~llama(col) & (np.abs(c[:, 0]) > LIMPIAR_X) & (c[:, 1] > tope - 0.2) & (c[:, 1] <= tope)
-    if rojas.any() and alrededor.any():
-        col[rojas] = np.median(col[alrededor], axis=0)
+    armadura = np.median(col[alrededor], axis=0) if alrededor.any() else None
+    if rojas.any() and armadura is not None:
+        col[rojas] = armadura
     log(f"  limpio: {movido.sum()} vertices aplastados a {tope:.2f}, {rojas.sum()} caras de color de llama")
-    return v, col
+    return v, col, bulto, hombrera, armadura
 
 
 def al_juego(v, alto):
@@ -220,14 +323,15 @@ def armar(nombre, it, ref, log=print):
     import animales
     import lowres
     import rigs
-    from scipy.spatial import cKDTree
     _, limpieza = BRUTOS[nombre]
-    alto = float(it["medidas_m"].split("x")[1])
+    alto = ALTO
     tmax = int(it["tris_max"]) or 4000
-    v, f, col = pintada(nombre)
+    v, f, col, uvc, tex = pintada(nombre)
     if limpieza:
-        v, col = limpiar(v, f, col, limpieza[0], limpieza[1], log)
-    v, f, col = soldar(v, f, col)
+        v, col, bulto, hombrera, armadura = limpiar(v, f, col, limpieza[0], limpieza[1], log)
+        if armadura is not None:
+            tex = quitar_humo(tex, uvc, bulto, hombrera, armadura)
+    v, f, col, uvc = soldar(v, f, col, uvc)
     v = al_juego(v, alto)
     # El gigante, del mismo alto; el bruto, con los tobillos donde los suyos.
     s = alto / float(ref.v[:, 1].max())
@@ -243,25 +347,32 @@ def armar(nombre, it, ref, log=print):
     B[:, :3, 3] = w(B0[:, :3, 3])
     raiz = ref.nombres.index("root")
     B[raiz, :3, 3] = 0.0
-    # La malla reducida, con el color de la cara mas cercana de la pintada y la luz horneada.
+    # La malla reducida, con su textura horneada de la pintada (hornear) y la luz del sol en el color de los vertices
+    # (el juego la quita con su luz: src/world/model_light.c).
     vr, fr, _ = animales.reducir(v, f, np.zeros((len(v), 3)), tmax)
-    _, cerca = cKDTree(v[f].mean(1)).query(vr[fr].mean(1))
-    caras_col = col[cerca]
+    fuentes = json.load(open(os.path.join(QUEMADAS, "quemadas.json"), encoding="utf-8"))
+    figura = brillo_imagen(os.path.join(QUEMADAS, "imagenes", fuentes[nombre]["imagen"]))
+    fo, uvf, img, caras_col = hornear(vr, fr, v[f], uvc, tex, figura, nombre)
+    log(f"  textura {TEX} px; la imagen, de brillo {figura[0]:.0f} (de {figura[1][0]:.0f} a {figura[1][1]:.0f})")
     nombres = list(ref.nombres)
     juntas, pesos = rigs.pesos_de(ref, w(vref), vr, partes(vref, B0[:, :3, 3], nombres), partes(vr, B[:, :3, 3], nombres))
     juntas, pesos = faldon(vr, juntas, pesos, B[:, :3, 3], nombres, alto, partes(vr, B[:, :3, 3], nombres))
     juntas, pesos = rigs.suavizar_pesos(juntas, pesos, fr, len(nombres))
     juntas, pesos = rigs.pegar_sueltas(vr, fr, juntas, pesos, partes(vr, B[:, :3, 3], nombres))
-    tri = vr[fr]
+    from PIL import Image
+    tri = vr[fo]
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
     sol = np.array(lowres.SUN, float)
     sol /= np.linalg.norm(sol)
-    caras = np.clip(caras_col * (0.72 + 0.38 * np.clip(n @ sol, 0.0, 1.0))[:, None], 0, 255)
-    datos = rigs.escribir(nombres, ref.padres, B, ref.cadera, tri.reshape(-1, 3), lowres.normales_aristas(vr, fr).reshape(-1, 3),
-                          np.repeat(caras, 3, axis=0), juntas[fr].reshape(-1, 4), pesos[fr].reshape(-1, 4), {}, it["id"])
+    sombra = 0.72 + 0.38 * np.clip(n @ sol, 0.0, 1.0)  # BAKE_AMBIENT y BAKE_DIFFUSE de src/world/model_light.c
+    caras = np.clip(caras_col * sombra[:, None], 0, 255)
+    datos = rigs.escribir(nombres, ref.padres, B, ref.cadera, tri.reshape(-1, 3), lowres.normales_aristas(vr, fo).reshape(-1, 3),
+                          np.repeat(np.clip(255.0 * sombra, 0, 255)[:, None].repeat(3, 1), 3, axis=0),
+                          juntas[fo].reshape(-1, 4), pesos[fo].reshape(-1, 4), {}, it["id"], uv=uvf.reshape(-1, 2),
+                          imagen=Image.fromarray(np.clip(np.round(img), 0, 255).astype(np.uint8)))
     c = vr.max(0) - vr.min(0)
-    armar.ultimo = dict(B=B, B0=B0, v=vr, f=fr, juntas=juntas, pesos=pesos, caras=caras, medidas=f"{c[2]:.2f}x{c[1]:.2f}x{c[0]:.2f}",
+    armar.ultimo = dict(B=B, B0=B0, v=vr, f=fo, juntas=juntas, pesos=pesos, caras=caras, medidas=f"{c[2]:.2f}x{c[1]:.2f}x{c[0]:.2f}",
                         cadera=(float(B0[ref.cadera, 1, 3]), float(B[ref.cadera, 1, 3])))
     log(f"{it['id']}: {len(fr)} triangulos, {c[0]:.2f} x {c[1]:.2f} x {c[2]:.2f} m (fondo x alto x ancho), cadera a "
         f"{B[ref.cadera, 1, 3]:.2f} m (la del gigante a esa altura, {B0[ref.cadera, 1, 3]:.2f})")

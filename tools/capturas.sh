@@ -322,6 +322,10 @@ shot armas_perfecta 12 --dia 11 --minuto 7 --pos 400 400 --rumbo 0 --armas perfe
 shot armas_desarmado 30 --dia 11 --minuto 7 --pos 400 400 --rumbo 0 --armas desarmado --vista media
 shot armas_escolta 120 --dia 11 --minuto 7 --pos 400 400 --rumbo 0 --escolta atacar --armas pelea --vista media
 shot armas_guardadas 60 --dia 11 --minuto 7 --pos 400 400 --rumbo 0 --escolta seguir --giro-camara 180 --vista cerca
+# Las texturas de la gente y los brutos (v0.25.0): la espalda de un manto, de su propio triangulo de la pintada, y un
+# bruto con su textura de 256 px.
+shot texturas_espalda 40 --ver personaje.gente.p24 --desde atras --vista cerca
+shot texturas_bruto 40 --ver personaje.bruto.puas --desde tres_cuartos --vista cerca
 # El bosque desde arriba (docs/MUNDO.md): los rodales y los claros, un sendero, el lago del bosque en verano y en
 # invierno y la playa de cantos de una curva.
 shot bosque_arriba 150 --dia 11 --minuto 7 --ir bosque --dron 300 --camara 1.3

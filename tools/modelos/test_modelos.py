@@ -1391,6 +1391,147 @@ def test_alisar_aristas(tmp):
     assert np.allclose(hi - lo, (2.0, 1.0, 1.0), atol=0.08), hi - lo
 
 
+def test_personajes_tela_delgada(tmp):
+    """El color de la pintada en una tela delgada (personajes.color_pintado con normales): un manto de dos caras a 2 mm,
+    la de afuera (de cara a +Z) roja y la de adentro (de cara a -Z) parda en la textura. Los puntos de nuestra malla, a
+    1,5 mm de la de afuera y a 0,5 mm de la de adentro, toman sin normales el pardo de la de adentro (las manchas de las
+    espaldas de los mantos) y, con su normal (+Z), el rojo de la de afuera."""
+    import personajes
+    cuadro = np.array([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]])
+    P = np.vstack([np.column_stack([cuadro, np.full(4, 0.002)]), np.column_stack([cuadro, np.zeros(4)])])
+    F = np.array([[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6]])  # la de afuera, de cara a +Z; la de adentro, a -Z
+    UV = np.array([[0.1, 0.1], [0.4, 0.1], [0.4, 0.4], [0.1, 0.4], [0.6, 0.6], [0.9, 0.6], [0.9, 0.9], [0.6, 0.9]])
+    tex = np.zeros((16, 16, 3), np.uint8)
+    tex[8:, :8], tex[:8, 8:] = (200, 30, 30), (90, 60, 40)  # con el origen de las UV abajo: afuera abajo a la izquierda
+    g = np.linspace(0.2, 0.8, 4)
+    p = np.array([[x, y, 0.0005] for x in g for y in g])
+    sin = personajes.color_pintado(P, F, UV, tex, p)
+    con = personajes.color_pintado(P, F, UV, tex, p, n=np.tile([0.0, 0.0, 1.0], (len(p), 1)))
+    assert np.all(sin == (90, 60, 40)), sin[:3]
+    assert np.all(con == (200, 30, 30)), con[:3]
+
+
+def test_personajes_gemelas(tmp):
+    """La cara gemela de cada cara en la pintada (personajes.gemelas): la misma malla, girada, escalada y corrida, con
+    los vertices repetidos en las costuras de su UV, las caras en otro orden y sus esquinas rotadas. Cada cara encuentra
+    la suya con sus vertices en el mismo lugar; una membrana (sus tres vertices en el mismo lugar), ninguna."""
+    import personajes
+    caja = trimesh.creation.box((1.0, 2.0, 0.5))
+    v0, f = np.asarray(caja.vertices, float), np.asarray(caja.faces, np.int64)
+    v0 = np.vstack([v0, np.repeat(v0[:1], 3, axis=0)])
+    f = np.vstack([f, [[8, 9, 10]]])  # la membrana
+    R = trimesh.transformations.rotation_matrix(0.3, [0.0, 1.0, 0.0])[:3, :3]
+    s, t = 1.7, np.array([0.2, -0.1, 0.4])
+    orden = np.random.default_rng(1).permutation(len(f) - 1)
+    P = (v0[f[orden]].reshape(-1, 3) @ R.T) * s + t  # cada cara con sus tres vertices: todas las costuras
+    F = np.arange(3 * len(orden)).reshape(-1, 3)[:, [1, 2, 0]]
+    gem, esquina = personajes.gemelas(v0, f, P, F, R, s, t)
+    assert gem[-1] == -1, gem[-1]
+    assert np.all(gem[orden] == np.arange(len(orden))), gem[:12]
+    caras = np.arange(len(f) - 1)
+    assert np.allclose(P[F[gem[caras][:, None], esquina[caras]]], (v0[f[caras]] @ R.T) * s + t)
+
+
+def test_personajes_piel_de_manos(tmp):
+    """El tono de la piel de una persona en su imagen (personajes.piel_de): una figura con la cara de un tono y las manos
+    (las puntas de los brazos abiertos) de otro. Sale el de la cara; con de_manos (PIEL_DE_MANOS: la cara tapada por un
+    velo o una mascara del color de la piel), el de las manos."""
+    import personajes
+    im = np.full((200, 200, 3), (40, 160, 60), np.uint8)  # el croma
+    mm = np.zeros((200, 200), bool)
+    mm[10:190, 20:180] = True
+    im[mm] = (70, 70, 90)  # la ropa, azulada: no es piel
+    cara, manos = (205, 160, 130), (150, 100, 70)
+    im[12:40, 85:115] = cara  # arriba y al centro
+    im[100:130, 20:29], im[100:130, 171:180] = manos, manos  # las puntas de los dos lados
+    assert np.allclose(personajes.piel_de(im, mm), cara)
+    assert np.allclose(personajes.piel_de(im, mm, de_manos=True), manos)
+    im[12:40, 85:115] = (70, 70, 90)  # la cara tapada: las manos
+    assert np.allclose(personajes.piel_de(im, mm), manos)
+
+
+def test_rigs_escribir_textura(tmp):
+    """El GLB de rigs.escribir con su textura (los brutos): las UV en TEXCOORD_0, la imagen (PNG) en el buffer, el
+    material que la usa y el filtro al mas cercano (pixelada). Sin imagen, ni material ni textura."""
+    import io
+    import rigs
+    nombres, padres = ["root", "pelvis"], np.array([-1, 0])
+    B = np.stack([np.eye(4), np.eye(4)])
+    B[1, 1, 3] = 1.0
+    pos = np.array([[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+    nor = np.tile([1.0, 0.0, 0.0], (3, 1))
+    juntas = np.zeros((3, 4), np.int64)
+    juntas[:, 0] = 1
+    pesos = np.zeros((3, 4))
+    pesos[:, 0] = 1.0
+    uv = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
+    pix = np.zeros((4, 4, 3), np.uint8)
+    pix[:2] = (10, 200, 30)
+    args = (nombres, padres, B, 1, pos, nor, np.full((3, 3), 255.0), juntas, pesos, {}, "prueba")
+    ruta = os.path.join(tmp, "rig_textura.glb")
+    open(ruta, "wb").write(rigs.escribir(*args, uv=uv, imagen=Image.fromarray(pix)))
+    g = glb.Glb(ruta)
+    prim = g.json["meshes"][0]["primitives"][0]
+    acc = g.json["accessors"][prim["attributes"]["TEXCOORD_0"]]
+    vista = g.json["bufferViews"][acc["bufferView"]]
+    leido = np.frombuffer(g.bin[vista["byteOffset"]:vista["byteOffset"] + vista["byteLength"]], "<f4").reshape(-1, 2)
+    assert acc["count"] == 3 and np.allclose(leido, uv), leido
+    mat = g.json["materials"][prim["material"]]
+    tx = g.json["textures"][mat["pbrMetallicRoughness"]["baseColorTexture"]["index"]]
+    samp = g.json["samplers"][tx["sampler"]]
+    assert samp["magFilter"] == 9728 and samp["minFilter"] == 9728, samp
+    im = g.json["images"][tx["source"]]
+    vista = g.json["bufferViews"][im["bufferView"]]
+    png = g.bin[vista["byteOffset"]:vista["byteOffset"] + vista["byteLength"]]
+    assert im["mimeType"] == "image/png" and np.array_equal(np.asarray(Image.open(io.BytesIO(png)).convert("RGB")), pix)
+    open(ruta, "wb").write(rigs.escribir(*args))
+    g = glb.Glb(ruta)
+    assert "materials" not in g.json and "images" not in g.json
+    assert "TEXCOORD_0" not in g.json["meshes"][0]["primitives"][0]["attributes"]
+
+
+def test_brutos_quitar_humo(tmp):
+    """El humo y las llamas de los hombros de un bruto, fuera de la textura de su pintada (brutos.quitar_humo): en una
+    cara del bulto (lo que limpiar aplasto), el humo rosado, la llama y el bronce pasan al color de la armadura, y la
+    armadura oscura queda; en una de la hombrera, solo lo claro: el bronce (de color de llama, sin ser claro) queda."""
+    import brutos
+    tex = np.zeros((16, 16, 3))
+    # Con el origen de las UV abajo: el bulto, el triangulo de abajo a la izquierda; la hombrera, el de arriba a la derecha.
+    uvc = np.array([[[0.0, 0.0], [0.5, 0.0], [0.0, 0.5]], [[1.0, 1.0], [0.5, 1.0], [1.0, 0.5]]])
+    humo, llama, bronce, oscura, claro = (230, 170, 180), (220, 80, 30), (150, 80, 40), (60, 45, 35), (210, 190, 185)
+    tex[14, 1], tex[13, 2], tex[12, 1], tex[15, 3] = humo, llama, bronce, oscura
+    tex[1, 14], tex[2, 15] = bronce, claro
+    armadura = np.array([58.0, 46.0, 37.0])
+    out = brutos.quitar_humo(tex, uvc, np.array([True, False]), np.array([False, True]), armadura)
+    for fil, col in ((14, 1), (13, 2), (12, 1), (2, 15)):
+        assert np.allclose(out[fil, col], armadura), (fil, col, out[fil, col])
+    assert np.allclose(out[15, 3], oscura) and np.allclose(out[1, 14], bronce), (out[15, 3], out[1, 14])
+    otros = np.ones((16, 16), bool)
+    otros[[14, 13, 12, 15, 1, 2], [1, 2, 1, 3, 14, 15]] = False
+    assert np.all(out[otros] == 0.0)
+
+
+def test_brutos_hornear(tmp):
+    """La textura horneada de un bruto (brutos.hornear): una caja pintada de un pardo oscuro (de brillo 44) con la luz de
+    una imagen mas clara (la mediana de su brillo, 80). Lo de frente (+X) sale con ese brillo y con el mismo matiz (los
+    tres canales por el mismo factor: sumando lo mismo a los tres, el bronce salia palido); las UV, dentro de la textura,
+    y cada esquina, de un vertice de la malla."""
+    import brutos
+    caja = trimesh.creation.box((1.0, 2.0, 0.6))
+    v, f = np.asarray(caja.vertices, float), np.asarray(caja.faces, np.int64)
+    uvc = np.tile([[0.1, 0.1], [0.9, 0.1], [0.1, 0.9]], (len(f), 1, 1))
+    pardo = np.array([60.0, 40.0, 25.0])
+    tex = np.tile(pardo, (8, 8, 1))
+    fo, uvf, img, caras = brutos.hornear(v, f, v[f], uvc, tex, (80.0, np.array([60.0, 100.0])), "bruto_prueba", tam=32)
+    assert fo.shape == uvf.shape[:2] == (len(f), 3) and fo.min() >= 0 and fo.max() < len(v)
+    assert uvf.min() >= 0.0 and uvf.max() <= 1.0 and img.shape == (32, 32, 3) and caras.shape == (len(f), 3)
+    n = np.cross(v[fo[:, 1]] - v[fo[:, 0]], v[fo[:, 2]] - v[fo[:, 0]])
+    frente = n[:, 0] > 0.5 * np.linalg.norm(n, axis=1)
+    c = caras[frente]
+    assert frente.any() and np.allclose(c @ brutos.GRIS, 80.0, atol=1.5), c @ brutos.GRIS
+    assert np.allclose(c / c.sum(1, keepdims=True), pardo / pardo.sum(), atol=0.01), c
+
+
 def main():
     tests = [test_convertir, test_convertir_textura, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -1402,7 +1543,8 @@ def main():
              test_personajes_colores_pintados, test_personajes_calibrar_pintada, test_hunyuan_sin_verde,
              test_hunyuan_lado_de, test_hunyuan_imagen_propia, test_animales_calibrar, test_hunyuan_rasterizar,
              test_remar_remo_de_pie, test_puentes, test_puentes_cimiento, test_murallas, test_murallas_vano,
-             test_alisar_aristas]
+             test_alisar_aristas, test_personajes_tela_delgada, test_personajes_gemelas, test_personajes_piel_de_manos,
+             test_rigs_escribir_textura, test_brutos_quitar_humo, test_brutos_hornear]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

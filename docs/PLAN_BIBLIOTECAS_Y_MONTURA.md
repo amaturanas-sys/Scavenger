@@ -401,11 +401,17 @@ otra tanda lo reescribía.
       canales (por canal, un color lejos de la mediana cambiaba de matiz: las mangas crema de #10 salían verdes); y cada
       color, por grupos: los de la pintada vistos de frente, en diez grupos, cada uno corrido hasta lo que muestra la
       imagen en esos mismos texels (el chaleco que la pintada hizo verde y la imagen negro, #54);
+    - cada texel lee la pintada en su propio triángulo (desde la v0.25.0, `gemelas`): la pintada es la misma malla, así
+      que cada cara tiene su gemela, con los mismos tres puntos, y el texel toma sus mismas baricéntricas. Antes se
+      buscaba el triángulo de centro más cercano, que podía ser otro: un pliegue, el pelo que cae sobre la espalda o la
+      cara de adentro del manto, a milímetros. Dejaba manchas pardas en las espaldas claras (de #22 a #24). Lo que no
+      tiene gemela (las membranas) busca el más cercano de cara al mismo lado (`color_pintado` con normales);
     - de la pintada se toma solo lo que vio alguna de sus seis vistas (a lo largo de los ejes, de cara a menos de 75
       grados y sin nada delante, como hornea Hunyuan3D-2: `visto_pintada`). Lo demás (el cuerpo bajo un manto, el
       forro, el fondo de los pliegues) su pipeline lo rellena con lo de al lado, a manchas grises y pardas; acá se pinta
       como lo que no se ve. Las manos tampoco: las pinta más rosadas que la piel de la imagen, y salen de lo que se ve
-      de ellas de frente;
+      de ellas de frente. Desde la v0.25.0 llevan el matiz y la saturación de la piel de la cara, con su propio brillo:
+      en la imagen también salen más rosadas;
     - con pintada, la hoja de espaldas no se usa: queda para quien no la tenga;
     - los animales que salieron de una imagen, igual: los diez de `FICHA` con imagen (`tools/modelos/animales.py`) y
       los diez de `MEJORES` que toman el color de una imagen (`tools/modelos/rigs.py`: los dos burros, los dos
@@ -483,9 +489,15 @@ otra tanda lo reescribía.
 - **Las capas de color:**
   - el alfa de cada texel guarda su capa: 254 la piel, 253 el pelo… 247 las pieles; 255, ninguna. Las capas son piel,
     pelo, tocado, ropa 1 y 2, cuero, metal y pieles;
-  - la piel, del tono de la cara (o de las manos, si la cara va tapada): el matiz, la saturación y el brillo cerca de
-    los suyos, y solo en la cabeza, las manos o donde es lisa (un cuero o una lana beige no es piel). En la cara, con
-    más margen: la frente iluminada y la mejilla en sombra también son piel; las cejas y la barba, pelo;
+  - la piel, del tono de la cara (o de las manos, si la cara va tapada o su mancha es otra cosa: `PIEL_DE_MANOS`, los
+    del desierto con velo, #40 con su máscara, #56 con su gorro dorado y #68 con el cuello de su camisa): el matiz, la
+    saturación y el brillo cerca de los suyos. En la cara, con más margen: la frente iluminada y la mejilla en sombra
+    también son piel; las cejas y la barba, pelo;
+  - y solo donde va (desde la v0.25.0, `zona_piel`): la cara de frente y de los lados (`CARA_LADOS`, sin las orejas ni la
+    nuca), de la frente (`CARA_FRENTE`) para abajo, el cuello y las manos. El cuerpo, solo en los que lo llevan al aire
+    (`PIEL_CUERPO`: el pecho con correas de #60 y los torsos de #64, #66 y #67, bajo la piel de oso). Hasta la v0.23.0
+    podía ir en cualquier parte lisa, y un manto, un velo o una túnica del tono de la cara salían piel: el manto claro
+    de #27, la túnica dorada de #56 y la camisa crema de #68;
   - el tocado, lo de la cabeza que se aleja del cráneo; el metal y las pieles, por lo rugoso de la imagen;
   - **por prendas** (desde el 15/12, `capas_por_prendas`). El juego tiñe cada capa de un color, así que una prenda
     partida en capas salía a manchas: el manto de #22, de rojo, amarillo y beige texel por texel. Lo de arriba es
@@ -500,8 +512,8 @@ otra tanda lo reescribía.
     - las prendas de ropa van en dos colores si son bien distintas (ΔE 15): la ropa 1 y la ropa 2;
     - en la cabeza, cada región es pelo, tocado o metal. Si un quinto de la región es tocado, toda la región es
       tocado: el gorro entero;
-    - la piel que no toca la cabeza ni las manos (la túnica naranja de #22) es ropa;
-    - la ropa del tono de la cara y pegada a ella sigue saliendo piel: el manto claro de #27 y la túnica de #56;
+    - la piel que no toca la cabeza ni las manos (la túnica naranja de #22) es ropa, salvo en `PIEL_CUERPO`: las correas
+      de #60 parten su pecho en manchas sueltas;
   - el shader de modelos (`src/world/model_light.c`) multiplica cada capa por el color de la persona (`gente_colores`)
     sobre el medio de su textura (`gente_base`). En GLSL ES 100, con una cadena de si; sin shader, los de su imagen.
 - **El motor** (`src/world/props.c`):
@@ -511,11 +523,13 @@ otra tanda lo reescribía.
   - la pose va en un clip de un cuadro, en arreglos fijos, sin memoria por cuadro;
   - `props_bone_point` (el jinete en la silla) y los anclajes (el arma en la mano, el escudo y el arco) siguen sus
     huesos;
-  - **nada encima de ninguna NPC** (lo pidió el usuario el 1/12: los cascos solo van en el jugador, que se viste por
-    partes):
-    - ni coraza, ni casco, ni botas, ni aljaba, ni lo enfundado o colgado a la espalda;
-    - solo lo que empuña, y solo en pelea: el arma en la mano, el escudo embrazado, el arco al tirar
-      (`ga_draw_wielded`);
+  - **nada puesto encima de ninguna NPC** (lo pidió el usuario el 1/12: los cascos solo van en el jugador, que se viste
+    por partes):
+    - ni coraza, ni casco, ni botas, ni aljaba;
+    - las armas, sí (desde la v0.23.0; lo pidió el usuario el 25/12): los de la tropa y los enemigos llevan su arma y su
+      escudo en la mano al pelear y guardados en paz, el arma al cinto o, la larga, cruzada a la espalda, y el escudo a
+      la espalda (`ga_draw_npc_gear`). La gente de las ciudades y de las tribus sigue con lo suyo (la guardia, con la
+      lanza en la mano);
     - vale para la gente, para los cuerpos de clase que todavía la reemplazan (los gigantes, o si falta el modelo) y
       para las cápsulas. Su armadura sigue contando en la pelea, pero no se dibuja;
   - `ga_person` elige la persona de cada uno con `gente_cuerpo`. Las 67 están armadas; si a la que le toca le falta el

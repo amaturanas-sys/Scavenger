@@ -817,9 +817,10 @@ def vista_clip(B, padres, cadera, v, f, juntas, pesos, caras, clip, ruta, cuadro
 
 
 # ------------------------------------------------------------------ el GLB
-def escribir(nombres, padres, B, cadera, pos, nor, col, juntas, pesos, clips, nombre):
+def escribir(nombres, padres, B, cadera, pos, nor, col, juntas, pesos, clips, nombre, uv=None, imagen=None):
     """El GLB de un animal con su esqueleto (B: la matriz de bind de cada hueso en el mundo; los nodos, en esa pose)
-    y sus clips ({nombre: (t, R, T)}: la rotacion local de cada hueso y la traslacion local de la cadera)."""
+    y sus clips ({nombre: (t, R, T)}: la rotacion local de cada hueso y la traslacion local de la cadera). Con uv (una
+    por vertice) e imagen (PIL), su textura, con el filtro al mas cercano (pixelada, como la de la gente: los brutos)."""
     buf = bytearray()
     views, accs = [], []
 
@@ -844,6 +845,18 @@ def escribir(nombres, padres, B, cadera, pos, nor, col, juntas, pesos, clips, no
              "COLOR_0": accesor(rgba.astype(np.uint8), 5121, "VEC4", 34962, normalized=True),
              "JOINTS_0": accesor(juntas.astype(np.uint8), 5121, "VEC4", 34962),
              "WEIGHTS_0": accesor(pesos.astype(np.float32), 5126, "VEC4", 34962)}
+    if uv is not None:
+        attrs["TEXCOORD_0"] = accesor(uv.astype(np.float32), 5126, "VEC2", 34962)
+    img_vista = None
+    if imagen is not None:
+        import io
+        png = io.BytesIO()
+        imagen.save(png, format="PNG", optimize=True)
+        while len(buf) % 4:
+            buf.append(0)
+        views.append({"buffer": 0, "byteOffset": len(buf), "byteLength": len(png.getvalue())})
+        buf.extend(png.getvalue())
+        img_vista = len(views) - 1
     L = local_de(B, padres)
     q0 = [m_a_q(m[:3, :3]) for m in L]
     nodes = []
@@ -876,6 +889,13 @@ def escribir(nombres, padres, B, cadera, pos, nor, col, juntas, pesos, clips, no
            "meshes": [{"name": nombre, "primitives": [{"attributes": attrs, "mode": 4}]}],
            "skins": [{"joints": list(range(len(nombres))), "skeleton": raices[0], "inverseBindMatrices": ibm_acc}],
            "animations": anims, "accessors": accs, "bufferViews": views, "buffers": [{"byteLength": len(buf)}]}
+    if img_vista is not None:
+        doc["meshes"][0]["primitives"][0]["material"] = 0
+        doc["materials"] = [{"name": nombre, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0},
+                                                                     "metallicFactor": 0.0, "roughnessFactor": 1.0}}]
+        doc["textures"] = [{"source": 0, "sampler": 0}]
+        doc["samplers"] = [{"magFilter": 9728, "minFilter": 9728}]
+        doc["images"] = [{"bufferView": img_vista, "mimeType": "image/png"}]
     js = json.dumps(doc, separators=(",", ":")).encode()
     js += b" " * (-len(js) % 4)
     while len(buf) % 4:
