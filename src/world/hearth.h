@@ -32,6 +32,11 @@ void hearth_add_flame(Vector3 pos, float scale, uint32_t seed);
 void hearth_draw_smoke(Camera3D cam, float time, float wind, float light);
 // Llamas, brasas y chispas de los fuegos encendidos de este cuadro.
 void hearth_draw_flames(float time, float wind);
+// Una llama sola, en el acto (lo que no esta en la cola: la antorcha en la mano, la de un guardia, una lampara, la punta
+// de una flecha encendida, una puerta que arde): las mismas lenguas en gota y por capas que las fogatas, sin piedras
+// ni lenos. pos: la base; s: su tamano (1, el de una fogata); bend_x/bend_z: hacia donde y cuanto la inclina el aire por
+// cada metro de altura. No cambia el estado de dibujo al volver (la profundidad queda escrita como estaba).
+void hearth_draw_flame(Vector3 pos, float s, float time, float bend_x, float bend_z, uint32_t seed);
 int hearth_lit_count(void);
 // La distancia (m) al fuego encendido mas cercano de los que se dibujaron en el ultimo cuadro (las fogatas, las
 // hogueras y las antorchas), o 1e9 si no hubo ninguno: el crepitar (src/game/audio_game.c).

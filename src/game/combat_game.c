@@ -32,6 +32,7 @@
 #include "sim/targeting.h"
 #include "ui/theme.h"
 #include "world/body_draw.h"
+#include "world/hearth.h"
 #include "sim/lang.h"
 
 #define HERBS_ID "utileria.consumible.hierbas"
@@ -3844,11 +3845,10 @@ static void draw_shot(const Shot *s) {
     if (s->stuck) tip = (Vector3){ tip.x + d.x / l * 0.2f, tip.y + d.y / l * 0.2f, tip.z + d.z / l * 0.2f };
     Vector3 tail = { tip.x - d.x / l * len, tip.y - d.y / l * len, tip.z - d.z / l * len };
     DrawCylinderEx(tail, tip, 0.012f, 0.012f, 4, (Color){ 140, 104, 64, 255 });
-    if (s->burning) { // la punta arde
+    if (s->burning) { // la punta arde: la llama en gota, echada hacia atras por el aire
         Vector3 f = Vector3Lerp(tail, tip, 0.85f);
-        float k = 0.07f + 0.02f * sinf((float)GetTime() * 25.0f + s->life);
-        DrawSphere(f, k * 1.5f, (Color){ 240, 120, 30, 220 });
-        DrawSphere(f, k, (Color){ 255, 220, 90, 255 });
+        hearth_draw_flame((Vector3){ f.x, f.y - 0.03f, f.z }, 0.18f, (float)GetTime(), -d.x / l * 0.8f, -d.z / l * 0.8f,
+                          (uint32_t)(s->life * 100.0f) + 0x33u);
     }
     DrawCylinderEx(tail, Vector3Lerp(tail, tip, 0.15f), 0.03f, 0.012f, 4, (Color){ 220, 214, 200, 255 }); // plumas
 }
