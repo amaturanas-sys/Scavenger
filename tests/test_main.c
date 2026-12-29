@@ -15,6 +15,7 @@
 #include "../src/sim/animals.h"
 #include "../src/sim/coats.h"
 #include "../src/sim/gente.h"
+#include "../src/sim/mudas.h"
 #include "../src/sim/voxel.h"
 #include "../src/sim/voxmat.h"
 #include "../src/sim/economy.h"
@@ -11606,6 +11607,86 @@ static void test_posturas_caidos(void) {
     CHECK(cuerpos > 0 && nuevas * 5 >= cuerpos * 3 && nuevas < cuerpos); // de cada cinco, tres o mas
 }
 
+// El protagonista por piezas (src/sim/mudas.h): cada pieza, de la muda que va con lo puesto; la armadura antes que la
+// ropa, las grebas antes que las botas; un casco rigido, sobre la cabeza de la base sin el moño. Y cada muda, en el
+// inventario.
+static void test_mudas_por_lo_puesto(void) {
+    MudasPuestas mp = mudas_puestas(NULL, NULL);
+    for (int k = 0; k < PIEZA_COUNT; k++) CHECK(mp.muda[k] == MUDA_BASE);
+    CHECK(mp.mono && mudas_mallas(&mp, MUDA_BASE) == 0x1Fu && mudas_mallas(&mp, MUDA_HIERRO) == 0u);
+    // La ropa: el gorro de piel (cuero), el deel (acolchada, torso y piernas) y las botas de fieltro (acolchada).
+    Outfit o;
+    outfit_clear(&o);
+    outfit_wear(&o, garment_find("vestimenta.cabeza.gorro_piel"));
+    outfit_wear(&o, garment_find("vestimenta.torso.deel"));
+    outfit_wear(&o, garment_find("vestimenta.pies.botas_fieltro"));
+    mp = mudas_puestas(NULL, &o);
+    CHECK(mp.muda[PIEZA_CABEZA] == MUDA_CUERO && mp.muda[PIEZA_TORSO] == MUDA_ACOLCHADO);
+    CHECK(mp.muda[PIEZA_PIERNAS] == MUDA_ACOLCHADO && mp.muda[PIEZA_PIES] == MUDA_ACOLCHADO);
+    CHECK(mudas_mallas(&mp, MUDA_BASE) == 0u); // sin la cabeza de la base, tampoco su moño
+    CHECK(mudas_mallas(&mp, MUDA_CUERO) == 1u << PIEZA_CABEZA);
+    CHECK(mudas_mallas(&mp, MUDA_ACOLCHADO) == ((1u << PIEZA_TORSO) | (1u << PIEZA_PIERNAS) | (1u << PIEZA_PIES)));
+    // La armadura, sobre la ropa: la coraza de hierro (solo el torso: las piernas siguen con el deel) y las botas de
+    // cuero; las grebas de hierro, sobre las botas, en cualquier orden.
+    Armor a;
+    memset(&a, 0, sizeof a);
+    CHECK(armor_equip(&a, "armadura.torso.escamas_hierro") && armor_equip(&a, "armadura.botas.laminar_cuero"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_HIERRO && mp.muda[PIEZA_PIERNAS] == MUDA_ACOLCHADO && mp.muda[PIEZA_PIES] == MUDA_CUERO);
+    CHECK(armor_equip(&a, "armadura.grebas.escamas_hierro"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_PIES] == MUDA_HIERRO);
+    // El faldar de fieltro: las piernas, de la acolchada aunque la ropa sea otra.
+    Outfit t;
+    outfit_clear(&t);
+    outfit_wear(&t, garment_find("vestimenta.torso.tunica_lana"));
+    mp = mudas_puestas(NULL, &t);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_CUERO && mp.muda[PIEZA_PIERNAS] == MUDA_CUERO);
+    memset(&a, 0, sizeof a);
+    CHECK(armor_equip(&a, "armadura.faldar.fieltro"));
+    mp = mudas_puestas(&a, &t);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_CUERO && mp.muda[PIEZA_PIERNAS] == MUDA_ACOLCHADO);
+    // La cabeza: el casco de escamas de hierro es la de la muda de hierro; un casco rigido deja la de la base, sin el moño,
+    // aunque haya un gorro.
+    memset(&a, 0, sizeof a);
+    CHECK(armor_equip(&a, "armadura.casco.escamas_hierro"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_CABEZA] == MUDA_HIERRO && mudas_mallas(&mp, MUDA_HIERRO) == 1u << PIEZA_CABEZA);
+    memset(&a, 0, sizeof a);
+    CHECK(armor_equip(&a, "armadura.casco.oro_padre"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_CABEZA] == MUDA_BASE && !mp.mono);
+    CHECK(mudas_mallas(&mp, MUDA_BASE) == 1u << PIEZA_CABEZA); // la cabeza, sin el moño
+    // La coraza del culto va aparte, sobre el torso de la base (no el deel).
+    memset(&a, 0, sizeof a);
+    CHECK(armor_equip(&a, "armadura.torso.culto"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_BASE && mp.muda[PIEZA_PIERNAS] == MUDA_ACOLCHADO);
+    Muda m = MUDA_COUNT;
+    CHECK(muda_de_prenda("armadura.torso.culto", &m) == 0u && muda_de_prenda("armadura.casco.malla", &m) == 0u);
+    CHECK(muda_de_prenda("armadura.torso.fieltro", &m) == 1u << PIEZA_TORSO && m == MUDA_ACOLCHADO);
+    CHECK(muda_de_prenda("arma.corta.sable", &m) == 0u && muda_de_prenda("", &m) == 0u && muda_de_prenda(NULL, &m) == 0u);
+    // Cada muda, en el inventario, con su modelo; y cada prenda de la tabla, tambien.
+    Inventory inv;
+    char *text = read_file(ESTEPA_SOURCE_DIR "/assets/inventario.tsv");
+    CHECK(text != NULL);
+    if (!text) return;
+    inventory_parse(&inv, text);
+    for (int k = 0; k < MUDA_COUNT; k++) {
+        const InvItem *it = inventory_find(&inv, muda_id((Muda)k));
+        CHECK(it != NULL && fabsf(it->h - 1.75f) < 1e-3f);
+    }
+    CHECK(muda_id(MUDA_COUNT) == NULL);
+    static const char *const PRENDAS[] = { "armadura.casco.escamas_hierro", "armadura.faldar.laminar_cuero",
+                                           "armadura.grebas.escamas_hierro", "vestimenta.cabeza.gorro_punta",
+                                           "vestimenta.torso.deel_invierno", "vestimenta.pies.botas_piel" };
+    for (size_t k = 0; k < sizeof(PRENDAS) / sizeof(PRENDAS[0]); k++) {
+        CHECK(inventory_find(&inv, PRENDAS[k]) != NULL && muda_de_prenda(PRENDAS[k], NULL) != 0u);
+    }
+    inventory_free(&inv);
+    free(text);
+}
+
 int main(void) {
     RUN(test_recruit_and_roles);
     RUN(test_progress_levels);
@@ -11832,6 +11913,7 @@ int main(void) {
     RUN(test_cuevas_esqueletos);
     RUN(test_cuevas_esqueleto_sentado);
     RUN(test_posturas_caidos);
+    RUN(test_mudas_por_lo_puesto);
     printf("\n%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }

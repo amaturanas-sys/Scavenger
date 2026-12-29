@@ -17,6 +17,7 @@
 #include "game/audio_game.h"
 #include "game/fx_game.h"
 #include "game/nav_game.h"
+#include "sim/mudas.h"
 #include "sim/riding.h"
 #include "sim/squad.h"
 
@@ -1673,10 +1674,11 @@ static GearSocket wielded_socket(const InvItem *it, bool left_hand) {
 void ga_draw_gear(Props *props, const Inventory *inv, const InvItem *body, Vector3 pos, float yaw, const AnimTrack *track,
                   float time, const Armor *armor, const InvItem *right, bool right_out, const InvItem *left, bool left_out,
                   Color light) {
+    bool piezas = body && !strcmp(body->id, muda_id(MUDA_BASE)); // el protagonista: lo de una muda ya esta en su cuerpo
     for (int s = 0; armor && s < SLOT_COUNT; s++) { // la armadura: el casco, rigido en la cabeza; lo demas, con su piel
         if (!armor->slot[s].id[0]) continue;
         const InvItem *it = inventory_find(inv, armor->slot[s].id);
-        if (!it) continue;
+        if (!it || (piezas && muda_de_prenda(it->id, NULL))) continue;
         if (s == SLOT_HELMET) props_draw_socket(props, it, body, pos, yaw, track, time, GEAR_HEAD);
         else props_draw_worn(props, it, body, pos, yaw, track, time);
     }
@@ -1776,6 +1778,24 @@ bool ga_draw_rider(Props *props, const Inventory *inv, uint32_t id, GenteRol rol
     return true;
 }
 
+// El cuerpo con su track (props_draw_item_track). El protagonista, por piezas (src/sim/mudas.h, mp): de la base, las
+// que van con lo puesto; de las otras mudas, las suyas, con la misma pose (props_draw_worn). Los demas cuerpos, enteros.
+static void draw_body(Props *props, const Inventory *inv, const InvItem *body, const MudasPuestas *mp, Vector3 pos, float yaw,
+                      const char *clip, float time, float fit, AnimTrack *track) {
+    bool piezas = mp && !strcmp(body->id, muda_id(MUDA_BASE));
+    if (piezas) props_set_mesh_mask(mudas_mallas(mp, MUDA_BASE));
+    props_draw_item_track(props, body, pos, yaw, clip, time, fit, track);
+    props_set_mesh_mask(~0u);
+    for (int m = MUDA_BASE + 1; piezas && m < MUDA_COUNT; m++) {
+        unsigned mallas = mudas_mallas(mp, (Muda)m);
+        const InvItem *it = mallas && inv ? inventory_find(inv, muda_id((Muda)m)) : NULL;
+        if (!it) continue;
+        props_set_mesh_mask(mallas);
+        props_draw_worn(props, it, body, pos, yaw, track, time);
+        props_set_mesh_mask(~0u);
+    }
+}
+
 void ga_draw_patron_demo(Props *props, const Inventory *inv, const char *body_id, Vector3 pos, float time) {
     const InvItem *body = inventory_find(inv, body_id);
     if (!body || !props_has_model(props, body)) return;
@@ -1794,10 +1814,11 @@ void ga_draw_patron_demo(Props *props, const Inventory *inv, const char *body_id
     const InvItem *sable = inventory_find(inv, "arma.corta.sable"), *escudo = inventory_find(inv, "escudo.mano.cuero");
     const InvItem *arco = inventory_find(inv, "arma.distancia.arco_simple"), *daga = inventory_find(inv, "arma.corta.daga");
     bool npc = strncmp(body->id, "personaje.gente.", 16) == 0; // una persona de la gente: nada puesto ni guardado encima
+    MudasPuestas mp = mudas_puestas(&armor, NULL); // el protagonista, con las piezas de lo puesto
     for (int k = 0; k < 2; k++) { // a la izquierda de la camara, guardado; a la derecha, empunado
         bool out = k == 1;
         Vector3 p = { pos.x, pos.y, pos.z + (out ? 0.95f : -0.95f) };
-        props_draw_item_track(props, body, p, 0.0f, out ? "empunar_escudo" : "idle", time, 0.0f, &tracks[k]);
+        draw_body(props, inv, body, &mp, p, 0.0f, out ? "empunar_escudo" : "idle", time, 0.0f, &tracks[k]);
         if (npc) {
             ga_draw_wielded(props, body, p, 0.0f, &tracks[k], time, out ? sable : NULL, out ? escudo : NULL, WHITE);
             continue;
@@ -1813,7 +1834,9 @@ static AnimTrack helmet_demo_track; // el clip del maniqui de ga_draw_helmet_dem
 
 void ga_draw_helmet_demo(Props *props, const InvItem *body, const InvItem *helmet, Vector3 pos, float time) {
     if (!body || !helmet) return;
-    props_draw_item_track(props, body, pos, 0.0f, "idle", time, 0.0f, &helmet_demo_track);
+    MudasPuestas mp = mudas_puestas(NULL, NULL);
+    mp.mono = false; // el protagonista, sin el moño bajo el casco rigido
+    draw_body(props, NULL, body, &mp, pos, 0.0f, "idle", time, 0.0f, &helmet_demo_track);
     props_draw_socket(props, helmet, body, pos, 0.0f, &helmet_demo_track, time, GEAR_HEAD);
 }
 
@@ -2006,7 +2029,8 @@ bool ga_draw_player(GameActions *ga, Props *props, const Player *p, const Vector
     }
     g_player_time = time;
     g_player_at = pos;
-    props_draw_item_track(props, body, pos, my, clip, time, anim_is_stroke(clip) ? ga->pl_stroke : 0.0f, &g_player_track);
+    MudasPuestas mp = mudas_puestas(g_player_armor, &ga->outfit); // cada pieza, de la muda de lo puesto
+    draw_body(props, ga->inv, body, &mp, pos, my, clip, time, anim_is_stroke(clip) ? ga->pl_stroke : 0.0f, &g_player_track);
     hammer_watch(ga, props, body, p, pos, my, clip, time);
     return true;
 }

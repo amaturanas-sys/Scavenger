@@ -57,6 +57,7 @@ add_library(estepa_sim STATIC
   src/sim/travel.c
   src/sim/navega.c
   src/sim/apparel.c
+  src/sim/mudas.c
   src/sim/water.c
   src/sim/world.c
   src/sim/hydro.c

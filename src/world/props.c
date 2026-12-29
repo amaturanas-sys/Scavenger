@@ -584,7 +584,8 @@ static const SkinMap *skin_find(const Mesh *me) {
 // AnimTrack); si no queda ninguno libre en este cuadro, la piel va como siempre. Se arman cuando alguien lejos los pide
 // por primera vez y se reusan: al cambiar de dueño con el mismo modelo, la copia sirve tal cual; con otro, se rehace.
 #define FAR_SLOTS 32
-#define FAR_MESHES 4 // las mallas animadas de un modelo que se copian (la gente y los animales tienen una)
+#define FAR_MESHES 5 // las mallas animadas de un modelo que se copian (la gente y los animales tienen una; el protagonista,
+                     // cinco piezas: src/sim/mudas.h)
 typedef struct {
     const void *owner;      // su AnimTrack
     const Model *model;     // el modelo que copia: el que se dibuja
@@ -594,6 +595,28 @@ typedef struct {
 } FarSkin;
 static FarSkin g_far[FAR_SLOTS];
 static FarSkin *g_skin_into; // donde sube la piel skin_mesh: el lugar de quien se dibuja, o NULL (el buffer de la malla)
+// Las mallas que se animan y se dibujan de lo que sigue (props_set_mesh_mask): el protagonista por piezas.
+static unsigned g_mesh_mask = ~0u;
+
+void props_set_mesh_mask(unsigned mask) { g_mesh_mask = mask; }
+
+static bool mesh_shown(int i) { return i >= 32 || (g_mesh_mask & (1u << i)); }
+
+// DrawModelEx, girado yaw alrededor de +Y en pos: solo las mallas de g_mesh_mask (un modelo con solo esas, que DrawModelEx
+// dibuja con su material y su tinte como siempre).
+#define MASK_MESHES 8
+static void draw_model_yaw(Model m, Vector3 pos, float yaw, Color tint) {
+    Mesh sel[MASK_MESHES];
+    int mat[MASK_MESHES];
+    if (g_mesh_mask != ~0u && m.meshCount <= MASK_MESHES) {
+        int n = 0;
+        for (int i = 0; i < m.meshCount; i++)
+            if (mesh_shown(i)) sel[n] = m.meshes[i], mat[n] = m.meshMaterial[i], n++;
+        if (!n) return;
+        m.meshes = sel, m.meshMaterial = mat, m.meshCount = n;
+    }
+    DrawModelEx(m, pos, (Vector3){ 0, 1, 0 }, yaw * RAD2DEG, (Vector3){ 1, 1, 1 }, tint);
+}
 
 void props_frame(Vector3 eye) {
     g_eye = eye, g_eye_set = true;
@@ -694,7 +717,10 @@ static void animate(Model *m, const ModelAnimation *a, int frame) {
     UpdateModelAnimationBones(*m, *a, frame); // las matrices de los huesos, en cada malla
     bool lit = model_light_ready();
     int verts = 0, moved = 0;
-    for (int i = 0; i < m->meshCount; i++) verts += m->meshes[i].vertexCount, moved += skin_mesh(&m->meshes[i], i, lit);
+    for (int i = 0; i < m->meshCount; i++) {
+        if (!mesh_shown(i)) continue; // lo que no se dibuja, sin piel
+        verts += m->meshes[i].vertexCount, moved += skin_mesh(&m->meshes[i], i, lit);
+    }
     perf_skin(verts, moved);
     perf_end(PERF_SKIN);
 }
@@ -1002,7 +1028,7 @@ bool props_draw_worn(Props *p, const InvItem *wear, const InvItem *body, Vector3
     bool same = pose && wm->meshCount > 0 && wm->meshes[0].boneMatrices && wm->meshes[0].boneCount == a->boneCount;
     if (same) animate_pose(wm, a->bones, a->boneCount, pose);
     else rest_pose(wm);
-    DrawModelEx(*wm, pos, (Vector3){ 0, 1, 0 }, yaw * RAD2DEG, (Vector3){ 1, 1, 1 }, g_tint);
+    draw_model_yaw(*wm, pos, yaw, g_tint);
     return true;
 }
 
@@ -1046,7 +1072,7 @@ bool props_draw_socket(Props *p, const InvItem *item, const InvItem *body, Vecto
 void props_draw_item(Props *p, const InvItem *item, Vector3 pos, float yaw, float grow) {
     Model *m = cached_model(p, item);
     if (m && grow >= 1.0f) {
-        DrawModelEx(*m, pos, (Vector3){ 0, 1, 0 }, yaw * RAD2DEG, (Vector3){ 1, 1, 1 }, g_tint);
+        draw_model_yaw(*m, pos, yaw, g_tint);
         return;
     }
     if (!m && grow >= 1.0f && vegetation_draw_prop(item->id, item->w, item->l, pos, yaw)) return; // las matas, con sus hojas
