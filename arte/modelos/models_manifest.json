@@ -1253,6 +1253,66 @@
       "tris": 398,
       "updated_at": "2026-12-24T18:36:29+00:00"
     },
+    "estructura.campamento.armero": {
+      "file": "assets/models/estructura/campamento/armero.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.campamento.armero.glb",
+        "sha256": "05ed4195240db6d37fbfd4702b1adf0eea2e1b6ac4225f610677639693a75756",
+        "tris": 10000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 1.0227542892642851,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.03,
+        "cascara": true
+      },
+      "tris": 798,
+      "updated_at": "2026-12-29T22:29:49+00:00"
+    },
+    "estructura.campamento.fogata": {
+      "file": "assets/models/estructura/campamento/fogata.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.campamento.fogata.glb",
+        "sha256": "166c496127d3be6c38dc5371772c301b623bf3ce34f92c9b6b7d8380187c856b",
+        "tris": 5000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 0.6124799430774096,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "alisar": 0.03,
+        "cascara": true
+      },
+      "tris": 600,
+      "updated_at": "2026-12-29T22:29:13+00:00"
+    },
     "estructura.muralla.empalizada": {
       "file": "assets/models/estructura/muralla/empalizada.glb",
       "category": "estructura",
@@ -2691,13 +2751,13 @@
         "tool": "otro",
         "url": "",
         "file": "arte/modelos/fuentes/estructura.vivienda.carro_yurta.glb",
-        "sha256": "09a5baa4dfc7ba2fe529306b1b73f71295bf5a0bc31c0b66426bab0257fd23b0",
-        "tris": 5000
+        "sha256": "315971434ef0f6f359ee74f61cafd9bc40b0300b234b8ca9d53e26e823336d01",
+        "tris": 19999
       },
       "params": {
-        "girar": 180.0,
+        "girar": 90.0,
         "rotar": [],
-        "escala": 3.4781890524369747,
+        "escala": 2.54251010073905,
         "origen": [
           0.0,
           0.0,
@@ -2707,10 +2767,10 @@
         "luz": true,
         "limpiar": 0.01,
         "textura": 256,
-        "alisar": 0.25
+        "cascara": true
       },
-      "tris": 700,
-      "updated_at": "2026-12-24T18:36:15+00:00"
+      "tris": 1598,
+      "updated_at": "2026-12-29T22:31:26+00:00"
     },
     "estructura.vivienda.casa_larga_piedra": {
       "file": "assets/models/estructura/vivienda/casa_larga_piedra.glb",
@@ -2770,18 +2830,92 @@
       "tris": 398,
       "updated_at": "2026-12-24T18:36:05+00:00"
     },
+    "estructura.vivienda.tienda_ligera": {
+      "file": "assets/models/estructura/vivienda/tienda_ligera.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.vivienda.tienda_ligera.glb",
+        "sha256": "5f631fb27785c069cc3f640c0fb1309a8b5da157b210fa07f5b9edab2b68133c",
+        "tris": 20000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 1.5593012116888778,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "cascara": true
+      },
+      "tris": 900,
+      "updated_at": "2026-12-29T22:31:21+00:00"
+    },
     "estructura.vivienda.yurta_comun": {
       "file": "assets/models/estructura/vivienda/yurta_comun.glb",
       "category": "estructura",
       "has_rig": false,
       "source": {
-        "tool": "kiln",
+        "tool": "otro",
         "url": "",
-        "file": "tools/assets/yurta_comun.kiln.js",
-        "sha256": "440ee3bb5ae7fe5775ac7af9c7f3f9dbafae99fd476849ed7efb17787833ca8e"
+        "file": "arte/modelos/fuentes/estructura.vivienda.yurta_comun.glb",
+        "sha256": "f2e64aabdd6cfb4a12f5f5578a048a2e9991fb114e0aff3392031b1a52bb4d4e",
+        "tris": 20000
       },
-      "tris": 296,
-      "updated_at": "2026-10-18T00:00:00+00:00"
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 2.297990844458911,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "cascara": true
+      },
+      "tris": 1200,
+      "updated_at": "2026-12-29T22:31:12+00:00"
+    },
+    "estructura.vivienda.yurta_jefe": {
+      "file": "assets/models/estructura/vivienda/yurta_jefe.glb",
+      "category": "estructura",
+      "has_rig": false,
+      "source": {
+        "tool": "otro",
+        "url": "",
+        "file": "arte/modelos/fuentes/estructura.vivienda.yurta_jefe.glb",
+        "sha256": "b5097499c48a8202624256f0471555b03239e315eeba79e6d49aca105ce11e39",
+        "tris": 20000
+      },
+      "params": {
+        "girar": 90.0,
+        "rotar": [],
+        "escala": 3.569025889562834,
+        "origen": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "colores": 24,
+        "luz": true,
+        "limpiar": 0.01,
+        "textura": 256,
+        "cascara": true
+      },
+      "tris": 1998,
+      "updated_at": "2026-12-29T22:31:17+00:00"
     },
     "mapa.quemada.arbol_curvo": {
       "file": "assets/models/mapa/quemada/arbol_curvo.glb",

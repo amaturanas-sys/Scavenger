@@ -144,6 +144,17 @@ static bool g_no_decor; // --sin-decorado: sin el decorado de OpenGameArt (para 
 static bool g_perf;     // --perf: al terminar la captura, lo que tardo cada parte del cuadro (src/world/perf.h)
 static float g_drone; // --dron: la camara a tantos metros (pruebas y capturas de una ciudad entera)
 
+// La base de los fuegos de hearth.c (el campamento, las ciudades, las tribus, las leyendas, las cuevas) con el modelo de
+// la fogata del inventario, a la escala de cada fuego y girada segun su semilla: hearth_set_base. false sin modelo.
+static bool fire_base_model(Vector3 pos, float s, uint32_t seed) {
+    static const InvItem *fogata;
+    if (!fogata) fogata = inventory_find(&g_inventory, "estructura.campamento.fogata");
+    if (!fogata) return false;
+    Matrix m = MatrixMultiply(MatrixMultiply(MatrixScale(s, s, s), MatrixRotateY((float)(seed % 360u) * DEG2RAD)),
+                              MatrixTranslate(pos.x, pos.y, pos.z));
+    return props_draw_item_matrix(&g_props, fogata, m);
+}
+
 // La vista v: la camara va hacia sus medidas (snap: llega ya, al empezar).
 static void camera_set_view(CameraRig *rig, CamView v, bool snap) {
     const CamPreset *c = camview_preset(v);
@@ -1726,6 +1737,7 @@ int main(int argc, char **argv) {
     }
     fxg_init(); // las particulas: assets/efectos.tsv
     props_init(&g_props, &g_inventory);
+    hearth_set_base(fire_base_model); // las fogatas de hearth.c, con el modelo de la fogata
     ga_set_player_armor(&g_combat.armor); // lo que lleva puesto el protagonista (sobre su modelo)
     trees_init(&g_inventory); // los arboles del mundo: su .vox y su alto, del inventario
     CameraRig rig = { .yaw = PI, .eye = 1.6f };

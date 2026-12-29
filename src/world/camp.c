@@ -58,9 +58,12 @@ void camp_draw(const Camp *c, float time, float snow, bool fire_lit, const float
             DrawModelEx(c->yurt, c->yurts[i], (Vector3){ 0, 1, 0 }, c->yurt_rot[i], (Vector3){ 1, 1, 1 }, WHITE);
         else
             draw_fallback_yurt(c->yurts[i]);
-        if (snow > 0.3f) { // nieve sobre el techo
+        if (snow > 0.3f) { // nieve sobre el techo: el de la yurta del usuario (arte/fuentes/campamento), de 1,95 a 3,15 m
             Vector3 p = c->yurts[i];
-            DrawCylinder((Vector3){ p.x, p.y + 1.72f, p.z }, 0.5f, 2.4f, 0.92f, 10, (Color){ 238, 241, 246, 255 });
+            if (c->yurt_loaded)
+                DrawCylinder((Vector3){ p.x, p.y + 1.95f, p.z }, 0.45f, 2.32f, 1.17f, 12, (Color){ 238, 241, 246, 255 });
+            else
+                DrawCylinder((Vector3){ p.x, p.y + 1.72f, p.z }, 0.5f, 2.4f, 0.92f, 10, (Color){ 238, 241, 246, 255 });
         }
     }
 

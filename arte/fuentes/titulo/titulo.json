@@ -1,0 +1,11 @@
+{
+ "_origen": "La subio el usuario el 29/12/2026 (despues de la v0.29.0), para mejorar la pantalla de inicio: la malla de Hunyuan3D del logo, sin color (las letras de SCAVENGERS THRIVE en relieve), y la imagen de Gemini de la que salio (las letras de hierro con bordes de bronce y lazos tallados). Aca, la malla tal cual (modelos/), la imagen a 1536 px de ancho (imagenes/; el sha256 es el del original, de 2304 x 1728) y la malla pintada desde su imagen con Hunyuan3D-2 Paint (pintadas/).",
+ "logo": {
+  "que": "el logo: SCAVENGERS THRIVE en dos renglones, de hierro con el borde y los lazos de bronce, unidos por pletinas remachadas",
+  "malla": "hy3d-model_13.glb",
+  "imagen": "Gemini_Generated_Image_fae3c3e9ca9f1344.jpeg",
+  "sha256_malla": "192966ad0110c9d6fb8e18d1cb96af74d84cc449e1591fbcf930e73db202e921",
+  "sha256_imagen": "c3c160461e18467c1aba8c357d26400e23e8fa32479d6072fd7df3afd7053ba7",
+  "sha256_pintada": "dcafcfe046828b3f195fb019ca0f2a43899c4883c8b21b8949d1fb540bb4c7e0"
+ }
+}

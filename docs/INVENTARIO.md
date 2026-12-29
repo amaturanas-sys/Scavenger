@@ -3,7 +3,7 @@
 > Generado por `tools/assets/inventario.py doc` a partir de [`assets/inventario.tsv`](../assets/inventario.tsv).
 > No editar a mano: edita el TSV y regenera.
 
-**916 objetos** · 521 con modelo · 395 pendientes.
+**917 objetos** · 525 con modelo · 392 pendientes.
 
 Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego lo carga solo y, mientras falte, dibuja un marcador con sus medidas. Convenciones de importación: [assets/models/README.md](../assets/models/README.md).
 
@@ -12,7 +12,7 @@ Cada objeto se reemplaza dejando su archivo en la ruta que marca su id; el juego
 | Categoría | Total | Pendiente | Kiln | Importado | Refinado |
 |---|---|---|---|---|---|
 | [Mapa: terreno, vegetación, agua e hitos](#mapa) | 180 | 31 | 0 | 149 | 0 |
-| [Estructuras](#estructura) | 175 | 62 | 1 | 112 | 0 |
+| [Estructuras](#estructura) | 176 | 59 | 0 | 117 | 0 |
 | [Vehículos](#vehiculo) | 14 | 9 | 0 | 5 | 0 |
 | [Animales](#animal) | 56 | 18 | 0 | 38 | 0 |
 | [Armas](#arma) | 44 | 35 | 0 | 9 | 0 |
@@ -240,9 +240,9 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 
 | Id | Nombre | Medidas (m) | Tris | Estado | Etiquetas | Notas |
 |---|---|---|---|---|---|---|
-| `estructura.vivienda.yurta_comun` | Yurta común | 4.5x2.6x4.5 | 300 | kiln | `faccion:nomada` `uso:habitable` `material:fieltro` | Ya existe (Kiln). Puerta hacia +X. |
-| `estructura.vivienda.yurta_jefe` | Yurta del jefe | 7x3.4x7 | 600 | pendiente | `faccion:nomada` `uso:habitable` `material:fieltro` | Más grande, con estandarte y ornamento. |
-| `estructura.vivienda.tienda_ligera` | Tienda ligera de viaje | 2.5x1.5x3 | 120 | pendiente | `faccion:nomada` `uso:habitable` `material:cuero` |  |
+| `estructura.vivienda.yurta_comun` | Yurta común | 4.5x2.6x4.5 | 1200 | importado | `faccion:nomada` `uso:habitable` `material:fieltro` | La yurta comun del usuario (arte/fuentes/campamento: la malla de Hunyuan3D, pintada desde su imagen): el fieltro claro atado con sogas, la corona de madera, la puerta de tablas con su rollo de fieltro y la celosia del enrejado abajo. Puerta hacia +X. Antes, la de Kiln (tools/assets/yurta_comun.kiln.js). |
+| `estructura.vivienda.yurta_jefe` | Yurta del jefe | 7x3.4x7 | 2000 | importado | `faccion:nomada` `uso:habitable` `material:fieltro` | La del usuario (arte/fuentes/campamento): el fieltro con ornamentos, la puerta tallada con dos cabezas de caballo, las figuras de un lobo y un ciervo en el borde del techo y dos estandartes de crin con su punta de lanza. Puerta hacia +X. |
+| `estructura.vivienda.tienda_ligera` | Tienda ligera de viaje | 3x2.6x3 | 900 | importado | `faccion:nomada` `uso:habitable` `material:cuero` | La tienda de cueros del usuario (arte/fuentes/campamento): un cono de pertigas atadas arriba, cubierto de cueros remendados y cosidos, con la entrada recogida y piedras al pie. Entrada hacia +X. |
 | `estructura.vivienda.choza_fieltro` | Choza de fieltro | 3x2x3 | 150 | pendiente | `faccion:nomada` `uso:habitable` `material:fieltro` |  |
 | `estructura.vivienda.casa_adobe` | Casa de adobe | 6x3.5x5 | 250 | pendiente | `bioma:desierto` `faccion:neutral` `uso:habitable` `material:barro` |  |
 | `estructura.vivienda.cabana_troncos` | Cabaña de troncos | 6x4x5 | 300 | importado | `bioma:bosque` `faccion:neutral` `uso:habitable` `material:madera` |  |
@@ -254,8 +254,9 @@ Formato `clave:valor`, separadas por comas. Una clave puede repetirse (p. ej., d
 | `estructura.vivienda.casa_piedra_lajas` | Casa de piedra con techo de lajas | 8x4.5x7 | 400 | importado | `bioma:glaciar` `faccion:neutral` `rig:ninguno` `uso:habitable` `material:piedra` | La casa del altiplano, en las capitales y aldeas de su region. Para las ciudades (docs/MODELOS_CIUDADES.md): imagen en Gemini, el 3D en Hunyuan. |
 | `estructura.vivienda.casa_larga_piedra` | Casa larga de piedra con techo de pasto | 11x4.5x6 | 500 | importado | `bioma:fiordo` `faccion:neutral` `rig:ninguno` `uso:habitable` `material:piedra` | La casa de la ciudadela de los fiordos, con la puerta en el lado largo. Para las ciudades (docs/MODELOS_CIUDADES.md): imagen en Gemini, el 3D en Hunyuan. |
 | `estructura.vivienda.casa_adobe_patio` | Casa de adobe con patio | 10x4x7 | 500 | pendiente | `bioma:desierto` `faccion:neutral` `rig:ninguno` `uso:habitable` `material:barro` | La casa grande de la capital del desierto, entre sus dos recintos. Para las ciudades (docs/MODELOS_CIUDADES.md): imagen en Gemini, el 3D en Hunyuan. |
-| `estructura.vivienda.carro_yurta` | Carreta-casa de fieltro | 3x2.8x6.8 | 700 | importado | `bioma:estepa` `faccion:nomada` `rig:ninguno` `uso:habitable` `material:fieltro` | La casilla de fieltro sobre ruedas de la estepa, entre las yurtas. Para las ciudades (docs/MODELOS_CIUDADES.md): imagen en Gemini, el 3D en Hunyuan. |
-| `estructura.campamento.fogata` | Fogata | 1.2x0.5x1.2 | 60 | pendiente | `faccion:nomada` `uso:interactuable` | Hoy es un primitivo procedural. |
+| `estructura.vivienda.carro_yurta` | Carreta-casa de fieltro | 3x3.5x5 | 1600 | importado | `bioma:estepa` `faccion:nomada` `rig:ninguno` `uso:habitable` `material:fieltro` | La kibitka del usuario (arte/fuentes/campamento): la casilla de fieltro atada con sogas sobre un carro de cuatro ruedas de rayos con llanta de hierro, con su puerta de tablas y la vara para tirar; en las ciudades de la estepa, entre las yurtas. Antes, la de docs/MODELOS_CIUDADES.md (imagen en Gemini, el 3D en Hunyuan). |
+| `estructura.campamento.fogata` | Fogata | 1.2x0.5x1.2 | 600 | importado | `faccion:nomada` `uso:interactuable` | La fogata del usuario (arte/fuentes/campamento): un anillo de piedras alrededor de los leños cruzados sobre las brasas; las llamas y el humo, de src/world/hearth.c. Antes, piedras y leños procedurales. |
+| `estructura.campamento.armero` | Armero | 2x1.7x1.3 | 800 | importado | `faccion:nomada` `uso:decorado` `material:madera` | El armero del usuario (arte/fuentes/campamento: la malla de Hunyuan3D, pintada desde su imagen): dos caballetes de troncos en A con clavijas para colgar arcos y escudos, unidos arriba por un travesaño con muescas para las lanzas y abajo por dos maderos, atados con soga y flejes de cuero. En la escena de la pantalla de inicio, con armas apoyadas. |
 | `estructura.campamento.corral` | Corral de cuerdas y estacas | 10x1.2x10 | 150 | pendiente | `faccion:nomada` `uso:decorado` `material:madera` |  |
 | `estructura.campamento.secadero` | Secadero de carne | 3x2x1 | 80 | pendiente | `faccion:nomada` `uso:interactuable` `material:madera` |  |
 | `estructura.campamento.forja` | Forja portátil | 2x1.5x2 | 300 | importado | `faccion:nomada` `uso:interactuable` `material:hierro` `formato:voxel` | Función: herrero. Horno cerrado con la llamarada adentro y un fuelle de acordeon al costado: voxeles armados a mano (tools/voxeles/estructuras.py forja), celdas de 6 cm, con la distribucion y el color de la hoja de tres vistas generada por el usuario con Canva. |

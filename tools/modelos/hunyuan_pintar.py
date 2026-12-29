@@ -23,6 +23,8 @@ Y despues:
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --ciudades [--repintar | --solo salon_jarl]   # a ciudades/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --quemadas [--repintar | --solo bruto_hiena]  # a quemadas/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --naufragios [--repintar | --solo pecio]  # a naufragios/pintadas
+  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --campamento [--repintar | --solo fogata]  # a campamento/pintadas
+  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --titulo [--repintar]  # el logo, a titulo/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --malla M.glb --imagen I.png [--mascara K.png] --salida S.glb
 
 Los animales que salieron de una imagen de costado (los de la ficha de animales.py y los de MEJORES de rigs.py, sin
@@ -313,6 +315,8 @@ MURALLAS = os.path.join(ROOT, "arte", "fuentes", "murallas")
 CIUDADES = os.path.join(ROOT, "arte", "fuentes", "ciudades")
 QUEMADAS = os.path.join(ROOT, "arte", "fuentes", "quemadas")
 NAUFRAGIOS = os.path.join(ROOT, "arte", "fuentes", "naufragios")
+CAMPAMENTO = os.path.join(ROOT, "arte", "fuentes", "campamento")
+TITULO = os.path.join(ROOT, "arte", "fuentes", "titulo")
 
 
 def personas():
@@ -413,6 +417,11 @@ def main():
     ap.add_argument("--naufragios", action="store_true",
                     help="los restos de naves, las anforas y los esqueletos de arte/fuentes/naufragios que aun no tienen "
                          "pintada (desde su imagen)")
+    ap.add_argument("--campamento", action="store_true",
+                    help="la fogata, las yurtas, la tienda de cueros, la kibitka y el armero de arte/fuentes/campamento "
+                         "que aun no tienen pintada (desde su imagen)")
+    ap.add_argument("--titulo", action="store_true",
+                    help="el logo de la pantalla de inicio de arte/fuentes/titulo, si aun no tiene pintada (desde su imagen)")
     ap.add_argument("--repintar", action="store_true",
                     help="con --animales, --naves, --puentes, --murallas, --ciudades, --quemadas o --naufragios, tambien los ya "
                          "pintados")
@@ -433,9 +442,9 @@ def main():
     if a.quemadas:
         pintar(trabajos_quemadas(a.repintar, a.solo))
         return 0
-    if a.naves or a.puentes or a.murallas or a.ciudades or a.naufragios:
+    if a.naves or a.puentes or a.murallas or a.ciudades or a.naufragios or a.campamento or a.titulo:
         fuente = (NAVES if a.naves else PUENTES if a.puentes else MURALLAS if a.murallas else CIUDADES if a.ciudades
-                  else NAUFRAGIOS)
+                  else NAUFRAGIOS if a.naufragios else CAMPAMENTO if a.campamento else TITULO)
         pintar(trabajos_fuente(fuente, a.repintar, a.solo))
         return 0
     pintar([(os.path.join(FUENTES, "modelos", "p%02d.glb" % n), os.path.join(FUENTES, "imagenes", "p%02d.jpg" % n),

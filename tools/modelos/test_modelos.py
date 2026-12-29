@@ -1779,6 +1779,64 @@ def test_protagonista_hoja(tmp):
     assert P.zona_cuero(p, r).tolist() == [True, False, False, True]
 
 
+def test_hornear_cascara(tmp):
+    """lowres --cascara: en una malla con grosor, lo diezmado queda entre la cara de afuera y la de adentro (oscura,
+    porque ninguna vista de la pintada la ve: la pared de fieltro de una yurta). Sin cascara, cada texel toma lo mas
+    cercano (la cara de adentro); con cascara, lo que mira para su lado (la de afuera), aunque quede mas lejos; si nada
+    mira para su lado, lo mas cercano, como sin cascara. convertir la usa con textura."""
+    v = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]])  # un cuadrado que mira a +z
+    f = np.array([[0, 1, 2], [0, 2, 3]])
+    uv = v[:, :2] * 0.9 + 0.05
+    g = np.stack(np.meshgrid(np.linspace(0.0, 1.0, 60), np.linspace(0.0, 1.0, 60)), -1).reshape(-1, 2)
+    p = np.vstack([np.column_stack([g, np.full(len(g), 0.03)]),    # la cara de afuera, 3 cm adelante
+                   np.column_stack([g, np.full(len(g), -0.01)])])  # la de adentro, 1 cm atras
+    claro, oscuro = [220.0, 205.0, 180.0], [40.0, 30.0, 20.0]
+    c = np.vstack([np.tile(claro, (len(g), 1)), np.tile(oscuro, (len(g), 1))])
+    n = np.vstack([np.tile([0.0, 0.0, 1.0], (len(g), 1)), np.tile([0.0, 0.0, -1.0], (len(g), 1))])
+    centro = (slice(8, 24), slice(8, 24))
+    sin = np.asarray(lowres._hornear(v, f, uv, p, c, 32), float)[centro]
+    con = np.asarray(lowres._hornear(v, f, uv, p, c, 32, n), float)[centro]
+    assert np.abs(sin - oscuro).max() < 1.0, sin.mean(axis=(0, 1))
+    assert np.abs(con - claro).max() < 1.0, con.mean(axis=(0, 1))
+    nadie = np.asarray(lowres._hornear(v, f, uv, p, c, 32, np.tile([0.0, 0.0, -1.0], (len(p), 1))), float)[centro]
+    assert np.allclose(nadie, sin), "si nada mira para su lado, lo mas cercano"
+    src = os.path.join(tmp, "vasija_cascara.glb")
+    fuente_trellis(src)
+    data, inf = lowres.convertir(src, (0.35, 0.5, 0.35), 400, girar=90, nombre="prueba", textura=64, cascara=True)
+    gl, _, _ = faces_of(data)
+    assert inf["textura"] == 64 and gl.triangulos() == inf["tris"] and len(gl.imagenes()) == 1, inf
+
+
+def test_campamento(tmp):
+    """campamento.py: la ganancia lleva el percentil PERCENTIL de cada canal de la pintada al de la cosa en su imagen (el
+    fondo liso no cuenta), entre GANANCIA; cada modelo de MODELOS tiene su malla, su imagen y su pintada en
+    arte/fuentes/campamento, su id en el inventario y, en el manifiesto, las opciones con que entro (su giro, su alisado,
+    la textura de 256 px y la cascara)."""
+    import campamento as C
+    rng = np.random.default_rng(7)
+    crema = np.array([214.0, 199.0, 172.0])
+    img = np.full((120, 120, 3), 255, np.uint8)  # el fondo blanco, como en las imagenes de Gemini
+    img[20:100, 20:100] = np.clip(crema + rng.normal(0.0, 6.0, (80, 80, 3)), 0, 255).astype(np.uint8)
+    ruta = os.path.join(tmp, "crema.png")
+    Image.fromarray(img).save(ruta)
+    obj = C.objeto(ruta)
+    assert len(obj) == 80 * 80 and np.abs(obj.mean(axis=0) - crema).max() < 2.0, (len(obj), obj.mean(axis=0))
+    pardo = np.clip(0.7 * crema + rng.normal(0.0, 6.0, (5000, 3)), 0.0, 255.0)
+    g = C.ganancia(pardo, obj)
+    assert np.abs(np.percentile(pardo * g, C.PERCENTIL, axis=0) - np.percentile(obj, C.PERCENTIL, axis=0)).max() < 0.5, g
+    assert (C.ganancia(pardo * 0.1, obj) == C.GANANCIA[1]).all(), "a lo sumo GANANCIA[1]"
+    items, _ = inventario.load()
+    ids = {it["id"] for it in items}
+    man = json.load(open(os.path.join(HERE, "..", "..", "arte", "modelos", "models_manifest.json"), encoding="utf-8"))["models"]
+    for nombre, (mid, girar, alisar) in C.MODELOS.items():
+        for sub, ext in (("modelos", ".glb"), ("imagenes", ".jpg"), ("pintadas", ".glb")):
+            assert os.path.isfile(os.path.join(C.FUENTE, sub, nombre + ext)), (nombre, sub)
+        assert mid in ids, mid
+        par = man[mid]["params"]
+        assert par["girar"] == girar and par.get("alisar", 0.0) == alisar, (mid, par)
+        assert par.get("textura") == C.TEXTURA and par.get("cascara") is True, (mid, par)
+
+
 def main():
     tests = [test_convertir, test_convertir_textura, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -1793,7 +1851,8 @@ def main():
              test_alisar_aristas, test_personajes_tela_delgada, test_personajes_gemelas, test_personajes_piel_de_manos,
              test_rigs_escribir_textura, test_brutos_quitar_humo, test_brutos_hornear, test_posturas,
              test_protagonista_partir, test_protagonista_tapar, test_protagonista_mudas, test_jinete_holgura,
-             test_humanoide_no_pisa_al_protagonista, test_protagonista_faldon, test_protagonista_hoja]
+             test_humanoide_no_pisa_al_protagonista, test_protagonista_faldon, test_protagonista_hoja,
+             test_hornear_cascara, test_campamento]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

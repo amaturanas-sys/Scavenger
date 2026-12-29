@@ -37,6 +37,7 @@ from scipy.spatial import cKDTree
 TEXTURA_MAX = 256           # px: la textura horneada, como mucho (el estilo pixelado: modelos.py check)
 TEXTURA_PUNTOS = 2000000    # muestras de la superficie original para hornearla (en un muro de 8 m, una cada ~1 cm)
 TEXTURA_BORDE = 3           # px que se estira cada isla del atlas hacia afuera (que no se vean las costuras)
+CASCARA_VECINOS = 32        # cascara: los puntos de la nube mas cercanos entre los que se buscan los que miran como el texel
 # La arquitectura (alisar): lo que dobla mas que ARQ_ARISTAS grados es una arista (no se alisa, y la luz se corta ahi);
 # el relieve que se aplana pasa a la textura con esta fuerza (0: nada; 1: toda la luz de la malla original), y la luz
 # de la original sobre la de la alisada, entre ARQ_RELIEVE_MIN y su inversa.
@@ -82,21 +83,25 @@ def _colors_at(mesh, face, bary):
     return np.tile(np.asarray(main[:3] if main is not None else (160, 160, 160), dtype=np.float64), (n, 1))
 
 
-def _surface_colors(mesh, count=None):
+def _surface_colors(mesh, count=None, normales=False):
     """Muestras de la superficie (puntos y colores): al azar segun el area (con semilla) y el centro
     de cada cara, asi en las mallas gruesas cada cara tiene la suya. Los colores quedan como los da
     la textura (sRGB): raylib no convierte, y asi se ven igual que con la textura. count: cuantas (si
-    no, segun las caras)."""
+    no, segun las caras). normales: tambien la normal de la cara de cada muestra."""
     count = int(count or min(400000, max(20000, len(mesh.faces) * 2)))
     pts, face = trimesh.sample.sample_surface(mesh, count, seed=1)
     tri = mesh.triangles[face]
     bary = trimesh.triangles.points_to_barycentric(tri, pts)
     cols = _colors_at(mesh, face, bary)
+    nrm = np.asarray(mesh.face_normals)[face]
     if len(mesh.faces) <= 400000:
         every = np.arange(len(mesh.faces))
         third = np.full((len(every), 3), 1.0 / 3.0)
         pts = np.vstack([pts, mesh.triangles_center])
         cols = np.vstack([cols, _colors_at(mesh, every, third)])
+        nrm = np.vstack([nrm, mesh.face_normals])
+    if normales:
+        return np.asarray(pts, dtype=np.float64), np.asarray(cols, dtype=np.float64), np.asarray(nrm, dtype=np.float64)
     return np.asarray(pts, dtype=np.float64), np.asarray(cols, dtype=np.float64)
 
 
@@ -113,11 +118,12 @@ def _area_total(scene):
     return total
 
 
-def _load(path, puntos=None):
+def _load(path, puntos=None, normales=False):
     """Todas las mallas de la escena en una (en metros del archivo), con su nube de colores (puntos: cuantas
-    muestras de la superficie, repartidas entre las mallas segun su area; si no, segun sus caras)."""
+    muestras de la superficie, repartidas entre las mallas segun su area; si no, segun sus caras). normales: tambien la
+    de cada punto de la nube (un cuarto valor)."""
     scene = trimesh.load(path, force="scene", process=False)
-    verts, faces, cloud_p, cloud_c, offset = [], [], [], [], 0
+    verts, faces, cloud_p, cloud_c, cloud_n, offset = [], [], [], [], [], 0
     for node in scene.graph.nodes_geometry:
         transform, name = scene.graph[node]
         geom = scene.geometry.get(name)
@@ -125,15 +131,18 @@ def _load(path, puntos=None):
             continue
         m = geom.copy()
         m.apply_transform(transform)
-        p, c = _surface_colors(m, puntos and max(20000, int(puntos * m.area / max(_area_total(scene), 1e-12))))
+        p, c, n = _surface_colors(m, puntos and max(20000, int(puntos * m.area / max(_area_total(scene), 1e-12))), True)
         cloud_p.append(p)
         cloud_c.append(c)
+        cloud_n.append(n)
         verts.append(np.asarray(m.vertices, dtype=np.float64))
         faces.append(np.asarray(m.faces, dtype=np.int64) + offset)
         offset += len(m.vertices)
     if not verts:
         raise ConversionError(f"{path}: no tiene mallas de triangulos")
     mesh = trimesh.Trimesh(np.vstack(verts), np.vstack(faces), process=True)  # suelda las costuras
+    if normales:
+        return mesh, np.vstack(cloud_p), np.vstack(cloud_c), np.vstack(cloud_n)
     return mesh, np.vstack(cloud_p), np.vstack(cloud_c)
 
 
@@ -517,15 +526,16 @@ def _relieve(cloud_p, cloud_c, v, f, n_alisada):
 
 
 def convertir(fuente, medidas, tris_max, girar=0.0, rotar=None, escala=None, origen=None, colores=24, luz=True, limpiar=0.01,
-              nombre="modelo", suave=False, textura=0, alisar=0.0):
+              nombre="modelo", suave=False, textura=0, alisar=0.0, cascara=False):
     """fuente: ruta a un GLB (o glTF/OBJ). medidas: (ancho, alto, largo) en m, las del inventario.
     rotar: giros previos [(eje, grados), ...] (una espada acostada: [('z', 90)]); girar: el giro
     final alrededor de +Y, para el frente. escala: el factor a mano (si no, el lado mas largo del
     inventario manda); origen: (x, y, z) en m del modelo ya escalado que queda en el origen (el
-    agarre de un arma; si no, el centro de la base). Devuelve (bytes del GLB, informe)."""
+    agarre de un arma; si no, el centro de la base). cascara (con textura): la malla tiene grosor, y cada texel se pinta
+    con lo que mira para su lado (_hornear). Devuelve (bytes del GLB, informe)."""
     if textura and not 16 <= textura <= TEXTURA_MAX:
         raise ConversionError(f"textura: de 16 a {TEXTURA_MAX} px")
-    mesh, cloud_p, cloud_c = _load(fuente, TEXTURA_PUNTOS if textura else None)
+    mesh, cloud_p, cloud_c, cloud_n = _load(fuente, TEXTURA_PUNTOS if textura else None, normales=True)
     tris_in = len(mesh.faces)
     if limpiar > 0:
         mesh = _drop_crumbs(mesh, limpiar)
@@ -534,7 +544,7 @@ def convertir(fuente, medidas, tris_max, girar=0.0, rotar=None, escala=None, ori
         rot = _rotation(axis, degrees) @ rot
     rot = _rotation("y", girar) @ rot
     mesh = trimesh.Trimesh(np.asarray(mesh.vertices) @ rot.T, np.asarray(mesh.faces), process=False)
-    cloud_p = cloud_p @ rot.T
+    cloud_p, cloud_n = cloud_p @ rot.T, cloud_n @ rot.T
     if alisar > 0.0:  # la arquitectura: lo rugoso, aplanado antes de diezmar (y, con textura, a la textura)
         vs, fs = np.asarray(mesh.vertices, dtype=np.float64), np.asarray(mesh.faces, dtype=np.int64)
         va, na = alisar_aristas(vs, fs, alisar / _escala_previa(vs, medidas, escala))
@@ -544,7 +554,7 @@ def convertir(fuente, medidas, tris_max, girar=0.0, rotar=None, escala=None, ori
     v, f = _decimate(mesh, tris_max)
     if textura:
         return _convertir_textura(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, escala, origen, luz, nombre, int(textura),
-                                  ARQ_ARISTAS if alisar > 0.0 else 0.0)
+                                  ARQ_ARISTAS if alisar > 0.0 else 0.0, cloud_n if cascara else None)
     if suave:
         return _convertir_suave(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, escala, origen, colores, luz, nombre)
     tri = v[f]  # (caras, 3, 3), todavia en las unidades de la fuente
@@ -593,13 +603,17 @@ def convertir(fuente, medidas, tris_max, girar=0.0, rotar=None, escala=None, ori
     return data, informe
 
 
-def _hornear(v, f, uv, cloud_p, cloud_c, tam):
+def _hornear(v, f, uv, cloud_p, cloud_c, tam, cloud_n=None):
     """La textura de tam x tam del modelo bajo (v, f, con su atlas uv): cada texel adentro de un triangulo (o hasta
     medio texel de su borde), el color de la nube (cloud_p, cloud_c) mas cerca del punto que le toca, promediando
     las cuatro mas cercanas por su distancia; las islas, estiradas TEXTURA_BORDE px hacia afuera, y lo vacio, del
-    color de en medio. La fila 0 de la imagen es v = 0 (como glTF)."""
+    color de en medio. La fila 0 de la imagen es v = 0 (como glTF).
+    Con cloud_n (la normal de cada punto: la cascara), las cuatro mas cercanas de las que miran para el mismo lado que
+    su triangulo, entre las CASCARA_VECINOS mas cercanas (si ninguna, las cuatro mas cercanas): en una malla con grosor
+    (la pared de fieltro de una yurta de Hunyuan3D, con su cara de adentro oscura porque ninguna vista la ve), lo
+    diezmado queda entre las dos caras, y la de adentro manchaba la de afuera."""
     px = np.asarray(uv, dtype=np.float64) * tam - 0.5
-    pix_x, pix_y, puntos = [], [], []
+    pix_x, pix_y, puntos, normales = [], [], [], []
     for t in f:
         a, b, c = px[t]
         x0, x1 = int(np.floor(min(a[0], b[0], c[0]) - 1)), int(np.ceil(max(a[0], b[0], c[0]) + 1))
@@ -626,12 +640,23 @@ def _hornear(v, f, uv, cloud_p, cloud_c, tam):
         pix_x.append(gx.ravel()[ok])
         pix_y.append(gy.ravel()[ok])
         puntos.append(bar @ v[t])
+        if cloud_n is not None:
+            n = np.cross(v[t[1]] - v[t[0]], v[t[2]] - v[t[0]])
+            normales.append(np.tile(n / max(float(np.linalg.norm(n)), 1e-12), (len(bar), 1)))
     img = np.zeros((tam, tam, 3))
     lleno = np.zeros((tam, tam), bool)
     if puntos:
         pts = np.vstack(puntos)
-        dist, idx = cKDTree(cloud_p).query(pts, k=4)
-        w = 1.0 / np.maximum(dist, 1e-6)
+        if cloud_n is None:
+            dist, idx = cKDTree(cloud_p).query(pts, k=4)
+            w = 1.0 / np.maximum(dist, 1e-6)
+        else:
+            dist, idx = cKDTree(cloud_p).query(pts, k=min(CASCARA_VECINOS, len(cloud_p)))
+            de_cara = np.einsum("nkc,nc->nk", cloud_n[idx], np.vstack(normales)) > 0.0
+            usar = de_cara & (np.cumsum(de_cara, axis=1) <= 4)
+            nada = ~usar.any(axis=1)
+            usar[nada, :4] = True
+            w = usar / np.maximum(dist, 1e-6)
         cols = np.einsum("nk,nkc->nc", w, cloud_c[idx]) / w.sum(axis=1, keepdims=True)
         xs, ys = np.concatenate(pix_x), np.concatenate(pix_y)
         img[ys, xs] = cols
@@ -701,11 +726,12 @@ def _glb_bytes_textura(positions, normals, uvs, colors, image, name):
     return out.getvalue()
 
 
-def _convertir_textura(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, escala, origen, luz, nombre, tam, aristas=0.0):
+def _convertir_textura(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, escala, origen, luz, nombre, tam, aristas=0.0,
+                       cloud_n=None):
     """El modelo bajo (v, f) con su textura horneada (_hornear) de la nube de la superficie original: primero a las
     medidas del inventario (y la nube con el mismo cambio), despues su atlas (xatlas, con TEXTURA_BORDE px entre las
     islas) y la textura; la luz del sol, por cara en el color de los vertices o, con aristas (grados), por esquina: suave
-    en lo curvo y cortada donde las caras doblan mas que eso (normales_aristas)."""
+    en lo curvo y cortada donde las caras doblan mas que eso (normales_aristas). cloud_n: la cascara (_hornear)."""
     import xatlas
     tri = v[f]
     nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
@@ -733,7 +759,7 @@ def _convertir_textura(v, f, cloud_p, cloud_c, medidas, tris_in, girar, rotar, e
     atlas.generate(pack_options=po)
     vmap, fi, uv = atlas[0]
     pv = vm[vmap]
-    image = _hornear(pv, fi, uv, cm, cloud_c, tam)
+    image = _hornear(pv, fi, uv, cm, cloud_c, tam, cloud_n)
     tri = pv[fi]
     normals = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)

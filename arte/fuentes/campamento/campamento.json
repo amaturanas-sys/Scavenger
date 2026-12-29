@@ -1,0 +1,51 @@
+{
+ "_origen": "Las subio el usuario el 29/12/2026 (despues de la v0.29.0), para modelos nuevos, para mejorar los que ya estan y para la pantalla de inicio: seis mallas de Hunyuan3D, sin color, y las siete imagenes de Gemini de las que salieron (el logo, aparte, en arte/fuentes/titulo). Aca, las mallas tal cual (modelos/), las imagenes a 1536 px de ancho (imagenes/; el sha256 es el del archivo original, de 2304 x 1728) y cada malla pintada desde su imagen con Hunyuan3D-2 Paint (pintadas/, tools/modelos/hunyuan_pintar.py). El armero llego despues, con su malla (hy3d-model_19.glb), para la escena de la pantalla de inicio.",
+ "fogata": {
+  "que": "la fogata: un anillo de dieciocho piedras alrededor de los leños cruzados que arden sobre las brasas y la ceniza",
+  "malla": "hy3d-model_14.glb",
+  "imagen": "Gemini_Generated_Image_aff1d9a441d79ae6.jpeg",
+  "sha256_malla": "f944febb58fefbfe56b8fc4de33e74426523439912910ca84e09ed13fe5efff5",
+  "sha256_imagen": "973b476fb279dafa754e50a6114121eab9d3f368fc4eca7fdeb37377fddd985d",
+  "sha256_pintada": "3a2acdbfac73a7f626fed5ff8d5106bfaed2ab0098869db43a61660a5030d396"
+ },
+ "yurta_comun": {
+  "que": "la yurta comun: el fieltro claro atado con sogas, la corona de madera arriba, la puerta de tablas con su rollo de fieltro y la celosia del enrejado asomando abajo",
+  "malla": "hy3d-model_15.glb",
+  "imagen": "Gemini_Generated_Image_b823661fa9198e17.jpeg",
+  "sha256_malla": "8622601b7556e4b7e78c1293de65c8a4bbdad7335f8d35cdbedad02c46101ebc",
+  "sha256_imagen": "874054258bd986cd7a6889a279772cc160772b9d49daa67f156440ce9c5b2fe3",
+  "sha256_pintada": "54afc593eff3cf4034b353b296f7539433997fffa478184a194a5f255fb47434"
+ },
+ "yurta_jefe": {
+  "que": "la yurta del jefe: el fieltro con ornamentos pardos, la puerta tallada con dos cabezas de caballo, las figuras de un lobo y un ciervo en el borde del techo y dos estandartes de crin con su punta de lanza",
+  "malla": "hy3d-model_18.glb",
+  "imagen": "Gemini_Generated_Image_b823661fa9198e17_3.jpeg",
+  "sha256_malla": "f295261b967ff24a8b06560010e09e88ad578ea97a673d8ce16382f8a9b6b166",
+  "sha256_imagen": "869e938cc0451c53985507e01bb9061250759cb978fd92df0eadf23cdf51a735",
+  "sha256_pintada": "58309c9593424bcbedbd0146758702e16c9616bdda9653caf31d29f67cfb236b"
+ },
+ "tienda_cueros": {
+  "que": "la tienda de cueros: un cono de pertigas atadas arriba, cubierto de cueros remendados y cosidos, con la entrada recogida y piedras al pie",
+  "malla": "hy3d-model_16.glb",
+  "imagen": "Gemini_Generated_Image_b823661fa9198e17_1.jpeg",
+  "sha256_malla": "6f08cd37ea45cb3c8e9f1da596048e89d877d589d4f6b7ce836c6863b8ec0561",
+  "sha256_imagen": "6d3ea270b45cc8cd7fb25fd31e74df4372e3acae298478c3753a36900f85d509",
+  "sha256_pintada": "347a225e8fc1ff55a321450b4a24077907266342dc3671f5afca784c475e570a"
+ },
+ "kibitka": {
+  "que": "la kibitka: una yurta de fieltro atada con sogas sobre un carro de cuatro ruedas de rayos con llanta de hierro, con su puerta de tablas y la vara para tirar",
+  "malla": "hy3d-model_17.glb",
+  "imagen": "Gemini_Generated_Image_b823661fa9198e17_2.jpeg",
+  "sha256_malla": "44bbbcf88979537b2d773f6ac1128a4bcba79decbfeb8e0f49821d71c073fd6f",
+  "sha256_imagen": "39a2795d6d44475c034053339c76ba1634e0ff978d5662c667bc39725e0a5d40",
+  "sha256_pintada": "e6d915476c786cb13ee00a57b6700c99c1049db4bb9e21b0e4ee77cdfc074f94"
+ },
+ "armero": {
+  "que": "el armero: dos caballetes de troncos en A con clavijas, unidos por un travesano con muescas para las lanzas, atados con soga y flejes de cuero",
+  "malla": "hy3d-model_19.glb",
+  "imagen": "Gemini_Generated_Image_c6ec15ea5ee41f78.jpeg",
+  "sha256_malla": "c6328a105a1a9002b99681284b68e9062511f1d4d08e543e71daeb79aa645051",
+  "sha256_imagen": "41c474163f30a4dc373d2de7558ccd21ee4c2112c02dde2e438a1c712802a08c",
+  "sha256_pintada": "47e8212d887bdda1357d4224fedc85ecb42be4c3583cb554d1cfa225907d5104"
+ }
+}
