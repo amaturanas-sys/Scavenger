@@ -1,0 +1,17 @@
+{
+ "_origen": "Las subio el usuario el 29/12/2026 (despues de la v0.28.0) en una carpeta de Google Drive (https://drive.google.com/drive/folders/1cDCdGdw97585ZRsZuGqGeirEO-3pFJKr), para mejorar el diseno del personaje: dos mallas de Hunyuan3D, sin color (5000 triangulos, en pose A y de la misma caja), y las dos imagenes de las que salieron (PNG de 1728x2304, con el fondo transparente). Son el protagonista: la base, sin ropa, y la muda de cuero. Aca, las imagenes tal cual (imagenes/, PNG originales) y las mallas tal cual (modelos/). Cada malla se empareja con su imagen por la forma: la de la base tiene las piernas desnudas, como la base de arte/fuentes/protagonista.",
+ "base": {
+  "que": "el cuerpo sin ropa: el pano claro atado a la cintura sobre un calzon oscuro, descalzo, el mono en lo alto de la cabeza y la franja negra pintada sobre los ojos",
+  "malla": "hy3d-model.glb",
+  "imagen": "1798539459431.png",
+  "sha256_malla": "9115b7a362a239b9e9da9688c29e0902ba7d867ec48609ba4d612eef731df9cb",
+  "sha256_imagen": "49201f9c793c78637e1accd6506c5da51813d6256da3c05fbd2481169f8c3855"
+ },
+ "cuero": {
+  "que": "el chaleco de cuero sin mangas sobre los brazos desnudos, el gorro de piel, los brazales de cuero, el cinturon con sus bolsas, el pantalon pardo y las botas altas",
+  "malla": "hy3d-model (1).glb",
+  "imagen": "1798539914497.png",
+  "sha256_malla": "e3ff7266304d333422dbee69e048fc8ea90b800755c6b660de2e83014cea4e82",
+  "sha256_imagen": "2be85399bf535fd2984def93bd844b750459da0194583d46f080999e97fd1184"
+ }
+}
