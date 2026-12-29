@@ -295,8 +295,16 @@ La gente con su cuerpo y los guerreros legendarios (v0.29.0):
 - **Para mirarlos:** `--ir tribu-cerca`, `--ir leyenda[-hostil|-neutral|-amigo|-<n>][-cerca]`, `--hablar leyenda` y
   `--leyenda-vencida <cuadro>` ([GUIA_IA.md](docs/GUIA_IA.md), sección 7).
 
+- **El protagonista, mejorado** (lo que empezó Freebuff en el PR #234 con las referencias nuevas del usuario: la base y
+  la muda de cuero, con el pantalón a la vista): la base y la de cuero llevan su pintada de Hunyuan3D-2 Paint, y la
+  espalda de las cuatro mudas sale de la hoja de vistas del usuario (`arte/fuentes/protagonista_2/imagenes/
+  hoja_vistas.webp`), con el color calibrado contra el frente; antes era la imagen de frente espejada. Lo que cuelga de
+  la cintura se reparte entre la cadera y los dos muslos solo entre las piernas y sobre la rodilla
+  (`protagonista.faldones`): el muslo, el pantalón, los gemelos y los talones ya no se estiran en puntas al patear,
+  correr o montar.
+
 Pruebas: `test_gente_leyendas_mundo`, nueva (la lista de cuatro mundos, sus reglas, el enemigo nuevo y el gran guerrero
-de cada legendario).
+de cada legendario); en `tools/modelos/test_modelos.py`, `test_protagonista_faldon` y `test_protagonista_hoja`.
 
 El protagonista por piezas (v0.28.0):
 - **El protagonista nuevo:** las cuatro mallas y las cuatro imágenes que pasó el usuario (`arte/fuentes/protagonista`),

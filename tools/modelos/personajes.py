@@ -1116,6 +1116,12 @@ ESPALDA_AUMENTO = 4  # la espalda de la hoja (unos 135 pixeles de alto), ampliad
 # turbante de #29 y #31, el gorro de piel de #43 o el lobo de #62 vistos desde atras, con la luz de ChatGPT (con 45
 # salian pintados de los costados, #31 con la nuca parda bajo un turbante blanco); de 68 para arriba, otra cabeza.
 NUCA_AJENA = 60.0
+# La hoja de espaldas exacta: la de vistas del protagonista (tools/modelos/protagonista.py llena estos dos mientras arma
+# sus mudas), del mismo dibujo que su imagen de frente y con el color ya llevado al de ella. Va tambien sobre la pintada
+# (2b, despues de 2c), sin acercar sus colores a los del frente; con ESPALDA_ZONA[num], solo donde esa funcion de (el
+# lugar de cada texel en la caja de la malla, de 0 a 1; su region) lo deja.
+ESPALDA_EXACTA = set()
+ESPALDA_ZONA = {}
 
 
 def hitos(m):
@@ -1627,7 +1633,8 @@ def textura(d, log=print):
     #     color); lo rugoso, de lo visto de frente de su mismo color, y la piel, como de frente (la nuca, no).
     #     Solo lo que vio alguna de sus vistas (visto_pintada): lo demas lo relleno su pipeline a manchas, y se pinta
     #     como lo que no se ve (3). Las manos tampoco: las pinta mas rosadas que la piel de la imagen, y salen de lo que
-    #     se ve de ellas de frente. Con pintada, la hoja de espaldas (2b) no hace falta.
+    #     se ve de ellas de frente. Con pintada, la hoja de espaldas (2b) no hace falta, salvo la exacta
+    #     (ESPALDA_EXACTA).
     visto_p = np.zeros_like(visto)
     pint, calce_p = leer_pintada(num), None
     if pint is not None:
@@ -1669,7 +1676,7 @@ def textura(d, log=print):
     visto_e = np.zeros_like(visto)
     calce, nuca = None, None
     ruta_e = os.path.join(FUENTES, "imagenes", "p%02d_espalda.png" % num)
-    if os.path.exists(ruta_e) and pint is None:
+    if os.path.exists(ruta_e) and (pint is None or num in ESPALDA_EXACTA):
         e0 = Image.open(ruta_e).convert("RGB")
         tam = (e0.width * ESPALDA_AUMENTO, e0.height * ESPALDA_AUMENTO)
         ie = np.asarray(e0.resize(tam, Image.BICUBIC))
@@ -1720,6 +1727,8 @@ def textura(d, log=print):
         fuera = ndimage.distance_transform_edt(~me)
         visto_e = hay & ~visto & (nor[..., 2] < -VISTA) & (pos[..., 2] <= zbe[re, ce] + 0.02 * metro) & \
             (fuera[re, ce] <= 2 * ESPALDA_AUMENTO)
+        if num in ESPALDA_ZONA:
+            visto_e &= ESPALDA_ZONA[num]((pos - lo) / (hi - lo), treg)
         _, (jy, jx) = ndimage.distance_transform_edt(~ndimage.binary_erosion(me, iterations=2), return_indices=True)
         color[visto_e] = kuwahara(ie, 2)[jy[re[visto_e], ce[visto_e]], jx[re[visto_e], ce[visto_e]]]
         # La nuca, comparada sobre la boca: el cuello de la ropa no cuenta como pelo.
@@ -1741,7 +1750,7 @@ def textura(d, log=print):
         for r_ in range(len(REGIONES)):
             dst = visto_e & ~piel_e & (treg == r_)
             src = pelo_f if r_ == 0 else visto & ~piel & (treg == r_)
-            if dst.sum() >= 8 and src.sum() >= 24:
+            if dst.sum() >= 8 and src.sum() >= 24 and num not in ESPALDA_EXACTA:
                 color[dst] = acercar(color[dst] if r_ == 0 else igualar(color[dst], color[src]), color[src], rng)
         for r_ in range(len(REGIONES)):
             dst, src = visto_e & (treg == r_), visto & (treg == r_)

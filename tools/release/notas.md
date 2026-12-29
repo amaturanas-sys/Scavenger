@@ -7,6 +7,7 @@ Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la t
 - **Los presos de las cuevas:** de rodillas en su celda, encadenados por las manos.
 - **El carro de guerra:** con su auriga y su arquero de pie en la caja.
 - **Guerreros legendarios:** de 6 a 16 por mundo, con piel de lobo o de oso, cada uno junto a su fuego, que se ve de lejos. El hostil pelea al verte; el neutral sigue en lo suyo y solo pelea si lo atacas; el amigo te espera, y con Enter le ofreces un lugar en tu tribu.
+- **El protagonista, mejor pintado:** su espalda sale ahora de la hoja de vistas del personaje (la nuca rapada con el moño, el gorro por detrás, el peto de láminas, el cuello de piel del guerrero de hierro), y ya no se le estiran las piernas en puntas al patear, correr o montar.
 - **Vencerlos:** al legendario abatido, F le ofrece sumarse. Algunos prefieren morir con el arma en la mano; los demás se suman como grandes guerreros, con su nombre, su sobrenombre (Piel de Lobo, Piel de Oso) y su aspecto. Lo que hiciste con cada uno queda en la partida.
 
 ## De la v0.28.0: el protagonista por piezas

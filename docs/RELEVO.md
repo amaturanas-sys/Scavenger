@@ -48,20 +48,24 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   Freebuff), publicada el 26/12 con el APK y el ZIP de Windows, y la v0.23.0 (las armas de la gente, la segunda de las tres partes del pedido del 25/12, desde
   `claude/scavenger-meal-prep-3f4kri`) y la v0.22.0 (las monturas y los corrales, PR #220, con lo del PR #218 de
   Freebuff), publicadas el 26/12 con su release.
-- **El protagonista con las referencias nuevas (Freebuff, 29/12, PR #234, `freebuff/protagonista-referencias`):** el
-  usuario pasó dos imágenes y dos mallas para mejorar el diseño del personaje, y con ellas se rehizo la base y la muda de
-  cuero del protagonista:
-  - las fuentes, en `arte/fuentes/protagonista_2/` (PNG originales de 1728×2304 con fondo transparente y las dos mallas
-    de Hunyuan3D), con su `protagonista_2.json` y su sha256;
-  - `tools/modelos/protagonista.py` toma la base y la de cuero de ahí (máscara del alfa del PNG; sin pintada de
-    Hunyuan3D-2 Paint, la textura sale de la imagen de frente y la espalda de su imagen espejada) y la acolchada y la de
-    hierro de `arte/fuentes/protagonista/`, como antes; las cuatro mudas se arman con el mismo esqueleto y se cortan en
-    cabeza, torso, piernas y pies;
-  - rehechos: los cuatro GLB del protagonista, los seis `@protagonista` y `src/world/anclajes.inc` (`patron.py hacer`,
-    con la cabeza nueva), `assets/inventario.tsv` y `docs/INVENTARIO.md` (las descripciones de la base y la de cuero), y
-    las capturas `docs/capturas/protagonista_*.png` (la de cuero es nueva); `tools/capturas.sh` la agrega;
-  - las pruebas de siempre (`test_modelos.py`, `modelos.py check`, `inventario.py`, `guardas.py`) pasan. Sigue: el OK
-    del usuario para fusionar y publicar.
+- **El protagonista con las referencias nuevas (Freebuff, 29/12, PR #234; seguido por Claude Code en el PR de la
+  v0.29.0, desde `claude/scavenger-meal-prep-3f4kri`):** el usuario pasó dos imágenes y dos mallas para mejorar el diseño
+  del personaje (la base, con el paño claro a la cintura, y la muda de cuero, con el chaleco sin mangas y el pantalón a la
+  vista), y Freebuff rehízo con ellas la base y la de cuero. Claude Code trajo su rama y lo mejoró:
+  - **las espaldas:** la base y la de cuero llevan su pintada de Hunyuan3D-2 Paint (`protagonista_2/pintadas/`), y la
+    espalda de las cuatro mudas sale de la hoja de vistas que pasó el usuario después (`protagonista_2/imagenes/
+    hoja_vistas.webp`, con el frente en pose A y el retrato del guerrero de hierro). Antes, la espalda era la imagen de
+    frente espejada: el paño y la franja de los ojos en la espalda y la nuca. `personajes.textura` deja que una espalda
+    exacta (`ESPALDA_EXACTA`) pinte sobre la pintada, y `protagonista.py` calibra su color contra el frente
+    (`calibrar`). La variante 1 de la hoja es la muda de cuero vieja, con túnica: en la de cuero solo pinta el gorro y
+    las piernas bajo la túnica (`zona_cuero`);
+  - **el faldón:** `faldones` repartía entre la cadera y los dos muslos todo lo que quedaba a más de 10 cm del eje de la
+    pierna, y eso agarraba el muslo grueso, el pantalón ancho, los gemelos y los talones: al patear, correr o montar se
+    estiraban en puntas (también en la v0.28.0). Ahora solo lo de entre las piernas (`FALDON_ENTRE`) y sobre la rodilla
+    (`FALDON_RODILLA`): de 494 a 933 vértices de faldón por muda, ahora de 172 a 303;
+  - las pruebas nuevas `test_protagonista_faldon` y `test_protagonista_hoja` (`test_modelos.py`), y las capturas
+    `protagonista_espalda` y `protagonista_espalda_hierro`. El PR #234 se cierra con un comentario que enlaza el de la
+    v0.29.0.
 - **Sigue:** lo que pida el usuario. De los planes, lo que queda abierto en [ROADMAP.md](ROADMAP.md):
   - los props y los cardúmenes (las armas y armaduras nuevas, el cofre como carga de los camellos, el pez de los
     cardúmenes; un galope de zancada más larga) y los asesinos, que todavía no existen como enemigos;
@@ -438,6 +442,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR de la v0.29.0):** trae la rama de Freebuff (PR #234, que se cierra enlazándolo) y mejora al protagonista: la pintada de Hunyuan3D-2 Paint de la base y la de cuero, la espalda de las cuatro mudas desde la hoja de vistas del usuario (con el color calibrado contra el frente; en la de cuero, el gorro y las piernas), y el faldón solo entre las piernas y sobre la rodilla (antes el muslo, los gemelos y los talones se estiraban en puntas al patear, correr o montar). Dos pruebas nuevas en `test_modelos.py` y dos capturas de espaldas. Pendiente: el OK del usuario para fusionar y publicar la v0.29.0, y su OK al plan de los seis modelos nuevos que pasó (la fogata, las dos yurtas, la tienda de cueros, la kibitka y el logo en 3D de la pantalla de inicio), ya pintados con Hunyuan3D-2 Paint fuera del repo.
 - **2026-12-29 · Freebuff · `freebuff/protagonista-referencias`:** las referencias nuevas del protagonista que pasó el usuario (la base, con el paño claro a la cintura, y la muda de cuero, con el chaleco sin mangas sobre los brazos desnudos) en `arte/fuentes/protagonista_2/`, y el protagonista rehecho con ellas: la base y la muda de cuero salen de ahí (textura de su imagen de frente y espalda espejada, sin pintada), la acolchada y la de hierro siguen de `arte/fuentes/protagonista/`; `protagonista.py armar` rehace los cuatro GLB, `patron.py hacer` los seis `@protagonista` y `anclajes.inc`, y las capturas `protagonista_base`, `_hierro`, `_mezcla`, `_rigido` se rehacen con la nueva `protagonista_cuero`. `guardas.py`: 0 errores (1 aviso, `tools/modelos/protagonista.py`). Pendiente: el OK del usuario para fusionar y publicar.
 - **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la gente con su cuerpo y los guerreros legendarios (v0.29.0), después de fusionar y publicar la v0.28.0 (PR #232) con el OK del usuario. La gente de las tribus (dos que conversan, el guardia y dos niños), los presos de las cuevas de rodillas y encadenados, el auriga y el arquero del carro de guerra, y los niños a su escala en las plazas y en las tribus. Los legendarios: `gente_leyendas` (de 6 a 16 por mundo en seis semillas, con nombres distintos; armar la lista cuesta de 1,4 a 11 ms, una vez por mundo), `ENEMY_LEGEND` y `EN_CALM` al final de sus enums, `src/game/leyendas_game.c` (el fuego, el amigo con Enter, F al vencido) y, en la partida, `GameActions.leyendas` y `Champion.persona`. Para mirarlos, `--ir leyenda[-hostil|-neutral|-amigo|-<n>][-cerca]`, `--hablar leyenda[-sumar]` y `--leyenda-vencida <cuadro>`. Prueba nueva: `test_gente_leyendas_mundo`. Pendiente: el OK del usuario para fusionar y publicar.
 - **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** el protagonista por piezas, con las cuatro mallas y las cuatro imágenes del usuario (v0.28.0). `tools/modelos/protagonista.py` las pinta, las arma con un solo esqueleto y las corta en cabeza, torso, piernas y pies, a la misma altura y con los bordes tapados (256 combinaciones). El jugador viste cada pieza con la muda de lo que lleva (`src/sim/mudas.c`). Los cascos rígidos y las corazas y botas `@protagonista` salen de nuevo con `patron.py`. `jinete.py` queda con la holgura fija y `humanoide.py` ya no pisa al protagonista. Pruebas: `test_mudas_por_lo_puesto` y cinco en `test_modelos.py`. Pendiente: el OK del usuario para fusionar y publicar.

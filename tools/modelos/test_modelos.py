@@ -1717,6 +1717,68 @@ def test_humanoide_no_pisa_al_protagonista(tmp):
         sys.argv = viejo
 
 
+def test_protagonista_faldon(tmp):
+    """protagonista.faldones: solo lo de entre las piernas y sobre la rodilla cuelga a medias con la cadera (el taparrabos);
+    lo de adelante de un muslo grueso, el talon y lo de entre las pantorrillas siguen a su pierna. En los GLB de las
+    cuatro mudas, bajo la rodilla (menos FALDON_RODILLA) nada lleva peso de la cadera ni de la otra pierna."""
+    import patron
+    import protagonista as P
+    doc, b = patron.leer(P.ruta_muda("base"))
+    nombres = [doc["nodes"][j]["name"] for j in doc["skins"][0]["joints"]]
+    ibm = patron.acc(doc, b, doc["skins"][0]["inverseBindMatrices"]).reshape(-1, 4, 4)
+    PI = np.linalg.inv(ibm.transpose(0, 2, 1))[:, :3, 3].astype(float)
+    i = {nm: k for k, nm in enumerate(nombres)}
+    muslo = 0.5 * (PI[i["thigh_l"]] + PI[i["calf_l"]])
+    centro = 0.5 * (PI[i["thigh_l"]] + PI[i["thigh_r"]])
+    v = np.array([centro + [0.12, -0.15, 0.0],                  # el taparrabos: adelante, entre los muslos
+                  muslo + [0.13, 0.0, 0.0],                     # adelante de un muslo grueso, lejos de su eje
+                  PI[i["foot_l"]] + [-0.08, -0.09, 0.0],        # el talon, detras y debajo del tobillo
+                  [centro[0] + 0.10, 0.20, centro[2]]])         # entre las pantorrillas, bajo la rodilla
+    juntas = np.tile([i["thigh_l"], 0, 0, 0], (len(v), 1))
+    pesos = np.tile([1.0, 0.0, 0.0, 0.0], (len(v), 1))
+    jn, wn, k = P.faldones({"PI": PI}, v, juntas, pesos)
+    cadera = (wn * (jn == i["pelvis"])).sum(1)
+    assert k == 1 and cadera[0] > 0.3, (k, cadera)
+    assert np.array_equal(jn[1:], juntas[1:]) and np.allclose(wn[1:], pesos[1:]), (jn[1:], wn[1:])
+    for n in P.MUDAS:
+        doc, b = patron.leer(P.ruta_muda(n))
+        nj = np.array([doc["nodes"][j]["name"] for j in doc["skins"][0]["joints"]])
+        bajo = 0.5 * (PI[i["calf_l"]][1] + PI[i["calf_r"]][1]) - 0.05 - P.FALDON_RODILLA
+        for pieza in (P.PIERNAS, P.PIES):
+            a = doc["meshes"][0]["primitives"][pieza]["attributes"]
+            j = nj[patron.acc(doc, b, a["JOINTS_0"]).astype(int)]
+            w = patron.acc(doc, b, a["WEIGHTS_0"]).astype(float)
+            m = patron.acc(doc, b, a["POSITION"])[:, 1] < bajo
+            pel = (w * (j == "pelvis")).sum(1)[m]
+            otra = np.minimum((w * np.char.endswith(j, "_l")).sum(1), (w * np.char.endswith(j, "_r")).sum(1))[m]
+            assert pel.max(initial=0.0) <= 0.01 and otra.max(initial=0.0) <= 0.01, (n, pieza, pel.max(), otra.max())
+
+
+def test_protagonista_hoja(tmp):
+    """protagonista.py y la hoja de vistas: cada figura que se usa es una sola silueta dentro de su caja (la mascara no
+    toma las lineas de la hoja); calibrar lleva los percentiles de un color a los de otro; la espalda de cuero solo pinta
+    la cabeza y las piernas bajo el ruedo de la tunica (zona_cuero)."""
+    from scipy import ndimage
+    import personajes as PJ
+    import protagonista as P
+    for n, vistas in P.HOJA_CAJAS.items():
+        for vista, (x0, y0, x1, y1) in vistas.items():
+            im, mm = P.figura_de_la_hoja(n, vista)
+            m = np.asarray(mm) > 0
+            g = P.HOJA_MARGEN
+            assert im.size == mm.size == (x1 - x0 + 2 * g, y1 - y0 + 2 * g), (n, vista, im.size)
+            assert ndimage.label(m)[1] == 1 and not m[:g].any() and not m[-g:].any(), (n, vista)
+            assert 0.2 < m.mean() < 0.7, (n, vista, m.mean())
+    rng = np.random.default_rng(3)
+    ref = rng.uniform(0.0, 255.0, (4000, 3))
+    curva = P.calibrar(0.5 * ref + 60.0, ref)
+    assert np.abs(curva(0.5 * ref + 60.0) - ref)[(ref > 10) & (ref < 245)].max() < 8.0
+    p = np.array([[0.5, 0.95, 0.5], [0.5, 0.6, 0.5], [0.5, 0.5, 0.5], [0.5, 0.1, 0.5]])
+    r = np.array([PJ.REGIONES.index("cabeza"), PJ.REGIONES.index("torso"), PJ.REGIONES.index("pierna_l"),
+                  PJ.REGIONES.index("pierna_r")])
+    assert P.zona_cuero(p, r).tolist() == [True, False, False, True]
+
+
 def main():
     tests = [test_convertir, test_convertir_textura, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -1731,7 +1793,7 @@ def main():
              test_alisar_aristas, test_personajes_tela_delgada, test_personajes_gemelas, test_personajes_piel_de_manos,
              test_rigs_escribir_textura, test_brutos_quitar_humo, test_brutos_hornear, test_posturas,
              test_protagonista_partir, test_protagonista_tapar, test_protagonista_mudas, test_jinete_holgura,
-             test_humanoide_no_pisa_al_protagonista]
+             test_humanoide_no_pisa_al_protagonista, test_protagonista_faldon, test_protagonista_hoja]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

@@ -358,6 +358,10 @@ shot protagonista_hierro 70 --vista cerca --giro-camara 160 --desnudo --puesto a
 shot protagonista_mezcla 70 --vista cerca --giro-camara 160 --desnudo --puesto vestimenta.cabeza.gorro_punta \
   --puesto armadura.torso.escamas_hierro --puesto armadura.grebas.escamas_hierro
 shot protagonista_rigido 70 --vista cerca --giro-camara 160 --desnudo --puesto armadura.casco.oro_padre
+# De espaldas (la espalda de la hoja de vistas del usuario, arte/fuentes/protagonista_2): la base y la de hierro.
+shot protagonista_espalda 70 --vista cerca --giro-camara -20 --desnudo
+shot protagonista_espalda_hierro 70 --vista cerca --giro-camara -20 --desnudo --puesto armadura.casco.escamas_hierro \
+  --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro
 # La gente con su cuerpo y los legendarios (v0.29.0, docs/PLAN_BIBLIOTECAS_Y_MONTURA.md, fase 3): la tribu alrededor de su
 # fogon (dos que conversan, el guardia y dos niños), los niños de una plaza, el preso de rodillas en su celda, los dos del
 # carro de guerra; y los legendarios: el amigo junto a su fuego, hablandole, el hostil que pelea, el neutral que ronda su

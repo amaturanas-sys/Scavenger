@@ -1,17 +1,30 @@
 {
- "_origen": "Las subio el usuario el 29/12/2026 (despues de la v0.28.0) en una carpeta de Google Drive (https://drive.google.com/drive/folders/1cDCdGdw97585ZRsZuGqGeirEO-3pFJKr), para mejorar el diseno del personaje: dos mallas de Hunyuan3D, sin color (5000 triangulos, en pose A y de la misma caja), y las dos imagenes de las que salieron (PNG de 1728x2304, con el fondo transparente). Son el protagonista: la base, sin ropa, y la muda de cuero. Aca, las imagenes tal cual (imagenes/, PNG originales) y las mallas tal cual (modelos/). Cada malla se empareja con su imagen por la forma: la de la base tiene las piernas desnudas, como la base de arte/fuentes/protagonista. Desde el 29/12 son la base y la muda de cuero del juego (tools/modelos/protagonista.py): la textura sale de su imagen de frente y la espalda de su imagen espejada; la acolchada y la de hierro siguen en arte/fuentes/protagonista.",
+ "_origen": "Las subio el usuario el 29/12/2026 (despues de la v0.28.0) en una carpeta de Google Drive (https://drive.google.com/drive/folders/1cDCdGdw97585ZRsZuGqGeirEO-3pFJKr), para mejorar el diseno del personaje: dos mallas de Hunyuan3D, sin color (5000 triangulos, en pose A y de la misma caja), y las dos imagenes de las que salieron (PNG de 1728x2304, con el fondo transparente). Son el protagonista: la base, sin ropa, y la muda de cuero. Aca, las imagenes tal cual (imagenes/, PNG originales) y las mallas tal cual (modelos/). Cada malla se empareja con su imagen por la forma: la de la base tiene las piernas desnudas, como la base de arte/fuentes/protagonista. Desde el 29/12 son la base y la muda de cuero del juego (tools/modelos/protagonista.py); la acolchada y la de hierro siguen en arte/fuentes/protagonista. Las dos llevan su pintada de Hunyuan3D-2 Paint (pintadas/, tools/modelos/hunyuan_pintar.py, desde su imagen de frente), y la espalda de las cuatro mudas sale de la hoja de vistas que paso el usuario despues (hoja).",
  "base": {
   "que": "el cuerpo sin ropa: el pano claro atado a la cintura sobre un calzon oscuro, descalzo, el mono en lo alto de la cabeza y la franja negra pintada sobre los ojos",
   "malla": "hy3d-model.glb",
   "imagen": "1798539459431.png",
   "sha256_malla": "9115b7a362a239b9e9da9688c29e0902ba7d867ec48609ba4d612eef731df9cb",
-  "sha256_imagen": "49201f9c793c78637e1accd6506c5da51813d6256da3c05fbd2481169f8c3855"
+  "sha256_imagen": "49201f9c793c78637e1accd6506c5da51813d6256da3c05fbd2481169f8c3855",
+  "pintada": "pintadas/base.glb",
+  "sha256_pintada": "077eda5913b18780f207b49e391b842a295c4f50c84b56ac9cbb73b563b7ad40"
  },
  "cuero": {
   "que": "el chaleco de cuero sin mangas sobre los brazos desnudos, el gorro de piel, los brazales de cuero, el cinturon con sus bolsas, el pantalon pardo y las botas altas",
   "malla": "hy3d-model (1).glb",
   "imagen": "1798539914497.png",
   "sha256_malla": "e3ff7266304d333422dbee69e048fc8ea90b800755c6b660de2e83014cea4e82",
-  "sha256_imagen": "2be85399bf535fd2984def93bd844b750459da0194583d46f080999e97fd1184"
+  "sha256_imagen": "2be85399bf535fd2984def93bd844b750459da0194583d46f080999e97fd1184",
+  "pintada": "pintadas/cuero.glb",
+  "sha256_pintada": "f268dc1ff495dab1a0a92533efa2b30919d4562a942efdd3c03828f95ff7c23b"
+ },
+ "hoja": {
+  "que": "las tres imagenes que paso el usuario el 29/12/2026 para pintar las mudas con mas precision, tal cual (WebP): la hoja de vistas de las cuatro mudas (la base; la variante 1, la muda de cuero vieja, con la tunica de mangas cortas; la 2, la acolchada; la 3, la de hierro), cada una de frente, de perfil izquierdo, de espaldas y de tres cuartos, a 1344 x 756; el frente de las cuatro en pose A; y el retrato del guerrero de hierro sentado junto a su yurta. La espalda de la hoja pinta la de cada muda (protagonista.py, HOJA_CAJAS: la caja de cada figura), con el color calibrado contra la imagen de frente de la muda por la figura de frente de la hoja; en la muda de cuero, solo el gorro y las piernas bajo el ruedo de la tunica. El frente en pose A y el retrato quedan de referencia.",
+  "hoja_vistas": "imagenes/hoja_vistas.webp",
+  "sha256_hoja_vistas": "c17cfc9956a7786d0d1c4e304d72657de468fc0dcb54497d07a193f7aad590c1",
+  "frente_pose_a": "imagenes/frente_pose_a.webp",
+  "sha256_frente_pose_a": "ab65d0964be94a4b7f643b2b7d08b1e22257f67e6632aa51621f892c0c1ce79a",
+  "retrato_hierro": "imagenes/retrato_hierro.webp",
+  "sha256_retrato_hierro": "1c4b60340dbc6ad32282d62e5f138dd9a370384c2c0e91999d7ae1e0402675f7"
  }
 }

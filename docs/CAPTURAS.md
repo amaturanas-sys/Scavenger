@@ -451,7 +451,7 @@ cargan, saltan y se agarran ([GDD.md](GDD.md), «Fauna»):
 
 El jugador viste cada pieza (la cabeza, el torso, las piernas y los pies) con la muda de lo que lleva puesto
 ([assets/models/README.md](../assets/models/README.md), «El protagonista por piezas»), de frente
-(`--vista cerca --giro-camara 160`, 70 cuadros):
+(`--vista cerca --giro-camara 160`, 70 cuadros) y de espaldas (`--giro-camara -20`):
 
 | | |
 |---|---|
@@ -460,6 +460,8 @@ El jugador viste cada pieza (la cabeza, el torso, las piernas y los pies) con la
 | ![La de hierro](capturas/protagonista_hierro.png) | **La muda de hierro entera** (`--desnudo --puesto armadura.casco.escamas_hierro --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro`): el casco con nasal y penacho, la coraza de láminas con el cuello de piel, el faldón y las grebas. |
 | ![Una mezcla](capturas/protagonista_mezcla.png) | **Piezas de tres mudas** (`--desnudo --puesto vestimenta.cabeza.gorro_punta --puesto armadura.torso.escamas_hierro --puesto armadura.grebas.escamas_hierro`): la cabeza de la acolchada (el gorro puntiagudo), el torso y los pies de la de hierro y las piernas de la base. |
 | ![Un casco rígido](capturas/protagonista_rigido.png) | **Un casco rígido** (`--desnudo --puesto armadura.casco.oro_padre`): el del padre, sobre la cabeza de la base y calzado en ella, sin el moño. |
+| ![La base de espaldas](capturas/protagonista_espalda.png) | **La base de espaldas** (`--giro-camara -20 --desnudo`): la espalda de la hoja de vistas del usuario (`arte/fuentes/protagonista_2/imagenes/hoja_vistas.webp`), con el color de la imagen de frente: la nuca rapada con el moño, la faja clara y el calzón oscuro, sin el paño del frente. Antes, la espalda salía de la imagen de frente espejada. |
+| ![La de hierro de espaldas](capturas/protagonista_espalda_hierro.png) | **La de hierro de espaldas** (`--giro-camara -20` y la muda de hierro entera): el cuello de piel sobre los hombros y las escamas, como en la hoja. |
 
 ### La gente con su cuerpo y los guerreros legendarios (v0.29.0)
 
