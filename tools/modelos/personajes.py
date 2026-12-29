@@ -759,7 +759,7 @@ def armar_persona(num, log=print, hombro_malla=None, pose_a=False, plantilla=Non
     log("#%02d (%s): %d triangulos, de %.3f a %.3f m, %.2f m de ancho" % (num, clase_de(num), len(f), vi[:, 1].min(),
         vi[:, 1].max(), np.ptp(vi[:, 2])))
     return dict(num=num, v=vi, f=f, juntas=juntas, pesos=pesos, esq=esq, TI=TI, RI=RI, PI=PI, QI=QI, MI=MI, v0=v0,
-                lo=lo, hi=hi, clase=clase_de(num), k=k, s=s, centro=centro, pel=pel, suelo=suelo, PT=PT)
+                lo=lo, hi=hi, clase=clase_de(num), k=k, s=s, centro=centro, pel=pel, suelo=suelo, PT=PT, QT=QT, m=m)
 
 
 # ------------------------------------------------------------------ la textura por partes

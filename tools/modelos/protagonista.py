@@ -625,6 +625,44 @@ def armar(log=print):
     return out, b
 
 
+# ------------------------------------------------------------------ para el equipo (tools/modelos/patron.py)
+def cuerpo_patron(s_comun, log=print):
+    """El protagonista como lo necesita patron.py para vestirlo y poner sus anclajes (lo que humanoide.armar deja en
+    armar.ultimo para los otros cuerpos): la malla de la base en la pose de su ajuste (la A, en las medidas del
+    esqueleto) con sus pesos, las matrices de esa pose (MT), el paso de ella al reposo (skin; s, a metros) y el esqueleto
+    del GLB. Las medidas del esqueleto, las del cuerpo comun (s_comun: su escala a metros; las del protagonista parten de
+    las del cuerpo comun en metros): patron.py lleva las prendas de un cuerpo a otro hueso por hueso, sin escalarlas. Y
+    su GLB en reposo (lo que se dibuja): las cuatro piezas, sin el moño (los cascos no se calzan sobre el)."""
+    import patron
+    T, R = plantilla()
+    with como_personas(log):
+        e = 1.0
+        hombro = SUELO + PJ.HOMBRO_ESTATURA * (CORONILLA - SUELO)
+        d = PJ.armar_persona(NUM["base"], log, hombro_malla=SUELO + (hombro - SUELO) / e, pose_a=True, plantilla=(T, R),
+                             estatura_m=ESTATURA)
+    esq = d["esq"]
+
+    def matriz(p, q):
+        M = np.eye(4)
+        M[:3, :3], M[:3, 3] = H.qmat(q), p
+        return M
+    k = d["s"] / s_comun  # de las medidas de su ajuste a las del cuerpo comun
+    MT = [matriz(d["PT"][j] * k, d["QT"][j]) for j in range(len(esq.names))]
+    MI = [matriz(d["PI"][j] / s_comun, d["QI"][j]) for j in range(len(esq.names))]
+    u = dict(m=d["m"] * k, idx=d["f"], jf=d["juntas"], wf=d["pesos"], MT=MT,
+             skin=[MI[j] @ np.linalg.inv(MT[j]) for j in range(len(MT))], s=s_comun, PT=d["PT"] * k, PI=d["PI"],
+             TI=d["TI"], RI=d["RI"], ibm=[np.linalg.inv(M) for M in d["MI"]],
+             names=list(esq.names), nodos=esq.nodes, root=esq.idx["root"])
+    doc, bb = patron.leer(PROTAGONISTA)
+    vs, fs, n = [], [], 0
+    for pr in doc["meshes"][0]["primitives"][:len(PIEZAS)]:  # sin el moño
+        v = patron.acc(doc, bb, pr["attributes"]["POSITION"]).astype(float)
+        vs.append(v)
+        fs.append(patron.acc(doc, bb, pr["indices"]).reshape(-1, 3).astype(np.int64) + n)
+        n += len(v)
+    return u, (np.concatenate(vs), np.concatenate(fs))
+
+
 # ------------------------------------------------------------------ para mirar
 def dibujo(v, f, eje, P=None, col=None, tam=360, caja=((-0.75, -0.05), (0.75, 1.95))):
     """La malla con luz plana (el reposo mira a +X): de frente, de lado (desde su izquierda) o de atras; P, articulaciones."""

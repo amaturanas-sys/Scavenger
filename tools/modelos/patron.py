@@ -379,6 +379,13 @@ def armar_cuerpos(log=log):
     fuentes = {RIGGED: humanoide.malla(RIGGED), MANIQUI_F: humanoide.malla(MANIQUI_F)}
     out = {}
     for sufijo, mid in CUERPOS:
+        if sufijo == "protagonista":  # el protagonista por piezas: lo arma tools/modelos/protagonista.py, no humanoide.py
+            import protagonista
+            log(f"[patron] {mid}: armando el cuerpo como protagonista.py")
+            u, juego = protagonista.cuerpo_patron(out[""].u["s"], log=lambda *_: None)
+            out[sufijo] = Cuerpo(sufijo, mid, u, juego)
+            out[sufijo].fuente = None
+            continue
         src = MANIQUI_F if sufijo == "mujer" else RIGGED
         log(f"[patron] {mid}: armando el cuerpo como humanoide.py")
         humanoide.armar(esq, fuentes[src], por_id[mid], log=lambda *_: None)
