@@ -201,7 +201,8 @@ Para un casco nuevo:
 
 El jugador va en cuatro piezas (la cabeza, el torso, las piernas y los pies), y cada una sale de una de sus cuatro
 mudas: la base, la de cuero, la acolchada y la de hierro (`assets/models/README.md`, «El protagonista por piezas»). Las
-arma `tools/modelos/protagonista.py`, desde `arte/fuentes/protagonista`:
+arma `tools/modelos/protagonista.py`, desde `arte/fuentes/protagonista` (la acolchada y la de hierro) y
+`arte/fuentes/protagonista_2` (la base y la de cuero, sin pintada: la espalda sale de su imagen espejada):
 - `armar` rehace los cuatro GLB. Después va `patron.py hacer` con las corazas y las botas que tienen su
   `@protagonista` (`git ls-files '*@protagonista.glb'`), que también rehace los anclajes de la cabeza.
 - `ficha <png>` dibuja de frente las 256 combinaciones, para mirarlas.
