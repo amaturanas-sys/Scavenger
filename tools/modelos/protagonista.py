@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""El protagonista por piezas: cuatro mallas de Hunyuan3D del mismo cuerpo, en pose A (arte/fuentes/protagonista,
-protagonista.json): la base, con el taparrabos y descalzo, y tres mudas (la de cuero, la acolchada y la de hierro). Las
-cuatro se arman con un solo esqueleto y se cortan en cabeza, torso, piernas y pies: el juego viste al jugador pieza por
-pieza con lo que lleva puesto.
+"""El protagonista por piezas: cuatro mallas de Hunyuan3D del mismo cuerpo, en pose A: la base y la muda de cuero, de
+arte/fuentes/protagonista_2 (protagonista_2.json; las nuevas, que paso el usuario el 29/12 para mejorar el diseno), y
+la acolchada y la de hierro, de arte/fuentes/protagonista (protagonista.json). Las cuatro se arman con un solo esqueleto
+y se cortan en cabeza, torso, piernas y pies: el juego viste al jugador pieza por pieza con lo que lleva puesto.
 
   python3 tools/modelos/protagonista.py armar         las cuatro mudas cortadas en sus piezas (sus GLB)
   python3 tools/modelos/protagonista.py ver <png>     el esqueleto en cada malla y las cuatro en unas poses (para mirar)
@@ -37,7 +37,12 @@ import personajes as PJ  # noqa: E402
 import rigs  # noqa: E402
 
 FUENTES = os.path.join(ROOT, "arte", "fuentes", "protagonista")
+FUENTES_2 = os.path.join(ROOT, "arte", "fuentes", "protagonista_2")
 MUDAS = ("base", "cuero", "acolchado", "hierro")
+# La carpeta de cada muda: la base y la de cuero, las de protagonista_2 (modelos/<n>.glb e imagenes/<n>.png, con el fondo
+# transparente y sin pintada); la acolchada y la de hierro, las de protagonista (imagenes/<n>.jpg con su _mascara.png y
+# su pintada de Hunyuan3D-2 Paint).
+ORIGEN = {"base": FUENTES_2, "cuero": FUENTES_2, "acolchado": FUENTES, "hierro": FUENTES}
 NUM = {"base": 91, "cuero": 92, "acolchado": 93, "hierro": 94}  # como personas de personajes.py, despues de las 68
 CUERPO_COMUN = os.path.join(ROOT, "assets", "models", "personaje", "base", "cuerpo_comun.glb")
 PROTAGONISTA = os.path.join(ROOT, "assets", "models", "personaje", "narrativo", "protagonista.glb")
@@ -46,6 +51,25 @@ CORONILLA = 0.935  # lo alto del craneo de la base, bajo el mono, en unidades de
 SUELO = -1.0
 TRIS_MUDA = 3000  # cada malla (10 000 triangulos), antes de armarla: con los cortes y sus tapas, en los 4000 del protagonista
 IMAGEN_ALTO = 768  # px: las imagenes (2304 de alto), como las de la gente (unos 750): los filtros de textura son en pixeles
+
+
+def imagen_y_mascara(n):
+    """La imagen de una muda como la lee personajes.textura: (imagen RGB, mascara 'L'), la de su carpeta (ORIGEN). La de
+    protagonista_2 es un PNG con el fondo transparente: la mascara es su alfa (>= 128) y el fondo lleva el color del
+    pixel mas cercano de la persona (asi el borde no mezcla con el transparente). La de protagonista es su JPEG y su
+    _mascara.png."""
+    from scipy import ndimage
+    carpeta = ORIGEN[n]
+    ruta = os.path.join(carpeta, "imagenes", n + (".png" if carpeta == FUENTES_2 else ".jpg"))
+    im = Image.open(ruta)
+    if carpeta != FUENTES_2:
+        return im.convert("RGB"), Image.open(os.path.join(carpeta, "imagenes", n + "_mascara.png")).convert("L")
+    if im.mode != "RGBA":
+        im = im.convert("RGBA")
+    a = np.asarray(im)
+    mm = a[..., 3] >= 128
+    _, (iy, ix) = ndimage.distance_transform_edt(~mm, return_indices=True)
+    return Image.fromarray(a[iy, ix, :3]), Image.fromarray((mm * 255).astype(np.uint8))
 
 
 def decimar(v, f, tris):
@@ -73,17 +97,23 @@ def como_personas(log=print):
         for sub in ("modelos", "imagenes", "pintadas"):
             os.makedirs(os.path.join(tmp, sub))
         for n, k in NUM.items():
-            me = trimesh.load(os.path.join(FUENTES, "modelos", n + ".glb"), force="mesh")
+            me = trimesh.load(os.path.join(ORIGEN[n], "modelos", n + ".glb"), force="mesh")
             v, f = decimar(np.asarray(me.vertices, float), np.asarray(me.faces, np.int64), TRIS_MUDA)
             log("%s: %d -> %d triangulos" % (n, len(me.faces), len(f)))
             with open(os.path.join(tmp, "modelos", "p%02d.glb" % k), "wb") as fh:
                 fh.write(patron.glb_mallas([(n, v, f)], "tools/modelos/protagonista.py"))
-            im = Image.open(os.path.join(FUENTES, "imagenes", n + ".jpg"))
-            mm = Image.open(os.path.join(FUENTES, "imagenes", n + "_mascara.png"))
+            im, mm = imagen_y_mascara(n)
             tam = (round(im.width * IMAGEN_ALTO / im.height), IMAGEN_ALTO)
             im.resize(tam, Image.LANCZOS).save(os.path.join(tmp, "imagenes", "p%02d.jpg" % k), quality=95)
             mm.resize(tam, Image.NEAREST).save(os.path.join(tmp, "imagenes", "p%02d_mascara.png" % k))
-            os.symlink(os.path.join(FUENTES, "pintadas", n + ".glb"), os.path.join(tmp, "pintadas", "p%02d.glb" % k))
+            pintada = os.path.join(ORIGEN[n], "pintadas", n + ".glb")
+            if os.path.exists(pintada):  # las de protagonista, pintadas por Hunyuan3D-2 Paint desde su imagen de frente
+                os.symlink(pintada, os.path.join(tmp, "pintadas", "p%02d.glb" % k))
+            else:  # la base y la de cuero nuevas, sin pintada: la espalda sale de su imagen de frente espejada
+                im.resize(tam, Image.LANCZOS).transpose(Image.FLIP_LEFT_RIGHT).save(
+                    os.path.join(tmp, "imagenes", "p%02d_espalda.png" % k))
+                mm.resize(tam, Image.NEAREST).transpose(Image.FLIP_LEFT_RIGHT).save(
+                    os.path.join(tmp, "imagenes", "p%02d_espalda_mascara.png" % k))
         antes = PJ.FUENTES, PJ.PINTADAS, PJ.PIEL_CUERPO
         PJ.FUENTES, PJ.PINTADAS, PJ.PIEL_CUERPO = tmp, os.path.join(tmp, "pintadas"), PJ.PIEL_CUERPO | {NUM["base"]}
         try:
@@ -105,7 +135,7 @@ def plantilla():
 
 def leer_malla(n):
     import trimesh
-    return np.asarray(trimesh.load(os.path.join(FUENTES, "modelos", n + ".glb"), force="mesh").vertices, float)
+    return np.asarray(trimesh.load(os.path.join(ORIGEN[n], "modelos", n + ".glb"), force="mesh").vertices, float)
 
 
 def escala_por_manos(v, base):

@@ -348,9 +348,11 @@ shot cueva_escena 60 --ir boca-abandonada --explorar
 shot llamas_fogata 40 --cueva tribu:fogata --antorcha --dron 5 --camara 0.3
 shot llamas_antorcha 40 --cueva abandonada:1 --antorcha
 shot fauna_agarre 100 --enemigos lobos --vista media
-# El protagonista por piezas (v0.28.0, assets/models/README.md): de frente, la base, la muda de hierro entera, una
-# mezcla de piezas y un casco rígido sobre la cabeza de la base, sin el moño.
+# El protagonista por piezas (v0.28.0, assets/models/README.md): de frente, la base, la muda de cuero (la ropa, sin
+# armadura), la muda de hierro entera, una mezcla de piezas y un casco rígido sobre la cabeza de la base, sin el moño.
 shot protagonista_base 70 --vista cerca --giro-camara 160 --desnudo
+shot protagonista_cuero 70 --vista cerca --giro-camara 160 --desnudo --puesto vestimenta.cabeza.gorro_piel \
+  --puesto vestimenta.torso.tunica_lana --puesto vestimenta.pies.botas_piel
 shot protagonista_hierro 70 --vista cerca --giro-camara 160 --desnudo --puesto armadura.casco.escamas_hierro \
   --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro
 shot protagonista_mezcla 70 --vista cerca --giro-camara 160 --desnudo --puesto vestimenta.cabeza.gorro_punta \
