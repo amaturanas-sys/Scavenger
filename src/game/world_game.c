@@ -1,4 +1,5 @@
 #include "game/world_game.h"
+#include "game/city_game.h"
 #include "game/fauna_game.h"
 
 #include <math.h>
@@ -139,16 +140,6 @@ int wd_den_near(const Terrain *t, float x, float z, float radius) {
 // centro. variant: la 0 y la 1, chicas; la 2 y la 3, grandes.
 static void building(BkType bt, Region rg, int variant, Vector3 at, float yaw) {
     voxs_draw_kit(bt, rg, variant, at, yaw + PI, 1.0f, WHITE); // la puerta (+x del modelo) hacia el centro
-}
-
-// Ropa de la gente de cada region.
-static Color folk_color(Region rg, int k) {
-    static const Color C[REGION_COUNT][2] = {
-        { { 60, 90, 140, 255 }, { 150, 60, 50, 255 } },  { { 70, 96, 58, 255 }, { 120, 90, 60, 255 } },
-        { { 130, 110, 80, 255 }, { 90, 80, 110, 255 } }, { { 90, 110, 130, 255 }, { 140, 130, 110, 255 } },
-        { { 230, 226, 210, 255 }, { 180, 120, 70, 255 } },
-    };
-    return C[rg][k & 1];
 }
 
 static bool g_fires_out;
@@ -658,16 +649,9 @@ static void draw_tribe(Props *props, const Terrain *t, const TribeCamp *tc, int 
     float wave = sinf(time * 2.3f + idx) * 0.25f;
     DrawCube((Vector3){ pole.x + 0.8f, ground + 5.8f + wave * 0.2f, pole.z }, 1.6f, 1.0f, 0.08f, BANNER[tc->attitude]);
     hearth_draw_base((Vector3){ tc->x, ground, tc->z }, 1.2f, 200u + (uint32_t)idx, !g_fires_out);
-    for (int k = 0; k < 3; k++) {
-        float a = time * 0.04f + (float)k * 2.1f + idx, r = 5.0f;
-        Vector3 pos = { tc->x + cosf(a) * r, 0, tc->z + sinf(a) * r };
-        pos.y = terrain_height(t, pos.x, pos.z);
-        BodyPose pose;
-        BodyPoseParams bp = { .walk_phase = time * 6.0f + k, .walk = 0.0f, .scale = 1.0f };
-        body_pose(&pose, &bp);
-        BodyColors bc = { { 200, 160, 120, 255 }, k == 0 ? BANNER[tc->attitude] : folk_color(tc->region, k), { 84, 64, 46, 255 } };
-        body_draw(&pose, pos, a + PI, bc, NULL);
-    }
+    // Su gente, como la de las ciudades (city_game.c): dos que charlan junto al fuego, quien monta guardia y dos niños, de
+    // la region del campamento (la de los nomadas del desierto, del desierto).
+    ct_draw_camp_folk(0x7B1E0000u + (uint32_t)idx, tc->region, t, (Vector3){ tc->x, ground, tc->z }, BANNER[tc->attitude], time);
     for (int k = 0; k < 2; k++) { // las monturas atadas, adentro del corro (sin modelo, los caballos de capsulas)
         float x = tc->x - 4.0f + (float)k * 2.5f, z = tc->z + 6.5f;
         Vector3 at = { x, terrain_height(t, x, z), z };

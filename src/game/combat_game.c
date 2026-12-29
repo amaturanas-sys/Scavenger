@@ -3897,8 +3897,9 @@ static void draw_pavise_on(Vector3 pos, float yaw, bool raised) {
 
 // El carro de guerra: dos caballos lado a lado (los de un ejercito: src/sim/animals.h, mount_breed_for, con su marcha; sin
 // modelo, los de capsulas), la lanza del tiro y el yugo, la caja de mimbre sobre dos ruedas que giran con la marcha, el
-// conductor delante y el arquero detras.
-static void draw_chariot(Props *props, const GameActions *ga, const Enemy *e, int i, float time) {
+// conductor delante y el arquero detras: las personas que les tocan (pid y home, como los demas enemigos), o sin modelo,
+// los cuerpos articulados.
+static void draw_chariot(Props *props, const GameActions *ga, const Enemy *e, int i, float time, uint32_t pid, Region home) {
     static const Color WOOD = { 112, 80, 50, 255 }, DARK = { 66, 46, 32, 255 }, WICKER = { 156, 122, 74, 255 };
     bool hit = e->hit_anim > 0.0f;
     float y = e->ride_yaw;
@@ -3937,13 +3938,41 @@ static void draw_chariot(Props *props, const GameActions *ga, const Enemy *e, in
             DrawLine3D((Vector3){ o.x - f.x * ca, o.y - sa, o.z - f.z * ca }, (Vector3){ o.x + f.x * ca, o.y + sa, o.z + f.z * ca }, WICKER);
         }
     }
+    // El conductor, de pie y mirando adelante; el arquero, hacia su blanco, con el arco en la mano al tirar (a la espalda si
+    // no). Soldados de su reino, cada uno con su clip.
+    Vector3 spot[2] = { { pos.x + f.x * 0.3f, pos.y + CHARIOT_LIFT, pos.z + f.z * 0.3f }, { pos.x - f.x * 0.3f, pos.y + CHARIOT_LIFT, pos.z - f.z * 0.3f } };
+    float face[2] = { y, e->yaw };
+    unsigned capas[2][GENTE_CAPAS];
+    bool tinte[2] = { false, false }, dead = e->state == EN_DEAD;
+    const InvItem *who[2];
+    for (int k = 0; k < 2; k++)
+        who[k] = ga_person(props, ga->inv, k ? pid : pid ^ 0x5BD1E995u, gente_rol_enemigo(e->look), home, false, capas[k], &tinte[k]);
+    if (who[0] && who[1]) {
+        static AnimTrack crew[CB_MAX_ENEMIES][2];
+        const EnemyDef *def = edef(e);
+        if (hit) props_set_tint(ColorTint(light, (Color){ 255, 214, 204, 255 }));
+        for (int k = 0; k < 2; k++) {
+            HumanoidState hs = { .grounded = true, .doing = -1, .building = -1, .dead = dead, .hit = hit, .grip = GRIP_EMPTY,
+                                 .ranged = k == 1 && !dead && def->ranged && e->target >= 0 ? 1 : 0 };
+            const char *clip = anim_humanoid(&hs);
+            float tt = time + (float)k * 0.41f, my = face[k] - PI / 2.0f;
+            AnimTrack *tr = &crew[i % CB_MAX_ENEMIES][k];
+            props_set_colors(tinte[k] ? capas[k] : NULL);
+            props_draw_item_track(props, who[k], spot[k], my, clip, tt, 0.0f, tr);
+            props_set_colors(NULL);
+            if (k == 1 && !dead && def->ranged)
+                ga_draw_npc_gear(props, ga->inv, who[k], spot[k], my, tr, tt, def->ranged, NULL, hs.ranged != 0, 1.0f, light);
+        }
+        props_set_tint(light);
+        return;
+    }
     BodyColors bc = enemy_colors(e->kind, hit);
     BodyPose b;
     BodyPoseParams pp = { .scale = 1.0f };
     body_pose(&b, &pp);
-    body_draw(&b, (Vector3){ pos.x + f.x * 0.3f, pos.y + CHARIOT_LIFT, pos.z + f.z * 0.3f }, y, bc, NULL); // sin armadura encima
+    body_draw(&b, spot[0], y, bc, NULL); // sin armadura encima
     pose_enemy(&b, e, time, i);
-    body_draw(&b, (Vector3){ pos.x - f.x * 0.3f, pos.y + CHARIOT_LIFT, pos.z - f.z * 0.3f }, e->yaw, bc, NULL);
+    body_draw(&b, spot[1], e->yaw, bc, NULL);
 }
 
 void cb_draw_player_body(const Combat *cb, const GameActions *ga, Props *props, const Player *p, float time, Color light) {
@@ -3993,19 +4022,19 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             }
             continue;
         }
+        // La gente (src/sim/gente.h): la persona que le toca por su papel y la region de donde salio, siempre la misma
+        // (el id, de su casa y su hueco), con sus colores. Si no hay, su modelo propio o el cuerpo estandar, como antes.
+        uint32_t pid = (uint32_t)(int)floorf(e->home.x * 4.0f) * 73856093u ^ (uint32_t)(int)floorf(e->home.z * 4.0f) * 19349663u ^
+                       (uint32_t)i * 83492791u ^ (uint32_t)e->look * 2654435761u;
+        Region home = g_cave ? (Region)g_cave->region : t && t->world ? world_region(t->world, e->home.x, e->home.z) : REGION_STEPPE;
         if (e->kind == ENEMY_CHARIOT) { // el carro, sus caballos y los dos que van en el
-            draw_chariot(props, ga, e, i, time + (float)i);
+            draw_chariot(props, ga, e, i, time + (float)i, pid, home);
             continue;
         }
         Vector3 at = e->pos;
         bool struggling = e->state == EN_ICE; // en el agua helada: se agita
         if (struggling) at.y += 0.07f * sinf(time * 5.0f + (float)i);
         const InvItem *base = inventory_find(ga->inv, "personaje.base.cuerpo_comun"); // el cuerpo humano estandar
-        // La gente (src/sim/gente.h): la persona que le toca por su papel y la region de donde salio, siempre la misma
-        // (el id, de su casa y su hueco), con sus colores. Si no hay, su modelo propio o el cuerpo estandar, como antes.
-        uint32_t pid = (uint32_t)(int)floorf(e->home.x * 4.0f) * 73856093u ^ (uint32_t)(int)floorf(e->home.z * 4.0f) * 19349663u ^
-                       (uint32_t)i * 83492791u ^ (uint32_t)e->look * 2654435761u;
-        Region home = g_cave ? (Region)g_cave->region : t && t->world ? world_region(t->world, e->home.x, e->home.z) : REGION_STEPPE;
         unsigned capas[GENTE_CAPAS];
         bool tinte = false;
         // El bruto no es de la gente: va con su modelo (el de edef), que lleva los clips del cuerpo gigante.

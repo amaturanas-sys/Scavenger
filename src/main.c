@@ -1016,10 +1016,13 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
         for (int i = 0; i < w->site_count && !ok; i++)
             if (!strcmp(what, SITE_PLACES[k].name) && w->sites[i].kind == SITE_PLACES[k].kind)
                 x = w->sites[i].x + 30.0f, z = w->sites[i].z + 12.0f, lx = w->sites[i].x, lz = w->sites[i].z, ok = true;
-    for (int i = 0; i < w->tribe_count && !ok; i++) { // una tribu (tribu: amiga; rival; neutral), desde fuera de su alcance
+    for (int i = 0; i < w->tribe_count && !ok; i++) { // una tribu (tribu: amiga; rival; neutral), desde fuera de su alcance;
+        // tribu-cerca: la amiga, a 11 m de su fuego del lado de su gente (ct_draw_camp_folk), mirandola
+        bool cerca = !strcmp(what, "tribu-cerca");
         TribeAttitude want = !strcmp(what, "rival") ? TRIBE_RIVAL : !strcmp(what, "neutral") ? TRIBE_NEUTRAL : TRIBE_FRIENDLY;
-        if ((!strcmp(what, "tribu") || !strcmp(what, "rival") || !strcmp(what, "neutral")) && w->tribes[i].attitude == want)
-            x = w->tribes[i].x + 30.0f, z = w->tribes[i].z + 12.0f, lx = w->tribes[i].x, lz = w->tribes[i].z, ok = true;
+        if ((!strcmp(what, "tribu") || cerca || !strcmp(what, "rival") || !strcmp(what, "neutral")) && w->tribes[i].attitude == want)
+            x = w->tribes[i].x + (cerca ? 1.0f : 30.0f), z = w->tribes[i].z + (cerca ? -11.0f : 12.0f), lx = w->tribes[i].x,
+            lz = w->tribes[i].z, ok = true;
     }
     if (!strcmp(what, "cumbre")) { // la cumbre mas alta (suele tocar las nubes)
         float best = -1e9f;
@@ -2526,8 +2529,8 @@ int main(int argc, char **argv) {
         if (!gallery_mode) ga_draw_world(&g_actions, &g_props, &terrain, &troop, &player, (float)GetTime(), clock_is_night(world_time));
         perf_end(PERF_PEOPLE);
         perf_begin(PERF_PLACES);
-        if (!gallery_mode) wd_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime());
         if (!gallery_mode) ct_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime(), world_time); // las ciudades y aldeas
+        if (!gallery_mode) wd_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime()); // despues: su gente (ct_draw_camp_folk)
         if (!gallery_mode) qg_draw_world(&g_props, &terrain, player.pos); // las tierras quemadas: sus focos arden
         if (!gallery_mode) ng_draw_world(&g_props, &terrain, player.pos); // los naufragios y los esqueletos de las ruinas
         perf_end(PERF_PLACES);

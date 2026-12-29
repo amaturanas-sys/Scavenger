@@ -1746,18 +1746,28 @@ static const InvItem *gente_item(Props *props, const Inventory *inv, int n) {
 
 const InvItem *ga_person_numero(Props *props, const Inventory *inv, int numero) { return gente_item(props, inv, numero); }
 
-const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
-                         unsigned capas[GENTE_CAPAS], bool *tinte) {
+static const InvItem *person_for(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
+                                 bool nino, unsigned capas[GENTE_CAPAS], bool *tinte) {
     *tinte = false;
     // Las 67 estan armadas (tools/modelos/personajes.py); si a la que le toca le falta el modelo (un archivo que no
     // esta), otra eleccion del reparto con otra tirada.
     for (uint32_t k = 0; k < 8; k++) {
-        const InvItem *it = gente_item(props, inv, gente_cuerpo(id + k * 0x9e3779b9u, rol, region, mujer, false).numero);
+        const InvItem *it = gente_item(props, inv, gente_cuerpo(id + k * 0x9e3779b9u, rol, region, mujer, nino).numero);
         if (!it) continue;
         *tinte = gente_colores(id, rol, region, capas);
         return it;
     }
     return NULL;
+}
+
+const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
+                         unsigned capas[GENTE_CAPAS], bool *tinte) {
+    return person_for(props, inv, id, rol, region, mujer, false, capas, tinte);
+}
+
+const InvItem *ga_child(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
+                        unsigned capas[GENTE_CAPAS], bool *tinte) {
+    return person_for(props, inv, id, rol, region, mujer, true, capas, tinte);
 }
 
 bool ga_draw_rider(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer, Vector3 seat,
