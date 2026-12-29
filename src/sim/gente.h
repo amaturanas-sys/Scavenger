@@ -22,6 +22,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "champion.h"
 #include "world.h"
 
 #define GENTE_MALLAS 68
@@ -113,5 +114,22 @@ GenteLegendario gente_legendario(uint32_t semilla, int cx, int cz, Region region
 
 // Vencido (abatido, no muerto), si prefiere morir a sumarse a la tropa. Siempre lo mismo para el mismo id.
 bool gente_prefiere_morir(uint32_t id);
+
+#define GENTE_LEYENDAS_MAX 32        // las partidas guardan lo hecho con cada uno en una mascara de 32 (GameActions.leyendas)
+#define GENTE_LEYENDA_LEJOS 300.0f   // m entre dos legendarios
+#define GENTE_LEYENDA_CAMPAMENTO 600.0f // m del campamento inicial (el origen), como minimo
+
+// Los guerreros legendarios del mundo w: los de gente_legendario en las celdas de la tierra, en un orden fijo (las celdas
+// de norte a sur y, en cada fila, de oeste a este). Cada uno queda en seco (world_footprint_dry), donde se llega, por
+// debajo de la nieve de todo el año, fuera del desierto, lejos del campamento inicial, de los pueblos, de las tribus, de
+// los lugares (y de las tierras quemadas), de las cuevas, de las guaridas y de los otros legendarios. Si su punto no
+// sirve, el que sirva mas cerca en anillos alrededor; si ninguno, esa celda queda sin legendario. Devuelve cuantos (hasta
+// GENTE_LEYENDAS_MAX). Se arma una vez por mundo: el juego lo guarda (src/game/leyendas_game.c).
+int gente_leyendas(const World *w, GenteLegendario out[GENTE_LEYENDAS_MAX]);
+
+// El gran guerrero (src/sim/champion.h) que es el legendario l al sumarse a la tropa: su historia y sus dones salen de su
+// id (siempre los mismos), sin la gran talla (su malla es de talla comun), con nombre de hombre (su malla lo es) y con
+// fuerza o aguante; su sobrenombre, el de su piel (Piel de Lobo, Piel de Oso), y su malla (Champion.persona), la suya.
+void gente_leyenda_campeon(const GenteLegendario *l, Champion *c);
 
 #endif

@@ -15,6 +15,7 @@
 #include "game/cave_scene.h"
 #include "game/fx_game.h"
 #include "game/nav_game.h"
+#include "game/leyendas_game.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -296,6 +297,15 @@ int cb_spawn_brute(Combat *cb, const Terrain *t, int modelo, float x, float z, f
     e->species = modelo;
     e->armed = true, e->shield = false; // su arma grande, a dos manos (quemada_bruto_arma); sin escudo
     e->yaw = yaw;
+    return (int)(e - cb->enemies);
+}
+
+int cb_spawn_legend(Combat *cb, const Terrain *t, int index, float x, float z, float yaw, bool calm) {
+    Enemy *e = spawn_enemy(cb, ENEMY_LEGEND, (Vector3){ x, 0.0f, z }, t);
+    if (!e) return -1;
+    e->species = index; // el de gente_leyendas: su malla (lg_numero) y lo que se hace con el (GameActions.leyendas)
+    e->yaw = e->ride_yaw = yaw;
+    if (calm) e->state = EN_CALM;
     return (int)(e - cb->enemies);
 }
 
@@ -694,7 +704,8 @@ int cb_punitive_alive(const Combat *cb) {
 
 int cb_hostiles_near(const Combat *cb, Vector3 at, float r) {
     int n = 0;
-    for (int i = 0; i < CB_MAX_ENEMIES; i++) n += standing(&cb->enemies[i]) && cb->enemies[i].state != EN_ICE && dist2(cb->enemies[i].pos, at) < r;
+    for (int i = 0; i < CB_MAX_ENEMIES; i++)
+        n += standing(&cb->enemies[i]) && cb->enemies[i].state != EN_ICE && cb->enemies[i].state != EN_CALM && dist2(cb->enemies[i].pos, at) < r;
     return n;
 }
 
@@ -736,6 +747,7 @@ static int side(EnemyKind k) {
     case ENEMY_CROSSBOWMAN:
     case ENEMY_CHARIOT: return 2;
     case ENEMY_BRUTE: return 3; // los brutos, de nadie
+    case ENEMY_LEGEND: return 4; // el legendario anda solo
     default: return 0;
     }
 }
@@ -1046,6 +1058,7 @@ static void hit_enemy(Combat *cb, Enemy *e, MeleeMove m, const MeleeResult *r, P
     char who[48], d[128];
     lower_name(T(def->name), who, sizeof(who));
     if (e->state == EN_DEAD) snprintf(log, len, T("Matas al %s: deja botín (F para recogerlo)."), who);
+    else if (e->state == EN_DOWN && e->kind == ENEMY_LEGEND) snprintf(log, len, "%s", T("El guerrero legendario cae abatido: F le ofreces sumarse a la tribu; H lo remata."));
     else if (e->state == EN_DOWN) snprintf(log, len, T("El %s cae abatido: F lo toma prisionero; H lo remata."), who);
     else if (unhorsed && chariot) snprintf(log, len, T("%s: ¡vuelcas el carro de guerra!"), move_verb(m));
     else if (unhorsed) snprintf(log, len, T("%s: ¡derribas al %s del caballo!"), move_verb(m), who);
@@ -1167,7 +1180,8 @@ const Animal *cb_target_animal(const Combat *cb, const GameActions *ga) {
 static int target_cands(const Combat *cb, const GameActions *ga, TargetCand *c) {
     for (int i = 0; i < CB_MAX_ENEMIES; i++) {
         const Enemy *e = &cb->enemies[i];
-        c[i] = (TargetCand){ e->pos.x, e->pos.z, standing(e) };
+        // El legendario neutral (EN_CALM) se elige con O, pero la escolta y los guardias (ga NULL) no lo atacan hasta que pelea.
+        c[i] = (TargetCand){ e->pos.x, e->pos.z, standing(e) && (ga || e->state != EN_CALM) };
     }
     for (int i = 0; ga && i < ga->animal_count && i < GA_MAX_ANIMALS; i++) {
         const Animal *a = &ga->animals[i];
@@ -2174,6 +2188,11 @@ static void drop_loot(Combat *cb, GameActions *ga, Enemy *e, const Player *p, ch
         if (!a->id[0] || a->durability <= 0.0f || rng_float(&cb->rng) >= 0.5f) continue;
         items[n++] = (LootItem){ a->id, 1, a->durability_max > 0.0f ? a->durability / a->durability_max : 1.0f };
     }
+    if (e->kind == ENEMY_LEGEND && n < LOOT_MAX - 1) { // el legendario: la piel de su fiera y, a veces, su amuleto
+        bool oso = gente_malla(lg_numero(ga->terrain ? ga->terrain->world : NULL, e->species)).leyenda == LEYENDA_OSO;
+        items[n++] = (LootItem){ oso ? "utileria.piel.oso" : "utileria.piel.lobo", 1, 0.6f + 0.3f * rng_float(&cb->rng) };
+        if (rng_float(&cb->rng) < 0.35f) items[n++] = (LootItem){ oso ? "accesorio.amuleto.oso" : "accesorio.amuleto.lobo", 1, 1.0f };
+    }
     if (e->kind == ENEMY_BEAST) { // la fiera de la guarida: su carne y su piel
         const SpeciesDef *sd = species_def((Species)e->species);
         items[n++] = (LootItem){ FRESH_MEAT_ID, sd->meat > 1 ? sd->meat / 2 : 1, 1.0f };
@@ -2388,6 +2407,10 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
                 continue;
             }
         }
+        if (e->state == EN_CALM && (e->hit_anim > 0.0f || e->h.hp < e->h.hp_max - 0.5f)) { // el neutral al que atacan, pelea
+            e->state = EN_CHASE, e->alert = 60.0f, e->spotting = 99.0f, e->spot_flash = 1.5f;
+            if (!log[0]) snprintf(log, len, "%s", T("¡El guerrero legendario se vuelve contra ti!"));
+        }
         if (e->state == EN_DOWN) { // abatido: en el suelo hasta despertar; despierta herido, huye y avisa a los suyos
             e->speed = 0.0f;
             if (down_tick(&e->timer, dt)) {
@@ -2449,7 +2472,8 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
         Vector3 tpos = { 0 };
         float best = 1e9f;
         int target = -1;
-        if (!cb->player.down) {
+        bool calm = e->state == EN_CALM; // el neutral: no busca a nadie
+        if (!cb->player.down && !calm) {
             float d = dist2(e->pos, p->pos);
             Vector3 eye = { e->pos.x, e->pos.y + (e->mounted ? 2.1f : 1.1f), e->pos.z };
             bool covered = ga_cover_blocks(ga, p, e->pos);
@@ -2469,7 +2493,7 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
             } else if (recognized || (e->target == 0 && d < sight * 1.5f) || (e->alert > 0.0f && d < 60.0f))
                 best = d, target = 0, tpos = p->pos;
         }
-        for (int k = 0; k < troop->count && k < TROOP_MAX && !g_cave; k++) {
+        for (int k = 0; k < troop->count && k < TROOP_MAX && !g_cave && !calm; k++) {
             const Npc *n = &ga->npcs[k];
             const Member *m = &troop->members[k];
             // Cualquiera a la vista: la escolta, los guardias, los pobladores que no se escondieron.
@@ -2600,12 +2624,13 @@ static void update_enemies(Combat *cb, Player *p, GameActions *ga, Troop *troop,
                     enemy_windup(cb, e, p, ga, troop, best);
             }
         } else {
-            e->state = EN_WANDER;
+            if (!calm) e->state = EN_WANDER;
             if (e->timer <= 0.0f) {
                 bool brute = e->kind == ENEMY_BRUTE; // el bruto ronda lejos, buscando a quien matar
-                float a = rng_float(&cb->rng) * 2.0f * PI, r = rng_float(&cb->rng) * (brute ? QUEMADA_BRUTO_RONDA : 12.0f);
+                bool legend = e->kind == ENEMY_LEGEND; // el legendario, alrededor de su fuego, con calma
+                float a = rng_float(&cb->rng) * 2.0f * PI, r = rng_float(&cb->rng) * (brute ? QUEMADA_BRUTO_RONDA : legend ? 18.0f : 12.0f);
                 e->wander_to = (Vector3){ e->home.x + cosf(a) * r, 0, e->home.z + sinf(a) * r };
-                e->timer = (brute ? 14.0f : 4.0f) + rng_float(&cb->rng) * 5.0f;
+                e->timer = (brute ? 14.0f : legend ? 9.0f : 4.0f) + rng_float(&cb->rng) * 5.0f;
             }
             goal = g_cave ? e->home : e->wander_to; // adentro, cada uno en su lugar (junto al fuego, de guardia)
             speed = def->speed * (dist2(e->pos, e->home) > 20.0f ? 0.7f : 0.3f); // lejos de su sitio (o yendo a asaltar), a paso firme
@@ -3163,6 +3188,13 @@ void cb_request_capture(void) { g_capture_req = true; }
 static void capture(Combat *cb, GameActions *ga, Troop *troop, Player *p, char *log, size_t len) {
     Enemy *e = downed_near(cb, p->pos, CB_DOWNED_REACH);
     if (!e) return;
+    if (e->kind == ENEMY_LEGEND) { // al legendario vencido se le ofrece sumarse (src/game/leyendas_game.h): se suma o muere
+        p->yaw = atan2f(e->pos.x - p->pos.x, e->pos.z - p->pos.z);
+        int r = lg_vencido(ga, troop, ga->terrain, e->species, e->pos, atan2f(p->pos.x - e->pos.x, p->pos.z - e->pos.z), log, len);
+        if (r > 0) horse_free(cb, e), e->used = false; // va con el jugador, con lo suyo
+        else if (r == 0) e->h.down = e->h.dead = true, e->state = EN_DEAD, e->corpse = CORPSE_SECONDS; // deja su botin
+        return;
+    }
     const EnemyDef *def = edef(e);
     char name[NAME_LEN], who[48];
     lower_name(T(def->name), who, sizeof(who));
@@ -3484,6 +3516,23 @@ void cb_test_arms(Combat *cb, GameActions *ga, Player *p, const Terrain *t, Prop
     }
 }
 
+void cb_test_down_legend(Combat *cb, Player *p, const Terrain *t) {
+    Enemy *best = NULL;
+    float bd = 1e9f;
+    for (int i = 0; i < CB_MAX_ENEMIES; i++) {
+        Enemy *e = &cb->enemies[i];
+        if (standing(e) && e->kind == ENEMY_LEGEND && dist2(e->pos, p->pos) < bd) bd = dist2(e->pos, p->pos), best = e;
+    }
+    if (!best) return;
+    best->h.down = true;
+    best->state = EN_CHASE; // el neutral tambien
+    enemy_down_check(cb, best);
+    float a = best->yaw;
+    p->pos.x = best->pos.x + sinf(a) * 1.2f, p->pos.z = best->pos.z + cosf(a) * 1.2f;
+    p->pos.y = t ? terrain_height(t, p->pos.x, p->pos.z) : p->pos.y;
+    p->yaw = a + PI;
+}
+
 void cb_test_fall(Combat *cb, const Player *p, const Terrain *t, bool kill) {
     static int rider = -1;
     if (!kill) { // un jinete a 16 m delante, que viene al galope
@@ -3586,7 +3635,8 @@ void cb_update(Combat *cb, Player *p, GameActions *ga, Troop *troop, Props *prop
         g_capture_req = false;
         g_hint[0] = '\0';
         if (g_capture_d <= CB_DOWNED_REACH + 0.8f && ga->mounted < 0)
-            snprintf(g_hint, sizeof(g_hint), "%s", T("Abatido: F lo toma prisionero · H lo remata"));
+            snprintf(g_hint, sizeof(g_hint), "%s",
+                     dn->kind == ENEMY_LEGEND ? T("Abatido: F le ofreces sumarse a la tribu · H lo remata") : T("Abatido: F lo toma prisionero · H lo remata"));
     }
     // El objetivo se pierde a TARGET_RANGE o si muere; O pasa al siguiente (Mayus+O, al anterior).
     keep_target(cb, ga, t, p, dt);
@@ -3897,8 +3947,9 @@ static void draw_pavise_on(Vector3 pos, float yaw, bool raised) {
 
 // El carro de guerra: dos caballos lado a lado (los de un ejercito: src/sim/animals.h, mount_breed_for, con su marcha; sin
 // modelo, los de capsulas), la lanza del tiro y el yugo, la caja de mimbre sobre dos ruedas que giran con la marcha, el
-// conductor delante y el arquero detras.
-static void draw_chariot(Props *props, const GameActions *ga, const Enemy *e, int i, float time) {
+// conductor delante y el arquero detras: las personas que les tocan (pid y home, como los demas enemigos), o sin modelo,
+// los cuerpos articulados.
+static void draw_chariot(Props *props, const GameActions *ga, const Enemy *e, int i, float time, uint32_t pid, Region home) {
     static const Color WOOD = { 112, 80, 50, 255 }, DARK = { 66, 46, 32, 255 }, WICKER = { 156, 122, 74, 255 };
     bool hit = e->hit_anim > 0.0f;
     float y = e->ride_yaw;
@@ -3937,13 +3988,41 @@ static void draw_chariot(Props *props, const GameActions *ga, const Enemy *e, in
             DrawLine3D((Vector3){ o.x - f.x * ca, o.y - sa, o.z - f.z * ca }, (Vector3){ o.x + f.x * ca, o.y + sa, o.z + f.z * ca }, WICKER);
         }
     }
+    // El conductor, de pie y mirando adelante; el arquero, hacia su blanco, con el arco en la mano al tirar (a la espalda si
+    // no). Soldados de su reino, cada uno con su clip.
+    Vector3 spot[2] = { { pos.x + f.x * 0.3f, pos.y + CHARIOT_LIFT, pos.z + f.z * 0.3f }, { pos.x - f.x * 0.3f, pos.y + CHARIOT_LIFT, pos.z - f.z * 0.3f } };
+    float face[2] = { y, e->yaw };
+    unsigned capas[2][GENTE_CAPAS];
+    bool tinte[2] = { false, false }, dead = e->state == EN_DEAD;
+    const InvItem *who[2];
+    for (int k = 0; k < 2; k++)
+        who[k] = ga_person(props, ga->inv, k ? pid : pid ^ 0x5BD1E995u, gente_rol_enemigo(e->look), home, false, capas[k], &tinte[k]);
+    if (who[0] && who[1]) {
+        static AnimTrack crew[CB_MAX_ENEMIES][2];
+        const EnemyDef *def = edef(e);
+        if (hit) props_set_tint(ColorTint(light, (Color){ 255, 214, 204, 255 }));
+        for (int k = 0; k < 2; k++) {
+            HumanoidState hs = { .grounded = true, .doing = -1, .building = -1, .dead = dead, .hit = hit, .grip = GRIP_EMPTY,
+                                 .ranged = k == 1 && !dead && def->ranged && e->target >= 0 ? 1 : 0 };
+            const char *clip = anim_humanoid(&hs);
+            float tt = time + (float)k * 0.41f, my = face[k] - PI / 2.0f;
+            AnimTrack *tr = &crew[i % CB_MAX_ENEMIES][k];
+            props_set_colors(tinte[k] ? capas[k] : NULL);
+            props_draw_item_track(props, who[k], spot[k], my, clip, tt, 0.0f, tr);
+            props_set_colors(NULL);
+            if (k == 1 && !dead && def->ranged)
+                ga_draw_npc_gear(props, ga->inv, who[k], spot[k], my, tr, tt, def->ranged, NULL, hs.ranged != 0, 1.0f, light);
+        }
+        props_set_tint(light);
+        return;
+    }
     BodyColors bc = enemy_colors(e->kind, hit);
     BodyPose b;
     BodyPoseParams pp = { .scale = 1.0f };
     body_pose(&b, &pp);
-    body_draw(&b, (Vector3){ pos.x + f.x * 0.3f, pos.y + CHARIOT_LIFT, pos.z + f.z * 0.3f }, y, bc, NULL); // sin armadura encima
+    body_draw(&b, spot[0], y, bc, NULL); // sin armadura encima
     pose_enemy(&b, e, time, i);
-    body_draw(&b, (Vector3){ pos.x - f.x * 0.3f, pos.y + CHARIOT_LIFT, pos.z - f.z * 0.3f }, e->yaw, bc, NULL);
+    body_draw(&b, spot[1], e->yaw, bc, NULL);
 }
 
 void cb_draw_player_body(const Combat *cb, const GameActions *ga, Props *props, const Player *p, float time, Color light) {
@@ -3993,23 +4072,26 @@ void cb_draw_world(const Combat *cb, Props *props, const GameActions *ga, const 
             }
             continue;
         }
+        // La gente (src/sim/gente.h): la persona que le toca por su papel y la region de donde salio, siempre la misma
+        // (el id, de su casa y su hueco), con sus colores. Si no hay, su modelo propio o el cuerpo estandar, como antes.
+        uint32_t pid = (uint32_t)(int)floorf(e->home.x * 4.0f) * 73856093u ^ (uint32_t)(int)floorf(e->home.z * 4.0f) * 19349663u ^
+                       (uint32_t)i * 83492791u ^ (uint32_t)e->look * 2654435761u;
+        Region home = g_cave ? (Region)g_cave->region : t && t->world ? world_region(t->world, e->home.x, e->home.z) : REGION_STEPPE;
         if (e->kind == ENEMY_CHARIOT) { // el carro, sus caballos y los dos que van en el
-            draw_chariot(props, ga, e, i, time + (float)i);
+            draw_chariot(props, ga, e, i, time + (float)i, pid, home);
             continue;
         }
         Vector3 at = e->pos;
         bool struggling = e->state == EN_ICE; // en el agua helada: se agita
         if (struggling) at.y += 0.07f * sinf(time * 5.0f + (float)i);
         const InvItem *base = inventory_find(ga->inv, "personaje.base.cuerpo_comun"); // el cuerpo humano estandar
-        // La gente (src/sim/gente.h): la persona que le toca por su papel y la region de donde salio, siempre la misma
-        // (el id, de su casa y su hueco), con sus colores. Si no hay, su modelo propio o el cuerpo estandar, como antes.
-        uint32_t pid = (uint32_t)(int)floorf(e->home.x * 4.0f) * 73856093u ^ (uint32_t)(int)floorf(e->home.z * 4.0f) * 19349663u ^
-                       (uint32_t)i * 83492791u ^ (uint32_t)e->look * 2654435761u;
-        Region home = g_cave ? (Region)g_cave->region : t && t->world ? world_region(t->world, e->home.x, e->home.z) : REGION_STEPPE;
         unsigned capas[GENTE_CAPAS];
         bool tinte = false;
         // El bruto no es de la gente: va con su modelo (el de edef), que lleva los clips del cuerpo gigante.
-        const InvItem *person = e->kind == ENEMY_BRUTE ? NULL : ga_person(props, ga->inv, pid, gente_rol_enemigo(e->look), home, false, capas, &tinte);
+        // El legendario, la suya (gente_leyendas), con los colores de su imagen: es unico.
+        const InvItem *person = e->kind == ENEMY_BRUTE    ? NULL
+                                : e->kind == ENEMY_LEGEND ? ga_person_numero(props, ga->inv, lg_numero(t ? t->world : NULL, e->species))
+                                                          : ga_person(props, ga->inv, pid, gente_rol_enemigo(e->look), home, false, capas, &tinte);
         if (person) it = person;
         bool own = props_has_model(props, it), modeled = own || (base && props_has_model(props, base));
         Vector3 seat; // a caballo, con modelo: donde va su pelvis, en la silla de su caballo

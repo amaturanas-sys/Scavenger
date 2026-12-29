@@ -839,26 +839,31 @@ typedef struct {
 } FolkDrawn;
 
 // Una persona del lugar en pos, mirando a yaw (como body_draw), con su clip a rate veces su ritmo. Sin modelo, el cuerpo
-// articulado con cloth y la marcha o el golpe de bp. Devuelve si fue con modelo (en out, lo dibujado).
-static bool folk(uint32_t id, GenteRol rol, Region rg, Vector3 pos, float yaw, const char *clip, float rate, float time, Color cloth,
-                 BodyPoseParams bp, FolkDrawn *out) {
+// articulado con cloth y la marcha o el golpe de bp. nino: un niño de esa familia (ga_child), a GENTE_NINO_ESCALA y con su
+// clip mas rapido (da mas pasos para lo mismo). Devuelve si fue con modelo (en out, lo dibujado).
+static bool folk(uint32_t id, GenteRol rol, Region rg, bool nino, Vector3 pos, float yaw, const char *clip, float rate, float time,
+                 Color cloth, BodyPoseParams bp, FolkDrawn *out) {
     unsigned capas[GENTE_CAPAS];
     bool tinte = false, mujer = rol != GENTE_SOLDADO && (id >> 9) % 5u < 2u; // dos de cada cinco, mujeres; la guardia, hombres
-    float far = platform_touch_ui() ? FOLK_MODELS_TOUCH : FOLK_MODELS;
+    float far = platform_touch_ui() ? FOLK_MODELS_TOUCH : FOLK_MODELS, escala = nino ? GENTE_NINO_ESCALA : 1.0f;
     bool near = dist_xz(pos.x, pos.z, g_folk_eye.x, g_folk_eye.z) < far;
-    const InvItem *it = near && g_folk_props && g_folk_inv ? ga_person(g_folk_props, g_folk_inv, id, rol, rg, mujer, capas, &tinte) : NULL;
+    const InvItem *it = !near || !g_folk_props || !g_folk_inv ? NULL
+                        : nino ? ga_child(g_folk_props, g_folk_inv, id, rol, rg, mujer, capas, &tinte)
+                               : ga_person(g_folk_props, g_folk_inv, id, rol, rg, mujer, capas, &tinte);
     AnimTrack *tr = it ? folk_track(id) : NULL;
     if (!tr) {
         BodyPose pose;
-        bp.scale = 1.0f;
+        bp.scale = escala;
         body_pose(&pose, &bp);
         body_draw(&pose, pos, yaw, (BodyColors){ { 200, 160, 120, 255 }, cloth, { 84, 64, 46, 255 } }, NULL);
         return false;
     }
     float tt = time + (float)(id & 1023u) * 0.0137f, my = yaw - PI * 0.5f; // cada uno a su tiempo; los modelos miran a +X
-    anim_track_rate(tr, clip, tt, rate);
+    anim_track_rate(tr, clip, tt, rate / escala);
     props_set_colors(tinte ? capas : NULL);
+    props_set_scale(escala);
     props_draw_item_track(g_folk_props, it, pos, my, clip, tt, 0.0f, tr);
+    props_set_scale(1.0f);
     props_set_colors(NULL);
     if (out) *out = (FolkDrawn){ it, tr, tt, my };
     return true;
@@ -910,7 +915,7 @@ static void guard(uint32_t id, Region rg, Vector3 pos, float yaw, bool walking, 
     FolkDrawn d;
     Vector3 hand, r = { cosf(yaw), 0.0f, -sinf(yaw) }; // su derecha
     BodyPoseParams bp = { .walk_phase = time * 4.0f, .walk = walking ? 0.8f : 0.0f };
-    bool model = folk(id, GENTE_SOLDADO, rg, pos, yaw, walking ? "caminar" : "idle", 1.0f, time, SOLDIER_RED, bp, &d);
+    bool model = folk(id, GENTE_SOLDADO, rg, false, pos, yaw, walking ? "caminar" : "idle", 1.0f, time, SOLDIER_RED, bp, &d);
     // La mano, la de su pose; quieto y lejos, donde la tiene en idle (la pose cuesta: no hace falta para unos pixeles).
     if (model && !walking && dist_xz(pos.x, pos.z, g_folk_eye.x, g_folk_eye.z) > FOLK_HAND_POSE)
         hand = (Vector3){ pos.x + r.x * 0.2f, pos.y + 0.86f, pos.z + r.z * 0.2f };
@@ -1877,7 +1882,7 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
                 FolkPace p = folk_pace(time, 8.0f, 4.0f);
                 Vector3 sc = lot_point(t, l, pi.front + 1.2f, p.at * 4.0f);
                 BodyPoseParams bp = { .walk_phase = time * 4.0f, .walk = p.walking ? 0.5f : 0.0f };
-                folk(folk_id((uint32_t)idx, 2u, 0u), GENTE_CIUDADANO, (Region)s->region, sc,
+                folk(folk_id((uint32_t)idx, 2u, 0u), GENTE_CIUDADANO, (Region)s->region, false, sc,
                      angle_lerp(-l->yaw + (p.dir > 0.0f ? 0.0f : PI), -l->yaw + PI * 0.5f, p.look), p.walking ? "caminar" : "idle", 1.0f,
                      time, (Color){ 70, 60, 110, 255 }, bp, NULL);
             }
@@ -1902,7 +1907,7 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
                 FolkDrawn fd;
                 BodyPoseParams bp = { .walk_phase = time * 3.0f, .walk = walking ? 0.3f : 0.0f,
                                       .attack = walking ? 0.0f : 0.5f + 0.5f * sinf(time * 3.0f + (float)i) };
-                if (folk(folk_id((uint32_t)idx, 3u, (uint32_t)i), GENTE_CAMPESINO, (Region)s->region, wp,
+                if (folk(folk_id((uint32_t)idx, 3u, (uint32_t)i), GENTE_CAMPESINO, (Region)s->region, false, wp,
                          -l->yaw + (dir > 0.0f ? PI * 0.5f : -PI * 0.5f), walking ? "caminar" : "cavar", 1.0f, time,
                          folk_color(s->region, workers), bp, &fd) &&
                     !walking && d < FOLK_TOOLS)
@@ -1954,7 +1959,7 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
             pos.y = terrain_height(t, pos.x, pos.z);
             bool talks = ((int)(time / 6.0f) + idx) % 3 == k;
             BodyPoseParams bp = { 0 };
-            folk(folk_id((uint32_t)idx, 5u, (uint32_t)k), GENTE_CIUDADANO, (Region)s->region, pos, PI * 0.5f - atan2f(-sinf(a), -cosf(a)),
+            folk(folk_id((uint32_t)idx, 5u, (uint32_t)k), GENTE_CIUDADANO, (Region)s->region, false, pos, PI * 0.5f - atan2f(-sinf(a), -cosf(a)),
                  talks ? "hablar" : "idle", 1.0f, time, folk_color(s->region, k), bp, NULL);
         }
         for (int k = 0; k < 3; k++) {
@@ -1965,9 +1970,55 @@ static void draw_city(const GameActions *ga, Props *props, const Terrain *t, int
             pos.y = terrain_height(t, pos.x, pos.z);
             float walk = p.dir > 0.0f ? -a : PI - a, look = PI * 0.5f - atan2f(-sinf(a), -cosf(a)); // por el arco; al fuego
             BodyPoseParams bp = { .walk_phase = time * 4.0f + (float)k, .walk = p.walking ? 0.6f : 0.0f };
-            folk(folk_id((uint32_t)idx, 6u, (uint32_t)k), GENTE_CIUDADANO, (Region)s->region, pos, angle_lerp(walk, look, p.look),
+            folk(folk_id((uint32_t)idx, 6u, (uint32_t)k), GENTE_CIUDADANO, (Region)s->region, false, pos, angle_lerp(walk, look, p.look),
                  p.walking ? "caminar" : "idle", 1.0f, time, folk_color(s->region, k + 1), bp, NULL);
         }
+        for (int k = 0; k < 2; k++) { // dos niños que van y vienen mas cerca del fuego, lejos de la ronda y del palacio
+            float r = 3.2f + 0.8f * (float)k, span = 0.6f;
+            FolkPace p = folk_pace(time + (float)k * 2.3f + (float)idx * 1.7f, r * 2.0f * span, 1.6f);
+            float a = face + 0.9f + p.at * span;
+            Vector3 pos = { plaza.x + cosf(a) * r, 0.0f, plaza.z + sinf(a) * r };
+            pos.y = terrain_height(t, pos.x, pos.z);
+            float walk = p.dir > 0.0f ? -a : PI - a, look = PI * 0.5f - atan2f(-sinf(a), -cosf(a));
+            BodyPoseParams bp = { .walk_phase = time * 6.0f + (float)k, .walk = p.walking ? 0.6f : 0.0f };
+            folk(folk_id((uint32_t)idx, 7u, (uint32_t)k), GENTE_CIUDADANO, (Region)s->region, true, pos, angle_lerp(walk, look, p.look),
+                 p.walking ? "caminar" : "idle", 1.0f, time, folk_color(s->region, k + 4), bp, NULL);
+        }
+    }
+}
+
+void ct_draw_camp_folk(uint32_t place, Region rg, const Terrain *t, Vector3 fire, Color guard_cloth, float time) {
+    // Del lado de -Z del fuego: el estandarte esta a +X y las monturas atadas, a +Z (world_game.c, draw_tribe).
+    for (int k = 0; k < 2; k++) { // dos que charlan junto al fuego, de frente (habla uno por vez)
+        float a = 3.6f + (float)k * 0.55f;
+        Vector3 pos = { fire.x + cosf(a) * 2.6f, 0.0f, fire.z + sinf(a) * 2.6f };
+        pos.y = terrain_height(t, pos.x, pos.z);
+        bool talks = ((int)(time / 5.0f) + (int)(place & 7u)) % 2 == k;
+        BodyPoseParams bp = { 0 };
+        folk(folk_id(place, 20u, (uint32_t)k), GENTE_TRIBU, rg, false, pos, PI * 0.5f - atan2f(-sinf(a), -cosf(a)),
+             talks ? "hablar" : "idle", 1.0f, time, folk_color(rg, k + 1), bp, NULL);
+    }
+    { // quien monta guardia: va y viene por un arco, lejos del fuego, y en cada punta mira afuera
+        float r = 8.0f, span = 0.6f;
+        FolkPace p = folk_pace(time + (float)(place & 15u), r * 2.0f * span, 4.0f);
+        float a = 4.7f + p.at * span;
+        Vector3 pos = { fire.x + cosf(a) * r, 0.0f, fire.z + sinf(a) * r };
+        pos.y = terrain_height(t, pos.x, pos.z);
+        float walk = p.dir > 0.0f ? -a : PI - a, look = PI * 0.5f - atan2f(sinf(a), cosf(a)); // por el arco; afuera
+        BodyPoseParams bp = { .walk_phase = time * 4.0f, .walk = p.walking ? 0.6f : 0.0f };
+        folk(folk_id(place, 21u, 0u), GENTE_GUERRERO, rg, false, pos, angle_lerp(walk, look, p.look), p.walking ? "caminar" : "idle",
+             1.0f, time, guard_cloth, bp, NULL);
+    }
+    for (int k = 0; k < 2; k++) { // dos niños que van y vienen del otro lado del fuego
+        float r = 3.8f + 0.8f * (float)k, span = 0.6f;
+        FolkPace p = folk_pace(time * 0.9f + (float)k * 2.9f + (float)(place & 7u), r * 2.0f * span, 1.4f);
+        float a = 5.6f + p.at * span;
+        Vector3 pos = { fire.x + cosf(a) * r, 0.0f, fire.z + sinf(a) * r };
+        pos.y = terrain_height(t, pos.x, pos.z);
+        float walk = p.dir > 0.0f ? -a : PI - a, look = PI * 0.5f - atan2f(-sinf(a), -cosf(a));
+        BodyPoseParams bp = { .walk_phase = time * 6.0f + (float)k, .walk = p.walking ? 0.6f : 0.0f };
+        folk(folk_id(place, 22u, (uint32_t)k), GENTE_TRIBU, rg, true, pos, angle_lerp(walk, look, p.look), p.walking ? "caminar" : "idle",
+             1.0f, time, folk_color(rg, k + 3), bp, NULL);
     }
 }
 

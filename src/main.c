@@ -56,6 +56,7 @@
 #include "game/botes_game.h"
 #include "game/quemadas_game.h"
 #include "game/naufragios_game.h"
+#include "game/leyendas_game.h"
 #include "game/water_game.h"
 #include "game/world_game.h"
 #include "game/title_menu.h"
@@ -935,6 +936,21 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
             x = wr->x - wr->ux * lejos + tx * 0.4f * lejos, z = wr->z - wr->uz * lejos + tz * 0.4f * lejos, lx = wr->x, lz = wr->z, ok = true;
         }
     }
+    if (!strncmp(what, "leyenda", 7)) { // los guerreros legendarios (src/game/leyendas_game.h): leyenda, el mas cercano al
+        // campamento; leyenda-hostil, -neutral o -amigo, el mas cercano de esa actitud; leyenda-<n>, el n de gente_leyendas.
+        // A 12 m de su fuego (con -cerca al final, a 5), del lado del campamento, mirandolo
+        const char *act = what[7] == '-' ? what + 8 : "";
+        int actitud = !strncmp(act, "hostil", 6) ? ACTITUD_HOSTIL : !strncmp(act, "neutral", 7) ? ACTITUD_NEUTRAL : !strncmp(act, "amigo", 5) ? ACTITUD_AMIGO : -1;
+        float fx, fz;
+        int nl;
+        const GenteLegendario *L = lg_list(w, &nl);
+        bool hay = act[0] >= '0' && act[0] <= '9' ? atoi(act) < nl : lg_punto(w, actitud, &fx, &fz, NULL);
+        if (hay && act[0] >= '0' && act[0] <= '9') fx = L[atoi(act)].x, fz = L[atoi(act)].z;
+        if (hay) {
+            float l = fmaxf(sqrtf(fx * fx + fz * fz), 1.0f), lejos = strstr(what, "-cerca") ? 5.0f : 12.0f;
+            x = fx - fx / l * lejos, z = fz - fz / l * lejos, lx = fx, lz = fz, ok = true;
+        }
+    }
     if (!strcmp(what, "veta") || !strcmp(what, "pantano")) { // el hierro (src/sim/forge.h): la mas cercana de esa clase, a dos pasos
         int n;
         const IronSite *s = forge_sites(t, &n);
@@ -1016,10 +1032,21 @@ static void go_to(const Terrain *t, Player *p, const char *what, float world_tim
         for (int i = 0; i < w->site_count && !ok; i++)
             if (!strcmp(what, SITE_PLACES[k].name) && w->sites[i].kind == SITE_PLACES[k].kind)
                 x = w->sites[i].x + 30.0f, z = w->sites[i].z + 12.0f, lx = w->sites[i].x, lz = w->sites[i].z, ok = true;
-    for (int i = 0; i < w->tribe_count && !ok; i++) { // una tribu (tribu: amiga; rival; neutral), desde fuera de su alcance
+    for (int i = 0; i < w->tribe_count && !ok; i++) { // una tribu (tribu: amiga; rival; neutral), desde fuera de su alcance;
+        // tribu-cerca: la amiga, a 11 m de su fuego del lado de su gente (ct_draw_camp_folk, hacia los 4,8 rad), en el hueco
+        // entre dos yurtas (draw_tribe las pone cada 2 pi / 5 desde i rad): asi la camara, detras, no queda tras una
+        bool cerca = !strcmp(what, "tribu-cerca");
         TribeAttitude want = !strcmp(what, "rival") ? TRIBE_RIVAL : !strcmp(what, "neutral") ? TRIBE_NEUTRAL : TRIBE_FRIENDLY;
-        if ((!strcmp(what, "tribu") || !strcmp(what, "rival") || !strcmp(what, "neutral")) && w->tribes[i].attitude == want)
-            x = w->tribes[i].x + 30.0f, z = w->tribes[i].z + 12.0f, lx = w->tribes[i].x, lz = w->tribes[i].z, ok = true;
+        if ((!strcmp(what, "tribu") || cerca || !strcmp(what, "rival") || !strcmp(what, "neutral")) && w->tribes[i].attitude == want) {
+            float a = 4.8f, best = 1e9f;
+            for (int k = 0; k < 5 && cerca; k++) {
+                float g = fmodf((float)i + PI / 5.0f + (float)k * 2.0f * PI / 5.0f, 2.0f * PI), d = fabsf(g - 4.8f);
+                d = fminf(d, 2.0f * PI - d);
+                if (d < best) best = d, a = g;
+            }
+            x = w->tribes[i].x + (cerca ? cosf(a) * 11.0f : 30.0f), z = w->tribes[i].z + (cerca ? sinf(a) * 11.0f : 12.0f),
+            lx = w->tribes[i].x, lz = w->tribes[i].z, ok = true;
+        }
     }
     if (!strcmp(what, "cumbre")) { // la cumbre mas alta (suele tocar las nubes)
         float best = -1e9f;
@@ -1436,6 +1463,8 @@ int main(int argc, char **argv) {
     bool start_clash = false;         // --choque: un bandido y el jugador golpean a la vez (cb_test_clash); la foto, en el choque
     const char *start_arms = NULL;    // --armas pelea|bruto|suelo|perfecta|lanza|desarmado: las armas de la gente (cb_test_arms)
     int start_fall = -1;              // --caida <cuadro>: un jinete viene al galope y en ese cuadro cae herido de muerte
+    int start_legend_down = -1;       // --leyenda-vencida <cuadro>: el legendario cercano cae abatido, con el jugador al lado
+    int start_legend_talk = 0;        // --hablar leyenda: frente al amigo, hablandole (2: leyenda-sumar, y acepta)
     bool start_forge = false;         // --forja: la forja movil, hierro, carbon y un sable fragil empuñado; pica la veta y hace puntas
     const char *start_migrate = NULL; // --migrar: marcha (levanta el campamento inicial y camina) o plantar (y lo planta a 170 m)
     bool start_diag = false;          // --diagnostico: el panel de Ctrl+D abierto
@@ -1580,9 +1609,12 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--choque")) start_clash = true;
         else if (!strcmp(argv[i], "--armas") && i + 1 < argc) start_arms = argv[++i];
         else if (!strcmp(argv[i], "--caida") && i + 1 < argc) start_fall = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--leyenda-vencida") && i + 1 < argc) start_legend_down = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--forja")) start_forge = true; // con --ir veta, la pica
         else if (!strcmp(argv[i], "--migrar") && i + 1 < argc) start_migrate = argv[++i];
-        else if (!strcmp(argv[i], "--hablar") && i + 1 < argc) {
+        else if (!strcmp(argv[i], "--hablar") && i + 1 < argc && !strncmp(argv[i + 1], "leyenda", 7)) {
+            start_legend_talk = strstr(argv[++i], "-sumar") ? 2 : 1;
+        } else if (!strcmp(argv[i], "--hablar") && i + 1 < argc) {
             i++;
             start_talk = !strcmp(argv[i], "orfebre") ? 2 : !strcmp(argv[i], "guardian") ? 3 : 1;
         } else if (!strcmp(argv[i], "--fundar")) start_talk = 4;
@@ -2054,6 +2086,14 @@ int main(int argc, char **argv) {
             cg_try_talk(&g_actions, &troop, &player);
             start_talk = 0;
         }
+        if (start_legend_talk && frame == 6) { // prueba: frente al legendario amigo, hablandole (o ya sumado)
+            lg_test_talk(&g_actions, &troop, &terrain, &player, start_legend_talk == 2, log, sizeof(log));
+            start_legend_talk = 0;
+        }
+        if (start_legend_down >= 0 && frame == start_legend_down) { // prueba: el legendario cercano, abatido (F: --tecla f)
+            cb_test_down_legend(&g_combat, &player, &terrain);
+            start_legend_down = -1;
+        }
         if (start_talk && frame == 6) { // prueba: al lado del druida (u orfebre), hablando
             Role want = start_talk == 2 ? ROLE_GOLDSMITH : ROLE_DRUID;
             for (int k = 0; k < troop.count && k < TROOP_MAX; k++)
@@ -2278,6 +2318,7 @@ int main(int argc, char **argv) {
                 dz_update(&g_dz, &g_climate, &camp, &g_actions, &g_props, &troop, &g_combat, &player, &terrain, world_time,
                           dt, log, sizeof(log));
             if (live && !cave) qg_update(&g_actions, &g_combat, &troop, &player, &terrain, dt, log, sizeof(log)); // las brasas queman
+            if (live && !cave) lg_update(&g_actions, &g_combat, &troop, &player, &terrain, log, sizeof(log)); // los legendarios
             if (start_aim && live) { // prueba: arco tenso, para ver la curva de la mira
                 snprintf(g_actions.hands.right.id, sizeof(g_actions.hands.right.id), "arma.distancia.arco_compuesto");
                 g_actions.hands.right.kind = INV_HANDS_TWO;
@@ -2526,10 +2567,11 @@ int main(int argc, char **argv) {
         if (!gallery_mode) ga_draw_world(&g_actions, &g_props, &terrain, &troop, &player, (float)GetTime(), clock_is_night(world_time));
         perf_end(PERF_PEOPLE);
         perf_begin(PERF_PLACES);
-        if (!gallery_mode) wd_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime());
         if (!gallery_mode) ct_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime(), world_time); // las ciudades y aldeas
+        if (!gallery_mode) wd_draw_world(&g_actions, &g_props, &terrain, &player, (float)GetTime()); // despues: su gente (ct_draw_camp_folk)
         if (!gallery_mode) qg_draw_world(&g_props, &terrain, player.pos); // las tierras quemadas: sus focos arden
         if (!gallery_mode) ng_draw_world(&g_props, &terrain, player.pos); // los naufragios y los esqueletos de las ruinas
+        if (!gallery_mode) lg_draw_world(&g_props, &g_actions, &terrain, &player, (float)GetTime()); // el fuego de los legendarios
         perf_end(PERF_PLACES);
         if (!gallery_mode) dg_draw_world(&terrain); // calaveras y huesos donde murio el jugador
         perf_begin(PERF_PEOPLE); // las naves de los embarcaderos, con sus remeros y el pescador

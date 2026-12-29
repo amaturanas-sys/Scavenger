@@ -270,6 +270,9 @@ typedef struct {
     // Los naufragios (v0.27.0, src/game/naufragios_game.c): un bit por cada uno (el i de World.wrecks) ya registrado, con
     // su botin tomado. Una partida vieja empieza con todos sin tocar.
     uint32_t naufragios;
+    // Los guerreros legendarios (src/game/leyendas_game.c): un bit por cada uno (el i de gente_leyendas) ya hecho: se sumo a
+    // la tropa o murio. No vuelve, ni su fuego. Una partida vieja empieza con todos en su lugar.
+    uint32_t leyendas;
 } GameActions;
 
 void ga_init(GameActions *ga, const Inventory *inv, Props *props, const Terrain *t, unsigned seed);
@@ -340,6 +343,10 @@ const char *ga_gear_shown(Props *props, const Inventory *inv, const char *id);
 // su malla); lo de las manos, si (ga_draw_wielded).
 const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
                          unsigned capas[GENTE_CAPAS], bool *tinte);
+// Como ga_person, la de un niño de la familia de ese papel (gente_cuerpo con nino: las mallas generales o las de su
+// region, sin las de bandidos ni las de guerreros). Se dibuja a GENTE_NINO_ESCALA (props_set_scale).
+const InvItem *ga_child(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
+                        unsigned capas[GENTE_CAPAS], bool *tinte);
 // La persona #numero (personaje.gente.pNN), si tiene modelo; si no, NULL. Para las que no salen en el reparto: el remero
 // de las naves (GENTE_REMERO, src/game/botes_game.c).
 const InvItem *ga_person_numero(Props *props, const Inventory *inv, int numero);
@@ -349,6 +356,14 @@ const InvItem *ga_person_numero(Props *props, const Inventory *inv, int numero);
 // donde mira (0 = +Z); track: el arranque de su clip. false si no hay modelo.
 bool ga_draw_rider(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer, Vector3 seat,
                    float yaw, const char *clip, float time, AnimTrack *track);
+// Como ga_draw_rider, con la persona it (NULL: el cuerpo estandar) y sus colores en capas (NULL: los de su imagen).
+bool ga_draw_rider_as(Props *props, const Inventory *inv, const InvItem *it, const unsigned *capas, Vector3 seat, float yaw,
+                      const char *clip, float time, AnimTrack *track);
+// La persona de un integrante de la tropa: la que le toca por su id, su oficio y su sexo (ga_person; la tribu es de la
+// estepa), o la que trae el gran guerrero que fue legendario (Champion.persona), con los colores de su imagen (*tinte
+// false). NULL si no hay modelo.
+const InvItem *ga_member_person(Props *props, const Inventory *inv, const Troop *troop, const Member *m, unsigned capas[GENTE_CAPAS],
+                                bool *tinte);
 // La armadura del jugador (la de Combat), para dibujarla sobre el modelo del protagonista.
 void ga_set_player_armor(const Armor *armor);
 // --patron (prueba, con --ver <cuerpo>): el equipo del patron (arte/fuentes/patron) sobre ese cuerpo, a cada lado del

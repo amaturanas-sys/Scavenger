@@ -3,6 +3,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "game/actions_game.h"
 #include "game/cave_look.h"
 #include "game/cave_scene.h"
 #include "raymath.h"
@@ -10,6 +11,7 @@
 #include "sim/world.h"
 #include "world/body_draw.h"
 #include "world/hearth.h"
+#include "world/props.h"
 #include "world/voxcave.h"
 
 static float hash01(int a, int b) {
@@ -144,9 +146,11 @@ static void chain(Vector3 a, Vector3 b) {
 }
 
 // La celda (docs/PLAN_CUEVAS_GRANDES.md, C10): detras, un parche de muro de piedras irregulares (doblado con la pared, como
-// las pinturas); dos argollas con sus cadenas, que llegan a las manos del prisionero o caen al suelo con los grilletes
-// abiertos; la paja del suelo, dos cuencos de barro y una bola de hierro con su cadena. Los barrotes y el prisionero, aparte.
-static void cell_furnish(const Cave *c, const CaveObject *o, int i, Vector3 at, float fx, float fz, bool prisoner) {
+// las pinturas); dos argollas con sus cadenas, que llegan a las manos del prisionero (hands: donde quedaron, si es una
+// persona; NULL, las del cuerpo articulado, juntas delante) o caen al suelo con los grilletes abiertos; la paja del suelo,
+// dos cuencos de barro y una bola de hierro con su cadena. Los barrotes y el prisionero, aparte.
+static void cell_furnish(const Cave *c, const CaveObject *o, int i, Vector3 at, float fx, float fz, bool prisoner,
+                         const Vector3 *hands) {
     float ux = fz, uz = -fx; // a lo largo de la pared
     const CaveRoom *rm = &c->rooms[o->room];
     float a0 = atan2f(at.x - rm->x, at.z - rm->z), r0 = fmaxf(hypotf(at.x - rm->x, at.z - rm->z), 1.0f);
@@ -186,7 +190,9 @@ static void cell_furnish(const Cave *c, const CaveObject *o, int i, Vector3 at, 
     for (int k = -1; k <= 1; k += 2) {
         Vector3 ring = { at.x + ux * 0.42f * (float)k + fx * 0.06f, at.y + 1.45f, at.z + uz * 0.42f * (float)k + fz * 0.06f };
         cs_solid((Vector3){ ring.x - fx * 0.05f, ring.y, ring.z - fz * 0.05f }, ring, 0.03f, 0.03f, 6, (Color){ 70, 66, 62, 255 }, false, 1);
-        if (prisoner) // a las manos (de rodillas, juntas delante)
+        if (prisoner && hands) // a cada mano de la persona (la izquierda, del lado de -u)
+            chain(ring, hands[k > 0]);
+        else if (prisoner) // a las manos (de rodillas, juntas delante)
             chain(ring, (Vector3){ at.x + fx * 0.7f + ux * 0.05f * (float)k, at.y + 0.75f, at.z + fz * 0.7f + uz * 0.05f * (float)k });
         else { // sueltas: bajan por la pared y quedan en el suelo, con el grillete abierto
             Vector3 low = { ring.x + fx * 0.04f, at.y + 0.04f, ring.z + fz * 0.04f }, end = { low.x + fx * 0.3f, low.y, low.z + fz * 0.3f };
@@ -198,13 +204,51 @@ static void cell_furnish(const Cave *c, const CaveObject *o, int i, Vector3 at, 
     chain((Vector3){ ball.x, ball.y - 0.06f, ball.z }, (Vector3){ ball.x + fx * 0.25f + ux * 0.1f, at.y + 0.02f, ball.z + fz * 0.25f + uz * 0.1f });
 }
 
-static void draw_prisoner(Vector3 at, float yaw, PrisonerKind k, float time) {
+static Props *g_cp_props; // con que se dibujan los presos (cp_draw); NULL: el cuerpo articulado
+
+#define PRISONER_TRACKS 8 // los presos que se ven a la vez (una cueva tiene pocas celdas)
+static struct {
+    uint32_t id; // 0: libre
+    AnimTrack track;
+} g_prisoner[PRISONER_TRACKS];
+static int g_prisoner_next;
+
+static AnimTrack *prisoner_track(uint32_t id) {
+    for (int k = 0; k < PRISONER_TRACKS; k++)
+        if (g_prisoner[k].id == id) return &g_prisoner[k].track;
+    int k = g_prisoner_next++ % PRISONER_TRACKS; // el que hace mas que entro
+    memset(&g_prisoner[k], 0, sizeof g_prisoner[k]);
+    g_prisoner[k].id = id;
+    return &g_prisoner[k].track;
+}
+
+// El preso de una celda, de rodillas, con la luz de donde esta: la persona que le toca (GENTE_PRISIONERO, de la region de la
+// cueva, siempre la misma: por la boca y la celda), abatido (respira y se queja). En hands, donde quedaron sus manos (las
+// cadenas llegan a ellas). Sin modelo, el cuerpo articulado de rodillas con las manos juntas; devuelve false.
+static bool draw_prisoner(const Cave *c, int i, Vector3 at, float yaw, PrisonerKind k, float time, Vector3 hands[2]) {
     static const Color CLOTH[PRISONER_KINDS] = { { 128, 96, 62, 255 }, { 86, 104, 60, 255 }, { 70, 66, 64, 255 }, { 50, 44, 46, 255 } };
+    uint32_t id = ((uint32_t)(int)(c->x * 4.0f) * 2654435761u) ^ ((uint32_t)(int)(c->z * 4.0f) * 0x85EBCA6Bu) ^ (uint32_t)(i + 1) * 0xC2B2AE35u;
+    unsigned capas[GENTE_CAPAS];
+    bool tinte = false;
+    const InvItem *it = g_cp_props ? ga_person(g_cp_props, g_cp_props->inv, id | 1u, GENTE_PRISIONERO, (Region)c->region,
+                                               (id >> 9) % 5u < 2u, capas, &tinte) : NULL;
+    if (it) {
+        AnimTrack *tr = prisoner_track(id | 1u);
+        float my = yaw - PI * 0.5f, tt = time + (float)(id & 1023u) * 0.0137f; // su frente (+X del modelo) hacia yaw
+        props_set_tint(cs_shade(WHITE, (Vector3){ at.x, at.y + 0.8f, at.z }));
+        props_set_colors(tinte ? capas : NULL);
+        props_draw_item_track(g_cp_props, it, at, my, "abatido", tt, 0.0f, tr);
+        props_set_colors(NULL);
+        props_set_tint(WHITE);
+        return props_bone_point(g_cp_props, it, at, my, tr, tt, "hand_l", &hands[0]) &&
+               props_bone_point(g_cp_props, it, at, my, tr, tt, "hand_r", &hands[1]);
+    }
     BodyPose pose;
     BodyPoseParams bp = { .crouch = 1.0f, .scale = 1.0f, .held = 0.35f + 0.1f * sinf(time * 0.7f) }; // de rodillas, las manos juntas (las cadenas)
     body_pose(&pose, &bp);
     BodyColors bc = { cs_shade((Color){ 196, 156, 118, 255 }, at), cs_shade(CLOTH[k], at), cs_shade((Color){ 70, 56, 44, 255 }, at) };
     body_draw(&pose, at, yaw, bc, NULL);
+    return false;
 }
 
 static Vector3 g_cp_eye; // de donde se mira (cp_draw): los destellos de las vetas cambian al moverse (D5)
@@ -471,12 +515,13 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
         break;
     }
     case COBJ_CELL: {
-        bool freed = done || !o->prisoner;
+        bool freed = done || !o->prisoner, held = o->prisoner && !done;
         Color iron = cs_shade((Color){ 74, 70, 66, 255 }, (Vector3){ at.x + fx * 0.6f, at.y + 1.0f, at.z + fz * 0.6f });
-        cell_furnish(c, o, i, at, fx, fz, o->prisoner && !done); // C10: el muro, la paja, los cuencos, la bola y las cadenas
+        Vector3 hands[2];
+        bool person = held && draw_prisoner(c, i, (Vector3){ at.x + fx * 0.4f, at.y, at.z + fz * 0.4f }, yaw,
+                                            (PrisonerKind)((o->prisoner - 1) % PRISONER_KINDS), time, hands);
+        cell_furnish(c, o, i, at, fx, fz, held, person ? hands : NULL); // C10: el muro, la paja, los cuencos, la bola y las cadenas
         bars(at, yaw, 0.85f, 2.2f, 9, freed && o->prisoner ? 3 : 99, freed && o->prisoner ? 5 : -1, iron); // liberado: la puerta abierta
-        if (o->prisoner && !done)
-            draw_prisoner((Vector3){ at.x + fx * 0.4f, at.y, at.z + fz * 0.4f }, yaw, (PrisonerKind)((o->prisoner - 1) % PRISONER_KINDS), time);
         break;
     }
     case COBJ_PAINTING: { // sobre la roca, segun quien pinto (docs/PLAN_CUEVAS_GRANDES.md, C9)
@@ -569,8 +614,8 @@ static void draw_object(const Cave *c, uint64_t done_bits, int i, float time) {
     }
 }
 
-void cp_draw(const Cave *c, uint64_t done, Vector3 eye, float time) {
-    g_cp_eye = eye;
+void cp_draw(const Cave *c, uint64_t done, Vector3 eye, float time, Props *props) {
+    g_cp_eye = eye, g_cp_props = props;
     for (int i = 0; i < c->object_count; i++) {
         const CaveObject *o = &c->objects[i];
         float dx = o->x - eye.x, dz = o->z - eye.z;

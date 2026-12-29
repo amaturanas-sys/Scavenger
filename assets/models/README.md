@@ -112,9 +112,16 @@ la del cielo y la del suelo (hemisférica) y la del sol (direccional), con la po
 
 El jugador no lleva un cuerpo entero sino cuatro piezas (la cabeza, el torso, las piernas y los pies), cada una de una
 de sus cuatro mudas. Las arma `tools/modelos/protagonista.py armar` con las mallas y las imágenes de
-`arte/fuentes/protagonista`:
-- **Las mudas:** la base (`personaje.narrativo.protagonista`: el taparrabos, descalzo y con el moño) y las de cuero, la
-  acolchada y la de hierro (`personaje.narrativo.protagonista_cuero`, `_acolchado` y `_hierro`).
+`arte/fuentes/protagonista` (la acolchada y la de hierro) y `arte/fuentes/protagonista_2` (la base y la de cuero, las
+nuevas que pasó el usuario el 29/12 para mejorar el diseño del personaje). La textura de las cuatro sale de su imagen de
+frente, de su pintada de Hunyuan3D-2 Paint y de la espalda de la hoja de vistas del usuario (`protagonista_2/imagenes/
+hoja_vistas.webp`, con el color calibrado contra el frente; en la de cuero, solo el gorro y las piernas bajo la túnica de
+la hoja). Lo que cuelga de la cintura entre las piernas (el taparrabos, el faldón de los abrigos) va a medias con la
+cadera y los dos muslos; el muslo grueso, el pantalón ancho, las pantorrillas y los talones siguen a su pierna:
+- **Las mudas:** la base (`personaje.narrativo.protagonista`: el paño claro atado a la cintura sobre un calzón oscuro,
+  descalzo y con el moño) y las de cuero (el chaleco sin mangas sobre los brazos desnudos, el gorro de piel, los
+  brazales, el pantalón pardo y las botas altas), la acolchada y la de hierro (`personaje.narrativo.protagonista_cuero`,
+  `_acolchado` y `_hierro`).
 - **El esqueleto:** el de la base en las cuatro, con los 56 huesos del maniquí y las proporciones del cuerpo común. La
   base lleva los clips del cuerpo común, sin los `yacer_*`. Las otras tres no llevan clips: el juego las mueve con la
   pose de la base (`props_draw_worn`).

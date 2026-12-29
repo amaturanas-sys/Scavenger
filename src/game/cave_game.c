@@ -1067,7 +1067,7 @@ void cv_draw(GameActions *ga, const Combat *cb, Props *props, const Terrain *t, 
     // llenarse o al cerrar el modo 3D, asi que se vacia antes de cambiar el estado (si no, el cambio llega tarde).
     rlDrawRenderBatchActive();
     rlDisableBackfaceCulling();
-    cp_draw(c, done, g_in.pos, time); // src/game/cave_props.c
+    cp_draw(c, done, g_in.pos, time, props); // src/game/cave_props.c
     draw_skeletons(c, props);
     float age[CAVE_TRAPS_MAX];
     for (int i = 0; i < CAVE_TRAPS_MAX; i++) age[i] = g_trap_shot[i] >= 0.0f ? g_clock - g_trap_shot[i] : -1.0f;

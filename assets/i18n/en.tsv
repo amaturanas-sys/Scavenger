@@ -1190,6 +1190,7 @@ A caballo: golpe (H) y golpe pesado (mantener H); con una lanza, L la pone en ri
 A caballo: golpe y golpe pesado; con una lanza, L la pone en ristre.	On horseback: strike and heavy strike; with a lance, L couches it.
 A cubierto: C o moverte: salir	In cover: C or move: leave
 A cubierto: H te asoma para tirar · C o moverte: salir	In cover: H to lean out and shoot · C or move: leave
+Abatido: F le ofreces sumarse a la tribu · H lo remata	Downed: F offers them a place in the tribe · H finishes them
 Abatido: F lo toma prisionero · H lo remata	Downed: F takes them prisoner · H finishes them
 Acércate a un fuego (fogata, hoguera o algo que arda) para encender la flecha.	Get near a fire (campfire, bonfire or anything burning) to light the arrow.
 Agarrar: rehén	Grab: hostage
@@ -1229,6 +1230,7 @@ El %s se espanta ante las pieles de fiera y retrocede.	The %s is frightened by t
 El %s se zafa del agarre: ¡quedas expuesto!	The %s breaks the hold: you're exposed!
 El %s, malherido, huye hacia la boca.	The %s, badly wounded, flees toward the mouth.
 El golpe del %s alcanza a tu montura.	The %s's blow hits your mount.
+El guerrero legendario cae abatido: F le ofreces sumarse a la tribu; H lo remata.	The legendary warrior is downed: F offers them a place in the tribe; H finishes them.
 El virote se clava en el pavés del %s.	The bolt sticks in the %s's pavise.
 Empujar al rehén	Shove the hostage
 Empujas al %s: cae de bruces.	You shove the %s: they fall flat on their face.
@@ -1357,6 +1359,7 @@ patada con el escudo: pierde la guardia	kick with the shield: loses guard
 ¡El bruto no se detiene: tu parada no le hace nada! Quedas expuesto.	The brute doesn't stop: your parry does nothing to it! You're exposed.
 ¡El carro de guerra arrolla a %s!	The war chariot runs %s down!
 ¡El carro de guerra te arrolla!	The war chariot runs you down!
+¡El guerrero legendario se vuelve contra ti!	The legendary warrior turns on you!
 ¡El hielo se rompe bajo un %s! Forcejea en el agua helada.	The ice breaks under a %s! It struggles in the freezing water.
 ¡Fanáticos del culto! Buscan prisioneros para el sacrificio.	Cult fanatics! They seek prisoners for sacrifice.
 ¡Golpeaste el nido! Ahí vienen...	You hit the nest! Here they come...
@@ -1677,6 +1680,16 @@ vacío · Enter: ponerte ropa que tengas a mano	empty · Enter: put on clothing 
 vacío · Enter: ponerte una joya que tengas a mano	empty · Enter: wear a jewel you have at hand
 vacío · Enter: ponerte una pieza a mano	empty · Enter: wear a piece at hand
 vale %d de plata	worth %d silver
+# --- src/game/leyendas_game.c
+%s, %s, acepta tu mano: se suma a la tribu como gran guerrero.	%s, %s, takes your hand: they join the tribe as a great warrior.
+%s, %s, apaga su fuego y se suma a la tribu como gran guerrero.	%s, %s, puts out their fire and joins the tribe as a great warrior.
+%s, %s, no acepta servirte: prefiere morir con su arma en la mano.	%s, %s, will not serve you: they would rather die weapon in hand.
+Anda solo desde entonces, y busca una tribu digna de su brazo.	They have roamed alone ever since, looking for a tribe worthy of their arm.
+Despedirse	Say farewell
+La tribu no tiene sitio para más gente	The tribe has no room for more people
+Ofrecerle un lugar en la tribu	Offer them a place in the tribe
+Se suma como gran guerrero y te sigue	Joins as a great warrior and follows you
+Sigue junto a su fuego: puedes volver	Stays by their fire: you can come back
 # --- src/game/naufragios_game.c
 F: registrar el naufragio	F: search the shipwreck
 Los restos de un naufragio en la orilla: los marcas en tu mapa (M). F para registrarlos.	The remains of a shipwreck on the shore: you mark them on your map (M). F to search them.
@@ -2541,6 +2554,7 @@ Captor del culto	Cult captor
 Carro de guerra	War chariot
 Fanático del culto	Cult fanatic
 Fiera	Beast
+Guerrero legendario	Legendary warrior
 Infante pesado	Heavy infantryman
 Jinete bandido	Bandit rider
 Soldado del reino	Kingdom soldier
@@ -2628,6 +2642,9 @@ Túnica de seda blanca	White silk tunic
 Ungüento de hierbas y miel	Herb and honey ointment
 Velas de sebo (3)	Tallow candles (3)
 Virotes (4)	Bolts (4)
+# --- src/sim/gente.c
+Piel de Lobo	Wolf Skin
+Piel de Oso	Bear Skin
 # --- src/sim/hazards.c
 abrigado	warm
 arena movediza	quicksand

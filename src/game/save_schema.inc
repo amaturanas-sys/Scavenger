@@ -160,6 +160,7 @@ static const SfField SF_F_Champion[] = {
     SF_ONE(Champion, weapon, "int", SF_INT, NULL),
     SF_ONE(Champion, stats, "CombatStats", SF_STRUCT, &SF_T_CombatStats),
     SF_ONE(Champion, traits, "unsigned", SF_UINT, NULL),
+    SF_ONE(Champion, persona, "int", SF_INT, NULL),
 };
 static const SfType SF_T_Champion = SF_TYPE(Champion, SF_F_Champion);
 
@@ -658,6 +659,7 @@ static const SfField SF_F_GameActions[] = {
     SF_ONE(GameActions, cave_hideouts, "uint64_t", SF_UINT, NULL),
     SF_ARR(GameActions, pl_dropped, "char", SF_TEXT, NULL),
     SF_ONE(GameActions, naufragios, "uint32_t", SF_UINT, NULL),
+    SF_ONE(GameActions, leyendas, "uint32_t", SF_UINT, NULL),
 };
 static const SfType SF_T_GameActions = SF_TYPE(GameActions, SF_F_GameActions);
 

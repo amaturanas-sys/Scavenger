@@ -602,6 +602,10 @@ void props_set_mesh_mask(unsigned mask) { g_mesh_mask = mask; }
 
 static bool mesh_shown(int i) { return i >= 32 || (g_mesh_mask & (1u << i)); }
 
+static float g_scale = 1.0f; // props_set_scale
+
+void props_set_scale(float scale) { g_scale = scale > 0.0f ? scale : 1.0f; }
+
 // DrawModelEx, girado yaw alrededor de +Y en pos: solo las mallas de g_mesh_mask (un modelo con solo esas, que DrawModelEx
 // dibuja con su material y su tinte como siempre).
 #define MASK_MESHES 8
@@ -615,7 +619,7 @@ static void draw_model_yaw(Model m, Vector3 pos, float yaw, Color tint) {
         if (!n) return;
         m.meshes = sel, m.meshMaterial = mat, m.meshCount = n;
     }
-    DrawModelEx(m, pos, (Vector3){ 0, 1, 0 }, yaw * RAD2DEG, (Vector3){ 1, 1, 1 }, tint);
+    DrawModelEx(m, pos, (Vector3){ 0, 1, 0 }, yaw * RAD2DEG, (Vector3){ g_scale, g_scale, g_scale }, tint);
 }
 
 void props_frame(Vector3 eye) {

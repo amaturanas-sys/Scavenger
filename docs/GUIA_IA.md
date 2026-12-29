@@ -392,6 +392,8 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | El equipo del patrón puesto | `--ver personaje.base.cuerpo_comun --patron guardado` (o `empunado`; `--patron-atras`, de espaldas): el cuerpo con el equipo de `arte/fuentes/patron`, junto al de la galería. Con un animal (`--ver animal.salvaje.lobo --patron guardado`), una copia animada, con la luz del shader, al lado de la de la galería (`assets/models/README.md`, «El equipo de los humanoides») |
 | El jugador por piezas | `--desnudo` (sin armadura ni ropa) y `--puesto <id>` (una armadura o una prenda del inventario; hasta ocho), en el cuadro 2: cada pieza del jugador (la cabeza, el torso, las piernas y los pies) sale de la muda de lo que lleva puesto (`src/sim/mudas.c`). De frente, con `--vista cerca --giro-camara 160 --frames 70`: `--desnudo` (la base), `--desnudo --puesto armadura.casco.escamas_hierro --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro` (la de hierro entera) o `--desnudo --puesto armadura.casco.oro_padre` (un casco rígido sobre la cabeza de la base, sin el moño). Las 256 combinaciones, sin el juego: `python3 tools/modelos/protagonista.py ficha ficha.png` |
 | Una persona de la gente | `--ver personaje.gente.p05 --patron empunado` (o `guardado`): animada con los clips de su clase, con el arma y el escudo en las manos (guardado, nada: las NPC no llevan nada encima, ni casco ni aljaba) y la textura pintada por partes, de frente y de espaldas (`tools/modelos/personajes.py`); la de la galería, quieta. Con `--enemigos bandidos`, una banda delante del jugador, cada uno con su persona y sus colores (`docs/PLAN_BIBLIOTECAS_Y_MONTURA.md`, «Lo hecho en la fase 3») |
+| La gente de las tribus, los presos, el carro y los niños | `--ir tribu-cerca` (la tribu amiga, a 11 m de su fogón del lado de su gente, en el hueco entre dos yurtas, mirándolo: dos que conversan, el guardia que hace la ronda y dos niños; con `--dron 9 --camara 0.55`, desde arriba); los niños de las plazas, con `--ir plaza-estepa --dron 14 --camara 0.6`; el preso de rodillas, encadenado por las manos, con `--cueva forajidos:celda --antorcha` (o `tribu:celda`); el auriga y el arquero del carro de guerra, con `--asedio carro --frames 30` |
+| Los guerreros legendarios | `--ir leyenda` (el más cercano al campamento), `--ir leyenda-hostil`, `-neutral` o `-amigo` (el más cercano de esa actitud) o `--ir leyenda-<n>` (el n de `gente_leyendas`), a 12 m de su fuego (con `-cerca` al final, a 5), mirándolo; mejor con `--dron 6 --camara 0.5`. `--hablar leyenda`: frente al amigo más cercano, hablándole (`leyenda-sumar`: acepta, y se suma). `--leyenda-vencida <cuadro>`: el legendario cercano cae abatido, con el jugador al lado; con `--tecla f <cuadro + 8>`, F le ofrece sumarse. En la semilla 1206, el 11 (Unegen) prefiere morir |
 | A caballo | `--montado quieto`: el jugador en la silla de su caballo, quieto, con los pies en los estribos. Con `lanza`, `pesada`, `parto` o `galope`, al galope tendido (17-20 m/s); con `agotado`, sin correr (galopa a 8-10 m/s); con `trote`, con sigilo (trota a unos 4 m/s). `--giro-camara 90` gira la cámara esos grados alrededor del jinete, que sigue derecho: con 90, de lado, se ven la silla, el asiento, las piernas y las patas del caballo (mejor con `--vista media`). La captura dice el clip y la velocidad de la montura (`Montura: galopar a 17.31 m/s`) |
 | Lo que tarda cada parte | `--perf` con `--screenshot` y `--frames N` (N de 60 para arriba): al terminar, la línea `Rendimiento:` da los ms de CPU por cuadro, desde el cuadro 10, de la simulación, el suelo, los árboles, el decorado, la hierba, la gente, los lugares, la fauna, el agua y la piel (con cuántas pieles y vértices, y cuántas se dibujaron guardadas, sin rehacerlas, por estar lejos). En el juego, el panel de Ctrl+D (o `--diagnostico`) da lo mismo cada medio segundo. Con OpenGL por software, el dibujo cuenta como CPU: lo que vale es la piel y la simulación, o el panel en la tableta (`docs/PLAN_MOTOR_PRESTADO.md`, paso 3) |
 | Una animación, cuadro a cuadro | `--secuencia K [cada]` con `--screenshot foto.png --frames N`: además de la final, K fotos antes, una cada `cada` cuadros (`foto_00.png`...). Con `montage foto_0*.png -tile 4x2 ...` se ve si las patas cambian (`--montado galope --giro-camara 90 --vista media --frames 70 --secuencia 8 2`) |
@@ -713,16 +715,24 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     cuero, fieltro y hierro, y la ropa. Los demás cascos van rígidos sobre la cabeza de la base, sin el moño, calzados
     en la cabeza nueva (`anclajes.inc`); la coraza del culto, aparte. La holgura del jinete queda fija
     (`jinete.HOLGURA`), y `humanoide.py` no rehace al protagonista ([assets/models/README.md](../assets/models/README.md),
-    «El protagonista por piezas»).
+    «El protagonista por piezas»);
+  - la gente con su cuerpo y los legendarios (v0.29.0, lo que faltaba de la fase 3 de
+    [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md)): la gente de las tribus alrededor de su fogón
+    (`ct_draw_camp_folk`), los presos de las cuevas de rodillas y encadenados, el auriga y el arquero del carro de
+    guerra, y los niños a su escala (`props_set_scale`, `ga_child`) en las plazas y en las tribus. Y los guerreros
+    legendarios en el mundo (`gente_leyendas`, `src/game/leyendas_game.c`), cada uno con su fuego: el hostil pelea, el
+    neutral (`EN_CALM`) ronda su fuego y pelea si lo atacan, y el amigo se suma hablándole (Enter). Al hostil o al
+    neutral vencido, F le ofrece sumarse: se suma como gran guerrero con su malla (`Champion.persona`) o prefiere
+    morir. Lo hecho con cada uno queda en la partida (`GameActions.leyendas`).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
   - el campamento nodal: descartado por el usuario (duplicaba el campamento);
   - los cauces por estación: los rehizo la fase 2 del agua (v0.11.1).
 - **Lo que sigue:**
-  - **Lo que falta de la fase 3 y la 4 de [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md):** las
-    personas en las caravanas, las ciudades, las tribus y las cuevas, los niños a su escala y los legendarios en el
-    mundo; los props como armas y armaduras, el cofre en los camellos y el pez en los cardúmenes.
+  - **Lo que falta de la fase 3 y la 4 de [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md):** los
+    asesinos (que todavía no existen como enemigos); los props como armas y armaduras, el cofre en los camellos y el
+    pez en los cardúmenes.
   - **Lo que queda de las cuevas grandes** ([PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), sección 6): la segunda
     tanda salió en la v0.18.6 (D9, las trampas; D10, los escondites con su trozo de mapa; D11, los sonidos de adentro;
     D12, sus capturas y documentos). Falta el gruñido de la fiera, que espera un sonido que suba el usuario, y comparar
@@ -758,7 +768,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     por dentro y por fuera (v0.20.1), las tierras quemadas (v0.21.0), las monturas y los corrales (v0.22.0), las armas
     de la gente (v0.23.0), el agua estilizada (v0.24.0), las texturas de la gente y los brutos (v0.25.0), lo de
     Freebuff, revisado (v0.26.0), los naufragios y los restos (v0.27.0), los restos en las cuevas con las posturas de los
-    caídos y el lingote de cobre (v0.27.1) y el protagonista por piezas (v0.28.0).
+    caídos y el lingote de cobre (v0.27.1), el protagonista por piezas (v0.28.0) y la gente con su cuerpo y los
+    legendarios (v0.29.0).
 
 ## 10. Cómo informar al usuario
 

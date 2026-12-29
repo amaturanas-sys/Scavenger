@@ -184,6 +184,7 @@ if(ESTEPA_BUILD_GAME)
     src/game/botes_game.c
     src/game/quemadas_game.c
     src/game/naufragios_game.c
+    src/game/leyendas_game.c
     src/world/props.c
     src/world/perf.c
     src/world/model_light.c

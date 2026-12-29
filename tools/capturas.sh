@@ -348,14 +348,34 @@ shot cueva_escena 60 --ir boca-abandonada --explorar
 shot llamas_fogata 40 --cueva tribu:fogata --antorcha --dron 5 --camara 0.3
 shot llamas_antorcha 40 --cueva abandonada:1 --antorcha
 shot fauna_agarre 100 --enemigos lobos --vista media
-# El protagonista por piezas (v0.28.0, assets/models/README.md): de frente, la base, la muda de hierro entera, una
-# mezcla de piezas y un casco rígido sobre la cabeza de la base, sin el moño.
+# El protagonista por piezas (v0.28.0, assets/models/README.md): de frente, la base, la muda de cuero (la ropa, sin
+# armadura), la muda de hierro entera, una mezcla de piezas y un casco rígido sobre la cabeza de la base, sin el moño.
 shot protagonista_base 70 --vista cerca --giro-camara 160 --desnudo
+shot protagonista_cuero 70 --vista cerca --giro-camara 160 --desnudo --puesto vestimenta.cabeza.gorro_piel \
+  --puesto vestimenta.torso.tunica_lana --puesto vestimenta.pies.botas_piel
 shot protagonista_hierro 70 --vista cerca --giro-camara 160 --desnudo --puesto armadura.casco.escamas_hierro \
   --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro
 shot protagonista_mezcla 70 --vista cerca --giro-camara 160 --desnudo --puesto vestimenta.cabeza.gorro_punta \
   --puesto armadura.torso.escamas_hierro --puesto armadura.grebas.escamas_hierro
 shot protagonista_rigido 70 --vista cerca --giro-camara 160 --desnudo --puesto armadura.casco.oro_padre
+# De espaldas (la espalda de la hoja de vistas del usuario, arte/fuentes/protagonista_2): la base y la de hierro.
+shot protagonista_espalda 70 --vista cerca --giro-camara -20 --desnudo
+shot protagonista_espalda_hierro 70 --vista cerca --giro-camara -20 --desnudo --puesto armadura.casco.escamas_hierro \
+  --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro
+# La gente con su cuerpo y los legendarios (v0.29.0, docs/PLAN_BIBLIOTECAS_Y_MONTURA.md, fase 3): la tribu alrededor de su
+# fogon (dos que conversan, el guardia y dos niños), los niños de una plaza, el preso de rodillas en su celda, los dos del
+# carro de guerra; y los legendarios: el amigo junto a su fuego, hablandole, el hostil que pelea, el neutral que ronda su
+# fuego, el vencido (abatido) y el que se sumo, junto al jugador.
+shot gente_tribu 60 --dia 11 --minuto 7 --ir tribu-cerca --dron 9 --camara 0.55
+shot gente_plaza_ninos 60 --dia 11 --minuto 7 --ir plaza-estepa --dron 14 --camara 0.6
+shot gente_preso 40 --cueva forajidos:celda --antorcha --vista cerca
+shot gente_carro 30 --asedio carro --vista cerca
+shot leyenda_amigo 60 --dia 11 --minuto 7 --ir leyenda-amigo-cerca --dron 6 --camara 0.5
+shot leyenda_hablar 40 --dia 11 --minuto 7 --ir leyenda-amigo --hablar leyenda --vista cerca
+shot leyenda_hostil 60 --dia 11 --minuto 7 --ir leyenda-hostil-cerca --dron 6 --camara 0.5
+shot leyenda_neutral 60 --dia 11 --minuto 7 --ir leyenda-neutral-cerca --dron 6 --camara 0.5
+shot leyenda_vencido 40 --dia 11 --minuto 7 --ir leyenda-11-cerca --leyenda-vencida 20 --dron 6 --camara 0.5
+shot leyenda_sumado 150 --dia 11 --minuto 7 --ir leyenda-amigo --hablar leyenda-sumar --dron 7 --camara 0.6
 # El bosque desde arriba (docs/MUNDO.md): los rodales y los claros, un sendero, el lago del bosque en verano y en
 # invierno y la playa de cantos de una curva.
 shot bosque_arriba 150 --dia 11 --minuto 7 --ir bosque --dron 300 --camara 1.3

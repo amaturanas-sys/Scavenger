@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""El protagonista por piezas: cuatro mallas de Hunyuan3D del mismo cuerpo, en pose A (arte/fuentes/protagonista,
-protagonista.json): la base, con el taparrabos y descalzo, y tres mudas (la de cuero, la acolchada y la de hierro). Las
-cuatro se arman con un solo esqueleto y se cortan en cabeza, torso, piernas y pies: el juego viste al jugador pieza por
-pieza con lo que lleva puesto.
+"""El protagonista por piezas: cuatro mallas de Hunyuan3D del mismo cuerpo, en pose A: la base y la muda de cuero, de
+arte/fuentes/protagonista_2 (protagonista_2.json; las nuevas, que paso el usuario el 29/12 para mejorar el diseno), y
+la acolchada y la de hierro, de arte/fuentes/protagonista (protagonista.json). Las cuatro se arman con un solo esqueleto
+y se cortan en cabeza, torso, piernas y pies: el juego viste al jugador pieza por pieza con lo que lleva puesto.
 
   python3 tools/modelos/protagonista.py armar         las cuatro mudas cortadas en sus piezas (sus GLB)
   python3 tools/modelos/protagonista.py ver <png>     el esqueleto en cada malla y las cuatro en unas poses (para mirar)
@@ -37,8 +37,28 @@ import personajes as PJ  # noqa: E402
 import rigs  # noqa: E402
 
 FUENTES = os.path.join(ROOT, "arte", "fuentes", "protagonista")
+FUENTES_2 = os.path.join(ROOT, "arte", "fuentes", "protagonista_2")
 MUDAS = ("base", "cuero", "acolchado", "hierro")
+# La carpeta de cada muda: la base y la de cuero, las de protagonista_2 (modelos/<n>.glb e imagenes/<n>.png, con el fondo
+# transparente); la acolchada y la de hierro, las de protagonista (imagenes/<n>.jpg con su _mascara.png). Las cuatro, con
+# su pintada de Hunyuan3D-2 Paint (pintadas/<n>.glb).
+ORIGEN = {"base": FUENTES_2, "cuero": FUENTES_2, "acolchado": FUENTES, "hierro": FUENTES}
 NUM = {"base": 91, "cuero": 92, "acolchado": 93, "hierro": 94}  # como personas de personajes.py, despues de las 68
+# La hoja de vistas del usuario (protagonista_2/imagenes/hoja_vistas.webp, de 1344 x 756): las cuatro mudas de frente, de
+# perfil, de espaldas y de tres cuartos. Su variante 1 es la muda de cuero vieja, con la tunica de mangas cortas (la de
+# arte/fuentes/protagonista). La caja (x0, y0, x1, y1) de las figuras que se usan: la espalda pinta la de su muda
+# (personajes.textura, 2b, sobre la pintada) y el frente lleva el color de la hoja al de su imagen (calibrar).
+HOJA = os.path.join(FUENTES_2, "imagenes", "hoja_vistas.webp")
+HOJA_CAJAS = {"base": {"frente": (48, 93, 213, 364), "espalda": (331, 93, 491, 364)},
+              "cuero": {"frente": (699, 93, 865, 364), "espalda": (994, 93, 1129, 364)},
+              "acolchado": {"frente": (48, 445, 213, 718), "espalda": (331, 445, 491, 718)},
+              "hierro": {"frente": (699, 445, 866, 718), "espalda": (992, 445, 1128, 718)}}
+HOJA_FONDO = 22  # distancia de color (RGB) al fondo de la hoja desde la que un pixel es de la persona
+HOJA_MARGEN = 6  # px de fondo alrededor de cada figura recortada
+# El frente con el que se calibra cada figura: la imagen de su muda, salvo la de cuero, cuya figura es la muda vieja: se
+# calibra con la imagen de esa, y su espalda solo pinta lo que las dos tienen en comun (zona_cuero).
+HOJA_CALIBRAR = {"cuero": os.path.join(FUENTES, "imagenes", "cuero.jpg")}
+CUERO_RUEDO = 0.36  # bajo el ruedo de la tunica de la figura de cuero, de los pies (0) a lo alto del gorro (1)
 CUERPO_COMUN = os.path.join(ROOT, "assets", "models", "personaje", "base", "cuerpo_comun.glb")
 PROTAGONISTA = os.path.join(ROOT, "assets", "models", "personaje", "narrativo", "protagonista.glb")
 ESTATURA = 1.75  # m: la del inventario (personaje.narrativo.protagonista), sin el mono
@@ -46,6 +66,75 @@ CORONILLA = 0.935  # lo alto del craneo de la base, bajo el mono, en unidades de
 SUELO = -1.0
 TRIS_MUDA = 3000  # cada malla (10 000 triangulos), antes de armarla: con los cortes y sus tapas, en los 4000 del protagonista
 IMAGEN_ALTO = 768  # px: las imagenes (2304 de alto), como las de la gente (unos 750): los filtros de textura son en pixeles
+
+
+def imagen_y_mascara(n):
+    """La imagen de una muda como la lee personajes.textura: (imagen RGB, mascara 'L'), la de su carpeta (ORIGEN). La de
+    protagonista_2 es un PNG con el fondo transparente: la mascara es su alfa (>= 128) y el fondo lleva el color del
+    pixel mas cercano de la persona (asi el borde no mezcla con el transparente). La de protagonista es su JPEG y su
+    _mascara.png."""
+    from scipy import ndimage
+    carpeta = ORIGEN[n]
+    ruta = os.path.join(carpeta, "imagenes", n + (".png" if carpeta == FUENTES_2 else ".jpg"))
+    im = Image.open(ruta)
+    if carpeta != FUENTES_2:
+        return im.convert("RGB"), Image.open(os.path.join(carpeta, "imagenes", n + "_mascara.png")).convert("L")
+    if im.mode != "RGBA":
+        im = im.convert("RGBA")
+    a = np.asarray(im)
+    mm = a[..., 3] >= 128
+    _, (iy, ix) = ndimage.distance_transform_edt(~mm, return_indices=True)
+    return Image.fromarray(a[iy, ix, :3]), Image.fromarray((mm * 255).astype(np.uint8))
+
+
+def figura_de_la_hoja(n, vista):
+    """La figura de una muda en la hoja (HOJA_CAJAS), con HOJA_MARGEN de fondo alrededor: (imagen RGB, mascara 'L'). La
+    mascara, dentro de su caja (afuera estan las lineas de la hoja): lo que se aparta del fondo (el color de los bordes de
+    la hoja) mas de HOJA_FONDO, la parte mas grande y sin agujeros."""
+    from scipy import ndimage
+    hoja = np.asarray(Image.open(HOJA).convert("RGB"), float)
+    borde = np.concatenate([hoja[:5].reshape(-1, 3), hoja[-5:].reshape(-1, 3), hoja[:, :5].reshape(-1, 3),
+                            hoja[:, -5:].reshape(-1, 3)])
+    x0, y0, x1, y1 = HOJA_CAJAS[n][vista]
+    m = np.linalg.norm(hoja[y0:y1, x0:x1] - np.median(borde, 0), axis=-1) > HOJA_FONDO
+    lab, k = ndimage.label(ndimage.binary_closing(m, iterations=1))
+    if k:
+        m = ndimage.binary_fill_holes(lab == 1 + int(np.argmax(np.bincount(lab.ravel())[1:])))
+    g = HOJA_MARGEN
+    mm = np.zeros((y1 - y0 + 2 * g, x1 - x0 + 2 * g), bool)
+    mm[g:-g, g:-g] = m
+    im = hoja[y0 - g:y1 + g, x0 - g:x1 + g].astype(np.uint8)
+    return Image.fromarray(im), Image.fromarray((mm * 255).astype(np.uint8))
+
+
+def calibrar(src, ref):
+    """La curva que lleva los colores src (n, 3) a los de ref (m, 3), canal por canal y por sus percentiles: la hoja es mas
+    clara en las sombras que las imagenes de frente (unos 20 niveles en el percentil 10)."""
+    q = np.linspace(1.0, 99.0, 50)
+    ps, pr = np.percentile(src, q, axis=0), np.percentile(ref, q, axis=0)
+    return lambda c: np.stack([np.interp(c[..., k], ps[:, k], pr[:, k]) for k in range(3)], -1)
+
+
+def espalda_de_la_hoja(n):
+    """La espalda de una muda, de la hoja, con el color de su imagen de frente (la curva de la figura de frente de la hoja
+    a esa imagen, calibrar; la de cuero, a la de la muda vieja, HOJA_CALIBRAR): (imagen RGB, mascara 'L')."""
+    fe, me = figura_de_la_hoja(n, "frente")
+    ee, mm = figura_de_la_hoja(n, "espalda")
+    if n in HOJA_CALIBRAR:
+        ref = Image.open(HOJA_CALIBRAR[n]).convert("RGB")
+        rm = Image.open(HOJA_CALIBRAR[n][:-4] + "_mascara.png").convert("L")
+    else:
+        ref, rm = imagen_y_mascara(n)
+    curva = calibrar(np.asarray(fe, float)[np.asarray(me) > 0], np.asarray(ref, float)[np.asarray(rm) > 0])
+    return Image.fromarray(np.clip(curva(np.asarray(ee, float)), 0, 255).astype(np.uint8)), mm
+
+
+def zona_cuero(p, region):
+    """Donde la espalda de la hoja pinta la muda de cuero (personajes.ESPALDA_ZONA; p, el lugar en la caja de la malla,
+    de 0 a 1): la cabeza (el gorro de piel y el moño) y las piernas bajo el ruedo de la tunica de la figura (el pantalon y
+    las botas). El chaleco sin mangas y los brazos desnudos de la muda no estan en la figura."""
+    piernas = (region == PJ.REGIONES.index("pierna_l")) | (region == PJ.REGIONES.index("pierna_r"))
+    return (region == PJ.REGIONES.index("cabeza")) | (piernas & (p[..., 1] < CUERO_RUEDO))
 
 
 def decimar(v, f, tris):
@@ -66,30 +155,43 @@ def decimar(v, f, tris):
 def como_personas(log=print):
     """Las cuatro mallas, como personas de personajes.py (NUM), en una carpeta temporal que personajes usa mientras dura:
     la malla, reducida (TRIS_MUDA); la imagen y su mascara, al alto de las de la gente (IMAGEN_ALTO); la pintada, tal
-    cual (personajes la calza por su caja). La base lleva el cuerpo al aire (PIEL_CUERPO)."""
+    cual (personajes la calza por su caja); y la espalda de la hoja de vistas (espalda_de_la_hoja), exacta: va sobre la
+    pintada (personajes.ESPALDA_EXACTA; la de cuero, en zona_cuero). La base lleva el cuerpo al aire (PIEL_CUERPO)."""
     import trimesh
     import patron
     with tempfile.TemporaryDirectory(prefix="protagonista_") as tmp:
         for sub in ("modelos", "imagenes", "pintadas"):
             os.makedirs(os.path.join(tmp, sub))
         for n, k in NUM.items():
-            me = trimesh.load(os.path.join(FUENTES, "modelos", n + ".glb"), force="mesh")
+            me = trimesh.load(os.path.join(ORIGEN[n], "modelos", n + ".glb"), force="mesh")
             v, f = decimar(np.asarray(me.vertices, float), np.asarray(me.faces, np.int64), TRIS_MUDA)
             log("%s: %d -> %d triangulos" % (n, len(me.faces), len(f)))
             with open(os.path.join(tmp, "modelos", "p%02d.glb" % k), "wb") as fh:
                 fh.write(patron.glb_mallas([(n, v, f)], "tools/modelos/protagonista.py"))
-            im = Image.open(os.path.join(FUENTES, "imagenes", n + ".jpg"))
-            mm = Image.open(os.path.join(FUENTES, "imagenes", n + "_mascara.png"))
+            im, mm = imagen_y_mascara(n)
             tam = (round(im.width * IMAGEN_ALTO / im.height), IMAGEN_ALTO)
             im.resize(tam, Image.LANCZOS).save(os.path.join(tmp, "imagenes", "p%02d.jpg" % k), quality=95)
             mm.resize(tam, Image.NEAREST).save(os.path.join(tmp, "imagenes", "p%02d_mascara.png" % k))
-            os.symlink(os.path.join(FUENTES, "pintadas", n + ".glb"), os.path.join(tmp, "pintadas", "p%02d.glb" % k))
-        antes = PJ.FUENTES, PJ.PINTADAS, PJ.PIEL_CUERPO
+            pintada = os.path.join(ORIGEN[n], "pintadas", n + ".glb")
+            if os.path.exists(pintada):  # pintada por Hunyuan3D-2 Paint desde su imagen de frente
+                os.symlink(pintada, os.path.join(tmp, "pintadas", "p%02d.glb" % k))
+            if n in HOJA_CAJAS:  # la espalda de la hoja de vistas, con el color de la imagen de frente
+                ee, me = espalda_de_la_hoja(n)
+                ee.save(os.path.join(tmp, "imagenes", "p%02d_espalda.png" % k))
+                me.save(os.path.join(tmp, "imagenes", "p%02d_espalda_mascara.png" % k))
+            elif not os.path.exists(pintada):  # sin hoja ni pintada: la espalda, de su imagen de frente espejada
+                im.resize(tam, Image.LANCZOS).transpose(Image.FLIP_LEFT_RIGHT).save(
+                    os.path.join(tmp, "imagenes", "p%02d_espalda.png" % k))
+                mm.resize(tam, Image.NEAREST).transpose(Image.FLIP_LEFT_RIGHT).save(
+                    os.path.join(tmp, "imagenes", "p%02d_espalda_mascara.png" % k))
+        antes = PJ.FUENTES, PJ.PINTADAS, PJ.PIEL_CUERPO, PJ.ESPALDA_EXACTA, PJ.ESPALDA_ZONA
         PJ.FUENTES, PJ.PINTADAS, PJ.PIEL_CUERPO = tmp, os.path.join(tmp, "pintadas"), PJ.PIEL_CUERPO | {NUM["base"]}
+        PJ.ESPALDA_EXACTA = PJ.ESPALDA_EXACTA | {NUM[n] for n in HOJA_CAJAS}
+        PJ.ESPALDA_ZONA = {**PJ.ESPALDA_ZONA, NUM["cuero"]: zona_cuero}
         try:
             yield
         finally:
-            PJ.FUENTES, PJ.PINTADAS, PJ.PIEL_CUERPO = antes
+            PJ.FUENTES, PJ.PINTADAS, PJ.PIEL_CUERPO, PJ.ESPALDA_EXACTA, PJ.ESPALDA_ZONA = antes
 
 
 def plantilla():
@@ -105,7 +207,7 @@ def plantilla():
 
 def leer_malla(n):
     import trimesh
-    return np.asarray(trimesh.load(os.path.join(FUENTES, "modelos", n + ".glb"), force="mesh").vertices, float)
+    return np.asarray(trimesh.load(os.path.join(ORIGEN[n], "modelos", n + ".glb"), force="mesh").vertices, float)
 
 
 def escala_por_manos(v, base):
@@ -564,20 +666,35 @@ def posar(b, v, juntas, pesos, rc, clip, t):
 
 
 FALDON_CERCA, FALDON_LEJOS = 0.10, 0.16  # m del eje del muslo: hasta aca es la pierna; desde aca, todo faldon
+FALDON_ENTRE = (0.10, 0.25)  # de lado, del eje de una pierna (0) al de la otra (1): hasta 0.10, suyo; desde 0.25, del medio
+FALDON_RODILLA = 0.10  # m bajo el corte de la rodilla: ahi ya no hay faldon (gemelos, caña de las botas, talones)
 
 
 def faldones(b, v, juntas, pesos):
-    """Lo que cuelga de la cintura lejos de los muslos (el taparrabos, el faldon de la tunica, los abrigos largos hasta
-    el ruedo): a medias con la cadera y con los dos muslos, mas con el del lado del que esta. Con los pesos de su lado
-    nada mas (personajes.pesos_por_partes), el medio se rajaba al abrir las piernas (una estocada, el paso largo). Lo que
-    esta cerca de un muslo (el pantalon, la pierna) queda como estaba; entre FALDON_CERCA y FALDON_LEJOS, se mezcla."""
+    """Lo que cuelga de la cintura entre las piernas, lejos de los muslos (el taparrabos, el faldon de la tunica, el medio
+    de los abrigos largos): a medias con la cadera y con los dos muslos, mas con el del lado del que esta. Con los pesos
+    de su lado nada mas (personajes.pesos_por_partes), el medio se rajaba al abrir las piernas (una estocada, el paso
+    largo). Lo que esta cerca de un muslo (el pantalon, la pierna) queda como estaba; entre FALDON_CERCA y FALDON_LEJOS,
+    se mezcla. Solo el medio (FALDON_ENTRE) y sobre la rodilla (FALDON_RODILLA): lo de adelante, atras o afuera de una
+    pierna, aunque quede lejos de su eje (el muslo grueso, el pantalon ancho, los gemelos, el talon), sigue a su pierna.
+    Con la distancia nada mas, eso iba a medias con la cadera y se estiraba en puntas al patear, correr o montar."""
     i = H.Esqueleto(PJ.ESQUELETO).idx
     P, pl = b["PI"], planos(b)
     def pierna(lado):  # del muslo a la punta del pie: los dedos, delante del tobillo, son de la pierna
         cadena = ("thigh_", "calf_", "foot_", "ball_", "ball_leaf_")
         return np.min([dist_segmento(v, P[i[a + lado]], P[i[c + lado]]) for a, c in zip(cadena, cadena[1:])], axis=0)
+    def eje(lado):  # de lado (z), el eje de la pierna a la altura de cada vertice: del muslo a la rodilla y al tobillo
+        a, k, t = P[i["thigh_" + lado]], P[i["calf_" + lado]], P[i["foot_" + lado]]
+        y = v[:, 1]
+        arriba = a[2] + np.clip((a[1] - y) / (a[1] - k[1]), 0.0, 1.0) * (k[2] - a[2])
+        abajo = k[2] + np.clip((k[1] - y) / (k[1] - t[1]), 0.0, 1.0) * (t[2] - k[2])
+        return np.where(y >= k[1], arriba, abajo)
     dl, dr = pierna("l"), pierna("r")
     cuelga = np.clip((np.minimum(dl, dr) - FALDON_CERCA) / (FALDON_LEJOS - FALDON_CERCA), 0.0, 1.0)
+    zl, zr = eje("l"), eje("r")
+    s = (v[:, 2] - zl) / (zr - zl)  # 0 en el eje de la pierna izquierda, 1 en el de la derecha
+    cuelga *= np.clip((np.minimum(s, 1.0 - s) - FALDON_ENTRE[0]) / (FALDON_ENTRE[1] - FALDON_ENTRE[0]), 0.0, 1.0)
+    cuelga *= np.clip((v[:, 1] - (pl["rodilla"] - FALDON_RODILLA)) / FALDON_RODILLA, 0.0, 1.0)
     cuelga[v[:, 1] >= pl["cintura"]] = 0.0
     nombres = np.array(H.Esqueleto(PJ.ESQUELETO).names)
     de_brazo = np.array([[n.startswith(BRAZO) for n in fila] for fila in nombres[juntas]])

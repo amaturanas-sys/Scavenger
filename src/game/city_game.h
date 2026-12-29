@@ -85,6 +85,10 @@ const char *ct_hint(void);
 void ct_draw_hud(int w, int h);
 // Las ciudades cercanas. world_time: la estacion y si es de dia (los labradores).
 void ct_draw_world(const GameActions *ga, Props *props, const Terrain *t, const Player *p, float time, float world_time);
+// La gente de un campamento de tribu junto a su fuego (src/game/world_game.c): dos que charlan, quien monta guardia (de
+// guard_cloth sin modelo, el color de su estandarte) y dos niños, de la region rg. place: el campamento (sus ids). Como la
+// gente de las ciudades (con su modelo de cerca, el cuerpo articulado de lejos): despues de ct_draw_world en el cuadro.
+void ct_draw_camp_folk(uint32_t place, Region rg, const Terrain *t, Vector3 fire, Color guard_cloth, float time);
 // Pruebas: --asedio (puerta, trepa, escala, fuego, rendicion, tomada) y --expedicion.
 void ct_test(GameActions *ga, Combat *cb, Troop *troop, const Props *props, const Terrain *t, Player *p, const char *what, int day, char *log,
              size_t len);

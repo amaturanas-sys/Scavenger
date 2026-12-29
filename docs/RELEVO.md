@@ -7,8 +7,21 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.28.0, el protagonista por piezas (lo pidió el usuario el 28/12, con sus cuatro mallas y sus cuatro
-  imágenes; desde `claude/scavenger-meal-prep-3f4kri`), en su PR, que espera el OK del usuario para fusionar y publicar:
+- **La versión:** v0.29.0, la gente con su cuerpo y los guerreros legendarios (lo pidió el usuario el 29/12: «carry on
+  with peoples», lo que faltaba de la fase 3 de [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md); desde
+  `claude/scavenger-meal-prep-3f4kri`), en su PR, que espera el OK del usuario para fusionar y publicar:
+  - la gente de las tribus alrededor de su fogón (`ct_draw_camp_folk`), los presos de las cuevas de rodillas y
+    encadenados (`draw_prisoner`), el auriga y el arquero del carro de guerra (`draw_chariot`) y los niños a su escala
+    (`props_set_scale`, `ga_child`) en las plazas y en las tribus;
+  - los guerreros legendarios (`gente_leyendas`, `src/game/leyendas_game.c`): de 6 a 16 por mundo, cada uno con su fuego.
+    El hostil y el neutral son un enemigo nuevo (`ENEMY_LEGEND`; el neutral, `EN_CALM`); el amigo se suma con Enter; al
+    vencido, F le ofrece sumarse, y el que se suma es un gran guerrero con su malla (`Champion.persona`). Lo hecho con
+    cada uno, en `GameActions.leyendas`;
+  - el salto de abatido a `morir` (el clip arranca de pie) ya pasaba al rematar con H a cualquier abatido; con el
+    legendario que prefiere morir pasa lo mismo. Queda para otra tarea.
+
+  Antes, la v0.28.0, el protagonista por piezas (lo pidió el usuario el 28/12, con sus cuatro mallas y sus cuatro
+  imágenes), con su PR y su release:
   - las cuatro mudas (la base, la de cuero, la acolchada y la de hierro), pintadas desde su imagen, armadas con un solo
     esqueleto y cortadas en cabeza, torso, piernas y pies con los bordes tapados (`tools/modelos/protagonista.py`); la
     ficha de las 256 combinaciones sale con `protagonista.py ficha <png>`;
@@ -35,10 +48,27 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   Freebuff), publicada el 26/12 con el APK y el ZIP de Windows, y la v0.23.0 (las armas de la gente, la segunda de las tres partes del pedido del 25/12, desde
   `claude/scavenger-meal-prep-3f4kri`) y la v0.22.0 (las monturas y los corrales, PR #220, con lo del PR #218 de
   Freebuff), publicadas el 26/12 con su release.
+- **El protagonista con las referencias nuevas (Freebuff, 29/12, PR #234; seguido por Claude Code en el PR de la
+  v0.29.0, desde `claude/scavenger-meal-prep-3f4kri`):** el usuario pasó dos imágenes y dos mallas para mejorar el diseño
+  del personaje (la base, con el paño claro a la cintura, y la muda de cuero, con el chaleco sin mangas y el pantalón a la
+  vista), y Freebuff rehízo con ellas la base y la de cuero. Claude Code trajo su rama y lo mejoró:
+  - **las espaldas:** la base y la de cuero llevan su pintada de Hunyuan3D-2 Paint (`protagonista_2/pintadas/`), y la
+    espalda de las cuatro mudas sale de la hoja de vistas que pasó el usuario después (`protagonista_2/imagenes/
+    hoja_vistas.webp`, con el frente en pose A y el retrato del guerrero de hierro). Antes, la espalda era la imagen de
+    frente espejada: el paño y la franja de los ojos en la espalda y la nuca. `personajes.textura` deja que una espalda
+    exacta (`ESPALDA_EXACTA`) pinte sobre la pintada, y `protagonista.py` calibra su color contra el frente
+    (`calibrar`). La variante 1 de la hoja es la muda de cuero vieja, con túnica: en la de cuero solo pinta el gorro y
+    las piernas bajo la túnica (`zona_cuero`);
+  - **el faldón:** `faldones` repartía entre la cadera y los dos muslos todo lo que quedaba a más de 10 cm del eje de la
+    pierna, y eso agarraba el muslo grueso, el pantalón ancho, los gemelos y los talones: al patear, correr o montar se
+    estiraban en puntas (también en la v0.28.0). Ahora solo lo de entre las piernas (`FALDON_ENTRE`) y sobre la rodilla
+    (`FALDON_RODILLA`): de 494 a 933 vértices de faldón por muda, ahora de 172 a 303;
+  - las pruebas nuevas `test_protagonista_faldon` y `test_protagonista_hoja` (`test_modelos.py`), y las capturas
+    `protagonista_espalda` y `protagonista_espalda_hierro`. El PR #234 se cierra con un comentario que enlaza el de la
+    v0.29.0.
 - **Sigue:** lo que pida el usuario. De los planes, lo que queda abierto en [ROADMAP.md](ROADMAP.md):
-  - la gente en todos los lugares, los props y los cardúmenes (las personas en las caravanas, las ciudades, las tribus y
-    las cuevas; los niños a su escala; los legendarios en el mundo; el cofre como carga de los camellos; el pez de los
-    cardúmenes; un galope de zancada más larga);
+  - los props y los cardúmenes (las armas y armaduras nuevas, el cofre como carga de los camellos, el pez de los
+    cardúmenes; un galope de zancada más larga) y los asesinos, que todavía no existen como enemigos;
   - lo que queda de las hojas: las bestias terribles (el tipo B de cueva), la comida desde la barra, el gancho en las
     torres y la cuerda como tirolesa;
   - trepar árboles y rocas sin trepa (la fase 2);
@@ -412,6 +442,9 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR de la v0.29.0):** trae la rama de Freebuff (PR #234, que se cierra enlazándolo) y mejora al protagonista: la pintada de Hunyuan3D-2 Paint de la base y la de cuero, la espalda de las cuatro mudas desde la hoja de vistas del usuario (con el color calibrado contra el frente; en la de cuero, el gorro y las piernas), y el faldón solo entre las piernas y sobre la rodilla (antes el muslo, los gemelos y los talones se estiraban en puntas al patear, correr o montar). Dos pruebas nuevas en `test_modelos.py` y dos capturas de espaldas. Pendiente: el OK del usuario para fusionar y publicar la v0.29.0, y su OK al plan de los seis modelos nuevos que pasó (la fogata, las dos yurtas, la tienda de cueros, la kibitka y el logo en 3D de la pantalla de inicio), ya pintados con Hunyuan3D-2 Paint fuera del repo.
+- **2026-12-29 · Freebuff · `freebuff/protagonista-referencias`:** las referencias nuevas del protagonista que pasó el usuario (la base, con el paño claro a la cintura, y la muda de cuero, con el chaleco sin mangas sobre los brazos desnudos) en `arte/fuentes/protagonista_2/`, y el protagonista rehecho con ellas: la base y la muda de cuero salen de ahí (textura de su imagen de frente y espalda espejada, sin pintada), la acolchada y la de hierro siguen de `arte/fuentes/protagonista/`; `protagonista.py armar` rehace los cuatro GLB, `patron.py hacer` los seis `@protagonista` y `anclajes.inc`, y las capturas `protagonista_base`, `_hierro`, `_mezcla`, `_rigido` se rehacen con la nueva `protagonista_cuero`. `guardas.py`: 0 errores (1 aviso, `tools/modelos/protagonista.py`). Pendiente: el OK del usuario para fusionar y publicar.
+- **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la gente con su cuerpo y los guerreros legendarios (v0.29.0), después de fusionar y publicar la v0.28.0 (PR #232) con el OK del usuario. La gente de las tribus (dos que conversan, el guardia y dos niños), los presos de las cuevas de rodillas y encadenados, el auriga y el arquero del carro de guerra, y los niños a su escala en las plazas y en las tribus. Los legendarios: `gente_leyendas` (de 6 a 16 por mundo en seis semillas, con nombres distintos; armar la lista cuesta de 1,4 a 11 ms, una vez por mundo), `ENEMY_LEGEND` y `EN_CALM` al final de sus enums, `src/game/leyendas_game.c` (el fuego, el amigo con Enter, F al vencido) y, en la partida, `GameActions.leyendas` y `Champion.persona`. Para mirarlos, `--ir leyenda[-hostil|-neutral|-amigo|-<n>][-cerca]`, `--hablar leyenda[-sumar]` y `--leyenda-vencida <cuadro>`. Prueba nueva: `test_gente_leyendas_mundo`. Pendiente: el OK del usuario para fusionar y publicar.
 - **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** el protagonista por piezas, con las cuatro mallas y las cuatro imágenes del usuario (v0.28.0). `tools/modelos/protagonista.py` las pinta, las arma con un solo esqueleto y las corta en cabeza, torso, piernas y pies, a la misma altura y con los bordes tapados (256 combinaciones). El jugador viste cada pieza con la muda de lo que lleva (`src/sim/mudas.c`). Los cascos rígidos y las corazas y botas `@protagonista` salen de nuevo con `patron.py`. `jinete.py` queda con la holgura fija y `humanoide.py` ya no pisa al protagonista. Pruebas: `test_mudas_por_lo_puesto` y cinco en `test_modelos.py`. Pendiente: el OK del usuario para fusionar y publicar.
 - **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** las posturas de los caídos, con las ocho referencias que pasó el usuario (v0.27.1, en el mismo PR y la misma release, como pidió): `tools/modelos/posturas.py` hace ocho clips quietos del cuerpo común y del de la mujer (`yacer_*`: seis tendidas y dos sentadas, ya apoyados en el suelo; la del que cae sobre un madero queda para más adelante); los esqueletos yacen en las seis tendidas y en la del final de `morir` (`restos_postura`); los soldados de las tierras quemadas suman las seis (1109 de 1623 con las semillas 1206, 7 y 42); el preso de la celda, ahora sentado y encogido contra el muro (tendido no cabía); uno sentado contra la pared en la mitad de las abandonadas (131 de 263 con cuarenta semillas, `CDEC_SKELETON_SEATED`); los lugares `--ir quemada-<región>-caidos` y `--cueva abandonada:esqueleto_sentado`, las capturas `restos_sentado` y `quemadas_caidos`, y las de los restos, rehechas. Pruebas nuevas: `test_cuevas_esqueleto_sentado`, `test_posturas_caidos` y `test_posturas` (`tools/modelos/test_modelos.py`). Sigue: lo de «Ahora».
 - **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** lo que quedó afuera de los naufragios, decidido por el usuario (v0.27.1): esqueletos en el suelo de las cuevas abandonadas (el primero junto al derrumbe bajo el agujero; las 15 de las semillas 1206, 7 y 42 tienen) y de algunas guaridas (19 de 61), y el preso que murió en su celda vacía (20 de 32 celdas vacías en las abandonadas, 18 de 53 en las habitadas), tendidos con su medio en su lugar (`ng_draw_esqueleto_tendido`); el lingote de cobre (vale 11, se funde en el horno de bronce con 2 de mineral y 1 de carbón, y lo cargan los pecios); la marca de la veta en el mapa, arreglada; la hierba que tapa los restos, documentada como a propósito; y las tareas C1 a C16 de las cuevas, marcadas como hechas en el ROADMAP. Pruebas nuevas: `test_lingote_cobre` y `test_cuevas_esqueletos`. Sigue: lo de «Ahora».

@@ -62,6 +62,9 @@ void props_set_tint(Color tint);
 // Las mallas (banderas 1 << indice) que se animan y se dibujan de lo que sigue, hasta volver a ~0u (todas): el
 // protagonista por piezas (src/sim/mudas.h), cada una de la muda que va con lo puesto.
 void props_set_mesh_mask(unsigned mask);
+// La escala de lo que se dibuje hasta props_set_scale(1), alrededor de su origen (los pies): los niños, a
+// GENTE_NINO_ESCALA (src/sim/gente.h). Lo que va en las manos y en los anclajes no la sigue: los niños no llevan nada.
+void props_set_scale(float scale);
 Color props_get_tint(void);
 // El fantasma de una obra por ubicar (src/game/place_game.c): el modelo (o la caja de sus
 // medidas) tenido con tint, translucido.

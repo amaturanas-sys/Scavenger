@@ -13,6 +13,7 @@
 #include "game/trade_game.h"
 #include "game/forge_game.h"
 #include "game/naufragios_game.h"
+#include "game/leyendas_game.h"
 #include "game/city_game.h"
 #include "game/audio_game.h"
 #include "game/fx_game.h"
@@ -988,21 +989,26 @@ static void interact(GameActions *ga, Troop *troop, Props *props, const Terrain 
 
 // Enter: hablar con quien este al alcance de la voz: el guardian (src/game/camp_game.c), el druida o el
 // orfebre (src/game/talents_game.c); comerciar con una tribu, una aldea, una capital, un caravasar o una
-// caravana, o hablar con la guardia de una puerta cerrada en guerra (src/game/trade_game.c). Ese Enter no
-// acepta tambien la primera opcion del dialogo que abre (input_use_enter).
+// caravana, o hablar con la guardia de una puerta cerrada en guerra (src/game/trade_game.c); o con un guerrero
+// legendario amigo, junto a su fuego (src/game/leyendas_game.c). Ese Enter no acepta tambien la primera opcion del
+// dialogo que abre (input_use_enter).
 static bool talk(GameActions *ga, const Troop *troop, const Terrain *t, const Player *p, char *log, size_t len) {
-    if (!cg_try_talk(ga, troop, p) && !tg_try_talk(ga, troop, p, log, len) && !td_try_talk(ga, t, p)) return false;
+    if (!cg_try_talk(ga, troop, p) && !tg_try_talk(ga, troop, p, log, len) && !td_try_talk(ga, t, p) && !lg_try_talk(ga, troop, t, p))
+        return false;
     input_use_enter();
     return true;
 }
 
-// La pista de Enter junto al guardian, el druida o el orfebre (la del comercio la pone src/game/trade_game.c).
+// La pista de Enter junto al guardian, el druida, el orfebre o un legendario amigo (la del comercio la pone
+// src/game/trade_game.c).
 static char g_talk_hint[96];
 static void update_talk_hint(const GameActions *ga, const Troop *troop, const Player *p) {
     int k = cg_talk_target(ga, troop, p);
     const char *who = k >= 0 ? T("el guardián") : NULL;
     if (k < 0 && (k = tg_talk_target(ga, troop, p)) >= 0) who = troop->members[k].role == ROLE_DRUID ? T("el druida") : T("el orfebre");
     if (k >= 0) snprintf(g_talk_hint, sizeof(g_talk_hint), T("Enter: hablar con %s, %s"), troop->members[k].name, who);
+    const char *leyenda = k < 0 ? lg_talk_hint(ga, ga->terrain, p) : NULL;
+    if (leyenda) snprintf(g_talk_hint, sizeof(g_talk_hint), "%s", leyenda);
 }
 
 void ga_update(GameActions *ga, Props *props, const Terrain *t, Player *p, Troop *troop, float dt, char *log,
@@ -1510,12 +1516,10 @@ void ga_draw_world(GameActions *ga, Props *props, const Terrain *t, const Troop 
         const InvItem *mujer = s < 1.2f && troop_name_is_woman(m->name) ? inventory_find(ga->inv, "personaje.base.cuerpo_mujer") : NULL;
         if (mujer && props_has_model(props, mujer)) body = mujer; // las mujeres de la tribu, con su cuerpo
         // La gente (src/sim/gente.h): cada uno, la persona que le toca por su id, su oficio y su sexo, con sus colores;
-        // la tribu es de la estepa. Los grandes guerreros, el gigante.
+        // la tribu es de la estepa. El legendario que se sumo, la suya (ga_member_person). Los grandes guerreros, el gigante.
         unsigned capas[GENTE_CAPAS];
         bool tinte = false;
-        const InvItem *person = s < 1.2f ? ga_person(props, ga->inv, (uint32_t)m->id, gente_rol_oficio(m->role), REGION_STEPPE,
-                                                     troop_name_is_woman(m->name), capas, &tinte)
-                                         : NULL;
+        const InvItem *person = s < 1.2f ? ga_member_person(props, ga->inv, troop, m, capas, &tinte) : NULL;
         if (person) body = person;
         if (body && props_has_model(props, body)) { // modelo importado: con su animacion (assets/animaciones.tsv)
             HumanoidState hs = { .moving = n->moving, .grounded = true, .doing = -1, .building = -1 };
@@ -1746,13 +1750,13 @@ static const InvItem *gente_item(Props *props, const Inventory *inv, int n) {
 
 const InvItem *ga_person_numero(Props *props, const Inventory *inv, int numero) { return gente_item(props, inv, numero); }
 
-const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
-                         unsigned capas[GENTE_CAPAS], bool *tinte) {
+static const InvItem *person_for(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
+                                 bool nino, unsigned capas[GENTE_CAPAS], bool *tinte) {
     *tinte = false;
     // Las 67 estan armadas (tools/modelos/personajes.py); si a la que le toca le falta el modelo (un archivo que no
     // esta), otra eleccion del reparto con otra tirada.
     for (uint32_t k = 0; k < 8; k++) {
-        const InvItem *it = gente_item(props, inv, gente_cuerpo(id + k * 0x9e3779b9u, rol, region, mujer, false).numero);
+        const InvItem *it = gente_item(props, inv, gente_cuerpo(id + k * 0x9e3779b9u, rol, region, mujer, nino).numero);
         if (!it) continue;
         *tinte = gente_colores(id, rol, region, capas);
         return it;
@@ -1760,11 +1764,37 @@ const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteR
     return NULL;
 }
 
+const InvItem *ga_person(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
+                         unsigned capas[GENTE_CAPAS], bool *tinte) {
+    return person_for(props, inv, id, rol, region, mujer, false, capas, tinte);
+}
+
+const InvItem *ga_child(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer,
+                        unsigned capas[GENTE_CAPAS], bool *tinte) {
+    return person_for(props, inv, id, rol, region, mujer, true, capas, tinte);
+}
+
+const InvItem *ga_member_person(Props *props, const Inventory *inv, const Troop *troop, const Member *m, unsigned capas[GENTE_CAPAS],
+                                bool *tinte) {
+    int persona = m->champion >= 0 && m->champion < TROOP_MAX ? troop->champions[m->champion].persona : 0;
+    const InvItem *it = persona > 0 ? ga_person_numero(props, inv, persona) : NULL;
+    if (it) {
+        *tinte = false; // los colores de su imagen: es unico
+        return it;
+    }
+    return ga_person(props, inv, (uint32_t)m->id, gente_rol_oficio(m->role), REGION_STEPPE, troop_name_is_woman(m->name), capas, tinte);
+}
+
 bool ga_draw_rider(Props *props, const Inventory *inv, uint32_t id, GenteRol rol, Region region, bool mujer, Vector3 seat,
                    float yaw, const char *clip, float time, AnimTrack *track) {
     unsigned capas[GENTE_CAPAS];
     bool tinte = false;
     const InvItem *it = ga_person(props, inv, id, rol, region, mujer, capas, &tinte);
+    return ga_draw_rider_as(props, inv, it, tinte ? capas : NULL, seat, yaw, clip, time, track);
+}
+
+bool ga_draw_rider_as(Props *props, const Inventory *inv, const InvItem *it, const unsigned *capas, Vector3 seat, float yaw,
+                      const char *clip, float time, AnimTrack *track) {
     if (!it) it = inventory_find(inv, "personaje.base.cuerpo_comun");
     if (!it || !props_has_model(props, it)) return false;
     // La pelvis en el asiento (como el jinete enemigo en src/game/combat_game.c): donde queda con este clip, fundido.
@@ -1772,7 +1802,7 @@ bool ga_draw_rider(Props *props, const Inventory *inv, uint32_t id, GenteRol rol
     AnimTrack now = anim_track_next(track, clip, time);
     Vector3 pelvis, at = seat;
     if (props_bone_point(props, it, (Vector3){ 0.0f, 0.0f, 0.0f }, my, &now, time, "pelvis", &pelvis)) at = Vector3Subtract(seat, pelvis);
-    props_set_colors(tinte ? capas : NULL);
+    props_set_colors(capas);
     props_draw_item_track(props, it, at, my, clip, time, 0.0f, track);
     props_set_colors(NULL);
     return true;
