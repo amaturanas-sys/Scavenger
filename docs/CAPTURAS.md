@@ -142,7 +142,7 @@ Una por guarida ([PLAN_TACTICO_Y_CUEVAS.md](PLAN_TACTICO_Y_CUEVAS.md), B1 a B3, 
 | ![Lago](capturas/cueva_lago.png) | **El lago de una guarida** (`--cueva animal:lago --antorcha --dron 9 --camara 0.25`): en la Cisterna, la luz fría que baja del agujero de la bóveda y brilla en el agua; lo hondo, en el medio, no se camina; la orilla, sí. |
 | ![Osamenta](capturas/cueva_osario.png) | **Una osamenta** (`--cueva animal:osamenta --antorcha --dron 3 --camara 0.3`): el cráneo, los huesos largos y el costillar de una presa, sobre la grava. |
 | ![Antorcha de pared](capturas/cueva_antorcha_pared.png) | **Una antorcha de la pared** (`--cueva forajidos:antorcha_pared --antorcha --dron 2.5 --camara 0.15`): la planchuela de hierro clavada en la roca, el brazo con su aro, el palo y la cabeza envuelta en trapo, con su llama. |
-| ![Celdas](capturas/cueva_celda.png) | **Las celdas del calabozo** (`--cueva forajidos:celda --antorcha --dron 3 --camara 0.25`): los barrotes y, detrás de cada una, el muro de piedras, las cadenas con sus argollas, la paja y los cuencos; adentro, los prisioneros. |
+| ![Celdas](capturas/cueva_celda.png) | **Las celdas del calabozo** (`--cueva forajidos:celda --antorcha --dron 3 --camara 0.25`): los barrotes y, detrás de cada una, el muro de piedras, las cadenas con sus argollas, la paja y los cuencos; adentro, los prisioneros, de rodillas (desde la v0.29.0, con las mallas de la gente). |
 | ![Puerta](capturas/cueva_puerta.png) | **La puerta del calabozo** (`--cueva forajidos:puerta --antorcha --dron 7 --camara 0.15`): el marco de madera a los lados de la abertura y las dos hojas de tablas abiertas contra la roca, sin cerrar el paso; si hay fuego en la sala, su luz se ve entre las tablas. |
 | ![Escalera](capturas/cueva_escalera.png) | **Una escalera del imperio** (`--cueva imperio:pasillo5 --antorcha`): en los pasillos de subida empinados, escalones de piedra con la huella de losas y la contrahuella más oscura, bajo la bóveda de ladrillo. |
 | ![Arco](capturas/cueva_arco.png) | **El arco de una escalera** (`--cueva imperio:arco --antorcha --dron 3 --camara 0.2`): donde la escalera entra a una sala, las jambas con su imposta y el arco de medio punto de dovelas, con la clave que sobresale. |
@@ -384,7 +384,7 @@ La gente de las ciudades y de los fuertes, con los modelos de personajes, y los 
 
 | | |
 |---|---|
-| ![La plaza del kanato](capturas/gente_plaza.png) | **La plaza** (`--ir kanato --dron 4 --camara 0.25`, verano): la gente de la ciudad, cada uno con su persona y sus colores (tres charlan en ronda y tres van y vienen), y la guardia en la puerta del palacio. |
+| ![La plaza del kanato](capturas/gente_plaza.png) | **La plaza** (`--ir kanato --dron 4 --camara 0.25`, verano): la gente de la ciudad, cada uno con su persona y sus colores (tres charlan en ronda y tres van y vienen), dos niños junto al fuego (desde la v0.29.0) y la guardia en la puerta del palacio. |
 | ![La guardia de una puerta](capturas/gente_puerta.png) | **La guardia de una puerta** (`--ir muralla-bosque --dron 3 --camara 0.2`): dos soldados con la lanza en la derecha, a los lados del portón. |
 | ![Los campos de la estepa](capturas/campos_estepa.png) | **La estepa** (`--ir campos-estepa`, verano): el campo abierto, en lomos y surcos, con los labradores carpiendo. |
 | ![Los campos del bosque](capturas/campos_bosque.png) | **El bosque** (`--ir campos-bosque`): con su cerca de varas. |
@@ -459,6 +459,25 @@ El jugador viste cada pieza (la cabeza, el torso, las piernas y los pies) con la
 | ![La de hierro](capturas/protagonista_hierro.png) | **La muda de hierro entera** (`--desnudo --puesto armadura.casco.escamas_hierro --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro`): el casco con nasal y penacho, la coraza de láminas con el cuello de piel, el faldón y las grebas. |
 | ![Una mezcla](capturas/protagonista_mezcla.png) | **Piezas de tres mudas** (`--desnudo --puesto vestimenta.cabeza.gorro_punta --puesto armadura.torso.escamas_hierro --puesto armadura.grebas.escamas_hierro`): la cabeza de la acolchada (el gorro puntiagudo), el torso y los pies de la de hierro y las piernas de la base. |
 | ![Un casco rígido](capturas/protagonista_rigido.png) | **Un casco rígido** (`--desnudo --puesto armadura.casco.oro_padre`): el del padre, sobre la cabeza de la base y calzado en ella, sin el moño. |
+
+### La gente con su cuerpo y los guerreros legendarios (v0.29.0)
+
+Lo que faltaba de la fase 3 de [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md): la gente de las tribus,
+los presos, el carro de guerra y los niños, con las mallas de la gente; y los guerreros legendarios en el mundo, cada
+uno con su fuego (mundo 1206, verano):
+
+| | |
+|---|---|
+| ![La tribu](capturas/gente_tribu.png) | **La tribu** (`--ir tribu-cerca --dron 9 --camara 0.55`): alrededor del fogón, dos que conversan, el guardia que hace la ronda mirando afuera, dos niños y las monturas atadas. |
+| ![Los niños de una plaza](capturas/gente_plaza_ninos.png) | **Los niños de una plaza** (`--ir plaza-estepa --dron 14 --camara 0.6`): dos, más chicos, junto al fuego de la plaza de la capital de la estepa. |
+| ![El preso](capturas/gente_preso.png) | **Los presos** (`--cueva forajidos:celda --antorcha --vista cerca`): de rodillas en su celda, con las cadenas a las manos. |
+| ![El carro de guerra](capturas/gente_carro.png) | **El carro de guerra** (`--asedio carro --vista cerca`): el auriga y el arquero, de pie en la caja. |
+| ![El amigo](capturas/leyenda_amigo.png) | **El legendario amigo** (`--ir leyenda-amigo-cerca --dron 6 --camara 0.5`): espera junto a su fuego y mira al que se acerca. |
+| ![Hablando con él](capturas/leyenda_hablar.png) | **Hablando con él** (`--ir leyenda-amigo --hablar leyenda --vista cerca`): su nombre, su sobrenombre y su historia, y el lugar en la tribu que se le ofrece. |
+| ![El hostil](capturas/leyenda_hostil.png) | **El hostil** (`--ir leyenda-hostil-cerca --dron 6 --camara 0.5`): pelea al verte. |
+| ![El neutral](capturas/leyenda_neutral.png) | **El neutral** (`--ir leyenda-neutral-cerca --dron 6 --camara 0.5`): ronda su fuego sin hacerte caso. |
+| ![El vencido](capturas/leyenda_vencido.png) | **El vencido** (`--ir leyenda-11-cerca --leyenda-vencida 20 --dron 6 --camara 0.5`): abatido junto a su fuego; F le ofrece sumarse (este, Unegen, prefiere morir). |
+| ![El que se sumó](capturas/leyenda_sumado.png) | **El que se sumó** (`--ir leyenda-amigo --hablar leyenda-sumar --dron 7 --camara 0.6`): Bayan, Piel de Oso, apaga su fuego y sigue al jugador. |
 
 ### El bosque desde arriba
 

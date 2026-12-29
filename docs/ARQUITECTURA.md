@@ -25,6 +25,7 @@ src/
     body.*       cuerpo humano articulado por zonas (dibujo e impactos)
     armor.*      armadura por piezas: materiales, cobertura, durabilidad
     mudas.*      las mudas del protagonista: de que muda sale cada pieza del jugador (cabeza, torso, piernas, pies), segun lo puesto
+    gente.*      la gente: que malla lleva cada persona (y cada niño) segun su papel y su region, sus colores, y los guerreros legendarios del mundo (donde esta cada uno, su actitud, si prefiere morir y el gran guerrero que es al sumarse)
     ballistics.* armas a distancia (y cuanto les pesa la montura) y trayectoria de proyectiles
     inventory.*  inventario de assets (lee assets/inventario.tsv)
     actions.*    manos y empunadura, acciones individuales, construcciones en grupo
@@ -94,6 +95,7 @@ src/
     cave_game.*     adentro de una cueva: explorar desde la boca (F) y salir por ella, moverse por cave_floor (y el decorado), la camara bajo la boveda, F (tomar, encender, mirar, liberar), el dialogo con un prisionero, los guardias de las habitadas y el plano
     cave_scene.*    la escena de una cueva, que se carga al explorar y se libera al salir: las mallas de la roca (el vestibulo, las salas y los pasillos, en trozos), el decorado, la luz por vertice (solo en lo que esta cerca, con las llamas que lo alcanzan) y la boca vista desde adentro
     cave_props.*    como se ve cada objeto de la cueva (estalactitas y estalagmitas de voxeles, cofres, celdas, pinturas, antorchas...), con la luz de la escena
+    leyendas_game.* los guerreros legendarios en el juego: su fuego, el hostil y el neutral que entran al combate cerca de su punto, el amigo que espera (Enter: se suma), el vencido al que F le ofrece sumarse (o prefiere morir), y lo hecho con cada uno (GameActions.leyendas)
     disasters_game.* fuego, rayos, lluvia torrencial, fogatas apagadas por la lluvia
     save_game.*     partidas guardadas: tres huecos con minifoto y fecha, por bloques (docs/PARTIDAS.md)
     save_schema.inc esquema de lo que se guarda (generado por tools/save/esquema.py)

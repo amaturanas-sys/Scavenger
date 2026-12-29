@@ -247,6 +247,17 @@ La v0.27.0 (los naufragios y los restos) agregó, sin migraciones y al final de 
 Los naufragios, sus esqueletos, su botín y los restos de las ruinas no se guardan: salen de la semilla del mundo
 (`docs/MUNDO.md`, «Los naufragios»). Las partidas de referencia cargan con el mismo resumen.
 
+La v0.29.0 (la gente con su cuerpo y los legendarios) agregó, sin migraciones y al final de su struct o de su enum:
+- a `GameActions`, `leyendas`: un bit por guerrero legendario del mundo (el i de `gente_leyendas`, hasta 32) ya hecho:
+  se sumó a la tropa o murió. En cero, todos en su lugar, con su fuego;
+- a `Champion`, `persona`: la malla de la gente que lleva el gran guerrero que fue legendario (de #60 a #67). En cero,
+  la que le toque, como a todos;
+- a `EnemyKind`, `ENEMY_LEGEND` (el legendario hostil o neutral; su `species` es el i de `gente_leyendas`), y a
+  `EnemyState`, `EN_CALM` (el neutral que ronda su fuego).
+
+Los legendarios, su lugar, su actitud, su nombre y su historia no se guardan: salen de la semilla del mundo. Las
+partidas de referencia cargan con el mismo resumen.
+
 ## El esquema congelado de las partidas planas
 
 `src/game/save_v1.inc` describe con números fijos los structs de las partidas planas (formato 1, hasta la v0.4.3). Se volcó una sola vez, con `sf_dump_c`, desde el esquema de la v0.4.4, que era idéntico al de la v0.4.3, y **no se regenera**: describe archivos viejos, no los structs de hoy.

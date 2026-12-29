@@ -458,8 +458,10 @@ void trv_draw_world(const GameActions *ga, Props *props, const Troop *troop, flo
         float tt = time + (float)i;
         bool horse = props && fg_draw_deco_mount(props, ga->inv, id, mount_breed_for(REGION_STEPPE, MPLACE_TRIBE, id), ground, n->yaw,
                                                  "galopar", RIDE_SPEED, tt, true, &seat);
-        if (horse && ga_draw_rider(props, ga->inv, (uint32_t)m->id, gente_rol_oficio(m->role), REGION_STEPPE,
-                                   troop_name_is_woman(m->name), seat, n->yaw, "jinete_galope", tt, &tracks[i]))
+        unsigned capas[GENTE_CAPAS];
+        bool tinte = false;
+        const InvItem *who = horse ? ga_member_person(props, ga->inv, troop, m, capas, &tinte) : NULL; // el legendario, el suyo
+        if (horse && ga_draw_rider_as(props, ga->inv, who, tinte ? capas : NULL, seat, n->yaw, "jinete_galope", tt, &tracks[i]))
             continue;
         if (!horse) cb_draw_horse(ground, n->yaw, RIDE_SPEED, tt, false);
         BodyPose pose;

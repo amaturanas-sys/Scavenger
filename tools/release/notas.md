@@ -1,6 +1,15 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: el protagonista por piezas
+## Novedades: la gente y los guerreros legendarios
+
+- **Las tribus, con su gente:** alrededor del fogón, dos que conversan, un guardia que hace la ronda y dos niños.
+- **Los niños:** más chicos, en las plazas de las ciudades y en las tribus.
+- **Los presos de las cuevas:** de rodillas en su celda, encadenados por las manos.
+- **El carro de guerra:** con su auriga y su arquero de pie en la caja.
+- **Guerreros legendarios:** de 6 a 16 por mundo, con piel de lobo o de oso, cada uno junto a su fuego, que se ve de lejos. El hostil pelea al verte; el neutral sigue en lo suyo y solo pelea si lo atacas; el amigo te espera, y con Enter le ofreces un lugar en tu tribu.
+- **Vencerlos:** al legendario abatido, F le ofrece sumarse. Algunos prefieren morir con el arma en la mano; los demás se suman como grandes guerreros, con su nombre, su sobrenombre (Piel de Lobo, Piel de Oso) y su aspecto. Lo que hiciste con cada uno queda en la partida.
+
+## De la v0.28.0: el protagonista por piezas
 
 - **Un protagonista nuevo:** más detallado, con su moño y la franja negra pintada sobre los ojos.
 - **Se ve lo que llevas puesto:** la cabeza, el torso, las piernas y los pies cambian por separado según tu equipo, y se pueden mezclar. El casco de escamas de hierro y los gorros de piel y puntiagudo cambian la cabeza; las corazas de cuero, de fieltro y de escamas, el torso; el deel y las túnicas, el torso y las piernas; los faldares, las piernas; las botas y las grebas, los pies.

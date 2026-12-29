@@ -72,6 +72,8 @@ typedef enum {
     EN_HOSTAGE, // rehen del jugador: sujeto por el cuello, delante de el
     EN_ICE,     // rompio el hielo (v0.11.2): forcejea en el agua helada sin pelear; sale con frio, o se ahoga
     EN_SLEEP,   // la fiera de la guarida, echada (D8): ni ve ni oye hasta que la despiertan la luz, el ruido o un golpe
+    EN_CALM,    // el guerrero legendario neutral (src/game/leyendas_game.h): ronda su fuego sin hacerle caso a nadie (ni la
+                // escolta ni los guardias lo atacan); el golpe que le llega lo pone a pelear (EN_CHASE)
 } EnemyState;
 
 typedef struct {
@@ -249,6 +251,8 @@ void cb_test_arms(Combat *cb, GameActions *ga, Player *p, const Terrain *t, Prop
 // Prueba (--caida): un jinete enemigo viene al galope desde 16 m (kill false) y, despues (kill true), cae herido de
 // muerte: de la silla al suelo, y su caballo se encabrita sin el.
 void cb_test_fall(Combat *cb, const Player *p, const Terrain *t, bool kill);
+// --leyenda-vencida (prueba): el guerrero legendario mas cercano, en pie, cae abatido, y el jugador queda junto a el (para F).
+void cb_test_down_legend(Combat *cb, Player *p, const Terrain *t);
 // El jugador que cae de su montura (el ultimo aliento o un golpe que lo tumba a caballo, src/sim/riding.h: rider_fall):
 // lo que le falta para el suelo (m; 0 si no cae). Lo que sube su dibujo (Player.draw_lift) sin montura.
 float cb_player_fall_lift(void);
@@ -308,6 +312,9 @@ int cb_spawn_city_guard(Combat *cb, const Terrain *t, int city, int n, Vector3 f
 // Un bruto de las tierras quemadas (ENEMY_BRUTE, src/sim/quemadas.h) en (x, z), con el modelo modelo (bruto_modelo), mirando a
 // yaw: ronda desde ahi (su casa) sin salir de su mancha. Devuelve su indice, o -1 si no hay lugar.
 int cb_spawn_brute(Combat *cb, const Terrain *t, int modelo, float x, float z, float yaw);
+// Un guerrero legendario (ENEMY_LEGEND, src/game/leyendas_game.h): el index de gente_leyendas (en species: su malla y lo que
+// se hace con el), en (x, z) mirando a yaw; calm, el neutral (EN_CALM). Su indice en enemies, o -1 si no hay lugar.
+int cb_spawn_legend(Combat *cb, const Terrain *t, int index, float x, float z, float yaw, bool calm);
 // El ejercito de la ciudad idx (src/sim/army.h): sale de from en formacion cerrada (los paveses
 // delante, los tiradores detras) hacia goal, y los carros por los flancos. punitive: es la expedicion
 // de castigo. Devuelve cuantas figuras salieron.

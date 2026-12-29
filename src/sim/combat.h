@@ -56,6 +56,8 @@ typedef enum {
                           // salen de su especie (src/sim/animals.h); solo pelea adentro
     ENEMY_BRUTE,          // el bruto de las tierras quemadas (src/sim/quemadas.h): un guerrero gigante, muerto y poseido;
                           // mucha vida, golpes lentos y pesados a puño limpio, no huye ni sale de su mancha
+    ENEMY_LEGEND,         // un guerrero legendario (src/sim/gente.h, gente_leyendas), con piel de lobo o de oso: el hostil
+                          // y el neutral (el amigo no pelea; se habla con el). No huye; vencido, se suma a la tropa o muere
     ENEMY_COUNT
 } EnemyKind;
 

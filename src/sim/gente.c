@@ -1,13 +1,19 @@
 #include "gente.h"
 
+#include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "combat.h"
+#include "lang.h"
+#include "quemadas.h"
+#include "rng.h"
 #include "troop.h"
 
 #define BIT(n) (1u << (unsigned)(n))
 #define TODAS (BIT(REGION_COUNT) - 1u)
 #define LARGO(a) ((uint32_t)(sizeof(a) / sizeof((a)[0])))
+#define PI_F 3.14159265f
 
 // El mezclador de murmur3 (el de los pelajes, src/sim/coats.c): todos los bits del id cuentan.
 static uint32_t mezcla(uint32_t h) {
@@ -155,6 +161,82 @@ GenteLegendario gente_legendario(uint32_t semilla, int cx, int cz, Region region
 
 bool gente_prefiere_morir(uint32_t id) { return azar(id, 30) < GENTE_PREFIERE_MORIR; }
 
+static bool cerca(float x, float z, float ox, float oz, float d) { return (x - ox) * (x - ox) + (z - oz) * (z - oz) < d * d; }
+
+// ¿Sirve (x, z) para un legendario? Las reglas de gente_leyendas: en seco, donde se llega, sin nieve de todo el año,
+// fuera del desierto y lejos de lo demas (los n que ya estan en out).
+static bool leyenda_sirve(const World *w, float x, float z, const GenteLegendario *out, int n) {
+    if (x * x + z * z < GENTE_LEYENDA_CAMPAMENTO * GENTE_LEYENDA_CAMPAMENTO || world_edge_distance(w, x, z) < 150.0f) return false;
+    if (world_region(w, x, z) == REGION_DESERT || world_height(w, x, z) > w->camp_height + WORLD_SNOW_FREE) return false;
+    for (int i = 0; i < n; i++)
+        if (cerca(x, z, out[i].x, out[i].z, GENTE_LEYENDA_LEJOS)) return false;
+    for (int i = 0; i < w->settlement_count; i++)
+        if (cerca(x, z, w->settlements[i].x, w->settlements[i].z, 300.0f)) return false;
+    for (int i = 0; i < w->tribe_count; i++)
+        if (cerca(x, z, w->tribes[i].x, w->tribes[i].z, 150.0f)) return false;
+    for (int i = 0; i < w->site_count; i++) {
+        float d = w->sites[i].kind == SITE_QUEMADA ? QUEMADA_ALCANCE(quemada_radio(w, i)) + 80.0f : 120.0f;
+        if (cerca(x, z, w->sites[i].x, w->sites[i].z, d)) return false;
+    }
+    for (int i = 0; i < w->cave_count; i++)
+        if (cerca(x, z, w->caves[i].x, w->caves[i].z, 60.0f)) return false;
+    for (int i = 0; i < w->den_count; i++)
+        if (cerca(x, z, w->dens[i].x, w->dens[i].z, 60.0f)) return false;
+    return world_relief(w, x, z, 4.0f) < 3.0f && world_footprint_dry(w, x, z, 4.0f, false);
+}
+
+int gente_leyendas(const World *w, GenteLegendario out[GENTE_LEYENDAS_MAX]) {
+    int n = 0, lado = (int)ceilf((WORLD_RADIUS * 1.25f) / GENTE_LEYENDA_CELDA); // el borde fractal pasa del radio medio
+    for (int cz = -lado; cz < lado && n < GENTE_LEYENDAS_MAX; cz++) {
+        for (int cx = -lado; cx < lado && n < GENTE_LEYENDAS_MAX; cx++) {
+            float mx = ((float)cx + 0.5f) * GENTE_LEYENDA_CELDA, mz = ((float)cz + 0.5f) * GENTE_LEYENDA_CELDA;
+            if (world_edge_distance(w, mx, mz) < -GENTE_LEYENDA_CELDA) continue; // la celda entera, en el mar
+            GenteLegendario l = gente_legendario(w->seed, cx, cz, world_region(w, mx, mz));
+            if (!l.hay) continue;
+            // Su punto o, si no sirve, el primero que sirva en anillos de 30 m alrededor (8 puntos cada uno, girados).
+            bool ok = leyenda_sirve(w, l.x, l.z, out, n);
+            for (int r = 1; r <= 6 && !ok; r++) {
+                for (int k = 0; k < 8 && !ok; k++) {
+                    float a = (float)k * (PI_F / 4.0f) + (float)r * 0.39f, x = l.x + cosf(a) * 30.0f * (float)r, z = l.z + sinf(a) * 30.0f * (float)r;
+                    if (leyenda_sirve(w, x, z, out, n)) l.x = x, l.z = z, ok = true;
+                }
+            }
+            if (ok) out[n++] = l;
+        }
+    }
+    // Cada uno con su nombre: al que repite el de uno anterior, otra tirada de su id (su historia, sus dones y si prefiere
+    // morir salen de el). Si no queda nombre libre (hay unos 17 de hombre), que no repita nombre y piel a la vez.
+    for (int i = 1; i < n; i++) {
+        for (int k = 0; k < 48; k++) {
+            Champion c, o;
+            gente_leyenda_campeon(&out[i], &c);
+            bool repite = false;
+            for (int j = 0; j < i && !repite; j++) {
+                gente_leyenda_campeon(&out[j], &o);
+                repite = !strcmp(c.name, o.name) && (k < 24 || !strcmp(c.epithet, o.epithet));
+            }
+            if (!repite) break;
+            out[i].id = dado(out[i].id, 40u + (uint32_t)k);
+        }
+    }
+    return n;
+}
+
+void gente_leyenda_campeon(const GenteLegendario *l, Champion *c) {
+    Rng r;
+    rng_seed(&r, mezcla(l->id ^ 0x6c9e2b1du)); // xorshift32 no mezcla la semilla en sus primeras tiradas
+    // Su historia y sus dones, de su id; sin la gran talla y con nombre de hombre, como su malla (otra tirada de la misma
+    // serie hasta que salga asi).
+    champion_generate(c, &r);
+    for (int k = 0; k < 32 && ((c->gifts & GIFT_TALL) || troop_name_is_woman(c->name)); k++) champion_generate(c, &r);
+    if (c->gifts & GIFT_TALL) c->gifts &= ~(unsigned)GIFT_TALL, c->stats.size = 1.0f;
+    // Legendario: fuerte o de aguante, al menos.
+    if (!(c->gifts & (GIFT_STRONG | GIFT_ENDURING))) c->gifts |= GIFT_STRONG, c->stats.strength *= 1.3f;
+    bool oso = gente_malla(l->numero).leyenda == LEYENDA_OSO;
+    snprintf(c->epithet, sizeof(c->epithet), "%s", oso ? N_("Piel de Oso") : N_("Piel de Lobo"));
+    c->persona = l->numero;
+}
+
 #include "gente_capas.inc"
 
 const unsigned *gente_base(int numero) { return numero >= 1 && numero <= GENTE_MALLAS ? GENTE_BASE[numero - 1] : NULL; }
@@ -171,6 +253,7 @@ GenteRol gente_rol_enemigo(int kind) {
     case ENEMY_HORSE_ARCHER: return GENTE_BANDIDO;
     case ENEMY_FANATIC:
     case ENEMY_CAPTOR: return GENTE_CULTO;
+    case ENEMY_LEGEND: return GENTE_GUERRERO; // su malla es la suya (gente_leyendas); el papel, para lo demas
     default: return GENTE_SOLDADO; // los de los reinos: soldados, infantes, arqueros, ballesteros y el carro
     }
 }

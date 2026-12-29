@@ -45,6 +45,9 @@ typedef struct {
     int weapon;                                // arma especial, o -1
     CombatStats stats;
     unsigned traits; // rasgos de tropa (Trait de troop.h)
+    // La malla de la gente (src/sim/gente.h, de 1 a GENTE_MALLAS) que lleva siempre, con los colores de su imagen: la del
+    // guerrero legendario que se sumo a la tropa (gente_leyenda_campeon, de #60 a #67). 0: la que le toque, como a todos.
+    int persona;
 } Champion;
 
 // Tira el azar de un encuentro: true si aparece un gran guerrero.

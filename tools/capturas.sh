@@ -356,6 +356,20 @@ shot protagonista_hierro 70 --vista cerca --giro-camara 160 --desnudo --puesto a
 shot protagonista_mezcla 70 --vista cerca --giro-camara 160 --desnudo --puesto vestimenta.cabeza.gorro_punta \
   --puesto armadura.torso.escamas_hierro --puesto armadura.grebas.escamas_hierro
 shot protagonista_rigido 70 --vista cerca --giro-camara 160 --desnudo --puesto armadura.casco.oro_padre
+# La gente con su cuerpo y los legendarios (v0.29.0, docs/PLAN_BIBLIOTECAS_Y_MONTURA.md, fase 3): la tribu alrededor de su
+# fogon (dos que conversan, el guardia y dos niños), los niños de una plaza, el preso de rodillas en su celda, los dos del
+# carro de guerra; y los legendarios: el amigo junto a su fuego, hablandole, el hostil que pelea, el neutral que ronda su
+# fuego, el vencido (abatido) y el que se sumo, junto al jugador.
+shot gente_tribu 60 --dia 11 --minuto 7 --ir tribu-cerca --dron 9 --camara 0.55
+shot gente_plaza_ninos 60 --dia 11 --minuto 7 --ir plaza-estepa --dron 14 --camara 0.6
+shot gente_preso 40 --cueva forajidos:celda --antorcha --vista cerca
+shot gente_carro 30 --asedio carro --vista cerca
+shot leyenda_amigo 60 --dia 11 --minuto 7 --ir leyenda-amigo-cerca --dron 6 --camara 0.5
+shot leyenda_hablar 40 --dia 11 --minuto 7 --ir leyenda-amigo --hablar leyenda --vista cerca
+shot leyenda_hostil 60 --dia 11 --minuto 7 --ir leyenda-hostil-cerca --dron 6 --camara 0.5
+shot leyenda_neutral 60 --dia 11 --minuto 7 --ir leyenda-neutral-cerca --dron 6 --camara 0.5
+shot leyenda_vencido 40 --dia 11 --minuto 7 --ir leyenda-11-cerca --leyenda-vencida 20 --dron 6 --camara 0.5
+shot leyenda_sumado 150 --dia 11 --minuto 7 --ir leyenda-amigo --hablar leyenda-sumar --dron 7 --camara 0.6
 # El bosque desde arriba (docs/MUNDO.md): los rodales y los claros, un sendero, el lago del bosque en verano y en
 # invierno y la playa de cantos de una curva.
 shot bosque_arriba 150 --dia 11 --minuto 7 --ir bosque --dron 300 --camara 1.3

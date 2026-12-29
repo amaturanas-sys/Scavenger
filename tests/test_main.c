@@ -6021,6 +6021,60 @@ static void test_gente_remero(void) {
     CHECK(capas[CAPA_ROPA1] != capas[CAPA_ROPA2]);
 }
 
+// Los guerreros legendarios del mundo (src/sim/gente.h, gente_leyendas): siempre los mismos, en seco, fuera del desierto,
+// lejos del campamento, de los pueblos, de las tribus y entre si; y el gran guerrero que es cada uno al sumarse.
+static void test_gente_leyendas_mundo(void) {
+    static const uint32_t SEEDS[] = { 1206u, 7u, 42u, 2024u };
+    int total = 0, actitudes[3] = { 0 }, lobos = 0, osos = 0;
+    for (int si = 0; si < 4; si++) {
+        const World *w = world_for_seed(SEEDS[si]);
+        GenteLegendario a[GENTE_LEYENDAS_MAX], b[GENTE_LEYENDAS_MAX];
+        int n = gente_leyendas(w, a), m = gente_leyendas(w, b);
+        CHECK(n == m && n >= 4 && n <= GENTE_LEYENDAS_MAX);
+        total += n;
+        for (int i = 0; i < n; i++) {
+            const GenteLegendario *l = &a[i];
+            CHECK(l->hay && l->x == b[i].x && l->z == b[i].z && l->id == b[i].id && l->numero == b[i].numero);
+            CHECK(gente_malla(l->numero).leyenda != LEYENDA_NO && (unsigned)l->actitud <= ACTITUD_AMIGO);
+            CHECK(world_region(w, l->x, l->z) != REGION_DESERT);
+            CHECK(world_footprint_dry(w, l->x, l->z, 4.0f, false) && world_edge_distance(w, l->x, l->z) >= 150.0f);
+            CHECK(world_height(w, l->x, l->z) <= w->camp_height + WORLD_SNOW_FREE);
+            CHECK(hypotf(l->x, l->z) >= GENTE_LEYENDA_CAMPAMENTO);
+            for (int j = 0; j < i; j++) CHECK(hypotf(l->x - a[j].x, l->z - a[j].z) >= GENTE_LEYENDA_LEJOS);
+            for (int k = 0; k < w->settlement_count; k++) CHECK(hypotf(l->x - w->settlements[k].x, l->z - w->settlements[k].z) >= 300.0f);
+            for (int k = 0; k < w->tribe_count; k++) CHECK(hypotf(l->x - w->tribes[k].x, l->z - w->tribes[k].z) >= 150.0f);
+            // Cada uno con su nombre y su piel (de cada piel hay menos que nombres de hombre).
+            Champion c, o;
+            gente_leyenda_campeon(l, &c);
+            for (int j = 0; j < i; j++) {
+                gente_leyenda_campeon(&a[j], &o);
+                CHECK(strcmp(c.name, o.name) || strcmp(c.epithet, o.epithet));
+            }
+            actitudes[l->actitud]++;
+            lobos += gente_malla(l->numero).leyenda == LEYENDA_LOBO;
+            osos += gente_malla(l->numero).leyenda == LEYENDA_OSO;
+        }
+    }
+    CHECK(total >= 24 && lobos > 0 && osos > 0);
+    CHECK(actitudes[ACTITUD_HOSTIL] > 0 && actitudes[ACTITUD_NEUTRAL] > 0 && actitudes[ACTITUD_AMIGO] > 0);
+    // El enemigo que es el hostil o el neutral: mas vida y golpe que un infante pesado, no huye, y es de los guerreros.
+    const EnemyDef *d = enemy_def(ENEMY_LEGEND);
+    CHECK(d->hp > enemy_def(ENEMY_HEAVY_INFANTRY)->hp && d->damage > enemy_def(ENEMY_HEAVY_INFANTRY)->damage && d->flee_at == 0.0f);
+    CHECK(d->weapon && !d->ranged && !d->mounted && gente_rol_enemigo(ENEMY_LEGEND) == GENTE_GUERRERO);
+    // Al sumarse: siempre el mismo gran guerrero para el mismo legendario, de talla comun, fuerte o de aguante, con el
+    // sobrenombre de su piel y su malla.
+    for (uint32_t id = 1; id <= 400; id++) {
+        GenteLegendario l = { .hay = true, .numero = 60 + (int)(id % 8u), .id = id * 2654435761u };
+        Champion c1, c2;
+        gente_leyenda_campeon(&l, &c1);
+        gente_leyenda_campeon(&l, &c2);
+        CHECK(!strcmp(c1.name, c2.name) && c1.gifts == c2.gifts && c1.origin == c2.origin && c1.stats.strength == c2.stats.strength);
+        CHECK(c1.name[0] && !(c1.gifts & GIFT_TALL) && c1.stats.size == 1.0f && (c1.gifts & (GIFT_STRONG | GIFT_ENDURING)));
+        CHECK(c1.persona == l.numero && !troop_name_is_woman(c1.name) && !gente_malla(l.numero).mujer);
+        CHECK(!strcmp(c1.epithet, l.numero >= 64 ? "Piel de Oso" : "Piel de Lobo"));
+    }
+}
+
 static void test_mounted_archery_and_lance(void) {
     // Quieto y hacia delante, a caballo se tira como a pie (la punteria aparte).
     CHECK(fabsf(mounted_shot_spread(0.0f, 0.0f, 0.0f, 0.0f) - 1.0f) < 1e-5f);
@@ -11843,6 +11897,7 @@ int main(void) {
     RUN(test_hare_hops);
     RUN(test_gente);
     RUN(test_gente_remero);
+    RUN(test_gente_leyendas_mundo);
     RUN(test_mounted_archery_and_lance);
     RUN(test_mount_stamina);
     RUN(test_horse_archer_harass);

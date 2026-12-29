@@ -90,6 +90,11 @@ const EnemyDef *enemy_def(EnemyKind k) {
         // El bruto de las tierras quemadas: el modelo es el primero de los del usuario; el juego pone el de cada uno
         // (quemada_bruto_id). Sin armadura que se le quite: la suya es parte de su cuerpo.
         [ENEMY_BRUTE] = { N_("Bruto"), "personaje.bruto.hoja", false, 400.0f, 30.0f, 2.6f, 2.4f, 3.0f, 30.0f, WOUND_BRUISE, 0.0f, NULL, { NULL }, NULL, NULL, 0.0f },
+        // El guerrero legendario: el modelo es el primero de los de piel de lobo; el juego pone el de cada uno (su malla,
+        // gente_leyendas). Mas vida y mas golpe que un infante pesado, y mas rapido; su piel es su armadura (no se le quita).
+        // No huye. El sagaris y, la mitad de las veces, el escudo con umbo.
+        [ENEMY_LEGEND] = { N_("Guerrero legendario"), "personaje.gente.p60", false, 220.0f, 22.0f, 1.7f, 1.1f, 4.6f, 30.0f, WOUND_CUT, 0.0f,
+                           NULL, { NULL }, "arma.corta.sagaris", "escudo.mano.umbo", 0.5f },
     };
     return &defs[(unsigned)k < ENEMY_COUNT ? k : 0];
 }
@@ -208,6 +213,11 @@ int enemy_loot(EnemyKind k, bool armed, bool shield, Rng *rng, LootItem *out, in
         if (rng_float(rng) < 0.7f) add(out, &n, max, "utileria.material.bronce", 1 + rng_range(rng, 3), 1.0f);
         if (rng_float(rng) < 0.5f) add(out, &n, max, "utileria.material.hueso", 2 + rng_range(rng, 3), 1.0f);
         if (rng_float(rng) < 0.15f) add(out, &n, max, "utileria.material.oro", 1, 1.0f);
+        break;
+    case ENEMY_LEGEND: // lo que junto en sus caminos (su piel, la de lobo o la de oso, la suma el juego: es de su malla)
+        if (rng_float(rng) < 0.8f) add(out, &n, max, "utileria.material.plata", 4 + rng_range(rng, 8), 1.0f);
+        if (rng_float(rng) < 0.3f) add(out, &n, max, "utileria.material.oro", 1 + rng_range(rng, 2), 1.0f);
+        if (rng_float(rng) < 0.5f) add(out, &n, max, "utileria.consumible.carne_seca", 2, 1.0f);
         break;
     case ENEMY_RIDER:
         if (rng_float(rng) < 0.6f) add(out, &n, max, "utileria.consumible.carne_seca", 2, 1.0f);

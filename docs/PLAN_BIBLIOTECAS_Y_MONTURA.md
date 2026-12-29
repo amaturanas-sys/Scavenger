@@ -536,10 +536,24 @@ otra tanda lo reescribía.
     modelo (un archivo que no está), otra elección válida que lo tenga; si ninguna, el cuerpo de la clase, como antes;
   - **la tropa:** cada integrante, por su id, su oficio y su sexo; es gente de la estepa;
   - **los enemigos:** por su papel y la región de donde salieron. El id sale de su casa y su hueco: siempre el mismo.
-- **Lo que falta:**
-  - la gente de las caravanas, las ciudades, las tribus y las cuevas, cuando se dibuje con cuerpo;
-  - los niños a su escala;
-  - los legendarios en el mundo.
+- **Hecho en la v0.29.0** (lo que faltaba de esta fase):
+  - **las tribus:** alrededor de su fogón, dos que conversan, un guardia que hace la ronda mirando afuera y dos niños
+    (`ct_draw_camp_folk`, `src/game/city_game.c`). Las caravanas y las ciudades ya iban con cuerpo;
+  - **los presos de las cuevas:** de rodillas (el clip `abatido`), con las cadenas a las manos (`draw_prisoner`,
+    `src/game/cave_props.c`);
+  - **el carro de guerra:** el auriga y el arquero, de pie en la caja, como la gente de su reino;
+  - **los niños**, a `GENTE_NINO_ESCALA` (`props_set_scale`, `ga_child`): dos en la plaza de cada ciudad y dos en cada
+    tribu;
+  - **los legendarios en el mundo** (`gente_leyendas`, `src/game/leyendas_game.c`): de 6 a 16 por mundo en seis
+    semillas, cada uno con su fuego, en seco, fuera del desierto y lejos del campamento, de los pueblos y de las
+    tribus.
+    - El hostil y el neutral son enemigos nuevos (`ENEMY_LEGEND`), con su malla y los colores de su imagen. El
+      neutral (`EN_CALM`) ronda su fuego y pelea si lo atacan; la escolta y los guardias no lo atacan antes.
+    - Abatido, F le ofrece sumarse: el que prefiere morir muere (y deja su botín y la piel de su fiera); el otro se
+      suma como gran guerrero, con nombre de hombre, el sobrenombre de su piel y su malla (`Champion.persona`).
+    - El amigo espera junto a su fuego y, con Enter, se le ofrece un lugar en la tribu.
+    - Lo hecho con cada uno queda en la partida (`GameActions.leyendas`).
+- **Lo que falta:** los asesinos, que todavía no existen como enemigos (usarían #18 a #21).
 
 ## Fase 4. Los props, el cofre y los peces
 

@@ -274,6 +274,30 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+La gente con su cuerpo y los guerreros legendarios (v0.29.0):
+- **La gente de las tribus:** alrededor de su fogón, dos que conversan, un guardia que hace la ronda mirando afuera y dos
+  niños, con las mallas de la gente en lugar de las cápsulas (`ct_draw_camp_folk`).
+- **Los presos de las cuevas:** de rodillas en su celda, con las cadenas a las manos (`draw_prisoner`, el clip `abatido`).
+- **El carro de guerra:** el auriga y el arquero, de pie en la caja, como la gente de su reino.
+- **Los niños a su escala:** a `GENTE_NINO_ESCALA` (`props_set_scale`), con las mallas generales o las de su región:
+  dos en la plaza de cada ciudad y dos en cada tribu.
+- **Los guerreros legendarios en el mundo** (`gente_leyendas`, `src/game/leyendas_game.c`): de 6 a 16 por mundo en seis
+  semillas, cada uno con su fuego, en seco, fuera del desierto y lejos del campamento, de los pueblos y de las tribus,
+  con piel de lobo (#60 a #63) o de oso (#64 a #67) y los colores de su imagen.
+  - **El hostil** pelea al verte (`ENEMY_LEGEND`: más vida y más golpe que un infante pesado, y no huye).
+  - **El neutral** ronda su fuego sin hacerle caso a nadie (`EN_CALM`) y pelea si lo atacan; la escolta y los guardias
+    no lo atacan antes.
+  - **El amigo** espera junto a su fuego; con Enter le ofreces un lugar en la tribu.
+  - **Vencido (abatido),** F le ofrece sumarse: el que prefiere morir muere y deja su botín y la piel de su fiera; el
+    otro se suma como gran guerrero, con nombre de hombre, el sobrenombre de su piel (Piel de Lobo, Piel de Oso) y su
+    malla, a pie y a caballo (`gente_leyenda_campeon`, `Champion.persona`).
+  - **Lo hecho con cada uno** queda en la partida (`GameActions.leyendas`): no vuelve, ni su fuego.
+- **Para mirarlos:** `--ir tribu-cerca`, `--ir leyenda[-hostil|-neutral|-amigo|-<n>][-cerca]`, `--hablar leyenda` y
+  `--leyenda-vencida <cuadro>` ([GUIA_IA.md](docs/GUIA_IA.md), sección 7).
+
+Pruebas: `test_gente_leyendas_mundo`, nueva (la lista de cuatro mundos, sus reglas, el enemigo nuevo y el gran guerrero
+de cada legendario).
+
 El protagonista por piezas (v0.28.0):
 - **El protagonista nuevo:** las cuatro mallas y las cuatro imágenes que pasó el usuario (`arte/fuentes/protagonista`),
   pintadas desde su imagen y armadas con un solo esqueleto: la base (el taparrabos, descalzo, con el moño y la franja
