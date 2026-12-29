@@ -726,7 +726,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     morir. Lo hecho con cada uno queda en la partida (`GameActions.leyendas`);
   - los modelos del campamento y la pantalla de inicio (v0.30.0): la pantalla de inicio con el video del usuario de
     fondo (`assets/ui/fondo_titulo.gif`: 320 x 180 a 12 cuadros por segundo, cada cuadro como índices de su paleta),
-    una loma de pasto con la yurta, el armero con armas y un caballo negro que mira lejos, y el logo en 3D
+    la cima de una loma vista desde ella, como en la imagen de referencia del usuario (la yurta, el armero con armas,
+    la fogata, piedras y hierbas, y un caballo negro ensillado de perfil en el borde), y el logo en 3D
     (`src/game/title_scene.c`, `tools/modelos/titulo.py`); las yurtas común y del jefe, la tienda de cueros, la kibitka,
     la fogata y el armero del usuario (`arte/fuentes/campamento`, `tools/modelos/campamento.py`: el color llevado al de
     su imagen y `lowres --cascara`), y la fogata del usuario en todos los fuegos (`hearth_set_base`).

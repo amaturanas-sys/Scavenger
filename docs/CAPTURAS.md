@@ -12,7 +12,7 @@ Los menús usan **iconos** (siluetas del atlas [`assets/ui/iconos.png`](../asset
 
 | | |
 |---|---|
-| ![Título](capturas/01_titulo.png) | **Título** (`--menu`): nueva partida, cargar, instructivo, salir. Desde la v0.30.0, el video del usuario de fondo, la loma con la yurta, el armero y el caballo negro, y el logo en 3D (`src/game/title_scene.c`). |
+| ![Título](capturas/01_titulo.png) | **Título** (`--menu`): nueva partida, cargar, instructivo, salir. Desde la v0.30.0, el video del usuario de fondo y, como en su imagen de referencia, la cima de la loma con la yurta, el armero, la fogata, piedras y hierbas, el caballo negro de perfil en el borde y el logo en 3D, con los botones al pie (`src/game/title_scene.c`). |
 | ![Cargar](capturas/02_cargar.png) | **Cargar partida** (`--huecos`): tres huecos con minifoto, fecha, día y tribu. |
 | ![Instructivo](capturas/03_instructivo.png) | **Instructivo** (`--instructivo`): láminas con las reglas; botones de página anterior, volver y siguiente. |
 

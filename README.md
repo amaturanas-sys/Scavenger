@@ -277,9 +277,11 @@ Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la ba
 Los modelos del campamento y la pantalla de inicio (v0.30.0):
 - **La pantalla de inicio, nueva** (`src/game/title_scene.c`): de fondo, el video del usuario (la estepa que arde junto
   al río) a 320 x 180 y 12 cuadros por segundo, con la trama ordenada del estilo del juego y la vuelta sin salto
-  (`assets/ui/fondo_titulo.gif`); adelante, quieta, una loma de pasto con la yurta arriba, el armero con dos lanzas, la
-  guja y dos escudos, y un caballo negro en reposo que mira lejos de la cámara, hacia el fuego; arriba, el logo en 3D,
-  que se mece despacio (`tools/modelos/titulo.py`). Sin el video, el título de siempre.
+  (`assets/ui/fondo_titulo.gif`); adelante, quieta, como en la imagen de referencia del usuario, la cima de una loma
+  vista desde ella, con el paisaje abajo y a lo lejos: la yurta grande a la derecha; delante, el armero con la aljaba,
+  dos lanzas, dos arcos y el escudo del umbo, y la fogata apagada; en el borde, un caballo negro ensillado, de perfil,
+  que mira el río; piedras, matas en flor y arbustos. Arriba, el logo en 3D, que se mece despacio
+  (`tools/modelos/titulo.py`), y los botones, al pie. Sin el video, el título de siempre.
 - **Las yurtas, la tienda y la kibitka del usuario** (`arte/fuentes/campamento`), pintadas desde sus imágenes y traídas
   con `tools/modelos/campamento.py`: la yurta común (la del campamento, las tribus y las ciudades de la estepa; antes,
   la de Kiln), la del jefe con sus estandartes (nueva), la tienda de cueros (la tienda ligera) y la kibitka (la
