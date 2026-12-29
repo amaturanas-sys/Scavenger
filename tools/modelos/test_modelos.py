@@ -3,6 +3,7 @@
 salida de TRELLIS.2 (una vasija densa con textura). Corre en el CI (con las dependencias de
 requirements.txt) y a mano: python3 tools/modelos/test_modelos.py
 """
+import itertools
 import json
 import os
 import shutil
@@ -1553,6 +1554,169 @@ def test_posturas(tmp):
     assert os.path.getsize(copia) == antes and len(nombres_glb) == len(set(nombres_glb)) == len(c.doc["animations"])
 
 
+def _tubo(n=12, anillos=5, radio=0.1):
+    """Un tubo vertical abierto de un metro (las caras miran afuera), con dos huesos: el peso del 1 es la altura."""
+    V, J, W, UV, f = [], [], [], [], []
+    for r in range(anillos):
+        y = r / (anillos - 1)
+        for k in range(n):
+            a = 2 * np.pi * k / n
+            V.append(np.array([radio * np.cos(a), y, radio * np.sin(a)]))
+            J.append(np.array([0, 1, 0, 0]))
+            W.append(np.array([1.0 - y, y, 0.0, 0.0]))
+            UV.append(np.array([k / n, y]))
+    for r in range(anillos - 1):
+        for k in range(n):
+            a, b = r * n + k, r * n + (k + 1) % n
+            f += [[a, a + n, b], [b, a + n, b + n]]
+    return V, J, W, UV, np.array(f, np.int64)
+
+
+def _area(v, f):
+    return 0.5 * np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1).sum()
+
+
+def _bordes_por_lugar(v, f):
+    """Las aristas de borde de una malla, juntando los vertices repetidos en el mismo lugar."""
+    _, lugar = np.unique(np.round(v, 6), axis=0, return_inverse=True)
+    lugar = np.asarray(lugar).ravel()
+    ar = {(lugar[a], lugar[c]): (a, c) for t in f for a, c in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0]))}
+    return [ac for (la, lc), ac in ar.items() if (lc, la) not in ar]
+
+
+def test_protagonista_partir(tmp):
+    """protagonista.partir: un tubo cortado en un plano queda en caras de un lado o del otro, con la misma area; los
+    vertices nuevos (uno por arista cortada, compartido por los dos lados), en el plano, con los pesos y la UV de su
+    arista mezclados."""
+    import protagonista as P
+    n = 12
+    V, J, W, UV, f = _tubo(n)
+    a0 = _area(np.array(V), f)
+    y = 0.6
+    f2, cortadas = P.partir(V, J, W, UV, [False] * len(V), f, y)
+    V, J, W, UV = np.array(V), np.array(J), np.array(W), np.array(UV)
+    assert cortadas == 2 * n, cortadas  # el anillo de cuadrados entre 0.5 y 0.75
+    d = V[f2][:, :, 1] - y
+    assert ((d.max(1) <= 1e-12) | (d.min(1) >= -1e-12)).all(), "una cara cruza el plano"
+    assert abs(_area(V, f2) - a0) < 1e-9, (_area(V, f2), a0)
+    nuevos = np.arange(5 * n, len(V))
+    assert len(nuevos) == 2 * n, len(nuevos)  # las aristas verticales y las diagonales
+    assert np.allclose(V[nuevos, 1], y) and np.allclose(W[nuevos].sum(1), 1.0)
+    del_1 = (W[nuevos] * (J[nuevos] == 1)).sum(1)  # el peso del hueso 1 (los pesos van de mayor a menor)
+    assert np.allclose(del_1, y) and np.allclose(UV[nuevos, 1], y), (del_1, UV[nuevos, 1])
+
+
+def test_protagonista_tapar(tmp):
+    """protagonista.tapar: el trozo de abajo de un tubo cortado queda cerrado en el plano del corte (y abierto abajo,
+    que no es del plano), con una tapa que mira afuera (+Y) y lleva la UV del hueco del atlas."""
+    import protagonista as P
+    n = 12
+    V, J, W, UV, f = _tubo(n)
+    y = 0.6
+    f2, _ = P.partir(V, J, W, UV, [False] * len(V), f, y)
+    V, J, W, UV = np.array(V), np.array(J), np.array(W), np.array(UV)
+    fk = f2[V[f2][:, :, 1].mean(1) < y]
+    usados = np.unique(fk)
+    mapa = np.full(len(V), -1, np.int64)
+    mapa[usados] = np.arange(len(usados))
+    pieza = dict(v=V[usados], f=mapa[fk], juntas=J[usados], pesos=W[usados], uv=UV[usados])
+    assert len([1 for a, c in _bordes_por_lugar(pieza["v"], pieza["f"]) if abs(pieza["v"][a][1] - y) < 1e-9]) == 2 * n
+    uv_tapa = np.array([0.9, 0.95])
+    tapada, lazos = P.tapar(pieza, y, uv_tapa)
+    assert lazos == 1, lazos
+    bordes = _bordes_por_lugar(tapada["v"], tapada["f"])
+    assert not [1 for a, c in bordes if abs(tapada["v"][a][1] - y) < 1e-9 and abs(tapada["v"][c][1] - y) < 1e-9], bordes
+    assert len(bordes) == n, len(bordes)  # el borde de abajo, en y = 0
+    tapa = tapada["f"][len(pieza["f"]):]
+    t = tapada["v"][tapa]
+    nrm = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    assert (nrm[:, 1] > 0).all() and np.allclose(tapada["uv"][np.unique(tapa)], uv_tapa)
+    assert np.allclose(tapada["pesos"].sum(1), 1.0)
+
+
+def test_protagonista_mudas(tmp):
+    """Las cuatro mudas del protagonista (protagonista.py armar): la base, con sus cuatro piezas, el moño y los clips del
+    cuerpo comun sin los de yacer; las otras tres, con sus cuatro piezas y sin clips. Las cuatro, con el mismo
+    esqueleto, dentro de su tris_max, con los pies en el suelo y cada pieza en su franja (los pies bajo la rodilla, las
+    piernas bajo la cintura). Las 256 combinaciones (combinacion), con el moño solo sobre la cabeza de la base."""
+    import inventario
+    import patron
+    import protagonista as P
+    items, _ = inventario.load()
+    it = {i["id"]: i for i in items}
+    esqueleto = None
+    for n in P.MUDAS:
+        doc, b = patron.leer(P.ruta_muda(n))
+        prims = doc["meshes"][0]["primitives"]
+        assert len(prims) == len(P.PIEZAS) + (1 if n == "base" else 0), (n, len(prims))
+        sk = doc["skins"][0]
+        nombres = [doc["nodes"][j]["name"] for j in sk["joints"]]
+        ibm = patron.acc(doc, b, sk["inverseBindMatrices"]).reshape(-1, 4, 4)
+        if esqueleto is None:
+            esqueleto = (nombres, ibm)
+        assert nombres == esqueleto[0] and np.allclose(ibm, esqueleto[1], atol=1e-6), n
+        tris = sum(patron.acc(doc, b, p["indices"]).size // 3 for p in prims)
+        mid = "personaje.narrativo.protagonista" + ("" if n == "base" else "_" + n)
+        assert 0 < tris <= int(it[mid]["tris_max"]), (n, tris)
+        ys = [patron.acc(doc, b, p["attributes"]["POSITION"])[:, 1].astype(float) for p in prims]
+        B = np.linalg.inv(ibm.transpose(0, 2, 1))
+        i = {nm: k for k, nm in enumerate(nombres)}
+        cintura = B[i["pelvis"]][1, 3] - 0.01
+        rodilla = 0.5 * (B[i["calf_l"]][1, 3] + B[i["calf_r"]][1, 3]) - 0.05
+        assert abs(ys[P.PIES].min()) < 0.01 and ys[P.PIES].max() <= rodilla + 1e-4, (n, ys[P.PIES].min(), ys[P.PIES].max())
+        assert ys[P.PIERNAS].max() <= cintura + 1e-4, (n, ys[P.PIERNAS].max(), cintura)
+        assert ys[P.CABEZA].max() == max(y.max() for y in ys[:len(P.PIEZAS)]), n
+        for p in prims:
+            w = patron.acc(doc, b, p["attributes"]["WEIGHTS_0"]).astype(float)
+            assert np.allclose(w.sum(1), 1.0, atol=0.01), n
+        clips = sorted(a["name"] for a in doc.get("animations", []))
+        if n == "base":
+            cc, _ = patron.leer(P.CUERPO_COMUN)
+            assert clips == sorted(a["name"] for a in cc["animations"] if not a["name"].startswith("yacer_")), clips
+        else:
+            assert not clips, (n, clips)
+    mudas = P.leer_mudas()
+    con_mono = 0
+    for eleccion in itertools.product(range(len(P.MUDAS)), repeat=len(P.PIEZAS)):
+        v, f, c = P.combinacion(mudas, eleccion)
+        partes = [mudas[P.MUDAS[m]][k] for k, m in enumerate(eleccion)]
+        extra = len(mudas["base"][len(P.PIEZAS)][1]) if eleccion[P.CABEZA] == 0 else 0
+        con_mono += extra > 0
+        assert len(f) == sum(len(p[1]) for p in partes) + extra and len(c) == len(f) and f.max() < len(v)
+    assert con_mono == 64, con_mono
+
+
+def test_jinete_holgura(tmp):
+    """jinete.py: sin ruta, la holgura y la pelvis del jinete son las medidas (HOLGURA, PELVIS), las mismas de
+    src/world/monturas.inc; con ruta, medida en ese cuerpo, con todas sus primitivas (el protagonista va en piezas)."""
+    import jinete
+    import patron
+    assert jinete.holgura() == jinete.HOLGURA and jinete.pelvis_del_protagonista() == jinete.PELVIS
+    assert "#define RIDER_SEAT_CLEARANCE %.4ff" % jinete.HOLGURA in open(jinete.INC, encoding="utf-8").read()
+    doc, b = patron.leer(jinete.PROTAGONISTA)
+    pelvis, v = jinete._pelvis(jinete.PROTAGONISTA)
+    assert len(v) == sum(doc["accessors"][p["attributes"]["POSITION"]]["count"] for p in doc["meshes"][0]["primitives"])
+    assert 0.8 < pelvis[1] < 1.1, pelvis
+    comun = os.path.join(jinete.ROOT, "assets", "models", "personaje", "base", "cuerpo_comun.glb")
+    assert 0.12 < jinete.holgura(comun) < 0.25, jinete.holgura(comun)
+
+
+def test_humanoide_no_pisa_al_protagonista(tmp):
+    """humanoide.py no rehace al protagonista ni sus mudas (salen de protagonista.py): se niega antes de leer nada."""
+    import humanoide
+    viejo = sys.argv
+    sys.argv = ["humanoide.py", os.path.join(tmp, "no.glb"), os.path.join(tmp, "no.glb"), "personaje.base.cuerpo_comun",
+                "personaje.narrativo.protagonista_hierro"]
+    try:
+        humanoide.main()
+    except SystemExit as e:
+        assert "protagonista_hierro" in str(e) and "protagonista.py" in str(e), e
+    else:
+        raise AssertionError("humanoide.py rehizo al protagonista")
+    finally:
+        sys.argv = viejo
+
+
 def main():
     tests = [test_convertir, test_convertir_textura, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -1565,7 +1729,9 @@ def main():
              test_hunyuan_lado_de, test_hunyuan_imagen_propia, test_animales_calibrar, test_hunyuan_rasterizar,
              test_remar_remo_de_pie, test_puentes, test_puentes_cimiento, test_murallas, test_murallas_vano,
              test_alisar_aristas, test_personajes_tela_delgada, test_personajes_gemelas, test_personajes_piel_de_manos,
-             test_rigs_escribir_textura, test_brutos_quitar_humo, test_brutos_hornear, test_posturas]
+             test_rigs_escribir_textura, test_brutos_quitar_humo, test_brutos_hornear, test_posturas,
+             test_protagonista_partir, test_protagonista_tapar, test_protagonista_mudas, test_jinete_holgura,
+             test_humanoide_no_pisa_al_protagonista]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

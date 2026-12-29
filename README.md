@@ -274,6 +274,30 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+El protagonista por piezas (v0.28.0):
+- **El protagonista nuevo:** las cuatro mallas y las cuatro imágenes que pasó el usuario (`arte/fuentes/protagonista`),
+  pintadas desde su imagen y armadas con un solo esqueleto: la base (el taparrabos, descalzo, con el moño y la franja
+  negra pintada sobre los ojos) y las mudas de cuero, acolchada y de hierro (`tools/modelos/protagonista.py`).
+- **Por piezas:** cada muda se corta en la cabeza, el torso, las piernas y los pies, a la misma altura en las cuatro y
+  con los bordes tapados, así que cualquier pieza calza con cualquier otra: 256 combinaciones
+  (`protagonista.py ficha` las dibuja).
+- **Se ve lo que lleva puesto:** cada pieza sale de la muda de lo que lleva el jugador (`src/sim/mudas.c`), con la
+  armadura antes que la ropa:
+  - la cabeza: el casco de escamas de hierro (la de hierro), el gorro de piel (la de cuero) y el gorro puntiagudo (la
+    acolchada). Los demás cascos van sobre la cabeza de la base, sin el moño, calzados en la cabeza nueva;
+  - el torso: las corazas de cuero, de fieltro y de escamas de hierro; el deel y las túnicas visten también las piernas;
+  - las piernas: los faldares de cuero, de fieltro y de escamas de hierro;
+  - los pies: las botas y las grebas (las grebas, antes que las botas), y las botas de piel y de fieltro.
+
+  La coraza del culto va aparte, sobre el cuerpo.
+- **Solo el jugador:** la tropa y la gente siguen con sus 68 personas.
+- **A caballo:** se sienta en la silla con la misma holgura de antes (`jinete.HOLGURA`).
+- **Para mirarlo:** `--desnudo` y `--puesto <id>` ([GUIA_IA.md](docs/GUIA_IA.md), sección 7).
+
+Pruebas: `test_mudas_por_lo_puesto`, nueva; `test_protagonista_partir`, `test_protagonista_tapar`,
+`test_protagonista_mudas`, `test_jinete_holgura` y `test_humanoide_no_pisa_al_protagonista` en
+`tools/modelos/test_modelos.py`.
+
 Los restos en las cuevas, las posturas de los caídos y el lingote de cobre (v0.27.1):
 - **Las posturas de los caídos, de las referencias del usuario:** las ocho imágenes que pasó (`arte/fuentes/restos`) son
   ahora clips quietos del cuerpo común y del de la mujer, ya apoyados en el suelo (`tools/modelos/posturas.py`,

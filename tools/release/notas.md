@@ -1,6 +1,13 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: los restos en las cuevas, las posturas de los caídos y el lingote de cobre
+## Novedades: el protagonista por piezas
+
+- **Un protagonista nuevo:** más detallado, con su moño y la franja negra pintada sobre los ojos.
+- **Se ve lo que llevas puesto:** la cabeza, el torso, las piernas y los pies cambian por separado según tu equipo, y se pueden mezclar. El casco de escamas de hierro y los gorros de piel y puntiagudo cambian la cabeza; las corazas de cuero, de fieltro y de escamas, el torso; el deel y las túnicas, el torso y las piernas; los faldares, las piernas; las botas y las grebas, los pies.
+- **Los demás cascos** se calzan en la cabeza nueva, con el moño escondido debajo.
+- **Sin nada encima,** el taparrabos y descalzo.
+
+## De la v0.27.1: los restos en las cuevas, las posturas de los caídos y el lingote de cobre
 
 - **Los caídos, más reales:** los muertos yacen ahora como en las imágenes de referencia: boca arriba con los brazos abiertos, con una rodilla levantada o un brazo sobre la cabeza, boca abajo como quien se arrastraba, de costado y encogidos. Así los esqueletos de los naufragios, las ruinas y las cuevas, y dos de cada tres soldados caídos de las tierras quemadas.
 - **Esqueletos en las cuevas:** las cuevas abandonadas tienen de uno a tres muertos en el suelo; el primero, junto a lo que se derrumbó bajo el agujero de la bóveda. En la mitad de ellas, otro quedó sentado contra la pared, con las piernas estiradas. En algunas guaridas yace un cazador que no tuvo suerte.

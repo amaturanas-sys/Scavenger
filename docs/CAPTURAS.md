@@ -447,6 +447,19 @@ cargan, saltan y se agarran ([GDD.md](GDD.md), «Fauna»):
 | ![La antorcha](capturas/llamas_antorcha.png) | **La antorcha en la mano** (`--cueva abandonada:1 --antorcha`): la llama en gota sobre la cabeza de trapo; antes, una bola naranja. |
 | ![El agarre](capturas/fauna_agarre.png) | **Un lobo te agarra** (`--enemigos lobos --vista media`, 100 cuadros): saltó desde menos de 4,6 m y quedó prendido; muerde cada 0,65 s («Un lobo te muerde agarrado: mordida en el antebrazo derecho»). El aviso: «K: cubrirte · H: apuñalarlo». Al jinete no se le agarra, y lo suelta si monta. |
 
+### El protagonista por piezas (v0.28.0)
+
+El jugador viste cada pieza (la cabeza, el torso, las piernas y los pies) con la muda de lo que lleva puesto
+([assets/models/README.md](../assets/models/README.md), «El protagonista por piezas»), de frente
+(`--vista cerca --giro-camara 160`, 70 cuadros):
+
+| | |
+|---|---|
+| ![La base](capturas/protagonista_base.png) | **La base** (`--desnudo`): el taparrabos sobre el calzón oscuro, descalzo, con el moño y la franja negra pintada sobre los ojos, como en la imagen del usuario. |
+| ![La de hierro](capturas/protagonista_hierro.png) | **La muda de hierro entera** (`--desnudo --puesto armadura.casco.escamas_hierro --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro`): el casco con nasal y penacho, la coraza de láminas con el cuello de piel, el faldón y las grebas. |
+| ![Una mezcla](capturas/protagonista_mezcla.png) | **Piezas de tres mudas** (`--desnudo --puesto vestimenta.cabeza.gorro_punta --puesto armadura.torso.escamas_hierro --puesto armadura.grebas.escamas_hierro`): la cabeza de la acolchada (el gorro puntiagudo), el torso y los pies de la de hierro y las piernas de la base. |
+| ![Un casco rígido](capturas/protagonista_rigido.png) | **Un casco rígido** (`--desnudo --puesto armadura.casco.oro_padre`): el del padre, sobre la cabeza de la base y calzado en ella, sin el moño. |
+
 ### El bosque desde arriba
 
 El bosque con las seis vistas aéreas del usuario como referencia ([MUNDO.md](MUNDO.md), «El bosque desde arriba»;

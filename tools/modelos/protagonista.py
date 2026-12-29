@@ -4,18 +4,24 @@ protagonista.json): la base, con el taparrabos y descalzo, y tres mudas (la de c
 cuatro se arman con un solo esqueleto y se cortan en cabeza, torso, piernas y pies: el juego viste al jugador pieza por
 pieza con lo que lleva puesto.
 
+  python3 tools/modelos/protagonista.py armar         las cuatro mudas cortadas en sus piezas (sus GLB)
   python3 tools/modelos/protagonista.py ver <png>     el esqueleto en cada malla y las cuatro en unas poses (para mirar)
+  python3 tools/modelos/protagonista.py ficha <png>   las 256 combinaciones de piezas, de frente (de los GLB)
 
 1. Cada malla, con su esqueleto (personajes.armar_persona, como una persona mas: NUM). Se parte de las proporciones del
    cuerpo comun (plantilla) y de su escala por las manos (escala_por_manos), y los brazos caidos se miden a lo largo del
    brazo (pose_a).
 2. Las cuatro, al esqueleto de la base (al_esqueleto): cada vertice va con los huesos que lo mueven, del esqueleto de su
    malla al de la base, en el reposo (los brazos abajo, de frente a +X y en metros).
-3. Los clips son los del protagonista de antes (assets/models/personaje/narrativo/protagonista.glb), con los mismos
-   huesos y los mismos giros: solo cambian los largos (posar).
+3. Las cuatro se cortan en cabeza, torso, piernas y pies por tres planos (el cuello, la cintura y la rodilla: cortar),
+   cada borde tapado (tapar); la cabeza de la base, ademas, sin su moño (con_mono: bajo un casco rigido no se ve).
+4. La base lleva los clips del cuerpo comun (clips_comunes: los mismos huesos y giros; solo cambian los largos), sin
+   los de yacer; las otras tres, ninguno: el juego las mueve con la pose de la base (props_draw_worn).
 """
 import argparse
 import contextlib
+import io
+import itertools
 import os
 import sys
 import tempfile
@@ -38,7 +44,7 @@ PROTAGONISTA = os.path.join(ROOT, "assets", "models", "personaje", "narrativo", 
 ESTATURA = 1.75  # m: la del inventario (personaje.narrativo.protagonista), sin el mono
 CORONILLA = 0.935  # lo alto del craneo de la base, bajo el mono, en unidades de su malla (el suelo esta en -1)
 SUELO = -1.0
-TRIS_MUDA = 3150  # cada malla (10 000 triangulos), antes de armarla: con los cortes y sus tapas, en los 4000 del protagonista
+TRIS_MUDA = 3000  # cada malla (10 000 triangulos), antes de armarla: con los cortes y sus tapas, en los 4000 del protagonista
 IMAGEN_ALTO = 768  # px: las imagenes (2304 de alto), como las de la gente (unos 750): los filtros de textura son en pixeles
 
 
@@ -155,7 +161,9 @@ def al_esqueleto(d, b, v=None, juntas=None, pesos=None):
 # ------------------------------------------------------------------ las piezas
 PIEZAS = ("cabeza", "torso", "piernas", "pies")  # en este orden en cada GLB: el juego muestra cada una por su numero
 CABEZA, TORSO, PIERNAS, PIES = range(4)
-BRAZO = ("clavicle_", "upperarm_", "lowerarm_", "hand_", "thumb_", "index_", "middle_", "ring_", "pinky_")
+# Los huesos del brazo que cuelga junto a la cadera (no se corta en la cintura). La clavicula no: lo que mueve (el
+# hombro, la base del cuello) se corta como el tronco, y el borde del cuello queda entero en el plano (tapar).
+BRAZO = ("upperarm_", "lowerarm_", "hand_", "thumb_", "index_", "middle_", "ring_", "pinky_")
 SUELO_PIE = 0.12  # m: lo que llega hasta aca desde la rodilla es una pierna (el resto, el ruedo de un abrigo largo)
 
 
@@ -496,15 +504,18 @@ def escribir(b, piezas, tex, nombre, clips=None):
     nodes.append({"name": nombre, "mesh": 0, "skin": 0})
     ibm = np.stack([np.linalg.inv(M).T.reshape(-1) for M in b["MI"]]).astype(np.float32)
     raiz = esq.idx["root"]
-    anims, tiempos = [], {}
+    anims, tiempos, valores = [], {}, {}
     for clip, canales in clips or ():
         samplers, channels = [], []
         for hueso, camino, t, vals, interp in canales:
             clave = t.astype(np.float32).tobytes()
             if clave not in tiempos:  # los tiempos, una vez por lista distinta (el GLB pesa menos)
                 tiempos[clave] = accesor(t.astype(np.float32).reshape(-1, 1), 5126, "SCALAR", minmax=True)
-            samplers.append({"input": tiempos[clave], "interpolation": interp,
-                             "output": accesor(vals.astype(np.float32), 5126, "VEC4" if camino == "rotation" else "VEC3")})
+            v32 = vals.astype(np.float32)
+            clave_v = (camino, v32.tobytes())
+            if clave_v not in valores:  # y los valores: los clips que salen del mismo (jinete_idle y jinete_paso, de _montar)
+                valores[clave_v] = accesor(v32, 5126, "VEC4" if camino == "rotation" else "VEC3")
+            samplers.append({"input": tiempos[clave], "interpolation": interp, "output": valores[clave_v]})
             channels.append({"sampler": len(samplers) - 1, "target": {"node": esq.idx[hueso], "path": camino}})
         anims.append({"name": clip, "samplers": samplers, "channels": channels})
     doc = {"asset": {"version": "2.0", "generator": "tools/modelos/protagonista.py"},
@@ -725,17 +736,82 @@ def ver(salida, log=print):
     log("escrito %s" % salida)
 
 
+def leer_mudas():
+    """Las piezas de las cuatro mudas como las dibuja el juego (sus GLB, ruta_muda): {muda: [(v, f, el color de cada
+    cara: su textura en el centro de su UV), ...]}, en el orden de PIEZAS (la base, con el moño al final)."""
+    import patron
+    out = {}
+    for n in MUDAS:
+        doc, bb = patron.leer(ruta_muda(n))
+        bv = doc["bufferViews"][doc["images"][0]["bufferView"]]
+        o = bv.get("byteOffset", 0)
+        img = np.asarray(Image.open(io.BytesIO(bb[o:o + bv["byteLength"]])).convert("RGB"), float)
+        h, w = img.shape[:2]
+        piezas = []
+        for pr in doc["meshes"][0]["primitives"]:
+            a = pr["attributes"]
+            v = patron.acc(doc, bb, a["POSITION"]).astype(float)
+            f = patron.acc(doc, bb, pr["indices"]).reshape(-1, 3).astype(np.int64)
+            uv = patron.acc(doc, bb, a["TEXCOORD_0"]).astype(float)[f].mean(1)
+            col = img[np.clip((uv[:, 1] * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1)]
+            piezas.append((v, f, col))
+        out[n] = piezas
+    return out
+
+
+def combinacion(mudas, eleccion):
+    """Una combinacion de piezas en una sola malla: eleccion, la muda de la cabeza, el torso, las piernas y los pies
+    (indices de MUDAS). Con la cabeza de la base, su moño (sin casco rigido: src/sim/mudas.c)."""
+    elegidas = [mudas[MUDAS[m]][k] for k, m in enumerate(eleccion)]
+    if eleccion[CABEZA] == 0:
+        elegidas.append(mudas["base"][len(PIEZAS)])
+    vs, fs, cs, n = [], [], [], 0
+    for v, f, c in elegidas:
+        vs.append(v)
+        fs.append(f + n)
+        cs.append(c)
+        n += len(v)
+    return np.concatenate(vs), np.concatenate(fs), np.concatenate(cs)
+
+
+def ficha(salida, tam=150, log=print):
+    """Las 256 combinaciones de frente (de sus GLB: leer_mudas), en 16 filas (la muda de la cabeza y la del torso) por
+    16 columnas (la de las piernas y la de los pies). Las letras: b (la base), c (cuero), a (acolchado), h (hierro)."""
+    mudas = leer_mudas()
+    letra = "bcah"
+    margen = 70
+    out = Image.new("RGB", (margen + 16 * tam, margen + 16 * tam), (30, 30, 30))
+    dr = ImageDraw.Draw(out)
+    pares = list(itertools.product(range(len(MUDAS)), repeat=2))
+    for j, (pi, pe) in enumerate(pares):
+        dr.text((margen + j * tam + tam // 2 - 30, 8), "piernas %s" % letra[pi], fill=(220, 220, 220))
+        dr.text((margen + j * tam + tam // 2 - 30, 26), "pies %s" % letra[pe], fill=(220, 220, 220))
+    for i, (ca, to) in enumerate(pares):
+        dr.text((6, margen + i * tam + tam // 2 - 18), "cabeza %s" % letra[ca], fill=(220, 220, 220))
+        dr.text((6, margen + i * tam + tam // 2), "torso %s" % letra[to], fill=(220, 220, 220))
+        for j, (pi, pe) in enumerate(pares):
+            v, f, c = combinacion(mudas, (ca, to, pi, pe))
+            out.paste(dibujo(v, f, "frente", col=c, tam=tam, caja=((-0.5, -0.03), (0.5, 1.83))),
+                      (margen + j * tam, margen + i * tam))
+    out.save(salida)
+    log("escrito %s: %d combinaciones" % (salida, len(pares) ** 2))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="orden", required=True)
     sub.add_parser("armar", help="las cuatro mudas, cortadas en sus piezas, en assets/models/personaje/narrativo")
     v = sub.add_parser("ver", help="el esqueleto en cada malla y unas poses")
     v.add_argument("png")
+    fi = sub.add_parser("ficha", help="las 256 combinaciones de piezas, de sus GLB")
+    fi.add_argument("png")
     a = ap.parse_args()
     if a.orden == "armar":
         armar()
     elif a.orden == "ver":
         ver(a.png)
+    elif a.orden == "ficha":
+        ficha(a.png)
 
 
 if __name__ == "__main__":

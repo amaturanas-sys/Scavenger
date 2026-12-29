@@ -108,6 +108,27 @@ La luz de los cuerpos, los animales y el equipo la pone un shader (`src/world/mo
 la del cielo y la del suelo (hemisférica) y la del sol (direccional), con la pose de cada cuadro. Sin el shader
 (OpenGL 1.1 o 2.1), se ven como antes, con la luz horneada en el color.
 
+## El protagonista por piezas
+
+El jugador no lleva un cuerpo entero sino cuatro piezas (la cabeza, el torso, las piernas y los pies), cada una de una
+de sus cuatro mudas. Las arma `tools/modelos/protagonista.py armar` con las mallas y las imágenes de
+`arte/fuentes/protagonista`:
+- **Las mudas:** la base (`personaje.narrativo.protagonista`: el taparrabos, descalzo y con el moño) y las de cuero, la
+  acolchada y la de hierro (`personaje.narrativo.protagonista_cuero`, `_acolchado` y `_hierro`).
+- **El esqueleto:** el de la base en las cuatro, con los 56 huesos del maniquí y las proporciones del cuerpo común. La
+  base lleva los clips del cuerpo común, sin los `yacer_*`. Las otras tres no llevan clips: el juego las mueve con la
+  pose de la base (`props_draw_worn`).
+- **Las piezas:** cada GLB tiene una primitiva por pieza, en ese orden; la base tiene una quinta, el moño. Las cuatro
+  mudas se cortan en los mismos tres planos (el cuello, la cintura y la rodilla) y cada borde se tapa. Así una pieza
+  de una muda calza con la vecina de cualquier otra: son 256 combinaciones, y `protagonista.py ficha <png>` las
+  dibuja de frente.
+- **Cuál se ve:** la decide lo que lleva puesto (`src/sim/mudas.c`): la armadura antes que la ropa, y las grebas antes
+  que las botas. Un casco rígido va sobre la cabeza de la base, sin el moño; la coraza del culto va aparte. En el
+  juego, `props_set_mesh_mask` elige qué primitivas de cada GLB se dibujan.
+
+Las mudas son solo del jugador: la tropa y la gente siguen con sus 68 personas. `humanoide.py` no rehace al
+protagonista, y `jinete.py` guarda la holgura del jinete (`HOLGURA`), porque el taparrabos de la base no deja medirla.
+
 ## Variantes por estación
 
 Un modelo puede traer variantes estacionales junto al base, con el sufijo `@estacion`:

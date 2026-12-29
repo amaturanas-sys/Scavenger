@@ -13,7 +13,7 @@ y en metros (el cuerpo mide 1.70 m). Sin el, lo lee de ahi. Despues:
 - arma la silla (accesorio.arreo.silla_montar): la de la referencia, a la escala del cuerpo, reducida, de cuero y con
   los estribos de hierro; el frente a +X y el origen en la base (lo mas bajo de los estribos);
 - escribe src/world/monturas.inc: donde esta el asiento en el modelo de la silla y cuanto sube la pelvis del jinete
-  sobre el asiento (holgura: la del protagonista, de la entrepierna a la pelvis).
+  sobre el asiento (HOLGURA: la del protagonista, de la entrepierna a la pelvis).
 El juego pone la silla y al jinete en el hueso asiento de cada montura (rigs.py, con asiento_de: el mismo lugar del
 lomo que en la referencia y la pelvis del jinete encima). La pose del jinete (humanoide.py, _montar) lleva los pies a
 los estribos (estribos_del_jinete)."""
@@ -35,6 +35,14 @@ INC = os.path.join(ROOT, "src", "world", "monturas.inc")
 SILLA = "accesorio.arreo.silla_montar"
 PROTAGONISTA = os.path.join(ROOT, "assets", "models", "personaje", "narrativo", "protagonista.glb")
 ALTO_CUERPO = 1.70  # m: el cuerpo de la referencia (el comun del juego)
+# Cuanto sube la pelvis del jinete sobre su entrepierna (m): sentado, la entrepierna va en el asiento y la pelvis, eso
+# mas arriba. Medida con holgura() en el protagonista hasta la v0.27 (la pelvis a 0.967 m y la entrepierna a 0.782 m).
+# El de ahora (protagonista.py: cuatro piezas y el mono) lleva un taparrabos que le cuelga entre las piernas hasta
+# 0.54 m y tapa la entrepierna, asi que no se mide en el. Montado, el de ahora se sienta bien con ella. Con ella estan
+# las monturas (su hueso asiento, rigs.py) y src/world/monturas.inc. PELVIS: lo alto de la pelvis de aquel, la escala
+# de estribos_del_jinete (la pose _montar de humanoide.py).
+HOLGURA = 0.1849
+PELVIS = 0.967002
 NODOS = {"cuerpo": 0, "silla": 10, "caballo": 12}  # en la referencia del usuario
 CUERO, HIERRO = np.array([112.0, 70.0, 40.0]), np.array([82.0, 80.0, 78.0])
 # Del marco de la referencia (el frente a +Z, la izquierda a +X) al del juego (rigs.G).
@@ -121,22 +129,28 @@ def medido():
 
 
 def _pelvis(ruta=PROTAGONISTA):
-    """La pelvis del protagonista en su pose de reposo (m) y su malla."""
+    """La pelvis del protagonista en su pose de reposo (m) y su malla (todas sus primitivas: el protagonista va en
+    piezas)."""
     doc, b = patron.leer(ruta)
     sk = doc["skins"][0]
     nombres = [doc["nodes"][j].get("name") for j in sk["joints"]]
     B = np.linalg.inv(patron.acc(doc, b, sk["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1))
-    return B[nombres.index("pelvis")][:3, 3], patron.acc(doc, b, doc["meshes"][0]["primitives"][0]["attributes"]["POSITION"]).astype(float)
+    v = [patron.acc(doc, b, p["attributes"]["POSITION"]).astype(float) for p in doc["meshes"][0]["primitives"]]
+    return B[nombres.index("pelvis")][:3, 3], np.concatenate(v)
 
 
 def pelvis_del_protagonista():
-    """Lo alto de la pelvis del protagonista en su pose de reposo (m): la escala de estribos_del_jinete."""
-    return float(_pelvis()[0][1])
+    """Lo alto de la pelvis del jinete con que se midio HOLGURA, en su pose de reposo (m): la escala de
+    estribos_del_jinete."""
+    return PELVIS
 
 
-def holgura(ruta=PROTAGONISTA):
-    """Cuanto sube la pelvis del protagonista sobre su entrepierna (en su pose de reposo): sentado, la entrepierna va en
-    el asiento y la pelvis, eso mas arriba."""
+def holgura(ruta=None):
+    """Cuanto sube la pelvis del jinete sobre su entrepierna (en su pose de reposo): sentado, la entrepierna va en el
+    asiento y la pelvis, eso mas arriba. Sin ruta, HOLGURA (la del protagonista); con ruta, medida en ese cuerpo (lo
+    mas bajo de su malla bajo la pelvis: sin nada que le cuelgue entre las piernas)."""
+    if ruta is None:
+        return HOLGURA
     pelvis, v = _pelvis(ruta)
     cerca = v[(np.abs(v[:, 0] - pelvis[0]) < 0.05) & (np.abs(v[:, 2] - pelvis[2]) < 0.025) & (v[:, 1] > 0.5 * pelvis[1])]
     return float(pelvis[1] - cerca[:, 1].min())
