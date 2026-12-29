@@ -579,6 +579,8 @@ void menu_draw(TitleMenu *m, bool in_game, const char *version, int w, int h) {
     // Fondo: las estelas en la estepa (o la partida oscurecida, en la pausa).
     if (in_game) {
         DrawRectangle(0, 0, w, h, (Color){ 10, 7, 5, 190 });
+    } else if (m->scene) { // el video y la loma (title_scene.c), ya dibujados: abajo, un poco mas oscuro para leer
+        DrawRectangleGradientV(0, h / 2, w, h - h / 2, (Color){ 10, 7, 5, 0 }, (Color){ 10, 7, 5, 140 });
     } else if (m->background.id) {
         float drift = sinf(m->time * 0.05f) * 6.0f; // la camara respira apenas
         DrawTexturePro(m->background, (Rectangle){ 8.0f + drift, 4, (float)m->background.width - 16, (float)m->background.height - 8 },
@@ -592,7 +594,7 @@ void menu_draw(TitleMenu *m, bool in_game, const char *version, int w, int h) {
     case MENU_TITLE:
     case MENU_PAUSE: {
         bool title = m->screen == MENU_TITLE;
-        if (m->emblem.id) { // el logo (con el nombre del juego), con un brillo que va y viene
+        if (m->emblem.id && !(title && m->scene_logo)) { // el logo (con el nombre del juego), con un brillo que va y viene
             float k = 0.9f + 0.1f * sinf(m->time * 1.3f);
             Color tint = { (unsigned char)(255 * k), (unsigned char)(255 * k), (unsigned char)(245 * k), 255 };
             float ew = title ? 168.0f : 96.0f, eh = ew * (float)m->emblem.height / (float)m->emblem.width;
@@ -600,7 +602,7 @@ void menu_draw(TitleMenu *m, bool in_game, const char *version, int w, int h) {
                            (Rectangle){ w / 2.0f - ew / 2.0f, title ? 14.0f : 18.0f, ew, eh }, (Vector2){ 0, 0 }, 0.0f, tint);
         }
         // El nombre del juego va en el logo; sin logo, en letras (no se traduce).
-        if (title && !m->emblem.id) ui_text_centered(GAME_TITLE, w / 2, 156, 30, UI_GOLD_LIGHT);
+        if (title && !m->emblem.id && !m->scene_logo) ui_text_centered(GAME_TITLE, w / 2, 156, 30, UI_GOLD_LIGHT);
         if (!title) ui_text_centered(T("Pausa"), w / 2, 120, 20, UI_GOLD_LIGHT);
         if (title) ui_text_centered(GAME_SUBTITLE, w / 2, 190, 10, UI_TURQ_LIGHT);
         if (title) draw_items(m, TITLE_ITEMS, TITLE_ICONS, TITLE_HINTS, TITLE_COUNT);

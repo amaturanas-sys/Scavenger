@@ -60,6 +60,7 @@
 #include "game/water_game.h"
 #include "game/world_game.h"
 #include "game/title_menu.h"
+#include "game/title_scene.h"
 #include "game/hazards_game.h"
 #include "game/player.h"
 #include "platform.h"
@@ -1834,6 +1835,9 @@ int main(int argc, char **argv) {
     // directo a la partida salvo que pidan el menu (--menu, --instructivo, --huecos).
     TitleMenu menu;
     menu_init(&menu);
+    static TitleScene title_scene; // la pantalla de inicio: el video, la loma con la yurta y el logo en 3D
+    menu.scene = ts_init(&title_scene, &g_props, &g_inventory);
+    menu.scene_logo = ts_has_logo(&title_scene);
     icons_load();
     bool in_game = gallery_mode || (shot_path && !start_menu);
     if (!in_game) menu_open(&menu, MENU_TITLE);
@@ -2721,6 +2725,7 @@ int main(int argc, char **argv) {
         }
         }
         if (cv_cutscene_transition()) cv_draw_transition(VIRTUAL_W, VIRTUAL_H, platform_touch_ui() || g_force_touch); // el negro de la entrada (o el fade-in de adentro)
+        if (!in_game && menu_visible(&menu)) ts_draw(&title_scene, (float)GetTime(), VIRTUAL_W, VIRTUAL_H, menu.screen == MENU_TITLE);
         menu_draw(&menu, in_game,
                   TextFormat("v%s (build %d) · %d fps%s", ESTEPA_VERSION, ESTEPA_BUILD_CODE, GetFPS(),
                              in_game ? TextFormat(" · %s: %+d", T(overlord.name), (int)overlord.relation) : ""),
@@ -2828,6 +2833,7 @@ int main(int argc, char **argv) {
     icons_unload();
     settings_free();
     menu_unload(&menu);
+    ts_unload(&title_scene);
     if (gallery_mode) gallery_unload(&gallery);
     props_unload(&g_props);
     fxg_unload();

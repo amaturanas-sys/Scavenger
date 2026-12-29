@@ -1837,6 +1837,31 @@ def test_campamento(tmp):
         assert par.get("textura") == C.TEXTURA and par.get("cascara") is True, (mid, par)
 
 
+def test_titulo(tmp):
+    """La pantalla de inicio (src/game/title_scene.c): el video (assets/ui/fondo_titulo.gif) es de 320 x 180, con a lo
+    sumo 256 colores en todos sus cuadros (el juego los guarda como indices de esa paleta), y vuelve sin saltar: del
+    ultimo cuadro al primero cambia lo que de un cuadro al siguiente. El logo (assets/ui/logo.glb, de titulo.py) mide 2 m
+    de ancho, con a lo sumo titulo.TRIS triangulos y su textura de a lo sumo 256 px, y sin la luz horneada (los
+    vertices, blancos: en la pantalla mira a la camara)."""
+    import titulo
+    gif = Image.open(os.path.join(HERE, "..", "..", "assets", "ui", "fondo_titulo.gif"))
+    assert gif.size == (320, 180) and gif.n_frames >= 60, (gif.size, gif.n_frames)
+    cuadros = []
+    for k in range(gif.n_frames):
+        gif.seek(k)
+        cuadros.append(np.asarray(gif.convert("RGB")).astype(np.int32))
+    todos = np.concatenate([(f[..., 0] << 16 | f[..., 1] << 8 | f[..., 2]).ravel() for f in cuadros])
+    assert len(np.unique(todos)) <= 256, len(np.unique(todos))
+    pasos = [np.abs(cuadros[k + 1] - cuadros[k]).mean() for k in range(len(cuadros) - 1)]
+    vuelta = np.abs(cuadros[0] - cuadros[-1]).mean()
+    assert vuelta <= 1.25 * max(pasos), (vuelta, max(pasos))
+    with open(titulo.SALIDA, "rb") as f:
+        g, pos, col = faces_of(f.read())
+    lo, hi = pos.reshape(-1, 3).min(axis=0), pos.reshape(-1, 3).max(axis=0)
+    assert g.triangulos() <= titulo.TRIS and abs((hi[2] - lo[2]) - titulo.MEDIDAS[0]) < 0.02, (g.triangulos(), hi - lo)
+    assert all(w <= 256 and h <= 256 for _, w, h in g.imagenes()) and col.min() >= 254, (g.imagenes(), col.min())
+
+
 def main():
     tests = [test_convertir, test_convertir_textura, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -1852,7 +1877,7 @@ def main():
              test_rigs_escribir_textura, test_brutos_quitar_humo, test_brutos_hornear, test_posturas,
              test_protagonista_partir, test_protagonista_tapar, test_protagonista_mudas, test_jinete_holgura,
              test_humanoide_no_pisa_al_protagonista, test_protagonista_faldon, test_protagonista_hoja,
-             test_hornear_cascara, test_campamento]
+             test_hornear_cascara, test_campamento, test_titulo]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:
