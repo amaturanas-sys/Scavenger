@@ -1464,6 +1464,9 @@ int main(int argc, char **argv) {
     int start_equip_tab = -1; // prueba: pestaña del equipo (1 ropa, 2 joyas, 3 tatuajes)   // prueba: menu de acciones (L) abierto en esa pestaña
     bool start_loot = false; // prueba: bolsas de botin delante
     bool start_inv = false, start_equip = false; // pruebas: guardar al final en ese hueco / cargar al empezar
+    const char *start_wear[8];  // --puesto id (prueba): lo que se pone el jugador, armadura o ropa (hasta 8)
+    int start_wears = 0;
+    bool start_bare = false;    // --desnudo (prueba): sin armadura ni ropa, salvo lo de --puesto (las mudas del protagonista)
     float start_x = 0.0f, start_z = 0.0f;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--screenshot") && i + 1 < argc) shot_path = argv[++i];
@@ -1596,6 +1599,10 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--guardar")) start_pause = 2;
         else if (!strcmp(argv[i], "--controles")) start_pause = 3;
         else if (!strcmp(argv[i], "--equipo")) start_equip = true;
+        else if (!strcmp(argv[i], "--puesto") && i + 1 < argc) {
+            if (start_wears < 8) start_wear[start_wears++] = argv[i + 1];
+            i++;
+        } else if (!strcmp(argv[i], "--desnudo")) start_bare = true;
         else if (!strcmp(argv[i], "--autoguardar") && i + 1 < argc) start_save = atoi(argv[++i]) - 1;
         else if (!strcmp(argv[i], "--cargar") && i + 1 < argc) start_load = atoi(argv[++i]) - 1;
         else if (!strcmp(argv[i], "--probar-partidas") && i + 1 < argc) selftest_dir = argv[++i];
@@ -1894,6 +1901,13 @@ int main(int argc, char **argv) {
             }
         }
         if (in_game && input_pressed(IN_HELP)) show_controls = !show_controls;
+        if ((start_bare || start_wears) && frame == 2) { // prueba: lo que lleva puesto el jugador (src/sim/mudas.h)
+            if (start_bare) memset(&g_combat.armor, 0, sizeof g_combat.armor), outfit_clear(&g_actions.outfit);
+            for (int k = 0; k < start_wears; k++)
+                if (!armor_equip(&g_combat.armor, start_wear[k]) && garment_find(start_wear[k]) >= 0)
+                    outfit_wear(&g_actions.outfit, garment_find(start_wear[k]));
+            start_bare = false, start_wears = 0;
+        }
         if ((start_inv || start_equip) && frame == 3) { // prueba: menus de inventario y equipo
             g_actions.inv_open = start_inv;
             g_actions.inv_cont[1] = 99; // a la derecha, el ultimo a mano (el acopio, en el campamento)

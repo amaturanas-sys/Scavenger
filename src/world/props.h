@@ -59,6 +59,9 @@ bool props_takeable(const InvItem *item);
 void props_draw_item(Props *p, const InvItem *item, Vector3 pos, float yaw, float grow);
 // La luz con que se tiñen los modelos (WHITE: como siempre). En una cueva (src/game/cave_game.c), la del lugar.
 void props_set_tint(Color tint);
+// Las mallas (banderas 1 << indice) que se animan y se dibujan de lo que sigue, hasta volver a ~0u (todas): el
+// protagonista por piezas (src/sim/mudas.h), cada una de la muda que va con lo puesto.
+void props_set_mesh_mask(unsigned mask);
 Color props_get_tint(void);
 // El fantasma de una obra por ubicar (src/game/place_game.c): el modelo (o la caja de sus
 // medidas) tenido con tint, translucido.

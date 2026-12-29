@@ -197,6 +197,18 @@ Para un casco nuevo:
    - mirarlo en el juego, de frente, de tres cuartos y de lado, en los cuatro cuerpos:
      `--ver armadura.casco.<nombre> --desde frente|tres_cuartos|lado --cuerpo <id>`.
 
+## El protagonista por piezas
+
+El jugador va en cuatro piezas (la cabeza, el torso, las piernas y los pies), y cada una sale de una de sus cuatro
+mudas: la base, la de cuero, la acolchada y la de hierro (`assets/models/README.md`, «El protagonista por piezas»). Las
+arma `tools/modelos/protagonista.py`, desde `arte/fuentes/protagonista`:
+- `armar` rehace los cuatro GLB. Después va `patron.py hacer` con las corazas y las botas que tienen su
+  `@protagonista` (`git ls-files '*@protagonista.glb'`), que también rehace los anclajes de la cabeza.
+- `ficha <png>` dibuja de frente las 256 combinaciones, para mirarlas.
+- En el juego se miran con `--desnudo` y `--puesto <id>` (`docs/GUIA_IA.md`, sección 7).
+
+`humanoide.py` no lo rehace: con su id, se niega.
+
 ## Dependencias
 
 `pip install -r tools/modelos/requirements.txt` (numpy, scipy, trimesh, fast-simplification,

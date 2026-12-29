@@ -461,9 +461,12 @@ def estatura(clase):
     return float(next(it for it in items if it["id"] == "personaje.base." + clase)["medidas_m"].split("x")[1])
 
 
-def pesos_por_partes(esq, PT, v, f, alto):
+def pesos_por_partes(esq, PT, v, f, alto, pose_a=False):
     """Cada vertice (en la pose T), a los dos huesos mas cercanos de su parte del cuerpo (brazo, pierna, torso, cabeza;
-    como humanoide.armar), suavizado sobre la malla: el paso de un hueso a otro se reparte en varios triangulos."""
+    como humanoide.armar), suavizado sobre la malla: el paso de un hueso a otro se reparte en varios triangulos. pose_a:
+    la malla tiene los brazos caidos (el protagonista, tools/modelos/protagonista.py): el brazo no es lo que esta a la
+    altura de los hombros, sino lo que queda mas cerca de sus huesos que de los del tronco y las piernas (si no, la punta
+    de los dedos, bajo la entrepierna, iba con el muslo)."""
     import humanoide as H
     import rigs
     i = esq.idx
@@ -477,8 +480,15 @@ def pesos_por_partes(esq, PT, v, f, alto):
     entrepierna = PT[i["thigh_l"]][1] - 0.05 * alto
     cuello = PT[i["neck_01"]][1] + 0.01 * alto
     alto_brazo = v[:, 1] > suelo + 0.6 * alto  # en pose T los brazos van a la altura de los hombros
-    parte = np.where(alto_brazo & (v[:, 0] > PT[i["upperarm_l"]][0] + 0.02 * alto), 2,
-             np.where(alto_brazo & (v[:, 0] < PT[i["upperarm_r"]][0] - 0.02 * alto), 3,
+    brazo_l = alto_brazo & (v[:, 0] > PT[i["upperarm_l"]][0] + 0.02 * alto)
+    brazo_r = alto_brazo & (v[:, 0] < PT[i["upperarm_r"]][0] - 0.02 * alto)
+    if pose_a:
+        def cadena(huesos):
+            return np.min(np.stack([dist(v, PT[i[b]], PT[i[H.TIP[b]]]) for b in huesos], axis=1), axis=1)
+        resto = cadena(["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "thigh_l", "thigh_r", "calf_l", "calf_r"])
+        brazo_l = cadena(["upperarm_l", "lowerarm_l", "hand_l"]) < resto
+        brazo_r = ~brazo_l & (cadena(["upperarm_r", "lowerarm_r", "hand_r"]) < resto)
+    parte = np.where(brazo_l, 2, np.where(brazo_r, 3,
              np.where(v[:, 1] < entrepierna, np.where(v[:, 0] > PT[i["pelvis"]][0], 4, 5), np.where(v[:, 1] > cuello, 1, 0))))
     juntas = np.zeros((len(v), 4), np.int64)
     pesos = np.zeros((len(v), 4))
@@ -564,10 +574,41 @@ def colgados(esq, PT, m, juntas, pesos, alto):
     return out
 
 
-def armar_persona(num, log=print):
+MANO_LARGO = 0.118  # de la muneca a la punta del dedo del medio, en altos del esqueleto (de la raiz a head_leaf, que
+#                    queda bajo la coronilla): 0,108 de la estatura, 19 cm en una persona de 1,75 m
+
+
+def muneca_en_a(esq, T, R, m, lado, sg, pel, alto, guia):
+    """La muneca de una malla con los brazos caidos (pose A: el protagonista, tools/modelos/protagonista.py). guia: el
+    medio de lo que esta mas lejos del cuerpo de ese lado (la mano y el final del antebrazo). La de la pose T (un largo de
+    mano hacia adentro desde la punta, en horizontal) caia entre el brazo y la cadera. El brazo de la malla es lo que queda
+    cerca de la recta del hombro hacia guia, y su punta, lo mas lejos del hombro (dos veces: la segunda, por la recta del
+    hombro a esa punta). La muneca, un largo de mano (MANO_LARGO) antes de la punta, sobre la recta del hombro a ella."""
+    i = esq.idx
+    P, _ = esq.mundo(T, R)
+    h = P[i["upperarm_" + lado]]
+    punta = guia
+    for _ in range(2):
+        eje = (punta - h) / np.linalg.norm(punta - h)
+        rel = m - h
+        t = rel @ eje
+        lejos = np.linalg.norm(rel - np.outer(t, eje), axis=1)
+        brazo = m[(t > 0.1 * alto) & (lejos < 0.06 * alto) & (sg * (m[:, 0] - pel[0]) > 0.0)]
+        if not len(brazo):
+            return guia
+        punta = brazo[np.argmax(np.linalg.norm(brazo - h, axis=1))]
+    return punta - (punta - h) / np.linalg.norm(punta - h) * MANO_LARGO * alto
+
+
+def armar_persona(num, log=print, hombro_malla=None, pose_a=False, plantilla=None, estatura_m=None):
     """La persona #num: la malla de arte/fuentes/personajes en la pose de reposo de su clase (los brazos abajo, de frente a
     +X y en metros), con el esqueleto del maniqui a su medida y sus pesos. Devuelve un dict con todo (escribir_glb lo
-    escribe; posar la mueve con los clips de su clase)."""
+    escribe; posar la mueve con los clips de su clase). hombro_malla: el borde de arriba de los hombros, en las unidades
+    de la malla, si se sabe de otro modo (las mallas en pose A del protagonista, tools/modelos/protagonista.py: con los
+    brazos caidos, la recta de su borde de arriba no lo da). pose_a: los brazos caidos de esas mallas (muneca_en_a y
+    pesos_por_partes; nada cuelga de los brazos, como en la T). plantilla: las traslaciones y los giros locales de donde
+    se parte, en lugar del primer cuadro de Idle_A del maniqui (el protagonista parte de las proporciones del cuerpo
+    comun). estatura_m: la estatura, si no es la de su clase (estatura)."""
     import humanoide as H
     import trimesh
     me = trimesh.load(os.path.join(FUENTES, "modelos", "p%02d.glb" % num), force="mesh")
@@ -576,7 +617,7 @@ def armar_persona(num, log=print):
     v0, f = np.asarray(me.vertices, float), np.asarray(me.faces, np.int64)
     esq = H.Esqueleto(ESQUELETO)
     i = esq.idx
-    T, R = esq.pose_inicial("Idle_A")
+    T, R = esq.pose_inicial("Idle_A") if plantilla is None else (plantilla[0].copy(), plantilla[1].copy())
     P, _ = esq.mundo(T, R)
     # 1. En las medidas del esqueleto: los pies en el suelo y el hombro de la malla en el del esqueleto. Lo de arriba de
     #    la cabeza no cuenta: un gorro alto no achica a la persona.
@@ -604,6 +645,8 @@ def armar_persona(num, log=print):
         y_ante = linea_brazos(0.55)
         creible = 0.74 <= (y_ante - lo[1]) / (hi[1] - lo[1]) <= HOMBRO_TOPE
         y_brazos = y_ante if creible else lo[1] + HOMBRO_TOPE * (hi[1] - lo[1])
+    if hombro_malla is not None:
+        y_brazos = float(hombro_malla)
     suelo = P[i["root"]][1]
     alto = P[i["head_leaf"]][1] - suelo
     hombro = 0.5 * (P[i["upperarm_l"]][1] + P[i["upperarm_r"]][1]) - suelo + HOMBRO_GROSOR * alto
@@ -618,6 +661,8 @@ def armar_persona(num, log=print):
         tip = m[:, 0].max() if sg > 0 else m[:, 0].min()
         brazo = m[sg * (m[:, 0] - pel[0]) > 0.75 * abs(tip - pel[0])]
         muneca = np.array([tip - sg * 0.11 * alto, brazo[:, 1].mean(), brazo[:, 2].mean()])
+        if pose_a:
+            muneca = muneca_en_a(esq, T, R, m, lado, sg, pel, alto, brazo.mean(0))
         P, _ = esq.mundo(T, R)
         h = P[i["upperarm_" + lado]]
         largo = np.linalg.norm(P[i["lowerarm_" + lado]] - h) + np.linalg.norm(P[i["hand_" + lado]] - P[i["lowerarm_" + lado]])
@@ -650,8 +695,8 @@ def armar_persona(num, log=print):
         f[[c for c, _ in web]] = len(v0) + np.arange(3 * len(web)).reshape(-1, 3)
         v0, m = np.vstack([v0, v0[extra]]), np.vstack([m, m[extra]])
         log("  %d membranas, sin area" % len(web))
-    juntas, pesos = pesos_por_partes(esq, PT, m, f, alto)
-    colgado = colgados(esq, PT, m, juntas, pesos, alto)
+    juntas, pesos = pesos_por_partes(esq, PT, m, f, alto, pose_a)
+    colgado = [] if pose_a else colgados(esq, PT, m, juntas, pesos, alto)
     # 3. El reposo de su clase: la T con los brazos abajo y un poco abiertos, de frente a +X (un cuarto de vuelta en la
     #    raiz) y en metros: el hombro, a la altura del de una persona de la estatura de su clase (estatura), con el
     #    esqueleto entero a esa escala (el juego lleva los clips de la clase a su medida, como posar). Lo que lleve sobre
@@ -666,7 +711,7 @@ def armar_persona(num, log=print):
     raiz = i["root"]
     yaw = np.array([0.0, np.sin(np.pi / 4), 0.0, np.cos(np.pi / 4)])
     RI[raiz] = H.qmul(yaw, RI[raiz])
-    s = HOMBRO_ESTATURA * estatura(clase_de(num)) / hombro
+    s = HOMBRO_ESTATURA * (estatura_m or estatura(clase_de(num))) / hombro
     TI = TI * s
     PI, QI = esq.mundo(TI, RI)
 
@@ -714,7 +759,7 @@ def armar_persona(num, log=print):
     log("#%02d (%s): %d triangulos, de %.3f a %.3f m, %.2f m de ancho" % (num, clase_de(num), len(f), vi[:, 1].min(),
         vi[:, 1].max(), np.ptp(vi[:, 2])))
     return dict(num=num, v=vi, f=f, juntas=juntas, pesos=pesos, esq=esq, TI=TI, RI=RI, PI=PI, QI=QI, MI=MI, v0=v0,
-                lo=lo, hi=hi, clase=clase_de(num), k=k, s=s, centro=centro, pel=pel, suelo=suelo, PT=PT)
+                lo=lo, hi=hi, clase=clase_de(num), k=k, s=s, centro=centro, pel=pel, suelo=suelo, PT=PT, QT=QT, m=m)
 
 
 # ------------------------------------------------------------------ la textura por partes
@@ -1133,9 +1178,10 @@ def acercar(c, ref, rng, k=12, peso=ACERCAR):
 PINTADAS = os.path.join(FUENTES, "pintadas")
 
 
-def leer_pintada(num, carpeta=PINTADAS):
-    """La persona pintada: (vertices, caras, uv de cada vertice, textura RGB (alto, ancho, 3)), o None si no esta."""
-    ruta = os.path.join(carpeta, "p%02d.glb" % num)
+def leer_pintada(num, carpeta=None):
+    """La persona pintada: (vertices, caras, uv de cada vertice, textura RGB (alto, ancho, 3)), o None si no esta. La
+    carpeta, si no se da, la de PINTADAS al llamarla (tools/modelos/protagonista.py la cambia)."""
+    ruta = os.path.join(carpeta or PINTADAS, "p%02d.glb" % num)
     return glb_pintado(ruta) if os.path.exists(ruta) else None
 
 

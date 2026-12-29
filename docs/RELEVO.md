@@ -7,22 +7,23 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.27.1, los restos en las cuevas, las posturas de los caídos y el lingote de cobre (lo que quedó
-  afuera de los naufragios, que el usuario decidió el 28/12, y las ocho referencias de posturas que pasó ese día; desde
-  `claude/scavenger-meal-prep-3f4kri`), en un solo PR con su release, como pidió:
-  - las posturas de las referencias (`arte/fuentes/restos`), hechas clips quietos del cuerpo común y del de la mujer por
-    `tools/modelos/posturas.py` (`yacer_*`): para los esqueletos (`restos_postura`, `restos_sentada`) y los soldados de
-    las tierras quemadas (`quemada_postura`, dos de cada tres en las nuevas); la del que cae sobre un madero queda para
-    más adelante (pide algo de medio metro donde apoyarse);
-  - esqueletos en el suelo de las cuevas abandonadas (el primero, junto al derrumbe bajo el agujero) y de algunas guaridas
-    (`CDEC_SKELETON`, al final de `cave_decor`), uno sentado contra la pared en la mitad de las abandonadas
-    (`CDEC_SKELETON_SEATED`) y el preso que murió en su celda vacía, sentado y encogido (`cave_cell_remains`); ver
-    [PLAN_CUEVAS_GRANDES.md](PLAN_CUEVAS_GRANDES.md), sección 7;
-  - el lingote de cobre (`utileria.material.lingote_cobre`): se funde en el horno de bronce (`CRAFT_SMELT_COPPER`) y es
-    la carga de los pecios;
-  - la marca de la veta en el mapa, que con otra marca cualquiera no se ponía (`forge_update` pasaba la hora como radio);
-  - la hierba alta que tapa los restos queda así, a propósito ([MUNDO.md](MUNDO.md), «Los naufragios»).
+- **La versión:** v0.28.0, el protagonista por piezas (lo pidió el usuario el 28/12, con sus cuatro mallas y sus cuatro
+  imágenes; desde `claude/scavenger-meal-prep-3f4kri`), en su PR, que espera el OK del usuario para fusionar y publicar:
+  - las cuatro mudas (la base, la de cuero, la acolchada y la de hierro), pintadas desde su imagen, armadas con un solo
+    esqueleto y cortadas en cabeza, torso, piernas y pies con los bordes tapados (`tools/modelos/protagonista.py`); la
+    ficha de las 256 combinaciones sale con `protagonista.py ficha <png>`;
+  - el jugador viste cada pieza con la muda de lo que lleva puesto (`src/sim/mudas.c`, `props_set_mesh_mask`). El
+    usuario eligió eso, que sea solo el jugador (la tropa y la gente siguen con sus 68 personas) y las armaduras: los
+    cascos, los petos, las botas y las grebas. Los faldares, que no eligió, van a las piernas de su muda; si no los
+    quiere, se sacan de la tabla de `mudas.c`;
+  - los cascos rígidos, calzados en la cabeza nueva (`anclajes.inc`) y sin el moño; la coraza del culto, aparte; las
+    corazas y las botas `@protagonista`, rehechas con `patron.py hacer`;
+  - la holgura del jinete, fija en `jinete.py` (`HOLGURA` y `PELVIS`, las del protagonista de antes: el taparrabos nuevo
+    tapa la entrepierna y no deja medirla); `humanoide.py` se niega a rehacer al protagonista.
 
+  Antes, la v0.27.1, los restos en las cuevas, las posturas de los caídos y el lingote de cobre, con su PR y su release:
+  las posturas de las ocho referencias del usuario (`yacer_*`), los esqueletos de las cuevas y de las celdas, el lingote
+  de cobre y la marca de la veta en el mapa.
   Antes, la v0.27.0, los naufragios y los restos (desde `claude/scavenger-meal-prep-3f4kri`), con su PR y su release:
   de 16 a 18 naufragios por mundo en la orilla del agua abierta, con las piezas, el esqueleto y el escudo de mimbre, el
   pavés y la guja del usuario. Antes, la
@@ -411,6 +412,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** el protagonista por piezas, con las cuatro mallas y las cuatro imágenes del usuario (v0.28.0). `tools/modelos/protagonista.py` las pinta, las arma con un solo esqueleto y las corta en cabeza, torso, piernas y pies, a la misma altura y con los bordes tapados (256 combinaciones). El jugador viste cada pieza con la muda de lo que lleva (`src/sim/mudas.c`). Los cascos rígidos y las corazas y botas `@protagonista` salen de nuevo con `patron.py`. `jinete.py` queda con la holgura fija y `humanoide.py` ya no pisa al protagonista. Pruebas: `test_mudas_por_lo_puesto` y cinco en `test_modelos.py`. Pendiente: el OK del usuario para fusionar y publicar.
 - **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** las posturas de los caídos, con las ocho referencias que pasó el usuario (v0.27.1, en el mismo PR y la misma release, como pidió): `tools/modelos/posturas.py` hace ocho clips quietos del cuerpo común y del de la mujer (`yacer_*`: seis tendidas y dos sentadas, ya apoyados en el suelo; la del que cae sobre un madero queda para más adelante); los esqueletos yacen en las seis tendidas y en la del final de `morir` (`restos_postura`); los soldados de las tierras quemadas suman las seis (1109 de 1623 con las semillas 1206, 7 y 42); el preso de la celda, ahora sentado y encogido contra el muro (tendido no cabía); uno sentado contra la pared en la mitad de las abandonadas (131 de 263 con cuarenta semillas, `CDEC_SKELETON_SEATED`); los lugares `--ir quemada-<región>-caidos` y `--cueva abandonada:esqueleto_sentado`, las capturas `restos_sentado` y `quemadas_caidos`, y las de los restos, rehechas. Pruebas nuevas: `test_cuevas_esqueleto_sentado`, `test_posturas_caidos` y `test_posturas` (`tools/modelos/test_modelos.py`). Sigue: lo de «Ahora».
 - **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** lo que quedó afuera de los naufragios, decidido por el usuario (v0.27.1): esqueletos en el suelo de las cuevas abandonadas (el primero junto al derrumbe bajo el agujero; las 15 de las semillas 1206, 7 y 42 tienen) y de algunas guaridas (19 de 61), y el preso que murió en su celda vacía (20 de 32 celdas vacías en las abandonadas, 18 de 53 en las habitadas), tendidos con su medio en su lugar (`ng_draw_esqueleto_tendido`); el lingote de cobre (vale 11, se funde en el horno de bronce con 2 de mineral y 1 de carbón, y lo cargan los pecios); la marca de la veta en el mapa, arreglada; la hierba que tapa los restos, documentada como a propósito; y las tareas C1 a C16 de las cuevas, marcadas como hechas en el ROADMAP. Pruebas nuevas: `test_lingote_cobre` y `test_cuevas_esqueletos`. Sigue: lo de «Ahora».
 - **2026-12-28 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** los naufragios y los restos, pedido del usuario con sus mallas y sus imágenes (v0.27.0). Las nueve mallas y diez imágenes, en `arte/fuentes/naufragios` y `arte/fuentes/props` con su procedencia; pintadas con `hunyuan_pintar.py --naufragios`. El escudo de mimbre, el pavés y la guja (enderezada), con `patron.py`. El esqueleto, con el del cuerpo común (`brutos.py esqueleto`, `person_class`), tendido solo en las cinco posturas de los caídos del todo (`RESTOS_POSTURAS`). Los naufragios (`place_wrecks`, `world_river_open`, `world_lake_open`): de 16 a 18 por mundo, en seco con el agua alta (`WORLD_WRECK_FLOOD`), con sus esqueletos, sus ánforas y su botín, que F registra una vez (`naufragios_game.c`, `GameActions.naufragios`); los restos de las ruinas, sin nada encima (`restos_en_sitio`, `bk_site_variant`), y uno de cada cuatro caídos de las tierras quemadas. Pruebas nuevas: `test_naufragios_mundo`, `test_naufragios_restos_botin` y `test_restos_ruinas`. Las capturas, en CAPTURAS.md. Queda para decidir: los restos en las cuevas.

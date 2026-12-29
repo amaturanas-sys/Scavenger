@@ -22,7 +22,8 @@
   (llevar, hablar, lanzar, arrojar la lanza, forjar, el remate, construir, curar, encender, ensillar, cocinar), llevados
   al maniqui como los de la malla; a una malla sin clips (el maniqui femenino), tambien idle, caminar y correr.
 
-Lo que hace, para cada id del inventario (personaje.base.cuerpo_comun, personaje.narrativo.protagonista...):
+Lo que hace, para cada id del inventario (personaje.base.cuerpo_comun, personaje.base.cuerpo_mujer...; el
+protagonista no: sus cuatro mudas salen de protagonista.py, por piezas):
 1. Pone el esqueleto en pose T (desde el primer cuadro de Idle_A, girando cada hueso de los brazos y las piernas lo
    minimo) con los brazos y las piernas del largo de los de la malla.
 2. Reduce la malla a su tris_max, con el color de la textura en cada cara (y la luz del sol horneada, lowres.SUN).
@@ -50,6 +51,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "assets"))
 import inventario  # noqa: E402
 import lowres  # noqa: E402
 
+# El protagonista y sus mudas (personaje.narrativo.protagonista, _cuero...): los arma protagonista.py, no esto.
+PROTAGONISTA = "personaje.narrativo.protagonista"
 # Los clips del juego (assets/animaciones.tsv, rig humanoide) y el de la biblioteca que se usa para cada uno.
 CLIPS = {
     "idle": "Idle_A", "caminar": "Walk", "correr": "Jog", "acechar": "Crouch_Walk", "acechar_idle": "Crouch_Idle",
@@ -1059,6 +1062,10 @@ def main():
         args = args[:i] + [a for a in args[i + 1:] if not a.endswith(".glb")]
     if len(args) < 3:
         raise SystemExit(__doc__)
+    propios = [m for m in args[2:] if m.startswith(PROTAGONISTA)]
+    if propios:
+        raise SystemExit(f"{', '.join(propios)}: sale de tools/modelos/protagonista.py (armar), por piezas; "
+                         "humanoide.py no lo rehace")
     esq = Esqueleto(args[0])
     sintetizar(esq)
     malla_t = malla(args[1])

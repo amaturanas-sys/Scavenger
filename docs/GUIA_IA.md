@@ -390,6 +390,7 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | Un objeto de cerca | `--ver <id del inventario>` (`--desde frente\|tres_cuartos\|lado\|atras` cambia la cámara) |
 | Un casco puesto | `--ver armadura.casco.<nombre> --desde frente` (o `tres_cuartos`, `lado`, `atras`): en la cabeza del maniquí (el cuerpo común, con la pose idle), en su anclaje `GEAR_HEAD`; `--cuerpo personaje.base.cuerpo_mujer` (o `_gigante`, `personaje.narrativo.protagonista`) para otro cuerpo. Que no flote, que no esté inclinado y que la piel gris no asome por el casco |
 | El equipo del patrón puesto | `--ver personaje.base.cuerpo_comun --patron guardado` (o `empunado`; `--patron-atras`, de espaldas): el cuerpo con el equipo de `arte/fuentes/patron`, junto al de la galería. Con un animal (`--ver animal.salvaje.lobo --patron guardado`), una copia animada, con la luz del shader, al lado de la de la galería (`assets/models/README.md`, «El equipo de los humanoides») |
+| El jugador por piezas | `--desnudo` (sin armadura ni ropa) y `--puesto <id>` (una armadura o una prenda del inventario; hasta ocho), en el cuadro 2: cada pieza del jugador (la cabeza, el torso, las piernas y los pies) sale de la muda de lo que lleva puesto (`src/sim/mudas.c`). De frente, con `--vista cerca --giro-camara 160 --frames 70`: `--desnudo` (la base), `--desnudo --puesto armadura.casco.escamas_hierro --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro` (la de hierro entera) o `--desnudo --puesto armadura.casco.oro_padre` (un casco rígido sobre la cabeza de la base, sin el moño). Las 256 combinaciones, sin el juego: `python3 tools/modelos/protagonista.py ficha ficha.png` |
 | Una persona de la gente | `--ver personaje.gente.p05 --patron empunado` (o `guardado`): animada con los clips de su clase, con el arma y el escudo en las manos (guardado, nada: las NPC no llevan nada encima, ni casco ni aljaba) y la textura pintada por partes, de frente y de espaldas (`tools/modelos/personajes.py`); la de la galería, quieta. Con `--enemigos bandidos`, una banda delante del jugador, cada uno con su persona y sus colores (`docs/PLAN_BIBLIOTECAS_Y_MONTURA.md`, «Lo hecho en la fase 3») |
 | A caballo | `--montado quieto`: el jugador en la silla de su caballo, quieto, con los pies en los estribos. Con `lanza`, `pesada`, `parto` o `galope`, al galope tendido (17-20 m/s); con `agotado`, sin correr (galopa a 8-10 m/s); con `trote`, con sigilo (trota a unos 4 m/s). `--giro-camara 90` gira la cámara esos grados alrededor del jinete, que sigue derecho: con 90, de lado, se ven la silla, el asiento, las piernas y las patas del caballo (mejor con `--vista media`). La captura dice el clip y la velocidad de la montura (`Montura: galopar a 17.31 m/s`) |
 | Lo que tarda cada parte | `--perf` con `--screenshot` y `--frames N` (N de 60 para arriba): al terminar, la línea `Rendimiento:` da los ms de CPU por cuadro, desde el cuadro 10, de la simulación, el suelo, los árboles, el decorado, la hierba, la gente, los lugares, la fauna, el agua y la piel (con cuántas pieles y vértices, y cuántas se dibujaron guardadas, sin rehacerlas, por estar lejos). En el juego, el panel de Ctrl+D (o `--diagnostico`) da lo mismo cada medio segundo. Con OpenGL por software, el dibujo cuenta como CPU: lo que vale es la piel y la simulación, o el panel en la tableta (`docs/PLAN_MOTOR_PRESTADO.md`, paso 3) |
@@ -511,7 +512,7 @@ traba.
 *(Lo actualiza quien publica cada versión, Claude Code o Freebuff: la versión, lo último y lo que sigue. El día a
 día entre una versión y otra, lo que quedó a medias y de quién es el turno, en [RELEVO.md](RELEVO.md).)*
 
-- **Versión:** 0.26.0: lo de Freebuff, revisado (en «Hecho», con las de la 0.18.5 a la 0.25.0). La 0.25.0: las texturas de la gente y los brutos. La 0.24.0: el agua estilizada. La 0.23.0: las armas de la gente. La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
+- **Versión:** 0.28.0: el protagonista por piezas (en «Hecho», con las de la 0.18.5 a la 0.27.1). La 0.25.0: las texturas de la gente y los brutos. La 0.24.0: el agua estilizada. La 0.23.0: las armas de la gente. La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
   de cada tipo, los cofres de vóxeles, las rocas y los derrumbes, las fuentes, el lago, los huesos, las antorchas de
   la pared, las celdas, la puerta del calabozo, las escaleras del imperio con su arco, la boca vista desde adentro y
   las cifras de la escena en el diagnóstico. De la 0.15.1 a la 0.18.3, en «Hecho». La 0.15.0: el decorado, las cuencas, los puentes y las colisiones: los 41 modelos de OpenGameArt
@@ -703,7 +704,16 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     (`yacer_*`), para los restos (`restos_postura`, `restos_sentada`) y los soldados de las tierras quemadas
     (`quemada_postura`); el lingote de cobre (`utileria.material.lingote_cobre`), que se funde en el horno de bronce
     (`CRAFT_SMELT_COPPER`) y que cargan los pecios; la marca de la veta en el mapa, que con otra marca cualquiera no se
-    ponía (`forge_update`); y la hierba alta que tapa los restos, a propósito ([MUNDO.md](MUNDO.md), «Los naufragios»).
+    ponía (`forge_update`); y la hierba alta que tapa los restos, a propósito ([MUNDO.md](MUNDO.md), «Los naufragios»);
+  - el protagonista por piezas (v0.28.0): las cuatro mallas y las cuatro imágenes del usuario
+    (`arte/fuentes/protagonista`), pintadas y armadas con un solo esqueleto en cuatro mudas (la base, la de cuero, la
+    acolchada y la de hierro), cortadas en cabeza, torso, piernas y pies con los bordes tapados
+    (`tools/modelos/protagonista.py`: 256 combinaciones). El jugador viste cada pieza con la muda de lo que lleva
+    puesto (`src/sim/mudas.c`, `props_set_mesh_mask`): los cascos, las corazas, los faldares, las botas y las grebas de
+    cuero, fieltro y hierro, y la ropa. Los demás cascos van rígidos sobre la cabeza de la base, sin el moño, calzados
+    en la cabeza nueva (`anclajes.inc`); la coraza del culto, aparte. La holgura del jinete queda fija
+    (`jinete.HOLGURA`), y `humanoide.py` no rehace al protagonista ([assets/models/README.md](../assets/models/README.md),
+    «El protagonista por piezas»).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -747,8 +757,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     murallas de piezas (v0.19.0), el bosque desde arriba (v0.19.1), las ciudadelas del mundo (v0.20.0), las ciudades
     por dentro y por fuera (v0.20.1), las tierras quemadas (v0.21.0), las monturas y los corrales (v0.22.0), las armas
     de la gente (v0.23.0), el agua estilizada (v0.24.0), las texturas de la gente y los brutos (v0.25.0), lo de
-    Freebuff, revisado (v0.26.0), los naufragios y los restos (v0.27.0) y los restos en las cuevas con las posturas de los
-    caídos y el lingote de cobre (v0.27.1).
+    Freebuff, revisado (v0.26.0), los naufragios y los restos (v0.27.0), los restos en las cuevas con las posturas de los
+    caídos y el lingote de cobre (v0.27.1) y el protagonista por piezas (v0.28.0).
 
 ## 10. Cómo informar al usuario
 

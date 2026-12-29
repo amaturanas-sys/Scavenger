@@ -853,7 +853,7 @@
           "white_mesh(18) 2"
         ]
       },
-      "updated_at": "2026-11-24T19:58:28+00:00"
+      "updated_at": "2026-12-29T05:02:33+00:00"
     },
     "armadura.botas.laminar_cuero": {
       "file": "arte/fuentes/props/modelos/botas_montar.glb",
@@ -874,7 +874,7 @@
           "white_mesh(18) 2"
         ]
       },
-      "updated_at": "2026-11-24T19:58:20+00:00"
+      "updated_at": "2026-12-29T05:02:23+00:00"
     },
     "armadura.casco.bronce": {
       "file": "arte/fuentes/props/modelos/casco_carrilleras.glb",
@@ -1046,7 +1046,7 @@
         "forma": "torso",
         "img": "pectoral_oro-1"
       },
-      "updated_at": "2026-11-24T19:58:13+00:00"
+      "updated_at": "2026-12-29T05:02:15+00:00"
     },
     "armadura.torso.escamas_hierro": {
       "file": "arte/fuentes/props/modelos/laminar_hombreras.glb",
@@ -1065,7 +1065,7 @@
         "tono": "hierro",
         "mezcla": 0.8
       },
-      "updated_at": "2026-11-24T19:57:50+00:00"
+      "updated_at": "2026-12-29T05:01:49+00:00"
     },
     "armadura.torso.fieltro": {
       "file": "arte/fuentes/props/modelos/coraza_faldar.glb",
@@ -1084,7 +1084,7 @@
         "tono": "fieltro",
         "mezcla": 0.85
       },
-      "updated_at": "2026-11-24T19:57:28+00:00"
+      "updated_at": "2026-12-29T05:01:24+00:00"
     },
     "armadura.torso.laminar_cuero": {
       "file": "arte/fuentes/props/modelos/chaleco_largo.glb",
@@ -1102,7 +1102,7 @@
         "img": "chaleco_cuero-1",
         "patron": "white_mesh(3)"
       },
-      "updated_at": "2026-11-24T19:57:03+00:00"
+      "updated_at": "2026-12-29T05:00:54+00:00"
     },
     "escudo.grande.paves": {
       "file": "arte/fuentes/props/modelos/paves.glb",
