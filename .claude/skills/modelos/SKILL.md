@@ -80,6 +80,10 @@ Lo que el juego necesita de un modelo está en `assets/inventario.tsv` (medidas,
      diezmar, lo rugoso de menos de R m aplanado conservando las aristas, con el relieve en la textura. Las murallas y
      los edificios de las ciudades van con `--textura 256 --alisar 0.25` (`tools/modelos/murallas.py`, `ciudades.py`),
      salvo lo que se camina por sus escalones (la escalera y la terraza), que el alisado corre de su lugar.
+   - `--cascara` (con `--textura`): la malla tiene grosor (la pared de fieltro de una yurta de Hunyuan3D), y cada texel
+     se hornea con lo que mira para su lado: la cara de adentro, que ninguna vista de la pintada ve, ya no mancha la de
+     afuera. Así entran las del campamento (`tools/modelos/campamento.py`, que antes lleva el color de cada pintada al de
+     su imagen: Hunyuan3D-2 Paint la deja más oscura). Lo de tela y cuero, sin `--alisar`: su relieve horneado motea.
    - `bajar <id> <fuente.glb>`: solo la conversión, en `build/modelos/`, para probar opciones.
    Cline conoce el mismo paso como `python3 tools/fetch_pipeline_asset.py --url ... --name <id o nombre> --category ...`.
 5. **Mirarlo en el juego**, a escala, con el jugador al lado:

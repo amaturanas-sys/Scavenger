@@ -7,9 +7,25 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.29.0, la gente con su cuerpo y los guerreros legendarios (lo pidió el usuario el 29/12: «carry on
-  with peoples», lo que faltaba de la fase 3 de [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md); desde
+- **La versión:** v0.30.0, los modelos del campamento y la pantalla de inicio (lo pidió el usuario el 29/12, después de
+  la v0.29.0: seis mallas de Hunyuan3D con sus imágenes de Gemini, la malla del armero y el video de fondo; desde
   `claude/scavenger-meal-prep-3f4kri`), en su PR, que espera el OK del usuario para fusionar y publicar:
+  - la pantalla de inicio (`src/game/title_scene.c`): el video del usuario de fondo (`assets/ui/fondo_titulo.gif`,
+    320 x 180 a 12 cuadros por segundo, cada cuadro como índices de su paleta: 6 MB), una loma de pasto con la yurta,
+    el armero con dos lanzas, la guja y dos escudos, un caballo negro (el estepario, teñido) que mira lejos, y el logo
+    en 3D que se mece (`tools/modelos/titulo.py`, `assets/ui/logo.glb`). Sin el video, el título de siempre;
+  - las yurtas común y del jefe, la tienda de cueros (la tienda ligera), la kibitka (la carreta-casa de las ciudades de
+    la estepa: `ciudades.py` ya no trae la suya), la fogata y el armero (nuevo), traídos con
+    `tools/modelos/campamento.py`: el color de cada pintada llevado al de su imagen (la ganancia del percentil 90) y
+    `lowres --cascara` (cada texel, de lo que mira para su lado). Lo de tela y cuero, sin alisar;
+  - la fogata del usuario en todos los fuegos de `hearth.c` (`hearth_set_base`), y la nieve del techo del campamento a
+    la medida de la yurta nueva;
+  - queda: `vehiculo.tierra.kibitka` sigue pendiente (no lo usa el código); la vista de perfil de la hoja del
+    protagonista y el retrato del guerrero de hierro, solo como referencia.
+
+  Antes, la v0.29.0, la gente con su cuerpo y los guerreros legendarios (lo pidió el usuario el 29/12: «carry on
+  with peoples», lo que faltaba de la fase 3 de [PLAN_BIBLIOTECAS_Y_MONTURA.md](PLAN_BIBLIOTECAS_Y_MONTURA.md); desde
+  `claude/scavenger-meal-prep-3f4kri`), con su PR (#233) y su release:
   - la gente de las tribus alrededor de su fogón (`ct_draw_camp_folk`), los presos de las cuevas de rodillas y
     encadenados (`draw_prisoner`), el auriga y el arquero del carro de guerra (`draw_chariot`) y los niños a su escala
     (`props_set_scale`, `ga_child`) en las plazas y en las tribus;
@@ -442,6 +458,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR de la v0.30.0):** con el OK del usuario, fusiona el PR #233 y publica la v0.29.0; después, los modelos del campamento (las yurtas común y del jefe, la tienda de cueros, la kibitka, la fogata y el armero del usuario, pintados y traídos con `campamento.py`; `lowres --cascara`; la fogata en todos los fuegos con `hearth_set_base`) y la pantalla de inicio que pidió el usuario con su video (`title_scene.c`: el video de fondo, la loma con la yurta, el armero con armas y el caballo negro, y el logo en 3D). Pruebas: `test_hornear_cascara`, `test_campamento` y `test_titulo`. Pendiente: el OK del usuario para fusionar y publicar.
 - **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR de la v0.29.0):** trae la rama de Freebuff (PR #234, que se cierra enlazándolo) y mejora al protagonista: la pintada de Hunyuan3D-2 Paint de la base y la de cuero, la espalda de las cuatro mudas desde la hoja de vistas del usuario (con el color calibrado contra el frente; en la de cuero, el gorro y las piernas), y el faldón solo entre las piernas y sobre la rodilla (antes el muslo, los gemelos y los talones se estiraban en puntas al patear, correr o montar). Dos pruebas nuevas en `test_modelos.py` y dos capturas de espaldas. Pendiente: el OK del usuario para fusionar y publicar la v0.29.0, y su OK al plan de los seis modelos nuevos que pasó (la fogata, las dos yurtas, la tienda de cueros, la kibitka y el logo en 3D de la pantalla de inicio), ya pintados con Hunyuan3D-2 Paint fuera del repo.
 - **2026-12-29 · Freebuff · `freebuff/protagonista-referencias`:** las referencias nuevas del protagonista que pasó el usuario (la base, con el paño claro a la cintura, y la muda de cuero, con el chaleco sin mangas sobre los brazos desnudos) en `arte/fuentes/protagonista_2/`, y el protagonista rehecho con ellas: la base y la muda de cuero salen de ahí (textura de su imagen de frente y espalda espejada, sin pintada), la acolchada y la de hierro siguen de `arte/fuentes/protagonista/`; `protagonista.py armar` rehace los cuatro GLB, `patron.py hacer` los seis `@protagonista` y `anclajes.inc`, y las capturas `protagonista_base`, `_hierro`, `_mezcla`, `_rigido` se rehacen con la nueva `protagonista_cuero`. `guardas.py`: 0 errores (1 aviso, `tools/modelos/protagonista.py`). Pendiente: el OK del usuario para fusionar y publicar.
 - **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** la gente con su cuerpo y los guerreros legendarios (v0.29.0), después de fusionar y publicar la v0.28.0 (PR #232) con el OK del usuario. La gente de las tribus (dos que conversan, el guardia y dos niños), los presos de las cuevas de rodillas y encadenados, el auriga y el arquero del carro de guerra, y los niños a su escala en las plazas y en las tribus. Los legendarios: `gente_leyendas` (de 6 a 16 por mundo en seis semillas, con nombres distintos; armar la lista cuesta de 1,4 a 11 ms, una vez por mundo), `ENEMY_LEGEND` y `EN_CALM` al final de sus enums, `src/game/leyendas_game.c` (el fuego, el amigo con Enter, F al vencido) y, en la partida, `GameActions.leyendas` y `Champion.persona`. Para mirarlos, `--ir leyenda[-hostil|-neutral|-amigo|-<n>][-cerca]`, `--hablar leyenda[-sumar]` y `--leyenda-vencida <cuadro>`. Prueba nueva: `test_gente_leyendas_mundo`. Pendiente: el OK del usuario para fusionar y publicar.
