@@ -274,7 +274,7 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
-Las mallas más livianas (v0.30.1):
+Las mallas más livianas y el remate sin salto (v0.30.1):
 - **124 mallas recientes, optimizadas** con `tools/modelos/optimizar.py` (meshoptimizer): de 404 573 a 322 444
   triángulos (un 20 % menos) y de 505 218 a 364 721 vértices (un 28 % menos), y se ven igual:
   - **la gente** (63 de las 68 personas): solo se quitan vértices, con el error acotado en 4 mm; la cara, las manos y
@@ -296,8 +296,12 @@ Las mallas más livianas (v0.30.1):
 - **Los `.inc` que se miden de las mallas,** rehechos con su script (`murallas.py`, `naves.py`, `puentes.py` y
   `quemadas.py`): las medidas se corren de 1 a 6 cm (el adarve de las murallas, el tablero del arco, las bancadas de
   las naves y el alcance de las ruinas).
+- **El remate, sin salto:** el que muere en el suelo (rematado con H, derribado o el legendario que prefiere morir) ya
+  no se levanta para volver a caer con el clip de morir, que dura 4,5 s y arranca de pie. Queda tendido: morir empieza
+  en su último cuadro, fundido en 0,2 s desde la pose de abatido (`anim_switch_start`, `src/sim/anim_index.c`; lo usa
+  el cambio de clip de `src/world/props.c`).
 
-Pruebas: en `tools/modelos/test_modelos.py`, `test_optimizar`.
+Pruebas: en `tools/modelos/test_modelos.py`, `test_optimizar`; en `tests/test_main.c`, `test_morir_desde_el_suelo`.
 
 Los modelos del campamento y la pantalla de inicio (v0.30.0):
 - **La pantalla de inicio, nueva** (`src/game/title_scene.c`): de fondo, el video del usuario (la estepa que arde junto

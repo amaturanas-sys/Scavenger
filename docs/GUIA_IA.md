@@ -735,6 +735,7 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     `tools/modelos/optimizar.py` (meshoptimizer; skill `modelos`, «Optimizar lo importado»): un 20 % menos de
     triángulos y un 28 % menos de vértices, con el error acotado (4 mm en la gente; el 0,15 % del tamaño, nunca más de
     2 cm, en lo quieto, que se vuelve a hornear) y medido de verdad. Los brutos, el esqueleto y los animales, sin tocar.
+    Y el que muere en el suelo queda tendido: morir empieza en su último cuadro (`anim_switch_start`);
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -780,8 +781,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     de la gente (v0.23.0), el agua estilizada (v0.24.0), las texturas de la gente y los brutos (v0.25.0), lo de
     Freebuff, revisado (v0.26.0), los naufragios y los restos (v0.27.0), los restos en las cuevas con las posturas de los
     caídos y el lingote de cobre (v0.27.1), el protagonista por piezas (v0.28.0), la gente con su cuerpo y los
-    legendarios (v0.29.0), los modelos del campamento con la pantalla de inicio (v0.30.0) y las mallas más livianas
-    (v0.30.1).
+    legendarios (v0.29.0), los modelos del campamento con la pantalla de inicio (v0.30.0) y las mallas más livianas con
+    el remate sin salto (v0.30.1).
 
 ## 10. Cómo informar al usuario
 

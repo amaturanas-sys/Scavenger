@@ -7,8 +7,9 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.30.1, las mallas más livianas (lo pidió el usuario el 30/12: «Optimize recently added meshes»;
-  desde `claude/scavenger-meal-prep-3f4kri`), en el PR #236, esperando el OK del usuario para fusionar y publicar:
+- **La versión:** v0.30.1, las mallas más livianas y el remate sin salto (lo pidió el usuario el 30/12: «Optimize
+  recently added meshes... Then, resume your tasks»; desde `claude/scavenger-meal-prep-3f4kri`), en el PR #236, esperando
+  el OK del usuario para fusionar y publicar:
   - `tools/modelos/optimizar.py` (meshoptimizer; la skill `modelos`, «Optimizar lo importado») suelda los vértices
     repetidos, simplifica con el error acotado y medido de verdad, y ordena para la caché. El error es de 4 mm en la
     gente; en lo quieto, que se vuelve a hornear, el 0,15 % de la diagonal (nunca más de 2 cm). Lo que se corre más
@@ -21,6 +22,9 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
       por cara solo sin índices;
     - el protagonista y los cuerpos de clase;
     - lo que gana menos del 8 %;
+  - el remate sin salto, lo que quedaba de la v0.29.0: el que muere en el suelo (rematado con H, derribado o el
+    legendario que prefiere morir) ya no se levanta con el clip de morir (4,5 s, de pie). Morir empieza en su último
+    cuadro, fundido desde la pose de abatido (`anim_switch_start`, `test_morir_desde_el_suelo`);
   - queda medirlo en la tableta (Ctrl+D). Los brutos y los animales se podrían aligerar rehorneando su color por
     vértice.
 
@@ -55,7 +59,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
     vencido, F le ofrece sumarse, y el que se suma es un gran guerrero con su malla (`Champion.persona`). Lo hecho con
     cada uno, en `GameActions.leyendas`;
   - el salto de abatido a `morir` (el clip arranca de pie) ya pasaba al rematar con H a cualquier abatido; con el
-    legendario que prefiere morir pasa lo mismo. Queda para otra tarea.
+    legendario que prefiere morir pasaba lo mismo. Lo arregla la v0.30.1.
 
   Antes, la v0.28.0, el protagonista por piezas (lo pidió el usuario el 28/12, con sus cuatro mallas y sus cuatro
   imágenes), con su PR y su release:
@@ -479,7 +483,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
-- **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, de la v0.30.1):** lo pidió el usuario: optimizar las mallas recientes sin perder detalle. Hace `tools/modelos/optimizar.py` (meshoptimizer, con el error medido de verdad y la vuelta que fija lo que se corre de más) y lo pasa por las 164 mallas desde el 20/12: escribe 124 (−20 % de triángulos, −28 % de vértices). Rehace los `.inc`, suma `test_optimizar`, la versión 0.30.1 y sus documentos. La verificación completa, en verde, y las capturas de antes y después, iguales. Pendiente: el OK del usuario para fusionar y publicar, y medirlo en la tableta.
+- **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, de la v0.30.1):** lo pidió el usuario: optimizar las mallas recientes sin perder detalle. Hace `tools/modelos/optimizar.py` (meshoptimizer, con el error medido de verdad y la vuelta que fija lo que se corre de más) y lo pasa por las 164 mallas desde el 20/12: escribe 124 (−20 % de triángulos, −28 % de vértices). Rehace los `.inc`, suma `test_optimizar`, la versión 0.30.1 y sus documentos. La verificación completa, en verde, y las capturas de antes y después, iguales. Después retoma lo pendiente: el remate sin salto (el que muere en el suelo queda tendido; `test_morir_desde_el_suelo`, y la secuencia del legendario 11 antes y después). Pendiente: el OK del usuario para fusionar y publicar, y medirlo en la tableta.
 - **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** con el OK del usuario, fusiona el PR #235 (squash, 73e236e) y publica la release v0.30.0, con el APK y el ZIP de Windows. Pendiente de esta tarea: nada; lo que queda abierto, en «Ahora».
 - **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #235, de la v0.30.0):** la pantalla de inicio rehecha como pidió el usuario, con su imagen de referencia: la cámara en la cima (el borde de la meseta, más cerca detrás del caballo), la yurta y el armero cerca y grandes, el armero con la aljaba, dos lanzas, dos arcos y el escudo del umbo, la fogata y la leña, piedras y hierbas (las de la vegetación), y el caballo negro ensillado de perfil, mirando el río (`fg_draw_saddle_item`, nuevo). Con la escena, los botones del título bajan al pie y el lema queda bajo el logo (`title_menu.c`). Pendiente: el OK del usuario para fusionar y publicar.
 - **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR de la v0.30.0):** con el OK del usuario, fusiona el PR #233 y publica la v0.29.0; después, los modelos del campamento (las yurtas común y del jefe, la tienda de cueros, la kibitka, la fogata y el armero del usuario, pintados y traídos con `campamento.py`; `lowres --cascara`; la fogata en todos los fuegos con `hearth_set_base`) y la pantalla de inicio que pidió el usuario con su video (`title_scene.c`: el video de fondo, la loma con la yurta, el armero con armas y el caballo negro, y el logo en 3D). Pruebas: `test_hornear_cascara`, `test_campamento` y `test_titulo`. Pendiente: el OK del usuario para fusionar y publicar.

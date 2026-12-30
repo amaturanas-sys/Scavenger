@@ -11741,6 +11741,39 @@ static void test_mudas_por_lo_puesto(void) {
     free(text);
 }
 
+// Quien muere en el suelo (abatido o derribado: rematado con H, o el legendario que prefiere morir) ya cayo: su clip de
+// morir empieza en el ultimo cuadro, sin levantarse para volver a caer. Desde otro clip, morir empieza en su primero.
+static void test_morir_desde_el_suelo(void) {
+    CHECK(anim_on_ground("abatido") && anim_on_ground("derribado"));
+    CHECK(!anim_on_ground("idle") && !anim_on_ground("caminar") && !anim_on_ground("morir") && !anim_on_ground(NULL));
+    HumanoidState s;
+    memset(&s, 0, sizeof(s));
+    s.doing = s.building = -1;
+    s.grounded = true;
+    s.down = true;
+    const char *antes = anim_humanoid(&s);
+    s.dead = true;
+    const char *ahora = anim_humanoid(&s);
+    CHECK(!strcmp(antes, "abatido") && !strcmp(ahora, "morir"));
+    // El clip de morir del cuerpo comun dura 4,5 s (265 cuadros, a los 1000/17 por segundo de raylib: ANIM_FPS en
+    // src/world/props.c): desde el suelo, ya en el ultimo.
+    const float fps = 1000.0f / 17.0f;
+    float t = 120.0f, start = anim_switch_start(antes, ahora, t);
+    int f0, f1;
+    float frac;
+    pose_frames(265, fps, t - start, false, &f0, &f1, &frac);
+    CHECK(start <= t - ANIM_ENDED && f0 == 264 && f1 == 264);
+    pose_frames(265, fps, (t + 1.0f) - start, false, &f0, &f1, &frac);
+    CHECK(f0 == 264); // y ahi queda
+    s.knocked = true, s.down = false, s.dead = false;
+    CHECK(!strcmp(anim_humanoid(&s), "derribado") && anim_switch_start(anim_humanoid(&s), "morir", t) <= t - ANIM_ENDED);
+    // De pie, en cambio, cae entero: desde su primer cuadro.
+    CHECK(anim_switch_start("caminar", "morir", t) == t && anim_switch_start(NULL, "morir", t) == t);
+    CHECK(anim_switch_start("abatido", "idle", t) == t && anim_switch_start("abatido", NULL, t) == t); // se levanta
+    pose_frames(265, fps, t - anim_switch_start("caminar", "morir", t), false, &f0, &f1, &frac);
+    CHECK(f0 == 0);
+}
+
 int main(void) {
     RUN(test_recruit_and_roles);
     RUN(test_progress_levels);
@@ -11969,6 +12002,7 @@ int main(void) {
     RUN(test_cuevas_esqueleto_sentado);
     RUN(test_posturas_caidos);
     RUN(test_mudas_por_lo_puesto);
+    RUN(test_morir_desde_el_suelo);
     printf("\n%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }

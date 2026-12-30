@@ -64,6 +64,13 @@ const char *anim_rider_layer(const HumanoidState *s, float *hold);
 bool anim_loops(const char *clip);
 // ¿Es un golpe (ataque o movimiento cuerpo a cuerpo)? Se juega entero en la ventana que le da el juego.
 bool anim_is_stroke(const char *clip);
+// ¿Con este clip el cuerpo queda en el suelo (abatido, derribado)?
+bool anim_on_ground(const char *clip);
+// Desde cuando corre el clip to, que reemplaza a from en time: desde time (su primer cuadro) o, si es morir y el cuerpo ya
+// estaba en el suelo (anim_on_ground), desde ANIM_ENDED s antes. Ya cayo: queda en el ultimo cuadro de morir (no se
+// repite), fundido desde donde estaba, sin levantarse para volver a caer (src/world/props.c, AnimTrack).
+#define ANIM_ENDED 3600.0f
+float anim_switch_start(const char *from, const char *to, float time);
 // Clip de una accion individual en curso.
 const char *anim_for_action(ActionId a);
 // Clip de un cuadrupedo segun su estado.

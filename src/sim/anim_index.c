@@ -23,6 +23,12 @@ bool anim_loops(const char *clip) {
     return true;
 }
 
+bool anim_on_ground(const char *clip) { return clip && (!strcmp(clip, "abatido") || !strcmp(clip, "derribado")); }
+
+float anim_switch_start(const char *from, const char *to, float time) {
+    return to && !strcmp(to, "morir") && anim_on_ground(from) ? time - ANIM_ENDED : time;
+}
+
 bool anim_is_stroke(const char *clip) {
     static const char *HITS[] = { "ataque_una_1", "ataque_una_2", "ataque_una_3", "ataque_dos_1", "ataque_dos_2", "ataque_dos_3",
                                   "estocada_lanza" };

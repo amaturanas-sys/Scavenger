@@ -815,11 +815,13 @@ void props_draw_item_anim(Props *p, const InvItem *item, Vector3 pos, float yaw,
     props_draw_item(p, item, pos, yaw, 1.0f);
 }
 
-// El cambio de clip: el nuevo, desde time a rate; el de antes (si habia), se funde mientras sigue a su ritmo.
+// El cambio de clip: el nuevo, desde time a rate; el de antes (si habia), se funde mientras sigue a su ritmo. Morir,
+// desde el suelo (abatido o derribado), ya termino: anim_switch_start.
 static void track_switch(AnimTrack *t, const char *clip, float time, float rate) {
+    float start = anim_switch_start(t->clip, clip, time);
     if (t->clip && clip) t->from = t->clip, t->from_start = t->start, t->from_rate = t->rate, t->fade_at = time;
     else t->from = NULL;
-    t->clip = clip, t->start = time, t->rate = rate;
+    t->clip = clip, t->start = start, t->rate = rate;
 }
 
 AnimTrack anim_track_next(const AnimTrack *track, const char *clip, float time) {
