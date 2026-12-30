@@ -297,6 +297,11 @@ El protagonista en ocho mudas, las mallas más livianas, el remate sin salto y l
   hoja antes de proyectarla: el calce de la silueta sube de 0,46-0,63 a 0,83-0,85 (`brazos_como`, y `v0_espalda` y `v0_frente` en
   `tools/modelos/personajes.py`, que sigue igual para la gente). La figura que corta el borde de su franja se completa
   espejada; la de la acolchada, que la imagen corta, va a la escala de su alto y sin los brazos.
+- **Pintado al estilo del juego** (`estilo_juego`): de cerca, el protagonista se veía como una foto sobre el mundo de
+  píxeles. Su textura de 256 px va ahora de a bloques de 4 × 4 texeles (como una de 64 px), con 16 colores por muda, sin
+  casi nada de la luz del render (se va por carta y por capa de color: el pelo negro y la franja pintada sobre los ojos
+  quedan), sin el ruido de la foto (Kuwahara) y un 20 % más clara; la piel del torso desnudo y la del peto de bronce, la
+  de la base.
 - **Pendiente:** la túnica sola (las imágenes de la túnica con botas o descalzo): no hay malla de ella, y con la túnica se ve
   la coraza encima. Y los brazales bajo la ropa no se ven.
 - **124 mallas recientes, optimizadas** con `tools/modelos/optimizar.py` (meshoptimizer): de 404 573 a 322 444

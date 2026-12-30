@@ -452,7 +452,9 @@ cargan, saltan y se agarran ([GDD.md](GDD.md), «Fauna»):
 El jugador viste cada pieza (la cabeza, el torso, las piernas y los pies) con la muda de lo que lleva puesto
 ([assets/models/README.md](../assets/models/README.md), «El protagonista por piezas»), de frente
 (`--vista cerca --giro-camara 160`, 70 cuadros) y de espaldas (`--giro-camara -20`). Desde la v0.31.0 son ocho mudas, de
-las mallas del usuario de `arte/fuentes/protagonista_3`, y el torso sale de la combinación (`src/sim/mudas.c`):
+las mallas del usuario de `arte/fuentes/protagonista_3`, y el torso sale de la combinación (`src/sim/mudas.c`). Su
+textura va al estilo del juego (`estilo_juego`): de a bloques de 4 × 4 texeles, 16 colores por muda y sin la luz del
+render:
 
 | | |
 |---|---|

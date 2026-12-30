@@ -136,6 +136,15 @@ sale de su imagen de frente, de su pintada de Hunyuan3D-2 Paint y de la espalda 
   Las mallas nuevas tienen los brazos abiertos y las hojas, caídos: antes de proyectar, los brazos se bajan hasta que la
   silueta calza con la de la hoja (`brazos_como`). La figura que corta el borde de su franja se completa espejada
   (`completar`); la de la acolchada, que la imagen corta, va a la escala de su alto y sin los brazos.
+- **El estilo del juego** (`estilo_juego`, desde la v0.31.0): las imágenes son renders con la luz de un estudio de foto,
+  y de cerca el protagonista se veía como una foto sobre el mundo de píxeles. Su textura de 256 px va ahora de a
+  bloques de 4 × 4 texeles de un color dentro de cada carta (como una de 64 px, con el filtro al más cercano) y con 16
+  colores por muda: la luz del render se va casi toda (lo que cambia despacio en cada carta y en cada capa de color),
+  el ruido de la foto se alisa (Kuwahara), el bloque suelto toma el color de sus vecinos y todo queda un 20 % más
+  claro. El pelo negro y la franja pintada sobre los ojos quedan. Los colores de la paleta que son de piel (hoy, en el
+  torso desnudo y en el peto de bronce) se corren hasta la piel de la base: en el cuello, las piezas de dos mudas
+  casan. En las otras, la piel comparte sus colores con el cuero, de su mismo tono, y no se corre. La luz la pone el
+  juego.
 - **Las mudas** (`personaje.narrativo.protagonista` y `_<muda>`, en el orden de `Muda`, `src/sim/mudas.h`): la base (el
   paño claro atado a la cintura sobre un calzón oscuro, descalzo y con el moño), la de cuero (la coraza sobre la túnica
   de mangas cortas, el pantalón y las botas; su cabeza, el gorro de piel, es la del torso desnudo), la acolchada (el peto

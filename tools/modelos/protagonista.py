@@ -17,7 +17,8 @@ que MUDAS). Las mallas:
    del brazo (pose_a).
 2. Su textura (personajes.textura): de frente, su imagen; lo que no se ve, su pintada de Hunyuan3D-2 Paint; de
    espaldas, la figura de espaldas de su hoja de vistas (ESPALDA), con los brazos de la malla bajados como en la hoja
-   (brazos_como) y, si la hoja es de otra muda, solo en lo que tienen en comun (ZONAS).
+   (brazos_como) y, si la hoja es de otra muda, solo en lo que tienen en comun (ZONAS). Despues, al estilo del juego
+   (estilo_juego): sin la luz del render, de a bloques de 4 x 4 texeles y con una paleta corta.
 3. Las ocho, al esqueleto de la base (al_esqueleto): cada vertice va con los huesos que lo mueven, del esqueleto de su
    malla al de la base, en el reposo (los brazos abajo, de frente a +X y en metros).
 4. Cada una se corta en cabeza, torso, piernas y pies por tres planos (el cuello, la cintura y la rodilla: cortar),
@@ -473,17 +474,149 @@ def brazos_como(d, mascara, espalda, cortada=False):
     return v, ang, (tal_cual, mejor), (tuple(float(c) / k for c in caja(v)) if cortada else None)
 
 
+# ------------------------------------------------------------------ el estilo del juego
+# La textura de personajes.textura sale de renders con su luz (la de un estudio de foto) y con su ruido: de cerca, en el
+# juego, el protagonista se ve como una foto en un mundo de pixeles grandes y colores planos. estilo_juego la deja como
+# el mundo: la luz del render, casi toda afuera (la luz la pone el juego); el ruido, alisado; cada bloque de 4 x 4
+# texeles de una carta, de un color (como una textura de 64 px, con el filtro al mas cercano); una paleta corta; y la
+# piel de todas las mudas, la de la base (las piezas de mudas distintas se juntan en el cuello, la cintura y la rodilla).
+ESTILO_BLOQUE = 4  # texeles por lado de cada bloque de un color
+ESTILO_COLORES = 16  # la paleta de cada muda
+ESTILO_KUWAHARA = 3  # el radio del alisado (personajes.kuwahara): sin el ruido de la foto, con los bordes
+ESTILO_SIGMA = 10.0  # texeles: lo que cambia mas despacio que esto en una carta es la luz del render
+ESTILO_PLANO = 0.75  # la parte de esa luz que se va
+ESTILO_DETALLE = 0.8  # la parte del detalle (lo que cambia mas rapido) que queda
+ESTILO_LUZ = 1.2  # todo, mas claro: los renders son oscuros (fondo negro y luz de costado)
+ESTILO_SATURACION = 1.1
+ESTILO_PIEL = 0.6  # un color de la paleta es de piel si al menos esta parte de sus texeles es piel (la capa de textura)
+ESTILO_PIEL_TONO = (30.0, 5.0, 8.0)  # y es claro y calido (L*, a* y b* minimos): no la pintura negra de los ojos
+ESTILO_LIMPIAR = 5  # un bloque distinto de todos sus vecinos de la misma carta toma el color que tengan al menos 5 de 8
+
+
+def rgb_de_lab(lab):
+    """El RGB (0-255, sRGB) de cada color CIELAB (D65): la inversa de personajes.lab_de."""
+    lab = np.asarray(lab, float)
+    fy = (lab[..., 0] + 16.0) / 116.0
+    f = np.stack([fy + lab[..., 1] / 500.0, fy, fy - lab[..., 2] / 200.0], -1)
+    xyz = np.where(f > 0.206893, f ** 3, (f - 16.0 / 116.0) / 7.787) * np.array([0.95047, 1.0, 1.08883])
+    c = xyz @ np.array([[3.2406, -1.5372, -0.4986], [-0.9689, 1.8758, 0.0415], [0.0557, -0.2040, 1.0570]]).T
+    c = np.where(c > 0.0031308, 1.055 * np.maximum(c, 0.0) ** (1 / 2.4) - 0.055, 12.92 * c)
+    return np.clip(c * 255.0, 0.0, 255.0)
+
+
+def cartas_del_atlas(uv, f, tam):
+    """Los texeles de las cartas del atlas (los que cubre algun triangulo de la UV) y la carta de cada uno (1..n): las
+    partes conexas. Devuelve (hay, carta, n)."""
+    from scipy import ndimage
+    hay = np.zeros((tam, tam), bool)
+    for _, fil, col, _, _, _ in PJ.triangulos(uv[f] * tam, tam, tam):
+        hay[fil, col] = True
+    carta, n = ndimage.label(hay)
+    return hay, carta, n
+
+
+def estilo_juego(rgba, f, uv, piel=None, log=print):
+    """La textura de una muda (rgba: la de personajes.textura, con el alfa de las capas: 254 menos la capa) al estilo
+    del juego (ver arriba). piel: el color medio de la piel de la base (CIELAB) al que se lleva el de esta muda; None
+    para la base. Devuelve (la imagen RGBA, opaca; el color medio de su piel, o None si no tiene)."""
+    from scipy import ndimage
+    rgba = np.asarray(rgba)
+    tam = rgba.shape[0]
+    hay, carta, n = cartas_del_atlas(uv, f, tam)
+    capa = np.clip(254 - rgba[..., 3].astype(int), 0, len(PJ.CAPAS) - 1)
+    es_piel = hay & (capa == PJ.CAPAS.index("piel"))
+    c = PJ.kuwahara(rgba[..., :3].astype(float), ESTILO_KUWAHARA)
+    # 1. La luz del render: lo que cambia despacio en cada carta y en cada capa (el promedio de la luz alrededor de cada
+    #    texel, sin salir de su carta ni de su capa: el pelo negro junto a la frente no es sombra), en parte afuera, hacia
+    #    la luz mediana de esa capa en esa carta (el cuero que salio piel por su color queda tan oscuro como es); el
+    #    detalle queda.
+    Y = np.maximum(c @ PJ.GRIS, 1.0)
+    loc, G = Y.copy(), Y.copy()
+    pad = int(3 * ESTILO_SIGMA) + 1
+    for j, (sy, sx) in enumerate(ndimage.find_objects(carta), 1):
+        caja = (slice(max(0, sy.start - pad), sy.stop + pad), slice(max(0, sx.start - pad), sx.stop + pad))
+        cj = carta[caja] == j
+        for k in np.unique(capa[caja][cj]):
+            m = (cj & (capa[caja] == k)).astype(float)
+            media = ndimage.gaussian_filter(Y[caja] * m, ESTILO_SIGMA) / np.maximum(
+                ndimage.gaussian_filter(m, ESTILO_SIGMA), 1e-6)
+            loc[caja][m > 0] = media[m > 0]
+            G[caja][m > 0] = np.median(Y[caja][m > 0])
+    Y2 = np.clip(G + (1.0 - ESTILO_PLANO) * (loc - G) + ESTILO_DETALLE * (Y - loc), 2.0, 255.0)
+    c = np.clip(c * (Y2 / Y)[..., None], 0.0, 255.0)
+    # 2. Los bloques: cada bloque de la grilla, en cada carta, con el color medio de sus texeles.
+    B = ESTILO_BLOQUE
+    ys, xs = np.nonzero(hay)
+    gu, inv = np.unique(((ys // B) * (tam // B) + xs // B).astype(np.int64) * (n + 1) + carta[ys, xs],
+                        return_inverse=True)
+    inv = inv.ravel()
+    peso = np.bincount(inv).astype(float)
+    color = np.stack([np.bincount(inv, weights=c[ys, xs, k]) for k in range(3)], 1) / peso[:, None]
+    piel_b = np.bincount(inv, weights=es_piel[ys, xs].astype(float)) / peso
+    # 3. La paleta: k-medias en Lab de los bloques (cada uno, tantas veces como pesa, de una muestra), y cada color el
+    #    promedio de los suyos.
+    lab = PJ.lab_de(color)
+    rng = np.random.default_rng(0)
+    muestra = rng.choice(len(lab), min(6000, len(lab)), p=peso / peso.sum())
+    pal, _ = PJ.paleta(lab[muestra], ESTILO_COLORES, rng)
+    idx = np.argmin(((lab[:, None] - pal[None]) ** 2).sum(-1), 1)
+    pal = np.array([np.average(lab[idx == q], axis=0, weights=peso[idx == q]) if (idx == q).any() else pal[q]
+                    for q in range(len(pal))])
+    # 4. Los bloques sueltos: uno distinto de todos sus vecinos de la misma carta, con el color de la mayoria.
+    lado = tam // B
+    by, bx, bc = (gu // (n + 1)) // lado, (gu // (n + 1)) % lado, gu % (n + 1)
+    celda = {(int(a), int(b_), int(cj)): k for k, (a, b_, cj) in enumerate(zip(by, bx, bc))}
+    nuevo, limpios = idx.copy(), 0
+    for k in range(len(gu)):
+        vec = [celda.get((int(by[k]) + dy, int(bx[k]) + dx, int(bc[k]))) for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+               if dy or dx]
+        vec = [idx[w] for w in vec if w is not None]
+        if len(vec) < ESTILO_LIMPIAR or idx[k] in vec:
+            continue
+        val, cnt = np.unique(vec, return_counts=True)
+        if cnt.max() >= ESTILO_LIMPIAR:
+            nuevo[k], limpios = val[cnt.argmax()], limpios + 1
+    idx = nuevo
+    # 5. La piel: los colores de la paleta que son de piel, corridos todos lo mismo hasta que su promedio sea el de la
+    #    base (en Lab: mas o menos claros, el mismo tono).
+    peso_q = np.bincount(idx, weights=peso, minlength=len(pal))
+    piel_q = np.bincount(idx, weights=peso * piel_b, minlength=len(pal)) / np.maximum(peso_q, 1e-9)
+    son = (piel_q >= ESTILO_PIEL) & np.all(pal >= np.array(ESTILO_PIEL_TONO), axis=1)
+    media = np.average(pal[son], axis=0, weights=peso_q[son] * piel_q[son]) if son.any() else None
+    if media is not None and piel is not None:
+        pal[son] += np.asarray(piel) - media
+        media = np.asarray(piel, float)
+    # 6. Mas claro y algo mas vivo; afuera de las cartas, el color medio (las tapas de los cortes lo usan); el margen, el
+    #    del texel de carta mas cercano.
+    rgb = rgb_de_lab(pal) * ESTILO_LUZ
+    gris = (rgb @ PJ.GRIS)[:, None]
+    rgb = np.clip(np.round(gris + ESTILO_SATURACION * (rgb - gris)), 0, 255)
+    out = np.zeros((tam, tam, 4), np.uint8)
+    out[..., 3] = 255
+    out[ys, xs, :3] = rgb[idx[inv]]
+    out[~hay, :3] = np.median(out[hay, :3], axis=0).astype(np.uint8)
+    d, (iy, ix) = ndimage.distance_transform_edt(~hay, return_indices=True)
+    cerca = ~hay & (d <= 2)
+    out[cerca, :3] = out[iy[cerca], ix[cerca], :3]
+    log("  estilo del juego: %d bloques de %dx%d, %d colores, %d bloques sueltos limpiados, %d colores de piel%s" % (
+        len(gu), B, B, len(np.unique(idx)), limpios, int(son.sum()),
+        "" if media is None else " (L* %.0f)" % media[0]))
+    return Image.fromarray(out, "RGBA"), (None if media is None else media.tolist())
+
+
 def armar_mallas(log=print, pintar=False):
     """Cada malla con su esqueleto (personajes.armar_persona): {muda: el dict de armar_persona}. El hombro de la base y
     la acolchada (los brazos caidos) sale de la coronilla de la base y de la escala de cada una por las manos
     (escala_por_manos); el de las de protagonista_3 (los brazos abiertos), del borde de arriba de sus brazos, como en la
-    gente. Con pintar, ademas su textura (personajes.textura, opaca: el alfa de las capas de la gente no va en el
-    protagonista), con los brazos como en su hoja de espaldas y, la de hierro, como en la figura de frente de su hoja
-    (brazos_como), en el dict: tex, y v, f, juntas, pesos y uv de la malla con las costuras de su atlas."""
+    gente. Con pintar, ademas su textura (personajes.textura, con los brazos como en su hoja de espaldas y, la de hierro,
+    como en la figura de frente de su hoja: brazos_como), al estilo del juego (estilo_juego: opaca, el alfa de las capas
+    de la gente no va en el protagonista; la piel, llevada a la de la base, que va primera), en el dict: tex, y v, f,
+    juntas, pesos y uv de la malla con las costuras de su atlas."""
     T, R = plantilla()
     base = leer_malla("base")
     hombro = SUELO + PJ.HOMBRO_ESTATURA * (CORONILLA - SUELO)  # el borde de arriba de los hombros, en la base
     ds = {}
+    piel = None  # la de la base (la primera): estilo_juego lleva a ella la de las demas
     with como_personas(log) as tmp:
         for n in MUDAS:
             hm = None
@@ -508,9 +641,10 @@ def armar_mallas(log=print, pintar=False):
                     log("  de frente: los brazos %.0f y %.0f grados abajo (calce %.3f a %.3f)" % (ang["l"], ang["r"], c0,
                                                                                                  c1))
                 tex, v, f, juntas, pesos, uv, _ = PJ.textura(d, log)
-                rgba = np.asarray(tex).copy()
-                rgba[..., 3] = 255
-                d["pintada"] = dict(tex=Image.fromarray(rgba, "RGBA"), v=v, f=f, juntas=juntas, pesos=pesos, uv=uv)
+                tex, su_piel = estilo_juego(tex, f, uv, piel, log)
+                if n == "base":
+                    piel = su_piel
+                d["pintada"] = dict(tex=tex, v=v, f=f, juntas=juntas, pesos=pesos, uv=uv)
     return ds
 
 

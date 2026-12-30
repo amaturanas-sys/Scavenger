@@ -740,6 +740,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     `v0_espalda` y `v0_frente` en `personajes.textura`) y solo en lo que la malla y la hoja tienen en común (`ZONAS`).
     El juego elige el torso por combinación (`src/sim/mudas.c`: la coraza de cuero sin ropa debajo, el peto de fieltro
     solo, las escamas sobre el deel de invierno, los brazales solos). Falta la túnica sola: no hay malla de ella.
+    La textura de las ocho, al estilo del juego (`estilo_juego`): de a bloques de 4 × 4 texeles y 16 colores por
+    muda, sin la luz del render, con el pelo negro y la franja de los ojos.
     Las mallas más livianas: las 124 mallas recientes que ganaban, optimizadas con
     `tools/modelos/optimizar.py` (meshoptimizer; skill `modelos`, «Optimizar lo importado»): un 20 % menos de
     triángulos y un 28 % menos de vértices, con el error acotado (4 mm en la gente; el 0,15 % del tamaño, nunca más de

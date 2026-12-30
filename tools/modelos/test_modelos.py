@@ -1847,6 +1847,91 @@ def test_protagonista_brazos(tmp):
     assert texs == ["tex_desnudo"] and [p["mat"] for p in piezas] == [0] * len(P.PIEZAS)
 
 
+def test_protagonista_estilo(tmp):
+    """protagonista.estilo_juego: la textura de una muda, al estilo del juego. En un atlas de prueba (dos cartas con
+    ruido y la luz de un render que cae de un lado al otro: piel con una franja de pelo negro, y cuero): opaca, cada
+    bloque de ESTILO_BLOQUE dentro de una carta de un color, a lo sumo ESTILO_COLORES colores, la luz del render casi
+    toda afuera y el pelo negro, negro. Con la piel de la base, la de la muda va a ella y el cuero no cambia. Y las
+    texturas de las ocho mudas, asi: de a bloques y con su paleta corta."""
+    import io
+    import patron
+    import personajes as PJ
+    import protagonista as P
+    from PIL import Image
+    T, B = 64, P.ESTILO_BLOQUE
+
+    def cuadrado(x0, y0, x1, y1, k):
+        return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], [[k, k + 1, k + 2], [k, k + 2, k + 3]]
+    v1, f1 = cuadrado(2, 2, 30, 62, 0)
+    v2, f2 = cuadrado(34, 2, 62, 62, 4)
+    uv, f = np.array(v1 + v2, float) / T, np.array(f1 + f2)
+    rng = np.random.default_rng(3)
+    xs = (np.arange(T) + 0.5)[None, :].repeat(T, 0)
+    luz = 0.4 + np.clip((xs - 2) / 28.0, 0, 1)  # de 0,4 a 1,4, de izquierda a derecha en la carta de la piel
+    rgba = np.zeros((T, T, 4))
+    rgba[..., :3] = np.array([200.0, 140.0, 100.0]) * luz[..., None]
+    rgba[..., 3] = 254 - PJ.CAPAS.index("piel")
+    pelo = np.zeros((T, T), bool)
+    pelo[40:48, :32] = True
+    rgba[pelo, :3] = (30.0, 25.0, 22.0)
+    rgba[pelo, 3] = 254 - PJ.CAPAS.index("pelo")
+    cuero = xs > 32
+    ys = (np.arange(T) + 0.5)[:, None].repeat(T, 1)
+    rgba[cuero, :3] = np.array([110.0, 70.0, 45.0]) * (0.7 + 0.6 * ys[cuero] / T)[:, None]  # su luz, de arriba abajo
+    rgba[cuero, 3] = 254 - PJ.CAPAS.index("cuero")
+    rgba[..., :3] = np.clip(rgba[..., :3] + rng.normal(0, 8, (T, T, 3)), 0, 255)
+    rgba = rgba.round().astype(np.uint8)
+    img, media = P.estilo_juego(rgba, f, uv, log=lambda *a: None)
+    out = np.asarray(img)
+    assert out.shape == (T, T, 4) and (out[..., 3] == 255).all()
+    hay, carta, n = P.cartas_del_atlas(uv, f, T)
+    assert n == 2 and media is not None, (n, media)
+
+    def bloques(im, hay, carta):  # los bloques de B x B enteros dentro de una carta: de un color
+        cuenta = 0
+        for y in range(0, im.shape[0] - B + 1, B):
+            for x in range(0, im.shape[1] - B + 1, B):
+                c = carta[y:y + B, x:x + B]
+                if hay[y:y + B, x:x + B].all() and (c == c[0, 0]).all():
+                    assert (im[y:y + B, x:x + B, :3] == im[y, x, :3]).all(), (y, x)
+                    cuenta += 1
+        return cuenta
+    assert bloques(out, hay, carta) >= 80
+    assert len(np.unique(out[hay, :3], axis=0)) <= P.ESTILO_COLORES
+    gris = out[..., :3].astype(float) @ PJ.GRIS
+    piel = hay & (carta == carta[30, 10]) & ~pelo
+    izq, der = piel & (xs < 10), piel & (xs > 22)
+    antes = (rgba[..., :3].astype(float) @ PJ.GRIS)
+    r0, r1 = antes[der].mean() / antes[izq].mean(), gris[der].mean() / gris[izq].mean()
+    assert r0 > 2.0 and r1 - 1.0 < 0.5 * (r0 - 1.0), (r0, r1)  # la luz del render: de la mitad para abajo
+    franja = np.zeros_like(pelo)
+    franja[41:47, 8:28] = True  # lo de adentro de la franja de pelo
+    assert gris[franja].mean() < 0.4 * gris[piel].mean(), (gris[franja].mean(), gris[piel].mean())
+    objetivo = np.array(media) + np.array([10.0, 4.0, -4.0])
+    img2, media2 = P.estilo_juego(rgba, f, uv, objetivo.tolist(), log=lambda *a: None)
+    out2 = np.asarray(img2)
+    assert np.allclose(media2, objetivo)
+    va = PJ.lab_de(out2[piel, :3].astype(float)).mean(0) - PJ.lab_de(out[piel, :3].astype(float)).mean(0)
+    pide = objetivo - np.array(media)  # 10 mas clara (L*), algo mas roja y menos amarilla
+    assert va[0] > 6.0 and va @ pide > 0.7 * np.linalg.norm(va) * np.linalg.norm(pide), va
+    assert (out2[cuero & hay] == out[cuero & hay]).all()
+    # Las ocho mudas: cada textura, de a bloques dentro de sus cartas y con su paleta corta (mas el color de afuera).
+    for m in P.MUDAS:
+        doc, b = patron.leer(P.ruta_muda(m))
+        for k, im in enumerate(doc["images"]):
+            bv = doc["bufferViews"][im["bufferView"]]
+            o = bv.get("byteOffset", 0)
+            tex = np.asarray(Image.open(io.BytesIO(b[o:o + bv["byteLength"]])).convert("RGB"))
+            caras = [patron.acc(doc, b, p["attributes"]["TEXCOORD_0"]).astype(float)[
+                patron.acc(doc, b, p["indices"]).reshape(-1, 3).astype(np.int64)]
+                for p in doc["meshes"][0]["primitives"] if p.get("material", 0) == k]
+            tri = np.concatenate(caras)
+            uvm = tri.reshape(-1, 2)
+            hay, carta, _ = P.cartas_del_atlas(uvm, np.arange(len(uvm)).reshape(-1, 3), tex.shape[0])
+            assert bloques(tex, hay, carta) > 100, (m, k)
+            assert len(np.unique(tex.reshape(-1, 3), axis=0)) <= P.ESTILO_COLORES + 1, (m, k)
+
+
 def test_hornear_cascara(tmp):
     """lowres --cascara: en una malla con grosor, lo diezmado queda entre la cara de afuera y la de adentro (oscura,
     porque ninguna vista de la pintada la ve: la pared de fieltro de una yurta). Sin cascara, cada texel toma lo mas
@@ -2040,7 +2125,8 @@ def main():
              test_rigs_escribir_textura, test_brutos_quitar_humo, test_brutos_hornear, test_posturas,
              test_protagonista_partir, test_protagonista_tapar, test_protagonista_mudas, test_jinete_holgura,
              test_humanoide_no_pisa_al_protagonista, test_protagonista_faldon, test_protagonista_hoja,
-             test_hornear_cascara, test_campamento, test_titulo, test_optimizar, test_protagonista_brazos]
+             test_hornear_cascara, test_campamento, test_titulo, test_optimizar, test_protagonista_brazos,
+             test_protagonista_estilo]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:
