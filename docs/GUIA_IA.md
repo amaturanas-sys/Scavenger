@@ -390,7 +390,7 @@ Desde `build/` (antes, `cmake -E copy_directory ../assets assets`), con `xvfb-ru
 | Un objeto de cerca | `--ver <id del inventario>` (`--desde frente\|tres_cuartos\|lado\|atras` cambia la cámara) |
 | Un casco puesto | `--ver armadura.casco.<nombre> --desde frente` (o `tres_cuartos`, `lado`, `atras`): en la cabeza del maniquí (el cuerpo común, con la pose idle), en su anclaje `GEAR_HEAD`; `--cuerpo personaje.base.cuerpo_mujer` (o `_gigante`, `personaje.narrativo.protagonista`) para otro cuerpo. Que no flote, que no esté inclinado y que la piel gris no asome por el casco |
 | El equipo del patrón puesto | `--ver personaje.base.cuerpo_comun --patron guardado` (o `empunado`; `--patron-atras`, de espaldas): el cuerpo con el equipo de `arte/fuentes/patron`, junto al de la galería. Con un animal (`--ver animal.salvaje.lobo --patron guardado`), una copia animada, con la luz del shader, al lado de la de la galería (`assets/models/README.md`, «El equipo de los humanoides») |
-| El jugador por piezas | `--desnudo` (sin armadura ni ropa) y `--puesto <id>` (una armadura o una prenda del inventario; hasta ocho), en el cuadro 2: cada pieza del jugador (la cabeza, el torso, las piernas y los pies) sale de la muda de lo que lleva puesto (`src/sim/mudas.c`). De frente, con `--vista cerca --giro-camara 160 --frames 70`: `--desnudo` (la base), `--desnudo --puesto armadura.casco.escamas_hierro --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro` (la de hierro entera) o `--desnudo --puesto armadura.casco.oro_padre` (un casco rígido sobre la cabeza de la base, sin el moño). Las 256 combinaciones, sin el juego: `python3 tools/modelos/protagonista.py ficha ficha.png` |
+| El jugador por piezas | `--desnudo` (sin armadura ni ropa) y `--puesto <id>` (una armadura o una prenda del inventario; hasta ocho), en el cuadro 2: cada pieza del jugador (la cabeza, el torso, las piernas y los pies) sale de la muda de lo que lleva puesto (`src/sim/mudas.c`). De frente, con `--vista cerca --giro-camara 160 --frames 70`: `--desnudo` (la base), `--desnudo --puesto armadura.casco.escamas_hierro --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro` (la de hierro entera) o `--desnudo --puesto armadura.casco.oro_padre` (un casco rígido sobre la cabeza de la base, sin el moño); las mudas por combinación, `--desnudo --puesto armadura.torso.laminar_cuero` (la coraza sola), `--puesto armadura.brazales.laminar_cuero` (el torso desnudo con los brazales) o `--puesto armadura.torso.escamas_hierro --puesto vestimenta.torso.deel_invierno` (las láminas sobre el abrigo). De cuerpo entero y sin armas en las manos, `--manos nada --vista media`. Las 512 combinaciones que arma el juego, sin el juego: `python3 tools/modelos/protagonista.py ficha ficha.png` |
 | Una persona de la gente | `--ver personaje.gente.p05 --patron empunado` (o `guardado`): animada con los clips de su clase, con el arma y el escudo en las manos (guardado, nada: las NPC no llevan nada encima, ni casco ni aljaba) y la textura pintada por partes, de frente y de espaldas (`tools/modelos/personajes.py`); la de la galería, quieta. Con `--enemigos bandidos`, una banda delante del jugador, cada uno con su persona y sus colores (`docs/PLAN_BIBLIOTECAS_Y_MONTURA.md`, «Lo hecho en la fase 3») |
 | La gente de las tribus, los presos, el carro y los niños | `--ir tribu-cerca` (la tribu amiga, a 11 m de su fogón del lado de su gente, en el hueco entre dos yurtas, mirándolo: dos que conversan, el guardia que hace la ronda y dos niños; con `--dron 9 --camara 0.55`, desde arriba); los niños de las plazas, con `--ir plaza-estepa --dron 14 --camara 0.6`; el preso de rodillas, encadenado por las manos, con `--cueva forajidos:celda --antorcha` (o `tribu:celda`); el auriga y el arquero del carro de guerra, con `--asedio carro --frames 30` |
 | Los guerreros legendarios | `--ir leyenda` (el más cercano al campamento), `--ir leyenda-hostil`, `-neutral` o `-amigo` (el más cercano de esa actitud) o `--ir leyenda-<n>` (el n de `gente_leyendas`), a 12 m de su fuego (con `-cerca` al final, a 5), mirándolo; mejor con `--dron 6 --camara 0.5`. `--hablar leyenda`: frente al amigo más cercano, hablándole (`leyenda-sumar`: acepta, y se suma). `--leyenda-vencida <cuadro>`: el legendario cercano cae abatido, con el jugador al lado; con `--tecla f <cuadro + 8>`, F le ofrece sumarse. En la semilla 1206, el 11 (Unegen) prefiere morir |
@@ -730,7 +730,25 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     la fogata, piedras y hierbas, y un caballo negro ensillado de perfil en el borde), y el logo en 3D
     (`src/game/title_scene.c`, `tools/modelos/titulo.py`); las yurtas común y del jefe, la tienda de cueros, la kibitka,
     la fogata y el armero del usuario (`arte/fuentes/campamento`, `tools/modelos/campamento.py`: el color llevado al de
-    su imagen y `lowres --cascara`), y la fogata del usuario en todos los fuegos (`hearth_set_base`).
+    su imagen y `lowres --cascara`), y la fogata del usuario en todos los fuegos (`hearth_set_base`);
+  - el protagonista en ocho mudas y las mallas más livianas (v0.31.0): las seis mallas y las 21 imágenes nuevas del
+    usuario (`arte/fuentes/protagonista_3`), pintadas con Hunyuan3D-2 Paint y armadas en ocho mudas
+    (`tools/modelos/protagonista.py`): la de cuero, la coraza sobre la túnica con la cabeza del gorro de piel de la del
+    torso desnudo (dos texturas en el GLB, `PIEZAS_DE`); la de hierro, nueva; y el torso desnudo con los brazales, el
+    peto de bronce sin mangas, la coraza sola y las láminas sobre el abrigo acolchado. Las espaldas, de las cuatro hojas
+    de vistas (`figuras_de_hoja`, `completar`), con los brazos de cada malla bajados como en la hoja (`brazos_como`;
+    `v0_espalda` y `v0_frente` en `personajes.textura`) y solo en lo que la malla y la hoja tienen en común (`ZONAS`).
+    El juego elige el torso por combinación (`src/sim/mudas.c`: la coraza de cuero sin ropa debajo, el peto de fieltro
+    solo, las escamas sobre el deel de invierno, los brazales solos). Falta la túnica sola: no hay malla de ella.
+    La textura de las ocho, al estilo del juego (`estilo_juego`): de a bloques de 4 × 4 texeles y 16 colores por
+    muda, sin la luz del render, con el pelo negro y la franja de los ojos.
+    Las mallas más livianas: las 124 mallas recientes que ganaban, optimizadas con
+    `tools/modelos/optimizar.py` (meshoptimizer; skill `modelos`, «Optimizar lo importado»): un 20 % menos de
+    triángulos y un 28 % menos de vértices, con el error acotado (4 mm en la gente; el 0,15 % del tamaño, nunca más de
+    2 cm, en lo quieto, que se vuelve a hornear) y medido de verdad. Los brutos, el esqueleto y los animales, sin tocar.
+    Y el que muere en el suelo queda tendido: morir empieza en su último cuadro (`anim_switch_start`). Y adentro de
+    las yurtas y la tienda, a la sombra: un piso oscuro que copia los triángulos del suelo como se dibuja, en cualquier
+    pendiente (`src/sim/recinto.c`, `props_set_floor` y `props_draw_floor` en `src/world/props.c`);
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -776,7 +794,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     de la gente (v0.23.0), el agua estilizada (v0.24.0), las texturas de la gente y los brutos (v0.25.0), lo de
     Freebuff, revisado (v0.26.0), los naufragios y los restos (v0.27.0), los restos en las cuevas con las posturas de los
     caídos y el lingote de cobre (v0.27.1), el protagonista por piezas (v0.28.0), la gente con su cuerpo y los
-    legendarios (v0.29.0) y los modelos del campamento con la pantalla de inicio (v0.30.0).
+    legendarios (v0.29.0), los modelos del campamento con la pantalla de inicio (v0.30.0) y el protagonista en ocho
+    mudas con las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas (v0.31.0).
 
 ## 10. Cómo informar al usuario
 

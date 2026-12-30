@@ -1635,10 +1635,12 @@ def test_protagonista_tapar(tmp):
 
 
 def test_protagonista_mudas(tmp):
-    """Las cuatro mudas del protagonista (protagonista.py armar): la base, con sus cuatro piezas, el moño y los clips del
-    cuerpo comun sin los de yacer; las otras tres, con sus cuatro piezas y sin clips. Las cuatro, con el mismo
+    """Las ocho mudas del protagonista (protagonista.py armar): la base, con sus cuatro piezas, el moño y los clips del
+    cuerpo comun sin los de yacer; las otras siete, con sus cuatro piezas y sin clips. Las ocho, con el mismo
     esqueleto, dentro de su tris_max, con los pies en el suelo y cada pieza en su franja (los pies bajo la rodilla, las
-    piernas bajo la cintura). Las 256 combinaciones (combinacion), con el moño solo sobre la cabeza de la base."""
+    piernas bajo la cintura), y una textura de hasta 256 px por malla de donde salen sus piezas (la de cuero, dos: la
+    cabeza, de la del torso desnudo). Todas las combinaciones (combinacion), con el moño solo sobre la cabeza de la
+    base."""
     import inventario
     import patron
     import protagonista as P
@@ -1669,6 +1671,10 @@ def test_protagonista_mudas(tmp):
         for p in prims:
             w = patron.acc(doc, b, p["attributes"]["WEIGHTS_0"]).astype(float)
             assert np.allclose(w.sum(1), 1.0, atol=0.01), n
+        de = P.PIEZAS_DE.get(n, {})
+        assert len(doc["materials"]) == len(doc["images"]) == 1 + len(set(de.values())), (n, len(doc["materials"]))
+        for k, p in enumerate(prims[:len(P.PIEZAS)]):
+            assert (p.get("material", 0) > 0) == (k in de), (n, k, p.get("material", 0))
         clips = sorted(a["name"] for a in doc.get("animations", []))
         if n == "base":
             cc, _ = patron.leer(P.CUERPO_COMUN)
@@ -1683,7 +1689,7 @@ def test_protagonista_mudas(tmp):
         extra = len(mudas["base"][len(P.PIEZAS)][1]) if eleccion[P.CABEZA] == 0 else 0
         con_mono += extra > 0
         assert len(f) == sum(len(p[1]) for p in partes) + extra and len(c) == len(f) and f.max() < len(v)
-    assert con_mono == 64, con_mono
+    assert con_mono == len(P.MUDAS) ** (len(P.PIEZAS) - 1), con_mono
 
 
 def test_jinete_holgura(tmp):
@@ -1755,20 +1761,34 @@ def test_protagonista_faldon(tmp):
 
 
 def test_protagonista_hoja(tmp):
-    """protagonista.py y la hoja de vistas: cada figura que se usa es una sola silueta dentro de su caja (la mascara no
-    toma las lineas de la hoja); calibrar lleva los percentiles de un color a los de otro; la espalda de cuero solo pinta
-    la cabeza y las piernas bajo el ruedo de la tunica (zona_cuero)."""
+    """protagonista.py y las hojas de vistas: cada una trae sus cinco figuras (figuras_de_hoja), cada una casi entera en
+    una sola silueta (sin el disco ni los rotulos de abajo), con su margen de fondo; la espalda, al alto con que la lee
+    personajes (espalda_de_hoja); calibrar lleva los percentiles de un color a los de otro; la espalda de una hoja que no
+    es la de la malla solo pinta lo que tienen en comun (zona, ZONAS: la del torso desnudo, la cabeza y las piernas bajo
+    el ruedo de la tunica; la de cuero, todo menos la cabeza; la coraza sola, el torso sobre el cinturon y las piernas
+    bajo el ruedo; la acolchada, todo menos los brazos)."""
     from scipy import ndimage
     import personajes as PJ
     import protagonista as P
-    for n, vistas in P.HOJA_CAJAS.items():
-        for vista, (x0, y0, x1, y1) in vistas.items():
-            im, mm = P.figura_de_la_hoja(n, vista)
+    for hoja in sorted(set(P.ESPALDA.values())):
+        figs = P.figuras_de_hoja(hoja)
+        assert tuple(figs) == P.VISTAS_HOJA, (hoja, tuple(figs))
+        for vista, (im, mm) in figs.items():
             m = np.asarray(mm) > 0
             g = P.HOJA_MARGEN
-            assert im.size == mm.size == (x1 - x0 + 2 * g, y1 - y0 + 2 * g), (n, vista, im.size)
-            assert ndimage.label(m)[1] == 1 and not m[:g].any() and not m[-g:].any(), (n, vista)
-            assert 0.2 < m.mean() < 0.7, (n, vista, m.mean())
+            assert im.size == mm.size, (hoja, vista, im.size, mm.size)
+            lab, _ = ndimage.label(m)
+            assert np.bincount(lab.ravel())[1:].max() >= 0.9 * m.sum(), (hoja, vista)
+            assert not m[:g].any() and not m[-g:].any(), (hoja, vista)
+            if vista in ("frente", "espalda"):  # las que se usan: con su margen, salvo lo que corta el borde de la
+                cortes = P.CORTADA[(hoja, vista)]  # imagen (los brazos de la acolchada), y completas (completar)
+                assert ("izq" in cortes or not m[:, :g].any()) and ("der" in cortes or not m[:, -g:].any()), (hoja, vista)
+                eje, _ = P.tronco(m)
+                xs = np.flatnonzero(m.any(0))
+                assert abs((eje - xs.min()) - (xs.max() - eje)) <= 0.05 * m.shape[1], (hoja, vista)
+            assert 0.2 < m.mean() < 0.7, (hoja, vista, m.mean())
+        ee, me = P.espalda_de_hoja(hoja)
+        assert ee.size == me.size and ee.height == P.HOJA_ALTO, (hoja, ee.size)
     rng = np.random.default_rng(3)
     ref = rng.uniform(0.0, 255.0, (4000, 3))
     curva = P.calibrar(0.5 * ref + 60.0, ref)
@@ -1776,7 +1796,140 @@ def test_protagonista_hoja(tmp):
     p = np.array([[0.5, 0.95, 0.5], [0.5, 0.6, 0.5], [0.5, 0.5, 0.5], [0.5, 0.1, 0.5]])
     r = np.array([PJ.REGIONES.index("cabeza"), PJ.REGIONES.index("torso"), PJ.REGIONES.index("pierna_l"),
                   PJ.REGIONES.index("pierna_r")])
-    assert P.zona_cuero(p, r).tolist() == [True, False, False, True]
+    assert P.ZONAS["desnudo"](p, r).tolist() == [True, False, False, True]
+    assert P.ZONAS["cuero"](p, r).tolist() == [False, True, True, True]
+    assert P.ZONAS["coraza"](p, r).tolist() == [False, True, False, True]
+    falda = np.array([[0.5, P.CINTURA - 0.02, 0.5]])  # el torso bajo el cinturon: la falda de la tunica de la hoja
+    torso = np.array([PJ.REGIONES.index("torso")])
+    assert not P.ZONAS["coraza"](falda, torso).any() and P.ZONAS["cuero"](falda, torso).all()
+    assert all(n in P.ZONAS for n, hoja in P.ESPALDA.items() if hoja != n), sorted(P.ZONAS)
+    assert P.ZONAS["acolchado"](p, r).tolist() == [True, True, True, True]
+    brazo = np.array([PJ.REGIONES.index("brazo_l"), PJ.REGIONES.index("brazo_r")])
+    assert not P.ZONAS["acolchado"](p[:2], brazo).any() and P.ZONAS["cuero"](p[:2], brazo).all()
+
+
+def test_protagonista_brazos(tmp):
+    """protagonista.brazos: lo que mueve un brazo gira desde el hombro, en el plano de frente, los grados pedidos hacia
+    abajo (a la misma distancia del hombro); lo que no es del brazo queda; lo que es mitad del brazo, a mitad de camino.
+    juntar: la muda de cuero lleva la cabeza de la del torso desnudo, con su textura (mat 1); lo demas, de la suya."""
+    import humanoide as H
+    import personajes as PJ
+    import protagonista as P
+    esq = H.Esqueleto(PJ.ESQUELETO)
+    i = esq.idx
+    T, R = esq.pose_inicial("Idle_A")
+    PT, _ = esq.mundo(T, R)
+    o = PT[i["upperarm_l"]]
+    ab = PT[i["hand_l"]] - o
+    lado = 1.0 if ab[0] >= 0.0 else -1.0
+    mano = o + np.array([lado * 0.5, -0.5, 0.1])  # a 45 grados de la vertical, hacia afuera
+    pelvis = PT[i["pelvis"]]
+    d = dict(esq=esq, PT=PT, pel=np.zeros(3), suelo=0.0, k=1.0, centro=np.zeros(3), f=np.array([[0, 1, 2]]),
+             v0=np.array([mano, pelvis, mano]),
+             juntas=np.array([[i["hand_l"], 0, 0, 0], [i["pelvis"], 0, 0, 0], [i["hand_l"], i["pelvis"], 0, 0]]),
+             pesos=np.array([[1.0, 0, 0, 0], [1.0, 0, 0, 0], [0.5, 0.5, 0, 0]]))
+    PT2 = PT.copy()
+    PT2[i["hand_l"]] = o + np.array([lado * 0.3, -0.3, 0.0])  # la mano de la malla, tambien a 45 grados
+    d["PT"] = PT2
+    v = P.brazos(d, {"l": 30.0, "r": 0.0})
+    q = v[0] - o
+    ang = np.degrees(np.arctan2(lado * q[0], -q[1]))
+    assert abs(ang - 15.0) < 1e-6, ang
+    assert abs(np.linalg.norm(q[:2]) - np.linalg.norm((mano - o)[:2])) < 1e-9 and abs(v[0][2] - mano[2]) < 1e-12
+    assert np.allclose(v[1], pelvis) and np.allclose(v[2], 0.5 * (v[0] + mano)), (v[1], v[2])
+    assert np.allclose(P.brazos(d, {"l": 0.0, "r": 0.0}), d["v0"])
+    cortadas = {n: [dict(v=np.full((3, 3), float(k)), f=np.array([[0, 1, 2]]), origen=n) for k in range(len(P.PIEZAS))]
+                for n in ("cuero", "desnudo")}
+    piezas, texs = P.juntar("cuero", cortadas, {"cuero": "tex_cuero", "desnudo": "tex_desnudo"})
+    assert texs == ["tex_cuero", "tex_desnudo"], texs
+    assert [(p["origen"], p["mat"]) for p in piezas] == [("desnudo", 1), ("cuero", 0), ("cuero", 0), ("cuero", 0)]
+    piezas, texs = P.juntar("desnudo", cortadas, {"cuero": "tex_cuero", "desnudo": "tex_desnudo"})
+    assert texs == ["tex_desnudo"] and [p["mat"] for p in piezas] == [0] * len(P.PIEZAS)
+
+
+def test_protagonista_estilo(tmp):
+    """protagonista.estilo_juego: la textura de una muda, al estilo del juego. En un atlas de prueba (dos cartas con
+    ruido y la luz de un render que cae de un lado al otro: piel con una franja de pelo negro, y cuero): opaca, cada
+    bloque de ESTILO_BLOQUE dentro de una carta de un color, a lo sumo ESTILO_COLORES colores, la luz del render casi
+    toda afuera y el pelo negro, negro. Con la piel de la base, la de la muda va a ella y el cuero no cambia. Y las
+    texturas de las ocho mudas, asi: de a bloques y con su paleta corta."""
+    import io
+    import patron
+    import personajes as PJ
+    import protagonista as P
+    from PIL import Image
+    T, B = 64, P.ESTILO_BLOQUE
+
+    def cuadrado(x0, y0, x1, y1, k):
+        return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], [[k, k + 1, k + 2], [k, k + 2, k + 3]]
+    v1, f1 = cuadrado(2, 2, 30, 62, 0)
+    v2, f2 = cuadrado(34, 2, 62, 62, 4)
+    uv, f = np.array(v1 + v2, float) / T, np.array(f1 + f2)
+    rng = np.random.default_rng(3)
+    xs = (np.arange(T) + 0.5)[None, :].repeat(T, 0)
+    luz = 0.4 + np.clip((xs - 2) / 28.0, 0, 1)  # de 0,4 a 1,4, de izquierda a derecha en la carta de la piel
+    rgba = np.zeros((T, T, 4))
+    rgba[..., :3] = np.array([200.0, 140.0, 100.0]) * luz[..., None]
+    rgba[..., 3] = 254 - PJ.CAPAS.index("piel")
+    pelo = np.zeros((T, T), bool)
+    pelo[40:48, :32] = True
+    rgba[pelo, :3] = (30.0, 25.0, 22.0)
+    rgba[pelo, 3] = 254 - PJ.CAPAS.index("pelo")
+    cuero = xs > 32
+    ys = (np.arange(T) + 0.5)[:, None].repeat(T, 1)
+    rgba[cuero, :3] = np.array([110.0, 70.0, 45.0]) * (0.7 + 0.6 * ys[cuero] / T)[:, None]  # su luz, de arriba abajo
+    rgba[cuero, 3] = 254 - PJ.CAPAS.index("cuero")
+    rgba[..., :3] = np.clip(rgba[..., :3] + rng.normal(0, 8, (T, T, 3)), 0, 255)
+    rgba = rgba.round().astype(np.uint8)
+    img, media = P.estilo_juego(rgba, f, uv, log=lambda *a: None)
+    out = np.asarray(img)
+    assert out.shape == (T, T, 4) and (out[..., 3] == 255).all()
+    hay, carta, n = P.cartas_del_atlas(uv, f, T)
+    assert n == 2 and media is not None, (n, media)
+
+    def bloques(im, hay, carta):  # los bloques de B x B enteros dentro de una carta: de un color
+        cuenta = 0
+        for y in range(0, im.shape[0] - B + 1, B):
+            for x in range(0, im.shape[1] - B + 1, B):
+                c = carta[y:y + B, x:x + B]
+                if hay[y:y + B, x:x + B].all() and (c == c[0, 0]).all():
+                    assert (im[y:y + B, x:x + B, :3] == im[y, x, :3]).all(), (y, x)
+                    cuenta += 1
+        return cuenta
+    assert bloques(out, hay, carta) >= 80
+    assert len(np.unique(out[hay, :3], axis=0)) <= P.ESTILO_COLORES
+    gris = out[..., :3].astype(float) @ PJ.GRIS
+    piel = hay & (carta == carta[30, 10]) & ~pelo
+    izq, der = piel & (xs < 10), piel & (xs > 22)
+    antes = (rgba[..., :3].astype(float) @ PJ.GRIS)
+    r0, r1 = antes[der].mean() / antes[izq].mean(), gris[der].mean() / gris[izq].mean()
+    assert r0 > 2.0 and r1 - 1.0 < 0.5 * (r0 - 1.0), (r0, r1)  # la luz del render: de la mitad para abajo
+    franja = np.zeros_like(pelo)
+    franja[41:47, 8:28] = True  # lo de adentro de la franja de pelo
+    assert gris[franja].mean() < 0.4 * gris[piel].mean(), (gris[franja].mean(), gris[piel].mean())
+    objetivo = np.array(media) + np.array([10.0, 4.0, -4.0])
+    img2, media2 = P.estilo_juego(rgba, f, uv, objetivo.tolist(), log=lambda *a: None)
+    out2 = np.asarray(img2)
+    assert np.allclose(media2, objetivo)
+    va = PJ.lab_de(out2[piel, :3].astype(float)).mean(0) - PJ.lab_de(out[piel, :3].astype(float)).mean(0)
+    pide = objetivo - np.array(media)  # 10 mas clara (L*), algo mas roja y menos amarilla
+    assert va[0] > 6.0 and va @ pide > 0.7 * np.linalg.norm(va) * np.linalg.norm(pide), va
+    assert (out2[cuero & hay] == out[cuero & hay]).all()
+    # Las ocho mudas: cada textura, de a bloques dentro de sus cartas y con su paleta corta (mas el color de afuera).
+    for m in P.MUDAS:
+        doc, b = patron.leer(P.ruta_muda(m))
+        for k, im in enumerate(doc["images"]):
+            bv = doc["bufferViews"][im["bufferView"]]
+            o = bv.get("byteOffset", 0)
+            tex = np.asarray(Image.open(io.BytesIO(b[o:o + bv["byteLength"]])).convert("RGB"))
+            caras = [patron.acc(doc, b, p["attributes"]["TEXCOORD_0"]).astype(float)[
+                patron.acc(doc, b, p["indices"]).reshape(-1, 3).astype(np.int64)]
+                for p in doc["meshes"][0]["primitives"] if p.get("material", 0) == k]
+            tri = np.concatenate(caras)
+            uvm = tri.reshape(-1, 2)
+            hay, carta, _ = P.cartas_del_atlas(uvm, np.arange(len(uvm)).reshape(-1, 3), tex.shape[0])
+            assert bloques(tex, hay, carta) > 100, (m, k)
+            assert len(np.unique(tex.reshape(-1, 3), axis=0)) <= P.ESTILO_COLORES + 1, (m, k)
 
 
 def test_hornear_cascara(tmp):
@@ -1862,6 +2015,101 @@ def test_titulo(tmp):
     assert all(w <= 256 and h <= 256 for _, w, h in g.imagenes()) and col.min() >= 254, (g.imagenes(), col.min())
 
 
+def test_optimizar(tmp):
+    """optimizar.py: soldar no cambia nada de lo que se ve (cada esquina queda con todos sus atributos, byte a byte);
+    simplificar baja lo plano y deja la punta, con el desvio medido (la superficie de antes a la nueva) dentro de
+    DESVIO_MAX veces el error, aunque meshoptimizer se coma la punta (lo que paso con el pico del muro de piedra: la
+    vuelta siguiente la deja fija); y un GLB de lowres sale con menos o los mismos triangulos, anotado, sin volver a
+    simplificarse (el error se sumaria). Los cuerpos de clase y el protagonista no se tocan."""
+    import optimizar as O
+    # desvio: distancias conocidas a un triangulo
+    v = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+    p = np.array([[0.2, 0.5, 0.2], [2.0, 0.0, 0.0], [0.5, 0.0, 0.5], [-1.0, 0.0, -1.0]])
+    assert np.allclose(O.desvio(p, v, np.array([[0, 1, 2]])), [0.5, 1.0, 0.0, np.sqrt(2.0)]), O.desvio(p, v, np.array([[0, 1, 2]]))
+    # una grilla plana de 1,2 m con una punta de 30 cm en el medio
+    n, h = 24, 0.05
+    xs = np.arange(n + 1) * h
+    pos = np.array([[x, 0.0, z] for z in xs for x in xs], np.float32)
+    punta = (n // 2) * (n + 1) + n // 2
+    pos[punta, 1] = 0.3
+    caras = []
+    for i in range(n):
+        for j in range(n):
+            a, b = i * (n + 1) + j, i * (n + 1) + j + 1
+            caras += [[a, a + n + 1, b], [b, a + n + 1, b + n + 1]]
+    idx = np.array(caras, np.int64).reshape(-1)
+    nada = np.zeros((len(pos), 1), np.float32)
+    error = 0.004
+    hecho, medido = O.simplificar(idx, pos, nada, [0.0], error, 4)
+    assert len(hecho) < len(idx) // 4 and punta in hecho, (len(hecho) // 3, len(idx) // 3)
+    assert medido <= O.DESVIO_MAX * error, medido
+    # meshoptimizer se come la punta en la primera vuelta: la siguiente la deja fija y queda
+    real, vueltas = O._simplificar_una, []
+
+    def come_la_punta(idx_, pos_, attrs, pesos, error_m, min_tris, fijos):
+        out, err = real(idx_, pos_, attrs, pesos, error_m, min_tris, fijos)
+        vueltas.append(int(fijos.sum()))
+        if not fijos.any():
+            otros = np.setdiff1d(np.unique(out), [punta])
+            cerca = otros[np.argmin(np.linalg.norm(pos_[otros] - pos_[punta] * [1, 0, 1], axis=1))]
+            out = np.where(out == punta, cerca, out).reshape(-1, 3)
+            out = out[(out[:, 0] != out[:, 1]) & (out[:, 1] != out[:, 2]) & (out[:, 0] != out[:, 2])].reshape(-1)
+        return out.astype(np.uint32), err
+
+    O._simplificar_una = come_la_punta
+    try:
+        hecho, medido = O.simplificar(idx, pos, nada, [0.0], error, 4)
+    finally:
+        O._simplificar_una = real
+    assert len(vueltas) >= 2 and vueltas[0] == 0 and vueltas[-1] > 0, vueltas
+    assert len(hecho) < len(idx) // 4 and punta in hecho and medido <= O.DESVIO_MAX * error, (len(hecho) // 3, medido)
+    # soldar: cada esquina con todos sus atributos, igual
+    src = os.path.join(tmp, "vasija_optimizar.glb")
+    fuente_trellis(src)
+    data, _ = lowres.convertir(src, (0.35, 0.5, 0.35), 400, girar=90, nombre="prueba", textura=64)
+    js, bn = O.leer_bytes(data)
+    _, at, idx0 = O.primitiva(js, bn)
+    assert idx0 is None, "lowres escribe tres vertices por cara"
+    at2, idx2 = O.soldar(at, idx0)
+    assert len(at2["POSITION"]) < len(at["POSITION"]), (len(at2["POSITION"]), len(at["POSITION"]))
+    for k in at:
+        assert np.array_equal(at2[k][idx2], at[k]), k
+    at3, idx3 = O.compactar(at2, idx2)
+
+    def esquinas(a, ix):
+        return sorted(b"".join(a[k][c].tobytes() for c in cara for k in sorted(a)) for cara in ix.reshape(-1, 3).tolist())
+
+    assert esquinas(at3, idx3) == esquinas(at, np.arange(len(at["POSITION"]))), "compactar cambia lo que se ve"
+    # el GLB: menos o los mismos triangulos, anotado y sin volver a simplificarse
+    ruta = os.path.join(tmp, "vasija_lowres.glb")
+    with open(ruta, "wb") as fh:
+        fh.write(data)
+    hecho, inf = O.optimizar_glb("utileria.prueba.vasija", ruta)
+    js2, bn2 = O.leer_bytes(hecho)
+    _, at4, idx4 = O.primitiva(js2, bn2)
+    assert inf["tris"] <= inf["tris_antes"] and len(idx4) // 3 == inf["tris"], inf
+    assert len(at4["POSITION"]) == inf["vertices"] < inf["vertices_antes"], inf
+    assert js2["asset"]["extras"]["optimizado"]["tris_antes"] == inf["tris_antes"], js2["asset"]
+    with open(ruta, "wb") as fh:
+        fh.write(hecho)
+    # con piel y la luz horneada cara por cara, sin indices (los brutos): el juego la saca por cara, y queda como esta
+    js3 = json.loads(json.dumps(js))
+    js3["skins"] = [{"joints": [0]}]
+    texto = json.dumps(js3).encode("utf-8")
+    texto += b" " * (-len(texto) % 4)
+    piel = os.path.join(tmp, "vasija_piel.glb")
+    with open(piel, "wb") as fh:
+        fh.write(struct.pack("<4sII", b"glTF", 2, 28 + len(texto) + len(bn)) + struct.pack("<I4s", len(texto), b"JSON") + texto
+                 + struct.pack("<I4s", len(bn), b"BIN\x00") + bn)
+    for mid, r, por in (("utileria.prueba.vasija", ruta, "ya optimizada"), ("personaje.base.cuerpo_comun", ruta, "como esta"),
+                        ("personaje.narrativo.protagonista", ruta, "como esta"), ("personaje.prueba.piel", piel, "cara por cara")):
+        try:
+            O.optimizar_glb(mid, r)
+            raise AssertionError(mid + ": se optimizo")
+        except O.OptimizarError as e:
+            assert por in str(e), (mid, str(e))
+
+
 def main():
     tests = [test_convertir, test_convertir_textura, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -1877,7 +2125,8 @@ def main():
              test_rigs_escribir_textura, test_brutos_quitar_humo, test_brutos_hornear, test_posturas,
              test_protagonista_partir, test_protagonista_tapar, test_protagonista_mudas, test_jinete_holgura,
              test_humanoide_no_pisa_al_protagonista, test_protagonista_faldon, test_protagonista_hoja,
-             test_hornear_cascara, test_campamento, test_titulo]
+             test_hornear_cascara, test_campamento, test_titulo, test_optimizar, test_protagonista_brazos,
+             test_protagonista_estilo]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

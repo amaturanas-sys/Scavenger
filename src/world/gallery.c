@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "platform.h"
+#include "props.h"
 #include "raymath.h"
 #include "ui/theme.h"
 #include "sim/lang.h"
@@ -82,6 +83,7 @@ void gallery_draw(const Gallery *g) {
         if (g->solo && e != g->solo) continue;
         if (e->loaded) {
             DrawModel(e->model, e->pos, 1.0f, WHITE);
+            props_draw_floor(it->id, e->pos, 1.0f); // el piso de adentro de los recintos, como en el juego
             continue;
         }
         // Marcador: caja con las medidas del inventario (largo en X, ancho en Z). Las obras de la

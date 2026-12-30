@@ -44,6 +44,11 @@ hiena: salen de poses (`LIEBRE_POSES` y `LIEBRE_CLIPS` en `rigs.py`), con los pi
 y su salto lleva la misma ventana que el juego (`HOP_FROM` y `HOP_TO`, `src/sim/anim_index.h`).
 `python3 tools/modelos/modelos.py check` (también en el CI) revisa triángulos, medidas, base y texturas.
 
+Lo ya importado se aligera con `tools/modelos/optimizar.py` (skill `modelos`, «Optimizar lo importado»): suelda los
+vértices repetidos, simplifica con el error acotado en centímetros y medido de verdad, y deja la malla con índices y en
+el orden de la caché. Las mallas con índices se dibujan igual; solo los brutos, el esqueleto y los animales, que llevan
+la luz horneada cara por cara, siguen sin índices (`src/world/model_light.c` se la saca con la normal de cada cara).
+
 ## Cómo importar un modelo
 
 1. Exporta el modelo como **GLB** (glTF binario), con las texturas embebidas.
@@ -73,6 +78,15 @@ El CI valida el inventario y falla si un archivo no corresponde a ningún id o s
 | Materiales | Mate (metalness 0), colores planos o texturas pequeñas (≤ 256 px) con filtro de punto. Paleta: [docs/ESTILO_VISUAL.md](../../docs/ESTILO_VISUAL.md). |
 | Personajes y animales | Deben estar riggeados (`rig:humanoide`, `rig:cuadrupedo` o `rig:ave`). La ropa y la armadura se ajustan a los cuerpos base (`personaje.base.*`). |
 | Nombres | Solo minúsculas, dígitos y `_`. El nombre del archivo es la última parte del id. |
+
+### Los recintos con abertura
+
+Una obra hueca con la puerta abierta o con la pared que no llega al suelo (la yurta común, la del jefe y la tienda de
+cueros) deja ver su suelo de adentro. Para que no se vea claro, a pleno sol, el juego le pone un piso oscuro a ras del
+suelo, que sigue cualquier pendiente (`src/sim/recinto.h`). Un recinto nuevo así va en la tabla de `src/sim/recinto.c`
+con su id y su radio de adentro: el de la pared de adentro a 0,2–0,6 m del suelo, medido con rayos desde el centro,
+menos unos centímetros (que el piso no asome por la pared). Sin código más: `props_draw_item` lo pone solo. Las casas
+con la puerta pintada no lo necesitan.
 
 ## El equipo de los humanoides: el patrón
 
@@ -111,27 +125,46 @@ la del cielo y la del suelo (hemisférica) y la del sol (direccional), con la po
 ## El protagonista por piezas
 
 El jugador no lleva un cuerpo entero sino cuatro piezas (la cabeza, el torso, las piernas y los pies), cada una de una
-de sus cuatro mudas. Las arma `tools/modelos/protagonista.py armar` con las mallas y las imágenes de
-`arte/fuentes/protagonista` (la acolchada y la de hierro) y `arte/fuentes/protagonista_2` (la base y la de cuero, las
-nuevas que pasó el usuario el 29/12 para mejorar el diseño del personaje). La textura de las cuatro sale de su imagen de
-frente, de su pintada de Hunyuan3D-2 Paint y de la espalda de la hoja de vistas del usuario (`protagonista_2/imagenes/
-hoja_vistas.webp`, con el color calibrado contra el frente; en la de cuero, solo el gorro y las piernas bajo la túnica de
-la hoja). Lo que cuelga de la cintura entre las piernas (el taparrabos, el faldón de los abrigos) va a medias con la
-cadera y los dos muslos; el muslo grueso, el pantalón ancho, las pantorrillas y los talones siguen a su pierna:
-- **Las mudas:** la base (`personaje.narrativo.protagonista`: el paño claro atado a la cintura sobre un calzón oscuro,
-  descalzo y con el moño) y las de cuero (el chaleco sin mangas sobre los brazos desnudos, el gorro de piel, los
-  brazales, el pantalón pardo y las botas altas), la acolchada y la de hierro (`personaje.narrativo.protagonista_cuero`,
-  `_acolchado` y `_hierro`).
-- **El esqueleto:** el de la base en las cuatro, con los 56 huesos del maniquí y las proporciones del cuerpo común. La
-  base lleva los clips del cuerpo común, sin los `yacer_*`. Las otras tres no llevan clips: el juego las mueve con la
+de sus ocho mudas. Las arma `tools/modelos/protagonista.py armar` con las mallas y las imágenes del usuario: la base, de
+`arte/fuentes/protagonista_2`; la acolchada, de `arte/fuentes/protagonista`; y las otras seis, de
+`arte/fuentes/protagonista_3` (las que pasó el 30/12, con su procedencia en `protagonista_3.json`). La textura de cada una
+sale de su imagen de frente, de su pintada de Hunyuan3D-2 Paint y de la espalda de una de las cuatro hojas de vistas
+(`protagonista_3/imagenes/hoja_*.jpg`: de frente, de tres cuartos, de perfil, de tres cuartos de atrás y de espaldas):
+- **La espalda:** la de su muda o la de la que más se le parece (el torso desnudo y la coraza sola, la de cuero; el peto
+  de bronce y las láminas, la acolchada), con el color calibrado contra el frente y solo en lo que la malla y la hoja
+  tienen en común (`ZONAS`: la coraza sola, por ejemplo, toma la coraza sobre el cinturón y el pantalón bajo la túnica).
+  Las mallas nuevas tienen los brazos abiertos y las hojas, caídos: antes de proyectar, los brazos se bajan hasta que la
+  silueta calza con la de la hoja (`brazos_como`). La figura que corta el borde de su franja se completa espejada
+  (`completar`); la de la acolchada, que la imagen corta, va a la escala de su alto y sin los brazos.
+- **El estilo del juego** (`estilo_juego`, desde la v0.31.0): las imágenes son renders con la luz de un estudio de foto,
+  y de cerca el protagonista se veía como una foto sobre el mundo de píxeles. Su textura de 256 px va ahora de a
+  bloques de 4 × 4 texeles de un color dentro de cada carta (como una de 64 px, con el filtro al más cercano) y con 16
+  colores por muda: la luz del render se va casi toda (lo que cambia despacio en cada carta y en cada capa de color),
+  el ruido de la foto se alisa (Kuwahara), el bloque suelto toma el color de sus vecinos y todo queda un 20 % más
+  claro. El pelo negro y la franja pintada sobre los ojos quedan. Los colores de la paleta que son de piel (hoy, en el
+  torso desnudo y en el peto de bronce) se corren hasta la piel de la base: en el cuello, las piezas de dos mudas
+  casan. En las otras, la piel comparte sus colores con el cuero, de su mismo tono, y no se corre. La luz la pone el
+  juego.
+- **Las mudas** (`personaje.narrativo.protagonista` y `_<muda>`, en el orden de `Muda`, `src/sim/mudas.h`): la base (el
+  paño claro atado a la cintura sobre un calzón oscuro, descalzo y con el moño), la de cuero (la coraza sobre la túnica
+  de mangas cortas, el pantalón y las botas; su cabeza, el gorro de piel, es la del torso desnudo), la acolchada (el peto
+  de láminas de bronce sobre el abrigo acolchado, el gorro puntiagudo), la de hierro (las láminas largas con el cuello de
+  piel y las hombreras, el casco con penacho y las grebas), el torso desnudo con los brazales, el peto de bronce sin
+  mangas, la coraza de cuero sola y las láminas de hierro con hombreras sobre el abrigo acolchado.
+- **El esqueleto:** el de la base en las ocho, con los 56 huesos del maniquí y las proporciones del cuerpo común. La
+  base lleva los clips del cuerpo común, sin los `yacer_*`. Las otras siete no llevan clips: el juego las mueve con la
   pose de la base (`props_draw_worn`).
-- **Las piezas:** cada GLB tiene una primitiva por pieza, en ese orden; la base tiene una quinta, el moño. Las cuatro
+- **Las piezas:** cada GLB tiene una primitiva por pieza, en ese orden; la base tiene una quinta, el moño. Las ocho
   mudas se cortan en los mismos tres planos (el cuello, la cintura y la rodilla) y cada borde se tapa. Así una pieza
-  de una muda calza con la vecina de cualquier otra: son 256 combinaciones, y `protagonista.py ficha <png>` las
-  dibuja de frente.
-- **Cuál se ve:** la decide lo que lleva puesto (`src/sim/mudas.c`): la armadura antes que la ropa, y las grebas antes
-  que las botas. Un casco rígido va sobre la cabeza de la base, sin el moño; la coraza del culto va aparte. En el
-  juego, `props_set_mesh_mask` elige qué primitivas de cada GLB se dibujan.
+  de una muda calza con la vecina de cualquier otra. Una muda puede tomar piezas de otra malla (`PIEZAS_DE`), cada una
+  con su textura: el GLB lleva un material por malla, de hasta 256 px. `protagonista.py ficha <png>` dibuja de frente
+  las 512 combinaciones que arma el juego.
+- **Cuál se ve:** la decide lo que lleva puesto (`src/sim/mudas.c`): la armadura antes que la ropa, las grebas antes
+  que las botas y la ropa antes que los brazales. El torso, además, según lo que va debajo: la coraza de cuero sin ropa
+  en el torso es la coraza sola; el peto de fieltro, el de bronce sin mangas; las escamas de hierro sobre el deel de
+  invierno, las láminas sobre el abrigo; los brazales sin nada en el torso, el torso desnudo. Un casco rígido va sobre la
+  cabeza de la base, sin el moño; la coraza del culto va aparte. En el juego, `props_set_mesh_mask` elige qué primitivas
+  de cada GLB se dibujan.
 
 Las mudas son solo del jugador: la tropa y la gente siguen con sus 68 personas. `humanoide.py` no rehace al
 protagonista, y `jinete.py` guarda la holgura del jinete (`HOLGURA`), porque el taparrabos de la base no deja medirla.

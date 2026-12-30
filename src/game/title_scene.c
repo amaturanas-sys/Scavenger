@@ -172,6 +172,13 @@ static Mesh hill_mesh(void) {
 
 static Vector3 ground(Vector2 at) { return (Vector3){ at.x, ts_hill_height(at.x, at.y), at.y }; }
 
+// La loma, como se dibuja (hill_mesh): para el piso de adentro de la yurta (props_set_floor, src/sim/recinto.h).
+static bool hill_floor(void *ctx, float x, float z, float *y) {
+    (void)ctx;
+    *y = ts_hill_height(x, z);
+    return true;
+}
+
 // El giro (yaw, rad) con que el frente (+X) de lo que esta en at mira a la camara (en el origen), mas turn.
 static float facing(Vector2 at, float turn) { return atan2f(at.y, -at.x) + turn; }
 
@@ -428,7 +435,11 @@ void ts_draw(TitleScene *s, float time, int w, int h, bool logo) {
     rlEnableBackfaceCulling();
     Color tint = props_get_tint();
     props_set_tint(SCENE_TINT);
+    const float half = BROW_FAR / HILL_TOP * HILL_SPAN; // la rejilla de hill_mesh
+    const RecintoGrilla floor_grid = { hill_floor, NULL, 2.0f * half / (float)TS_GRID, -half, -half, 1u };
+    props_set_floor(&floor_grid, s->cam.position);
     if (s->yurt) props_draw_item(s->props, s->yurt, ground(YURT_AT), facing(YURT_AT, YURT_TURN), 1.0f);
+    props_set_floor(NULL, s->cam.position);
     if (s->rack) draw_rack(s);
     draw_decor(s, time);
     if (s->horse) draw_horse(s, time);

@@ -24,7 +24,7 @@ src/
     combat.*     armas y sus rasgos (pico, maza, martillo, sable, lanza pesada, daga de anillo; templada o fragil), enemigos (y jinetes, el soldado del reino y su ejercito: infante pesado, arquero, ballestero y carro de guerra), reglas de cada golpe y su paso por la armadura, botin, inercia montada y armas que se traban
     body.*       cuerpo humano articulado por zonas (dibujo e impactos)
     armor.*      armadura por piezas: materiales, cobertura, durabilidad
-    mudas.*      las mudas del protagonista: de que muda sale cada pieza del jugador (cabeza, torso, piernas, pies), segun lo puesto
+    mudas.*      las mudas del protagonista: de cual de sus ocho mudas sale cada pieza del jugador (cabeza, torso, piernas, pies), segun lo puesto (el torso, tambien segun lo que va debajo)
     gente.*      la gente: que malla lleva cada persona (y cada niño) segun su papel y su region, sus colores, y los guerreros legendarios del mundo (donde esta cada uno, su actitud, si prefiere morir y el gran guerrero que es al sumarse)
     ballistics.* armas a distancia (y cuanto les pesa la montura) y trayectoria de proyectiles
     inventory.*  inventario de assets (lee assets/inventario.tsv)
@@ -62,6 +62,7 @@ src/
     skin.*       la piel en la CPU: cada vertice movido por sus huesos, con el mapa de las posiciones y normales unicas de cada malla (la idea del remapeo de meshoptimizer)
     sweep.*      moverse barriendo y deslizando (la idea del CharacterVirtual de JoltPhysics): un circulo contra circulos, capsulas y cajas en la planta, o contra lo que solo se pregunta punto por punto (las obras de voxeles)
     nav.*        los caminos (las ideas de Recast/Detour): una grilla de 48 x 48 casillas de 1 m con los obstaculos de sweep.h inflados por el radio de quien camina, A* con ocho vecinos y el camino tirado como una cuerda; y esquivarse con velocidades reciprocas (la idea de DetourCrowd)
+    recinto.*    el piso oscuro de adentro de las yurtas y la tienda (los recintos con abertura y su radio de adentro): el circulo recortado por los triangulos del suelo como se dibuja, para que siga cualquier pendiente (src/world/props.c lo guarda y lo dibuja)
     particles.*  las particulas por datos (la idea de Effekseer): lee los efectos de assets/efectos.tsv, los dispara en un cono y los mueve (gravedad, freno del aire hacia el viento, el vaiven de las hojas, el suelo que las para o donde se pegan), en un arreglo fijo
     save_format.* partida por bloques con esquema: escribir, leer y convertir campo por campo
   world/    Mundo (raylib)

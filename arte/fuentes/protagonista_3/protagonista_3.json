@@ -1,0 +1,138 @@
+{
+ "_origen": "Las subio el usuario el 30/12/2026 (despues de la v0.30.0, con la v0.30.1 en el PR #236) para mejorar al protagonista: seis mallas de Hunyuan3D sin color (10 000 triangulos, en pose A con los brazos abiertos, las seis del mismo cuerpo) y 21 imagenes de Gemini (20 distintas: dos eran el mismo archivo): la imagen de frente de cinco de las mallas (la de hierro no tiene una con los brazos abiertos), tres de tres cuartos, las hojas de vistas de la base, la de cuero, la acolchada y la de hierro (de frente, de tres cuartos, de perfil, de tres cuartos de atras y de espaldas) y ocho combinaciones de piezas (descalzo con el pantalon, el taparrabos con la coraza, la tunica sola). Aca, las mallas tal cual (modelos/), las imagenes tal cual (imagenes/ e imagenes/combinaciones/; JPEG sobre fondo negro) y las mallas pintadas desde su imagen de frente con Hunyuan3D-2 Paint (pintadas/, tools/modelos/hunyuan_pintar.py --protagonista). Cada malla es una fuente de las piezas de las ocho mudas del protagonista (tools/modelos/protagonista.py y src/sim/mudas.c).",
+ "fecha": "2026-12-30",
+ "desnudo": {
+  "que": "el torso desnudo con los brazales de cuero y el cinturon con sus bolsas, el gorro de piel, el pantalon pardo y las botas altas",
+  "malla": "hy3d-model_20.glb",
+  "sha256_malla": "f3d19a7999311ddd6f928231619754fc759806df61c3693cf286f5321b65ca47",
+  "imagen": "Gemini_Generated_Image_48a9303449238271_4.jpeg",
+  "sha256_imagen": "9ad63624d259984209b520e427023c2e518f119088450a358224cb40aaf9084d",
+  "pintada": "pintadas/desnudo.glb",
+  "sha256_pintada": "41c41cab8b8a5b1939ba350d3667446f73d8958dc67b6ccfbcc2169000a70338"
+ },
+ "bronce": {
+  "que": "el peto de laminas de bronce sin mangas sobre los brazos desnudos, el gorro puntiagudo de piel con orejeras, el pantalon a rayas y las botas",
+  "malla": "hy3d-model_21.glb",
+  "sha256_malla": "22d14570f158a683b68aa8bb908ecdf79e1886697a3bc7b24b6a8b92e7c88a4a",
+  "imagen": "Gemini_Generated_Image_48a9303449238271_3.jpeg",
+  "sha256_imagen": "64baf1c4a99004b9f881ff2e9f8e063fea4ed537ff0276ffaf53a83237ddb511",
+  "pintada": "pintadas/bronce.glb",
+  "sha256_pintada": "f74e49d94a02c5ace8fd9cd89d978d36b02577b6909311b33aa70d8e338d7d89"
+ },
+ "coraza": {
+  "que": "la coraza de cuero sobre los brazos desnudos, con los brazales, el moño, el pantalon pardo y las botas",
+  "malla": "hy3d-model_22.glb",
+  "sha256_malla": "c557fbd8c897ce922656ec11f2bd5abaf3afe8e1ae75e848b0dacb370a58a492",
+  "imagen": "Gemini_Generated_Image_48a9303449238271_2.jpeg",
+  "sha256_imagen": "6e2705059efb132ca10f8ca3204f8c4a5c8f734090d05bd89995295865bc8338",
+  "pintada": "pintadas/coraza.glb",
+  "sha256_pintada": "18c48f85b4be5f196cd7f57002a4e4f4e5c9106654a5691f62d6e333ddd13931"
+ },
+ "cuero": {
+  "que": "la coraza de cuero sobre la tunica rojiza de mangas cortas, con los brazales, el moño, el pantalon pardo y las botas",
+  "malla": "hy3d-model_23.glb",
+  "sha256_malla": "a7dac9ccac2bec248b1aebf5c455b03b084c47398fe63ef28ffb5e1a4cb9a539",
+  "imagen": "Gemini_Generated_Image_af3dc56065147392_1.jpeg",
+  "sha256_imagen": "6f56ed8a8dafdfe442ee5df8e849d28d35eead4ee8fa080c8091f9dae96b2d7a",
+  "pintada": "pintadas/cuero.glb",
+  "sha256_pintada": "4603971b3249311d810ef6cb3fd415463f3d10598d37cc6595bfca57103fe9ca"
+ },
+ "laminas": {
+  "que": "las laminas de hierro con hombreras sobre el abrigo acolchado, el gorro puntiagudo de piel con penacho, el pantalon a rayas y las botas",
+  "malla": "hy3d-model_24.glb",
+  "sha256_malla": "230089b679dd1a4ea864dd142c4027c3bfd39eb9aa11b05479e5593083dea3b6",
+  "imagen": "Gemini_Generated_Image_af3dc56065147392_3.jpeg (y _2, el mismo archivo)",
+  "sha256_imagen": "3f463ffed2f7af2bcefd22c7d683746f644f641ff9186540b8bb78cc1e0432c2",
+  "pintada": "pintadas/laminas.glb",
+  "sha256_pintada": "7f8f1fd11801e32f43a08aba34f63557354843df9c951c225b258a9e662b0207"
+ },
+ "hierro": {
+  "que": "la coraza larga de laminas de hierro con el cuello de piel sobre el deel morado, las hombreras, los brazales y las grebas; el casco con nasal y penacho de crin",
+  "malla": "hy3d-model_25.glb",
+  "sha256_malla": "4280df08ed25b377d26819f33a2b2553d64e001754793d7c1d4b32b6a941e70f",
+  "imagen": "la figura de frente de imagenes/hoja_hierro.jpg (protagonista.py, figuras_de_hoja)",
+  "pintada": "pintadas/hierro.glb",
+  "sha256_pintada": "fb8d545f88927dc3622852006d2bc2019778c83063fc837749ad52e5bc2afd89"
+ },
+ "tres_cuartos": {
+  "cuero_tres_cuartos.jpg": {
+   "original": "Gemini_Generated_Image_94d86bca847730fc.jpeg",
+   "que": "la muda de cuero: el gorro de piel y la coraza sobre la tunica, de tres cuartos",
+   "sha256": "f963518420723605ffb51b77f9c8774b80e81e665e3650a67879f8f38492a7c8"
+  },
+  "acolchado_tres_cuartos.jpg": {
+   "original": "Gemini_Generated_Image_94d86bca847730fc_1.jpeg",
+   "que": "la muda acolchada: el peto de bronce sobre el abrigo acolchado, de tres cuartos",
+   "sha256": "db9275e0a7dd92d295ed69e45ce27d51bef9f3fa740c2d6565387482d3451486"
+  },
+  "hierro_tres_cuartos.jpg": {
+   "original": "Gemini_Generated_Image_94d86bca847730fc_2.jpeg",
+   "que": "la muda de hierro, de tres cuartos",
+   "sha256": "7bf409e58f17bf5b8ae69ef202b2d4c40d63111702c3cd33eb935b9682c84fd1"
+  }
+ },
+ "hojas": {
+  "hoja_base.jpg": {
+   "original": "Gemini_Generated_Image_50ade97f3e34630f.jpeg",
+   "que": "la base: el taparrabos, descalzo y con el moño",
+   "sha256": "ee38f53f2715aa3229d8b193c991f87d840b4fc87a1e3591cb9d40b3a0064fd2"
+  },
+  "hoja_cuero.jpg": {
+   "original": "Gemini_Generated_Image_50ade97f3e34630f_1.jpeg",
+   "que": "la muda de cuero: el gorro de piel, la coraza sobre la tunica, el pantalon y las botas",
+   "sha256": "35227a3f2f46de48382bb0d76fc89f15406d4cfe42e1ef3f918f016ab90ba915"
+  },
+  "hoja_acolchado.jpg": {
+   "original": "Gemini_Generated_Image_50ade97f3e34630f_2.jpeg",
+   "que": "la muda acolchada: el gorro puntiagudo y el peto de bronce sobre el abrigo acolchado",
+   "sha256": "e5440d60f11b123f44cb90dad981dd92a6e8cb36002df49d28924d636cc5611c"
+  },
+  "hoja_hierro.jpg": {
+   "original": "Gemini_Generated_Image_50ade97f3e34630f_3.jpeg",
+   "que": "la muda de hierro",
+   "sha256": "b7b511fe4a2f732e88f8aff84e1795e6c53af9f3ecce45dc61d41ddd57d2b369"
+  }
+ },
+ "combinaciones": {
+  "combinaciones/coraza_tunica_descalzo.jpg": {
+   "original": "Gemini_Generated_Image_48a9303449238271_1.jpeg",
+   "que": "la coraza sobre la tunica, el moño, el pantalon arremangado y descalzo",
+   "sha256": "063acbe6feb24b4528089e391efd5986224b3e2b8805290003eca39a881fc556"
+  },
+  "combinaciones/tunica_gorro_piel_descalzo.jpg": {
+   "original": "Gemini_Generated_Image_48a9303449238271.jpeg",
+   "que": "la tunica sola, el gorro de piel, el pantalon arremangado y descalzo",
+   "sha256": "946219b9325732ade532bfb293296102f0ea079e46ee51b719c98f039fd400f3"
+  },
+  "combinaciones/laminas_casco_descalzo.jpg": {
+   "original": "Gemini_Generated_Image_b5485df85a07345f_4.jpeg",
+   "que": "las laminas sobre el acolchado, el casco con orejeras de piel, el pantalon a rayas y descalzo",
+   "sha256": "ce1e771cbdc7551bb404a3bb977a1ac31b9f0bd6f3470e72e04d11556d31b71c"
+  },
+  "combinaciones/coraza_gorro_taparrabos.jpg": {
+   "original": "Gemini_Generated_Image_b5485df85a07345f_3.jpeg",
+   "que": "la coraza sola, un gorro de cuero con orejeras, el taparrabos y descalzo",
+   "sha256": "bfd5fef91ccdd1a98d64bacee97ca19ac6544fdaed6039be7778687d04c69c53"
+  },
+  "combinaciones/gorro_piel_taparrabos.jpg": {
+   "original": "Gemini_Generated_Image_b5485df85a07345f_2.jpeg",
+   "que": "el torso desnudo, el gorro de piel, el taparrabos y descalzo",
+   "sha256": "a1a7be63522c035aad03e62d81717f58112a540578327e1d6d08e8e8f6252f76"
+  },
+  "combinaciones/coraza_taparrabos.jpg": {
+   "original": "Gemini_Generated_Image_b5485df85a07345f_1.jpeg",
+   "que": "la coraza sola, el moño, el taparrabos y descalzo",
+   "sha256": "113abc21cfa8203683e144eb56a817dab34e8c863256b8934e7c10d0be35d6f2"
+  },
+  "combinaciones/tunica_descalzo.jpg": {
+   "original": "Gemini_Generated_Image_b5485df85a07345f.jpeg",
+   "que": "la tunica sola, el moño, el pantalon arremangado y descalzo",
+   "sha256": "3e6896c02044b2ee2c17bc1ad48e9fb10a9ff437da7f044df0de288c61647372"
+  },
+  "combinaciones/tunica_botas.jpg": {
+   "original": "Gemini_Generated_Image_af3dc56065147392.jpeg",
+   "que": "la tunica sola, el moño, el pantalon y las botas",
+   "sha256": "8b55b7d80f34cb7ee3941e9f748c0c1a6c6a358a81b458df55c1e4208b4e8240"
+  }
+ }
+}

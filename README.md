@@ -274,6 +274,77 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+El protagonista en ocho mudas, las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas (v0.31.0):
+- **Ocho mudas del protagonista, de las seis mallas y las 21 imágenes nuevas del usuario** (`arte/fuentes/protagonista_3`,
+  con su procedencia en `protagonista_3.json`), pintadas con Hunyuan3D-2 Paint desde su imagen de frente y armadas por
+  `tools/modelos/protagonista.py` con el esqueleto de la base, cortadas en cabeza, torso, piernas y pies:
+  - **mejoradas:** la de cuero, ahora la coraza de cuero sobre la túnica de mangas cortas con la cabeza del gorro de piel
+    (de la malla del torso desnudo: el GLB lleva una textura por malla); la de hierro, la malla nueva con el cuello de
+    piel, las hombreras, el casco con penacho y las grebas; la base y la acolchada, con la espalda de sus hojas de
+    vistas nuevas;
+  - **nuevas:** el torso desnudo con los brazales (`protagonista_desnudo`), el peto de bronce sin mangas
+    (`protagonista_bronce`), la coraza de cuero sola (`protagonista_coraza`) y las láminas de hierro con hombreras sobre el
+    abrigo acolchado (`protagonista_laminas`).
+- **El juego elige cada pieza por combinación** (`src/sim/mudas.c`): la coraza de cuero sin nada en el torso es la coraza
+  sola, con los brazos al aire, y sobre la túnica, la de cuero; el peto de fieltro sin ropa en el torso, el de bronce sin
+  mangas; las escamas de hierro sobre el deel de invierno, las láminas sobre el abrigo acolchado; los brazales sin nada en
+  el torso, el torso desnudo con sus brazales (bajo la ropa o una coraza no se ven). Así salen las combinaciones de las
+  imágenes del usuario: la coraza con el gorro de piel y el taparrabos, la coraza sola, la coraza sobre la túnica, el gorro
+  de piel con los brazales y el taparrabos, y las láminas con el gorro puntiagudo.
+- **Las espaldas, de las cuatro hojas de vistas** (frente, tres cuartos, perfil, tres cuartos de atrás y espaldas): cada
+  malla toma la de su muda o la de la muda que más se le parece, solo en lo que tienen en común (la coraza sola, la
+  coraza sobre el cinturón, sin la falda de la túnica). Los brazos de las mallas nuevas, abiertos, se bajan como los de la
+  hoja antes de proyectarla: el calce de la silueta sube de 0,46-0,63 a 0,83-0,85 (`brazos_como`, y `v0_espalda` y `v0_frente` en
+  `tools/modelos/personajes.py`, que sigue igual para la gente). La figura que corta el borde de su franja se completa
+  espejada; la de la acolchada, que la imagen corta, va a la escala de su alto y sin los brazos.
+- **Pintado al estilo del juego** (`estilo_juego`): de cerca, el protagonista se veía como una foto sobre el mundo de
+  píxeles. Su textura de 256 px va ahora de a bloques de 4 × 4 texeles (como una de 64 px), con 16 colores por muda, sin
+  casi nada de la luz del render (se va por carta y por capa de color: el pelo negro y la franja pintada sobre los ojos
+  quedan), sin el ruido de la foto (Kuwahara) y un 20 % más clara; la piel del torso desnudo y la del peto de bronce, la
+  de la base.
+- **Pendiente:** la túnica sola (las imágenes de la túnica con botas o descalzo): no hay malla de ella, y con la túnica se ve
+  la coraza encima. Y los brazales bajo la ropa no se ven.
+- **124 mallas recientes, optimizadas** con `tools/modelos/optimizar.py` (meshoptimizer): de 404 573 a 322 444
+  triángulos (un 20 % menos) y de 505 218 a 364 721 vértices (un 28 % menos), y se ven igual:
+  - **la gente** (63 de las 68 personas): solo se quitan vértices, con el error acotado en 4 mm; la cara, las manos y
+    la ropa quedan como estaban;
+  - **42 de lo quieto de `lowres`** (las murallas, los puentes, las naves, los naufragios, las casas, el armero, el
+    granero, el cuartel de adobe y el muro del adarve de las tierras quemadas): se simplifica por posición, con el
+    error en el 0,15 % de su tamaño (nunca más de 2 cm), y se vuelve a hornear como en `lowres` (la misma textura y la
+    luz del sol). Cada vuelta mide de verdad cuánto se corrió la superficie y deja fijo lo que se corría de más: así
+    queda el pico del muro de piedra, que meshoptimizer se comía;
+  - **19 que no bajan al simplificar** (las armas y los escudos nuevos, la fogata, el torreón redondo, los palacios,
+    el templo del fuego, la cabaña y diez ruinas de las tierras quemadas): soldadas (los vértices repetidos en uno,
+    con índices) y ordenadas para la caché, sin perder nada.
+- **Lo que no se toca:** lo que no gana al menos un 8 %, el protagonista, los cuerpos de clase, y los brutos, el
+  esqueleto y los animales, que llevan la luz horneada cara por cara: el juego se la saca así (`model_light.c`), y con
+  índices usaría la del vértice.
+- **Más rápido donde hay murallas y gente** (OpenGL por software, `--perf`, el promedio de dos medidas): la plaza de la
+  estepa, de 46,0 a 38,8 ms por cuadro (los lugares, de 25,2 a 19,3); la capital, de 48,0 a 43,0; el muelle, de 29,6 a
+  26,1; la tribu, de 40,1 a 37,0. En las ocho escenas medidas, un 7 % menos.
+- **Los `.inc` que se miden de las mallas,** rehechos con su script (`murallas.py`, `naves.py`, `puentes.py` y
+  `quemadas.py`): las medidas se corren de 1 a 6 cm (el adarve de las murallas, el tablero del arco, las bancadas de
+  las naves y el alcance de las ruinas).
+- **El remate, sin salto:** el que muere en el suelo (rematado con H, derribado o el legendario que prefiere morir) ya
+  no se levanta para volver a caer con el clip de morir, que dura 4,5 s y arranca de pie. Queda tendido: morir empieza
+  en su último cuadro, fundido en 0,2 s desde la pose de abatido (`anim_switch_start`, `src/sim/anim_index.c`; lo usa
+  el cambio de clip de `src/world/props.c`).
+- **Adentro de las yurtas y la tienda, a la sombra:** por la puerta abierta y por el hueco bajo la pared (hasta 19 cm)
+  ya no se ve el suelo claro de afuera. Cada una lleva un piso oscuro a ras del suelo (`src/sim/recinto.c`):
+  - **un círculo** de 24 lados con el borde unos centímetros adentro de la pared, medida con rayos desde el centro:
+    2 m en la yurta común, 3,05 m en la del jefe y 1,25 m en la tienda;
+  - **pegado al suelo en cualquier pendiente:** copia los triángulos del suelo como se dibuja (la grilla del terreno,
+    de 2 m, o la de la loma del título), partidos por la misma diagonal y recortados por el círculo, y se levanta
+    4 cm más 4 mm cada 10 m de distancia, como la calzada de las ciudades. Ni flota ni se entierra;
+  - **se arma una vez** por yurta y se guarda (96 lugares; lo que se deja de ver se rehace al volver), y se dibuja
+    hasta 70 m: en el campamento del comienzo, las aldeas y ciudades de la estepa, la pantalla de inicio y la galería;
+  - **las casas, los salones y los cuarteles** tienen la puerta pintada y no lo necesitan, y las yurtas de vóxeles de
+    las tribus ya traen lo oscuro de adentro. Un recinto nuevo con abertura va en la tabla de `src/sim/recinto.c`.
+
+Pruebas: en `tools/modelos/test_modelos.py`, `test_optimizar` y `test_protagonista_brazos` (y `test_protagonista_hoja` y
+`test_protagonista_mudas`, para las hojas nuevas y las ocho mudas); en `tests/test_main.c`, `test_morir_desde_el_suelo`,
+`test_recinto_piso` y `test_mudas_combinaciones`.
+
 Los modelos del campamento y la pantalla de inicio (v0.30.0):
 - **La pantalla de inicio, nueva** (`src/game/title_scene.c`): de fondo, el video del usuario (la estepa que arde junto
   al río) a 320 x 180 y 12 cuadros por segundo, con la trama ordenada del estilo del juego y la vuelta sin salto

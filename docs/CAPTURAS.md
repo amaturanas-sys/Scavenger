@@ -447,21 +447,28 @@ cargan, saltan y se agarran ([GDD.md](GDD.md), «Fauna»):
 | ![La antorcha](capturas/llamas_antorcha.png) | **La antorcha en la mano** (`--cueva abandonada:1 --antorcha`): la llama en gota sobre la cabeza de trapo; antes, una bola naranja. |
 | ![El agarre](capturas/fauna_agarre.png) | **Un lobo te agarra** (`--enemigos lobos --vista media`, 100 cuadros): saltó desde menos de 4,6 m y quedó prendido; muerde cada 0,65 s («Un lobo te muerde agarrado: mordida en el antebrazo derecho»). El aviso: «K: cubrirte · H: apuñalarlo». Al jinete no se le agarra, y lo suelta si monta. |
 
-### El protagonista por piezas (v0.28.0)
+### El protagonista por piezas (v0.28.0; ocho mudas desde la v0.31.0)
 
 El jugador viste cada pieza (la cabeza, el torso, las piernas y los pies) con la muda de lo que lleva puesto
 ([assets/models/README.md](../assets/models/README.md), «El protagonista por piezas»), de frente
-(`--vista cerca --giro-camara 160`, 70 cuadros) y de espaldas (`--giro-camara -20`):
+(`--vista cerca --giro-camara 160`, 70 cuadros) y de espaldas (`--giro-camara -20`). Desde la v0.31.0 son ocho mudas, de
+las mallas del usuario de `arte/fuentes/protagonista_3`, y el torso sale de la combinación (`src/sim/mudas.c`). Su
+textura va al estilo del juego (`estilo_juego`): de a bloques de 4 × 4 texeles, 16 colores por muda y sin la luz del
+render:
 
 | | |
 |---|---|
 | ![La base](capturas/protagonista_base.png) | **La base** (`--desnudo`): el paño claro atado a la cintura sobre el calzón oscuro, descalzo, con el moño, la cicatriz del pecho y la franja negra pintada sobre los ojos, como en la imagen del usuario (`arte/fuentes/protagonista_2`). |
-| ![La de cuero](capturas/protagonista_cuero.png) | **La muda de cuero** (`--desnudo --puesto vestimenta.cabeza.gorro_piel --puesto vestimenta.torso.tunica_lana --puesto vestimenta.pies.botas_piel`): el chaleco de cuero sin mangas sobre los brazos desnudos, el gorro de piel, los brazales, el cinturón, el pantalón pardo y las botas altas, sin armadura encima. |
-| ![La de hierro](capturas/protagonista_hierro.png) | **La muda de hierro entera** (`--desnudo --puesto armadura.casco.escamas_hierro --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro`): el casco con nasal y penacho, la coraza de láminas con el cuello de piel, el faldón y las grebas. |
+| ![La de cuero](capturas/protagonista_cuero.png) | **La muda de cuero** (`--desnudo --puesto vestimenta.cabeza.gorro_piel --puesto vestimenta.torso.tunica_lana --puesto vestimenta.pies.botas_piel`): la túnica de mangas cortas con la coraza de cuero encima (no hay malla de la túnica sola), el gorro de piel, los brazales, el cinturón, el pantalón pardo y las botas altas. |
+| ![La de hierro](capturas/protagonista_hierro.png) | **La muda de hierro entera** (`--desnudo --puesto armadura.casco.escamas_hierro --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro`): la malla nueva, con el casco de penacho, la coraza larga de láminas con el cuello de piel y las hombreras, el faldón y las grebas. |
 | ![Una mezcla](capturas/protagonista_mezcla.png) | **Piezas de tres mudas** (`--desnudo --puesto vestimenta.cabeza.gorro_punta --puesto armadura.torso.escamas_hierro --puesto armadura.grebas.escamas_hierro`): la cabeza de la acolchada (el gorro puntiagudo), el torso y los pies de la de hierro y las piernas de la base. |
 | ![Un casco rígido](capturas/protagonista_rigido.png) | **Un casco rígido** (`--desnudo --puesto armadura.casco.oro_padre`): el del padre, sobre la cabeza de la base y calzado en ella, sin el moño. |
-| ![La base de espaldas](capturas/protagonista_espalda.png) | **La base de espaldas** (`--giro-camara -20 --desnudo`): la espalda de la hoja de vistas del usuario (`arte/fuentes/protagonista_2/imagenes/hoja_vistas.webp`), con el color de la imagen de frente: la nuca rapada con el moño, la faja clara y el calzón oscuro, sin el paño del frente. Antes, la espalda salía de la imagen de frente espejada. |
-| ![La de hierro de espaldas](capturas/protagonista_espalda_hierro.png) | **La de hierro de espaldas** (`--giro-camara -20` y la muda de hierro entera): el cuello de piel sobre los hombros y las escamas, como en la hoja. |
+| ![La base de espaldas](capturas/protagonista_espalda.png) | **La base de espaldas** (`--giro-camara -20 --desnudo`): la espalda de su hoja de vistas (`arte/fuentes/protagonista_3/imagenes/hoja_base.jpg`), con el color de la imagen de frente: la nuca rapada con el moño, la faja clara y el calzón oscuro, sin el paño del frente. |
+| ![La de hierro de espaldas](capturas/protagonista_espalda_hierro.png) | **La de hierro de espaldas** (`--giro-camara -20` y la muda de hierro entera): el penacho, el cuello de piel sobre los hombros y las escamas, como en su hoja. |
+| ![La coraza sola](capturas/protagonista_coraza.png) | **La coraza de cuero sola** (`--manos nada --desnudo --puesto armadura.torso.laminar_cuero --puesto vestimenta.cabeza.gorro_piel`): sin ropa en el torso, la coraza va sobre los brazos desnudos, con el gorro de piel y el taparrabos de la base. |
+| ![El torso desnudo](capturas/protagonista_brazales.png) | **Los brazales solos** (`--manos nada --desnudo --puesto armadura.brazales.laminar_cuero --puesto vestimenta.cabeza.gorro_piel`): el torso desnudo con los brazales de cuero y el cinturón con sus bolsas. |
+| ![El peto de bronce](capturas/protagonista_bronce.png) | **El peto de fieltro solo** (`--manos nada --desnudo --puesto armadura.torso.fieltro`): el de láminas de bronce, sin mangas, sobre los brazos desnudos. |
+| ![Las láminas sobre el abrigo](capturas/protagonista_laminas.png) | **Las escamas sobre el deel de invierno** (`--manos nada --desnudo --puesto armadura.torso.escamas_hierro --puesto vestimenta.torso.deel_invierno --puesto vestimenta.cabeza.gorro_punta`): las láminas de hierro con hombreras sobre el abrigo acolchado, con el gorro puntiagudo. |
 
 ### La gente con su cuerpo y los guerreros legendarios (v0.29.0)
 

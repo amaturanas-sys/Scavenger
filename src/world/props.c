@@ -269,6 +269,47 @@ static PoseXf g_pose_post[POSE_BONES]; // la pose con los pies y la cola
 
 void props_set_ground(PropsGround ground, void *ctx) { g_ground = ground, g_ground_ctx = ctx; }
 
+// ---------------------------------------------------------------- el piso de adentro de los recintos (src/sim/recinto.h)
+// Cada piso se arma una vez, porque recinto_piso pide la altura del suelo en cada esquina de su grilla, y eso cuesta. Se
+// guarda por su centro, su radio y su suelo; con otro suelo (otra version: otro mundo), se rehace. FLOOR_SLOTS, los que
+// hace mas que no se usan se reemplazan. Se dibuja oscuro y casi opaco, levantado como la calzada de los fiordos
+// (src/game/city_game.c): 4 cm y algo mas con la distancia, por la profundidad de 16 bits de Android.
+#define FLOOR_SLOTS 96
+#define FLOOR_TRIS 192
+typedef struct {
+    float cx, cz, r;
+    const void *ctx;
+    unsigned version, used; // used: el ultimo cuadro (0: libre)
+    int n;
+    float tri[FLOOR_TRIS * 9];
+} FloorSlot;
+static FloorSlot g_floor_slot[FLOOR_SLOTS];
+static RecintoGrilla g_floor_grid;
+static bool g_floor_on;
+static Vector3 g_floor_eye; // la camara de la escena: el piso, hasta PROPS_FLOOR_FAR m de ella
+static const Color FLOOR_COLOR = { 22, 18, 14, 225 };
+
+void props_set_floor(const RecintoGrilla *grid, Vector3 eye) {
+    g_floor_on = grid && grid->alto;
+    if (g_floor_on) g_floor_grid = *grid, g_floor_eye = eye;
+}
+
+static const FloorSlot *floor_slot(float cx, float cz, float r) {
+    FloorSlot *oldest = &g_floor_slot[0];
+    for (int i = 0; i < FLOOR_SLOTS; i++) {
+        FloorSlot *s = &g_floor_slot[i];
+        if (s->used && s->cx == cx && s->cz == cz && s->r == r && s->ctx == g_floor_grid.ctx && s->version == g_floor_grid.version) {
+            s->used = g_frame;
+            return s;
+        }
+        if (s->used < oldest->used) oldest = s;
+    }
+    FloorSlot *s = oldest;
+    s->cx = cx, s->cz = cz, s->r = r, s->ctx = g_floor_grid.ctx, s->version = g_floor_grid.version, s->used = g_frame;
+    s->n = recinto_piso(cx, cz, r, &g_floor_grid, 0.0f, s->tri, FLOOR_TRIS);
+    return s;
+}
+
 // Lo de cada esqueleto, buscado una vez por modelo: las piernas (muslo, pantorrilla y pie; -1 si no es bipedo), la
 // pelvis, la cola (de la raiz a la punta) y lo de arriba (upper: spine_01 y lo que cuelga de el, la capa de
 // props_track_layer; spine -1 si no lo tiene).
@@ -815,11 +856,13 @@ void props_draw_item_anim(Props *p, const InvItem *item, Vector3 pos, float yaw,
     props_draw_item(p, item, pos, yaw, 1.0f);
 }
 
-// El cambio de clip: el nuevo, desde time a rate; el de antes (si habia), se funde mientras sigue a su ritmo.
+// El cambio de clip: el nuevo, desde time a rate; el de antes (si habia), se funde mientras sigue a su ritmo. Morir,
+// desde el suelo (abatido o derribado), ya termino: anim_switch_start.
 static void track_switch(AnimTrack *t, const char *clip, float time, float rate) {
+    float start = anim_switch_start(t->clip, clip, time);
     if (t->clip && clip) t->from = t->clip, t->from_start = t->start, t->from_rate = t->rate, t->fade_at = time;
     else t->from = NULL;
-    t->clip = clip, t->start = time, t->rate = rate;
+    t->clip = clip, t->start = start, t->rate = rate;
 }
 
 AnimTrack anim_track_next(const AnimTrack *track, const char *clip, float time) {
@@ -962,6 +1005,22 @@ bool props_draw_item_biome(Props *p, const InvItem *item, Matrix transform, int 
     return true;
 }
 
+void props_draw_floor(const char *id, Vector3 center, float scale) {
+    if (!g_floor_on) return;
+    float r = recinto_radio(id) * scale;
+    if (!(r > 0.0f)) return;
+    float d = Vector3Distance(g_floor_eye, center);
+    if (d > PROPS_FLOOR_FAR + r) return;
+    const FloorSlot *s = floor_slot(center.x, center.z, r);
+    if (s->n <= 0) return;
+    float lift = 0.04f + 0.0004f * d;
+    Color c = ColorTint(FLOOR_COLOR, g_tint);
+    rlBegin(RL_TRIANGLES);
+    rlColor4ub(c.r, c.g, c.b, c.a);
+    for (int i = 0; i < s->n * 3; i++) rlVertex3f(s->tri[i * 3], s->tri[i * 3 + 1] + lift, s->tri[i * 3 + 2]);
+    rlEnd();
+}
+
 bool props_draw_item_matrix(Props *p, const InvItem *item, Matrix transform) {
     Model *m = cached_model(p, item);
     if (!m) return false;
@@ -969,6 +1028,9 @@ bool props_draw_item_matrix(Props *p, const InvItem *item, Matrix transform) {
     m->transform = MatrixMultiply(saved, transform);
     DrawModel(*m, (Vector3){ 0, 0, 0 }, 1.0f, g_tint);
     m->transform = saved;
+    // El piso de adentro (si es un recinto): con la base donde la lleva transform, a su escala (el largo de su eje X).
+    props_draw_floor(item->id, (Vector3){ transform.m12, transform.m13, transform.m14 },
+                     sqrtf(transform.m0 * transform.m0 + transform.m1 * transform.m1 + transform.m2 * transform.m2));
     return true;
 }
 
@@ -1077,6 +1139,7 @@ void props_draw_item(Props *p, const InvItem *item, Vector3 pos, float yaw, floa
     Model *m = cached_model(p, item);
     if (m && grow >= 1.0f) {
         draw_model_yaw(*m, pos, yaw, g_tint);
+        props_draw_floor(item->id, pos, g_scale); // el piso de adentro, si es un recinto
         return;
     }
     if (!m && grow >= 1.0f && vegetation_draw_prop(item->id, item->w, item->l, pos, yaw)) return; // las matas, con sus hojas

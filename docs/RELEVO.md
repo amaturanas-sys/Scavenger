@@ -7,9 +7,68 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.30.0, los modelos del campamento y la pantalla de inicio (lo pidió el usuario el 29/12, después de
+- **La versión:** v0.31.0, el protagonista en ocho mudas, las mallas más livianas, el remate sin salto y la sombra de
+  adentro de las yurtas (lo pidió el usuario el 30/12: «Optimize recently added meshes... Then, resume your tasks»,
+  después que adentro de las yurtas no se vea el suelo, en cualquier pendiente, y después seis mallas de Hunyuan3D y 21
+  imágenes para mejorar al protagonista; desde `claude/scavenger-meal-prep-3f4kri`), en el PR #236 (el usuario pidió
+  todo junto), esperando el OK del usuario para fusionar y publicar:
+  - el protagonista en ocho mudas (el usuario eligió «Ocho mudas»): las seis mallas y las 21 imágenes, en
+    `arte/fuentes/protagonista_3` con su procedencia (`protagonista_3.json`), pintadas con Hunyuan3D-2 Paint
+    (`hunyuan_pintar.py --protagonista`) y armadas por `tools/modelos/protagonista.py armar`:
+    - la de cuero es ahora la coraza sobre la túnica (malla 23) con la cabeza del gorro de piel de la del torso desnudo
+      (malla 20; `PIEZAS_DE`, `juntar`: el GLB lleva una textura por malla, dos materiales); la de hierro, la malla 25,
+      con el frente de la figura de su hoja; y cuatro nuevas: el torso desnudo, el peto de bronce, la coraza sola y las
+      láminas sobre el abrigo (`MUDA_DESNUDO` a `MUDA_LAMINAS`, al final del enum);
+    - las espaldas, de las cuatro hojas de vistas (`figuras_de_hoja`, `completar`, `espalda_de_hoja`) y solo en lo que
+      la malla y la hoja tienen en común (`ZONAS`, `CINTURA`, `RUEDO`); las mallas nuevas abren los brazos y las hojas
+      los bajan: `brazos_como` los baja hasta que la silueta calza (de 0,46-0,63 a 0,83-0,85), y `personajes.textura`
+      proyecta con esa pose (`v0_espalda`, `v0_frente`, `caja_espalda`; sin ellos, igual que antes para la gente). La
+      hoja acolchada sale cortada por el borde de la imagen y con el brazo de la figura de al lado encima: va a la
+      escala de su alto y sin los brazos;
+    - el juego elige el torso por combinación (`src/sim/mudas.c`, `test_mudas_combinaciones`): la coraza de cuero sin
+      ropa en el torso, la coraza sola; el peto de fieltro, el de bronce; las escamas sobre el deel de invierno, las
+      láminas; los brazales sin nada en el torso, el torso desnudo (rango 1, bajo la ropa: los brazales no tienen
+      modelo y bajo la ropa no se ven);
+    - falta la túnica sola: no hay malla de ella (las imágenes de la túnica con botas o descalzo); con la túnica se ve la
+      coraza encima;
+    - pintado al estilo del juego (lo pidió el usuario: «The look is very off. Try painting the meshes again, in a
+      lesser resolution texture style»): `estilo_juego` en `protagonista.py`, después de `personajes.textura`. Los
+      texeles van de a bloques de 4 × 4 (como una textura de 64 px), con 16 colores por muda. La luz del render se va
+      por carta y por capa: hacia la mediana de cada capa en su carta, así el pelo negro y el cuero que salió piel
+      quedan como son. Pasa Kuwahara, los bloques sueltos se limpian, todo queda un 20 % más claro, y la piel va a la
+      de la base donde la paleta tiene colores de piel (hoy, el torso desnudo y el bronce). La franja negra de los
+      ojos es pintura de guerra de las imágenes, y queda. Lo prueba `test_protagonista_estilo`;
+  - `tools/modelos/optimizar.py` (meshoptimizer; la skill `modelos`, «Optimizar lo importado») suelda los vértices
+    repetidos, simplifica con el error acotado y medido de verdad, y ordena para la caché. El error es de 4 mm en la
+    gente; en lo quieto, que se vuelve a hornear, el 0,15 % de la diagonal (nunca más de 2 cm). Lo que se corre más
+    del doble queda fijo en la vuelta siguiente;
+  - 124 de las 164 mallas desde el 20/12, de 404 573 a 322 444 triángulos y de 505 218 a 364 721 vértices. Con
+    `--perf` (software), la plaza de la estepa baja de 46,0 a 38,8 ms por cuadro y la capital, de 48,0 a 43,0;
+  - los `.inc` de murallas, naves, puentes y quemadas, rehechos (de 1 a 6 cm);
+  - no se tocan:
+    - los brutos, el esqueleto y los animales, que llevan la luz horneada cara por cara: `model_light.c` se la saca
+      por cara solo sin índices;
+    - el protagonista y los cuerpos de clase;
+    - lo que gana menos del 8 %;
+  - el remate sin salto, lo que quedaba de la v0.29.0: el que muere en el suelo (rematado con H, derribado o el
+    legendario que prefiere morir) ya no se levanta con el clip de morir (4,5 s, de pie). Morir empieza en su último
+    cuadro, fundido desde la pose de abatido (`anim_switch_start`, `test_morir_desde_el_suelo`);
+  - adentro de las yurtas y la tienda, a la sombra: por la puerta y por el hueco bajo la pared (hasta 19 cm) se veía el
+    pasto claro de afuera. Ahora llevan un piso oscuro (`src/sim/recinto.c`, `test_recinto_piso`): un círculo de 24
+    lados un poco adentro de la pared (2 m en la común, 3,05 en la del jefe y 1,25 en la tienda, medidos con rayos), que
+    copia los triángulos del suelo como se dibuja (la grilla de 2 m del terreno, o la de la loma del título) y así sigue
+    cualquier pendiente. `props.c` lo arma una vez por yurta (96 lugares) y lo dibuja hasta 70 m de la cámara de la
+    escena (`props_set_floor`, que fijan `main.c` y la pantalla de inicio). Lo ponen solos `props_draw_item` y
+    `props_draw_item_matrix`; el campamento del comienzo y la galería, que dibujan su modelo por su cuenta, llaman a
+    `props_draw_floor`. En la galería, una roca del terreno asoma adentro de la yurta común: la galería no aparta las
+    rocas (en el juego, los lugares sí);
+  - queda medirlo en la tableta (Ctrl+D). Los brutos y los animales se podrían aligerar rehorneando su color por
+    vértice.
+
+  Antes, la v0.30.0, los modelos del campamento y la pantalla de inicio (lo pidió el usuario el 29/12, después de
   la v0.29.0: seis mallas de Hunyuan3D con sus imágenes de Gemini, la malla del armero y el video de fondo; desde
-  `claude/scavenger-meal-prep-3f4kri`), en su PR, que espera el OK del usuario para fusionar y publicar:
+  `claude/scavenger-meal-prep-3f4kri`), fusionada con el OK del usuario (PR #235) y publicada (la release v0.30.0, con
+  el APK y el ZIP de Windows):
   - la pantalla de inicio (`src/game/title_scene.c`): el video del usuario de fondo (`assets/ui/fondo_titulo.gif`,
     320 x 180 a 12 cuadros por segundo, cada cuadro como índices de su paleta: 6 MB) y, como en la imagen de referencia
     del usuario (`arte/fuentes/titulo/imagenes/escena_referencia.webp`), la cima de una loma vista desde ella: la yurta
@@ -37,7 +96,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
     vencido, F le ofrece sumarse, y el que se suma es un gran guerrero con su malla (`Champion.persona`). Lo hecho con
     cada uno, en `GameActions.leyendas`;
   - el salto de abatido a `morir` (el clip arranca de pie) ya pasaba al rematar con H a cualquier abatido; con el
-    legendario que prefiere morir pasa lo mismo. Queda para otra tarea.
+    legendario que prefiere morir pasaba lo mismo. Lo arregla la v0.31.0.
 
   Antes, la v0.28.0, el protagonista por piezas (lo pidió el usuario el 28/12, con sus cuatro mallas y sus cuatro
   imágenes), con su PR y su release:
@@ -461,6 +520,11 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, de la v0.31.0):** lo pidió el usuario: el protagonista se veía «very off», y que lo pinte de nuevo con una textura de menos resolución, más acorde al juego. Prueba en el juego siete variantes: bloques de 4, 6 y 8; paleta por capa o común; regiones planas. Elige bloques de 4 × 4 y 16 colores por muda, y lo hace `estilo_juego` en `tools/modelos/protagonista.py`: la luz del render se va por carta y capa, pasa Kuwahara, se limpian los bloques sueltos, un 20 % más clara, y la piel va a la de la base donde la paleta la tiene. Suma `test_protagonista_estilo`, rehace las ocho mudas y las 11 capturas del protagonista, y pone al día los documentos. Ojo: para comparar variantes en el juego, la carpeta necesita una copia del ejecutable, no un enlace, porque los assets se leen junto al ejecutable real (`platform_asset_path`). Pendiente: el OK del usuario para fusionar y publicar la v0.31.0.
+- **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, ahora de la v0.31.0):** lo pidió el usuario: seis mallas de Hunyuan3D y 21 imágenes para mejorar al protagonista; eligió ocho mudas y todo en el PR #236. Guarda las fuentes en `arte/fuentes/protagonista_3` con su procedencia, las pinta con Hunyuan3D-2 Paint y rehace `tools/modelos/protagonista.py` (ocho mudas, la de cuero con dos mallas, las espaldas de las cuatro hojas con los brazos bajados como en ellas: `brazos_como`, y `v0_espalda`, `v0_frente` y `caja_espalda` en `personajes.textura`); `src/sim/mudas.c` elige el torso por combinación (`test_mudas_combinaciones`); cuatro filas nuevas en el inventario. Las pruebas de `test_modelos.py` de las hojas y las mudas pasan a las hojas nuevas y a las ocho (`test_protagonista_hoja`, `test_protagonista_mudas`; la de la hoja vieja se reemplaza: la hoja vieja ya no se usa) y se suma `test_protagonista_brazos`. Falta la túnica sola (no hay malla) y el OK del usuario para fusionar y publicar.
+- **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, de la v0.30.1):** lo pidió el usuario: que adentro de las yurtas no se vea el suelo, en cualquier pendiente. Hace `src/sim/recinto.c` (el piso oscuro de adentro: el círculo recortado por los triángulos del suelo como se dibuja) con `test_recinto_piso` (en una ladera y en dos suelos de matas, a 0,2 mm de su triángulo y sin huecos), y lo dibuja `props.c` en las yurtas común y del jefe y en la tienda. Las capturas de antes y después (el campamento del comienzo, la aldea de la estepa, la pantalla de inicio y la galería): la puerta, oscura. Pendiente: el OK del usuario para fusionar y publicar.
+- **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, de la v0.30.1):** lo pidió el usuario: optimizar las mallas recientes sin perder detalle. Hace `tools/modelos/optimizar.py` (meshoptimizer, con el error medido de verdad y la vuelta que fija lo que se corre de más) y lo pasa por las 164 mallas desde el 20/12: escribe 124 (−20 % de triángulos, −28 % de vértices). Rehace los `.inc`, suma `test_optimizar`, la versión 0.30.1 y sus documentos. La verificación completa, en verde, y las capturas de antes y después, iguales. Después retoma lo pendiente: el remate sin salto (el que muere en el suelo queda tendido; `test_morir_desde_el_suelo`, y la secuencia del legendario 11 antes y después). Pendiente: el OK del usuario para fusionar y publicar, y medirlo en la tableta.
+- **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** con el OK del usuario, fusiona el PR #235 (squash, 73e236e) y publica la release v0.30.0, con el APK y el ZIP de Windows. Pendiente de esta tarea: nada; lo que queda abierto, en «Ahora».
 - **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #235, de la v0.30.0):** la pantalla de inicio rehecha como pidió el usuario, con su imagen de referencia: la cámara en la cima (el borde de la meseta, más cerca detrás del caballo), la yurta y el armero cerca y grandes, el armero con la aljaba, dos lanzas, dos arcos y el escudo del umbo, la fogata y la leña, piedras y hierbas (las de la vegetación), y el caballo negro ensillado de perfil, mirando el río (`fg_draw_saddle_item`, nuevo). Con la escena, los botones del título bajan al pie y el lema queda bajo el logo (`title_menu.c`). Pendiente: el OK del usuario para fusionar y publicar.
 - **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR de la v0.30.0):** con el OK del usuario, fusiona el PR #233 y publica la v0.29.0; después, los modelos del campamento (las yurtas común y del jefe, la tienda de cueros, la kibitka, la fogata y el armero del usuario, pintados y traídos con `campamento.py`; `lowres --cascara`; la fogata en todos los fuegos con `hearth_set_base`) y la pantalla de inicio que pidió el usuario con su video (`title_scene.c`: el video de fondo, la loma con la yurta, el armero con armas y el caballo negro, y el logo en 3D). Pruebas: `test_hornear_cascara`, `test_campamento` y `test_titulo`. Pendiente: el OK del usuario para fusionar y publicar.
 - **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR de la v0.29.0):** trae la rama de Freebuff (PR #234, que se cierra enlazándolo) y mejora al protagonista: la pintada de Hunyuan3D-2 Paint de la base y la de cuero, la espalda de las cuatro mudas desde la hoja de vistas del usuario (con el color calibrado contra el frente; en la de cuero, el gorro y las piernas), y el faldón solo entre las piernas y sobre la rodilla (antes el muslo, los gemelos y los talones se estiraban en puntas al patear, correr o montar). Dos pruebas nuevas en `test_modelos.py` y dos capturas de espaldas. Pendiente: el OK del usuario para fusionar y publicar la v0.29.0, y su OK al plan de los seis modelos nuevos que pasó (la fogata, las dos yurtas, la tienda de cueros, la kibitka y el logo en 3D de la pantalla de inicio), ya pintados con Hunyuan3D-2 Paint fuera del repo.
