@@ -7,6 +7,7 @@
 #include "../src/sim/actions.h"
 #include "../src/sim/anim_index.h"
 #include "../src/sim/pose.h"
+#include "../src/sim/recinto.h"
 #include "../src/sim/skin.h"
 #include "../src/sim/sweep.h"
 #include "../src/sim/particles.h"
@@ -11774,6 +11775,80 @@ static void test_morir_desde_el_suelo(void) {
     CHECK(f0 == 0);
 }
 
+// El piso de adentro de los recintos (src/sim/recinto.h). Las yurtas y la tienda tienen su radio de adentro; las casas,
+// con la puerta pintada, no. El piso cubre el circulo entero sin salirse, pegado al suelo como se dibuja (los triangulos
+// de la grilla, partidos por la misma diagonal que el terreno): en una ladera, en un suelo de matas que cambia de esquina
+// en esquina y en una grilla corrida como la de la loma del titulo, cada esquina y cada centro quedan sobre su triangulo,
+// levantados lo pedido, y con la normal hacia arriba.
+static bool suelo_ladera(void *ctx, float x, float z, float *y) {
+    (void)ctx;
+    *y = 2.0f + 0.3f * x - 0.12f * z;
+    return true;
+}
+static bool suelo_matas(void *ctx, float x, float z, float *y) {
+    (void)ctx;
+    unsigned h = (unsigned)(int)floorf(x * 7.0f + 1000.5f) * 73856093u ^ (unsigned)(int)floorf(z * 7.0f + 1000.5f) * 19349663u;
+    *y = 1.0f + (float)(h % 1000u) * 0.0008f; // de 1 a 1,8 m
+    return true;
+}
+// La altura del suelo de la grilla g en (x, z), como la dibuja el terreno (src/world/terrain.c): la del triangulo de su
+// celda.
+static float suelo_dibujado(const RecintoGrilla *g, float x, float z) {
+    float c = g->cell, gx = floorf((x - g->x0) / c), gz = floorf((z - g->z0) / c);
+    float fx = (x - g->x0) / c - gx, fz = (z - g->z0) / c - gz, x0 = g->x0 + gx * c, z0 = g->z0 + gz * c, h00, h10, h01, h11;
+    g->alto(g->ctx, x0, z0, &h00), g->alto(g->ctx, x0 + c, z0, &h10), g->alto(g->ctx, x0, z0 + c, &h01);
+    g->alto(g->ctx, x0 + c, z0 + c, &h11);
+    if (fx + fz <= 1.0f) return h00 + fx * (h10 - h00) + fz * (h01 - h00);
+    return h11 + (1.0f - fx) * (h01 - h11) + (1.0f - fz) * (h10 - h11);
+}
+static void test_recinto_piso(void) {
+    float yurta = recinto_radio("estructura.vivienda.yurta_comun"), jefe = recinto_radio("estructura.vivienda.yurta_jefe");
+    CHECK(yurta > 1.5f && jefe > yurta && recinto_radio("estructura.vivienda.tienda_ligera") > 1.0f);
+    CHECK(recinto_radio("estructura.vivienda.casa_piedra_lajas") == 0.0f && recinto_radio(NULL) == 0.0f);
+    char *text = read_file(ESTEPA_SOURCE_DIR "/assets/inventario.tsv"); // los de la tabla, en el inventario
+    CHECK(text != NULL);
+    if (text) {
+        Inventory inv;
+        inventory_parse(&inv, text);
+        CHECK(inventory_find(&inv, "estructura.vivienda.yurta_comun") && inventory_find(&inv, "estructura.vivienda.yurta_jefe"));
+        CHECK(inventory_find(&inv, "estructura.vivienda.tienda_ligera") != NULL);
+        free(text);
+    }
+    static float tris[400 * 9];
+    const RecintoGrilla grillas[3] = { { suelo_ladera, NULL, 2.0f, 0.0f, 0.0f, 1u },
+                                       { suelo_matas, NULL, 2.0f, 0.0f, 0.0f, 1u },
+                                       { suelo_matas, NULL, 1.07f, -37.7f, -37.7f, 1u } };
+    for (int k = 0; k < 3; k++) {
+        const RecintoGrilla *g = &grillas[k];
+        float cx = 10.3f, cz = -7.6f, r = jefe, lift = 0.05f;
+        int n = recinto_piso(cx, cz, r, g, lift, tris, 400);
+        CHECK(n > 0 && n < 400);
+        double area = 0.0, err = 0.0, fuera = 0.0;
+        int abajo = 0;
+        for (int t = 0; t < n; t++) {
+            const float *p = &tris[t * 9];
+            float up = (p[5] - p[2]) * (p[6] - p[0]) - (p[3] - p[0]) * (p[8] - p[2]); // la y de (p1 - p0) x (p2 - p0)
+            if (up <= 0.0f) abajo++;
+            area += 0.5 * fabs(up);
+            for (int c = 0; c < 3; c++) {
+                const float *q = &p[c * 3];
+                err = fmax(err, fabs(q[1] - lift - suelo_dibujado(g, q[0], q[2])));
+                fuera = fmax(fuera, hypot(q[0] - cx, q[2] - cz) - r);
+            }
+            float mx = (p[0] + p[3] + p[6]) / 3.0f, my = (p[1] + p[4] + p[7]) / 3.0f, mz = (p[2] + p[5] + p[8]) / 3.0f;
+            err = fmax(err, fabs(my - lift - suelo_dibujado(g, mx, mz))); // no corta un pliegue del suelo por el medio
+        }
+        double poly = 0.5 * RECINTO_LADOS * (double)r * r * sin(2.0 * 3.14159265358979 / RECINTO_LADOS);
+        CHECK(abajo == 0);
+        CHECK(fabs(area - poly) < 1e-3 * poly); // lo cubre entero, sin huecos ni encimados
+        CHECK(err < 2e-4);
+        CHECK(fuera < 1e-4);
+    }
+    const RecintoGrilla sin_suelo = { NULL, NULL, 2.0f, 0.0f, 0.0f, 1u };
+    CHECK(recinto_piso(0.0f, 0.0f, yurta, &sin_suelo, 0.0f, tris, 400) == 0);
+    CHECK(recinto_piso(0.0f, 0.0f, yurta, &grillas[1], 0.0f, tris, 3) == 3); // no pasa de lo que cabe
+}
+
 int main(void) {
     RUN(test_recruit_and_roles);
     RUN(test_progress_levels);
@@ -12003,6 +12078,7 @@ int main(void) {
     RUN(test_posturas_caidos);
     RUN(test_mudas_por_lo_puesto);
     RUN(test_morir_desde_el_suelo);
+    RUN(test_recinto_piso);
     printf("\n%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }

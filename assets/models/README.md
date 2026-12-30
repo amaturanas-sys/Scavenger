@@ -79,6 +79,15 @@ El CI valida el inventario y falla si un archivo no corresponde a ningún id o s
 | Personajes y animales | Deben estar riggeados (`rig:humanoide`, `rig:cuadrupedo` o `rig:ave`). La ropa y la armadura se ajustan a los cuerpos base (`personaje.base.*`). |
 | Nombres | Solo minúsculas, dígitos y `_`. El nombre del archivo es la última parte del id. |
 
+### Los recintos con abertura
+
+Una obra hueca con la puerta abierta o con la pared que no llega al suelo (la yurta común, la del jefe y la tienda de
+cueros) deja ver su suelo de adentro. Para que no se vea claro, a pleno sol, el juego le pone un piso oscuro a ras del
+suelo, que sigue cualquier pendiente (`src/sim/recinto.h`). Un recinto nuevo así va en la tabla de `src/sim/recinto.c`
+con su id y su radio de adentro: el de la pared de adentro a 0,2–0,6 m del suelo, medido con rayos desde el centro,
+menos unos centímetros (que el piso no asome por la pared). Sin código más: `props_draw_item` lo pone solo. Las casas
+con la puerta pintada no lo necesitan.
+
 ## El equipo de los humanoides: el patrón
 
 El equipo de Props (cascos, corazas, botas, armas, escudos, la aljaba y la antorcha) sale de

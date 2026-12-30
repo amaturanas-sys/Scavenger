@@ -8,6 +8,7 @@
 
 #include "raylib.h"
 #include "sim/inventory.h"
+#include "sim/recinto.h"
 
 #define PROPS_MAX 128
 #define MODEL_CACHE_MAX 320 // con el decorado de OpenGameArt (41 modelos, y sus variantes de estacion)
@@ -128,6 +129,15 @@ void props_frame(Vector3 eye);
 // piso de la cueva. NULL: los pies, como en el clip.
 typedef bool (*PropsGround)(void *ctx, float x, float z, float *y);
 void props_set_ground(PropsGround ground, void *ctx);
+// El piso oscuro de adentro de los recintos (src/sim/recinto.h: las yurtas y la tienda). props_draw_item y
+// props_draw_item_matrix lo ponen solos bajo su modelo, sobre el suelo como se dibuja: el de grid, que se fija cada
+// cuadro antes de dibujar (el terreno, o la loma del titulo), hasta PROPS_FLOOR_FAR m de eye (la camara de esa escena).
+// NULL: sin piso.
+#define PROPS_FLOOR_FAR 70.0f
+void props_set_floor(const RecintoGrilla *grid, Vector3 eye);
+// El piso de adentro del modelo de ese id con la base en center, a escala scale: para quien dibuja el modelo por su
+// cuenta (el campamento del comienzo, src/world/camp.c, y la galeria). Nada si no es un recinto o no hay suelo.
+void props_draw_floor(const char *id, Vector3 center, float scale);
 // Los colores de las capas (src/sim/gente.h: GENTE_CAPAS, de gente_colores) de las personas que se dibujen hasta
 // props_set_colors(NULL): sin ellos, los de su imagen.
 void props_set_colors(const unsigned *colors);

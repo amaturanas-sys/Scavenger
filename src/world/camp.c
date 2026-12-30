@@ -7,6 +7,7 @@
 #include "hearth.h"
 #include "trees.h"
 #include "platform.h"
+#include "props.h"
 #include "raymath.h"
 
 void camp_init(Camp *c, const Terrain *t, const char *yurt_path) {
@@ -54,9 +55,10 @@ static void draw_fallback_yurt(Vector3 p) {
 
 void camp_draw(const Camp *c, float time, float snow, bool fire_lit, const float *tree_burn) {
     for (int i = 0; i < c->yurt_count; i++) {
-        if (c->yurt_loaded)
+        if (c->yurt_loaded) {
             DrawModelEx(c->yurt, c->yurts[i], (Vector3){ 0, 1, 0 }, c->yurt_rot[i], (Vector3){ 1, 1, 1 }, WHITE);
-        else
+            props_draw_floor("estructura.vivienda.yurta_comun", c->yurts[i], 1.0f); // su piso de adentro, a la sombra
+        } else
             draw_fallback_yurt(c->yurts[i]);
         if (snow > 0.3f) { // nieve sobre el techo: el de la yurta del usuario (arte/fuentes/campamento), de 1,95 a 3,15 m
             Vector3 p = c->yurts[i];

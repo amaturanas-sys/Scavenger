@@ -7,9 +7,10 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.30.1, las mallas más livianas y el remate sin salto (lo pidió el usuario el 30/12: «Optimize
-  recently added meshes... Then, resume your tasks»; desde `claude/scavenger-meal-prep-3f4kri`), en el PR #236, esperando
-  el OK del usuario para fusionar y publicar:
+- **La versión:** v0.30.1, las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas (lo pidió
+  el usuario el 30/12: «Optimize recently added meshes... Then, resume your tasks», y después que adentro de las yurtas
+  no se vea el suelo, en cualquier pendiente; desde `claude/scavenger-meal-prep-3f4kri`), en el PR #236, esperando el OK
+  del usuario para fusionar y publicar:
   - `tools/modelos/optimizar.py` (meshoptimizer; la skill `modelos`, «Optimizar lo importado») suelda los vértices
     repetidos, simplifica con el error acotado y medido de verdad, y ordena para la caché. El error es de 4 mm en la
     gente; en lo quieto, que se vuelve a hornear, el 0,15 % de la diagonal (nunca más de 2 cm). Lo que se corre más
@@ -25,6 +26,15 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
   - el remate sin salto, lo que quedaba de la v0.29.0: el que muere en el suelo (rematado con H, derribado o el
     legendario que prefiere morir) ya no se levanta con el clip de morir (4,5 s, de pie). Morir empieza en su último
     cuadro, fundido desde la pose de abatido (`anim_switch_start`, `test_morir_desde_el_suelo`);
+  - adentro de las yurtas y la tienda, a la sombra: por la puerta y por el hueco bajo la pared (hasta 19 cm) se veía el
+    pasto claro de afuera. Ahora llevan un piso oscuro (`src/sim/recinto.c`, `test_recinto_piso`): un círculo de 24
+    lados un poco adentro de la pared (2 m en la común, 3,05 en la del jefe y 1,25 en la tienda, medidos con rayos), que
+    copia los triángulos del suelo como se dibuja (la grilla de 2 m del terreno, o la de la loma del título) y así sigue
+    cualquier pendiente. `props.c` lo arma una vez por yurta (96 lugares) y lo dibuja hasta 70 m de la cámara de la
+    escena (`props_set_floor`, que fijan `main.c` y la pantalla de inicio). Lo ponen solos `props_draw_item` y
+    `props_draw_item_matrix`; el campamento del comienzo y la galería, que dibujan su modelo por su cuenta, llaman a
+    `props_draw_floor`. En la galería, una roca del terreno asoma adentro de la yurta común: la galería no aparta las
+    rocas (en el juego, los lugares sí);
   - queda medirlo en la tableta (Ctrl+D). Los brutos y los animales se podrían aligerar rehorneando su color por
     vértice.
 
@@ -483,6 +493,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, de la v0.30.1):** lo pidió el usuario: que adentro de las yurtas no se vea el suelo, en cualquier pendiente. Hace `src/sim/recinto.c` (el piso oscuro de adentro: el círculo recortado por los triángulos del suelo como se dibuja) con `test_recinto_piso` (en una ladera y en dos suelos de matas, a 0,2 mm de su triángulo y sin huecos), y lo dibuja `props.c` en las yurtas común y del jefe y en la tienda. Las capturas de antes y después (el campamento del comienzo, la aldea de la estepa, la pantalla de inicio y la galería): la puerta, oscura. Pendiente: el OK del usuario para fusionar y publicar.
 - **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, de la v0.30.1):** lo pidió el usuario: optimizar las mallas recientes sin perder detalle. Hace `tools/modelos/optimizar.py` (meshoptimizer, con el error medido de verdad y la vuelta que fija lo que se corre de más) y lo pasa por las 164 mallas desde el 20/12: escribe 124 (−20 % de triángulos, −28 % de vértices). Rehace los `.inc`, suma `test_optimizar`, la versión 0.30.1 y sus documentos. La verificación completa, en verde, y las capturas de antes y después, iguales. Después retoma lo pendiente: el remate sin salto (el que muere en el suelo queda tendido; `test_morir_desde_el_suelo`, y la secuencia del legendario 11 antes y después). Pendiente: el OK del usuario para fusionar y publicar, y medirlo en la tableta.
 - **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** con el OK del usuario, fusiona el PR #235 (squash, 73e236e) y publica la release v0.30.0, con el APK y el ZIP de Windows. Pendiente de esta tarea: nada; lo que queda abierto, en «Ahora».
 - **2026-12-29 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #235, de la v0.30.0):** la pantalla de inicio rehecha como pidió el usuario, con su imagen de referencia: la cámara en la cima (el borde de la meseta, más cerca detrás del caballo), la yurta y el armero cerca y grandes, el armero con la aljaba, dos lanzas, dos arcos y el escudo del umbo, la fogata y la leña, piedras y hierbas (las de la vegetación), y el caballo negro ensillado de perfil, mirando el río (`fg_draw_saddle_item`, nuevo). Con la escena, los botones del título bajan al pie y el lema queda bajo el logo (`title_menu.c`). Pendiente: el OK del usuario para fusionar y publicar.

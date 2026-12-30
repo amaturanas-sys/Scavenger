@@ -1,9 +1,10 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: las mallas más livianas y el remate sin salto
+## Novedades: las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas
 
 - **El juego, más liviano:** las murallas, las torres, las ruinas, los puentes, las naves, los naufragios, las casas y la gente se dibujan con un 20 % menos de triángulos y un 28 % menos de vértices, y se ven igual. Las ciudades amuralladas y sus plazas, hasta un 16 % más rápido.
 - **El que muere en el suelo queda tendido:** al rematar a un abatido, o cuando un guerrero legendario prefiere morir, ya no se levanta para volver a caer.
+- **Adentro de las yurtas, a la sombra:** por la puerta abierta de las yurtas y la tienda de cueros, y por el hueco bajo su pared, ya no se ve el pasto claro de afuera: el piso de adentro queda oscuro, en cualquier pendiente. En tu campamento, en las aldeas y ciudades de la estepa y en la pantalla de inicio.
 
 ## De la v0.30.0: la pantalla de inicio y el campamento
 

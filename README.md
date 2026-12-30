@@ -274,7 +274,7 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
-Las mallas más livianas y el remate sin salto (v0.30.1):
+Las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas (v0.30.1):
 - **124 mallas recientes, optimizadas** con `tools/modelos/optimizar.py` (meshoptimizer): de 404 573 a 322 444
   triángulos (un 20 % menos) y de 505 218 a 364 721 vértices (un 28 % menos), y se ven igual:
   - **la gente** (63 de las 68 personas): solo se quitan vértices, con el error acotado en 4 mm; la cara, las manos y
@@ -300,8 +300,20 @@ Las mallas más livianas y el remate sin salto (v0.30.1):
   no se levanta para volver a caer con el clip de morir, que dura 4,5 s y arranca de pie. Queda tendido: morir empieza
   en su último cuadro, fundido en 0,2 s desde la pose de abatido (`anim_switch_start`, `src/sim/anim_index.c`; lo usa
   el cambio de clip de `src/world/props.c`).
+- **Adentro de las yurtas y la tienda, a la sombra:** por la puerta abierta y por el hueco bajo la pared (hasta 19 cm)
+  ya no se ve el suelo claro de afuera. Cada una lleva un piso oscuro a ras del suelo (`src/sim/recinto.c`):
+  - **un círculo** de 24 lados con el borde unos centímetros adentro de la pared, medida con rayos desde el centro:
+    2 m en la yurta común, 3,05 m en la del jefe y 1,25 m en la tienda;
+  - **pegado al suelo en cualquier pendiente:** copia los triángulos del suelo como se dibuja (la grilla del terreno,
+    de 2 m, o la de la loma del título), partidos por la misma diagonal y recortados por el círculo, y se levanta
+    4 cm más 4 mm cada 10 m de distancia, como la calzada de las ciudades. Ni flota ni se entierra;
+  - **se arma una vez** por yurta y se guarda (96 lugares; lo que se deja de ver se rehace al volver), y se dibuja
+    hasta 70 m: en el campamento del comienzo, las aldeas y ciudades de la estepa, la pantalla de inicio y la galería;
+  - **las casas, los salones y los cuarteles** tienen la puerta pintada y no lo necesitan, y las yurtas de vóxeles de
+    las tribus ya traen lo oscuro de adentro. Un recinto nuevo con abertura va en la tabla de `src/sim/recinto.c`.
 
-Pruebas: en `tools/modelos/test_modelos.py`, `test_optimizar`; en `tests/test_main.c`, `test_morir_desde_el_suelo`.
+Pruebas: en `tools/modelos/test_modelos.py`, `test_optimizar`; en `tests/test_main.c`, `test_morir_desde_el_suelo` y
+`test_recinto_piso`.
 
 Los modelos del campamento y la pantalla de inicio (v0.30.0):
 - **La pantalla de inicio, nueva** (`src/game/title_scene.c`): de fondo, el video del usuario (la estepa que arde junto

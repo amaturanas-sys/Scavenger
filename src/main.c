@@ -2497,6 +2497,9 @@ int main(int argc, char **argv) {
         perf_begin(PERF_DRAW);
         props_frame(cam.position); // la piel de lo lejano, menos seguido (props.h)
         props_set_ground(cv_inside() ? feet_cave : feet_world, &terrain); // los pies en el suelo (la IK, props.h)
+        // El piso de adentro de las yurtas, sobre el suelo como se dibuja: la grilla del terreno (src/sim/recinto.h).
+        RecintoGrilla floor_grid = { feet_world, &terrain, CHUNK_SIZE / CHUNK_CELLS, 0.0f, 0.0f, terrain.world ? terrain.world->seed : 0u };
+        props_set_floor(cv_inside() ? NULL : &floor_grid, cam.position);
         BeginTextureMode(lowres);
         ClearBackground(sky_clear_color(climate.clouds));
         if (in_game && orbital) { // el mundo entero desde lo alto
