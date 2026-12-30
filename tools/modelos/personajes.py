@@ -1515,10 +1515,15 @@ def textura(d, log=print):
     bx0, bx1, by0, by1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
     lo, hi = v0.min(0), v0.max(0)
     metro = 1.0 / (d["s"] * d["k"])  # unidades de la malla por metro
+    # La malla con los brazos como en su imagen de frente (v0_frente) y en su hoja de espaldas (v0_espalda), si se lo
+    # pasan (el protagonista: protagonista.py; su malla los abre y la hoja los baja). Solo para proyectar: el atlas, la
+    # pintada, la piel y lo que no se ve van con la malla tal cual.
+    vf, ve = d.get("v0_frente", v0), d.get("v0_espalda", v0)
+    lof, hif = vf.min(0), vf.max(0)
 
     def a_imagen(p):  # la malla salio de la imagen, de frente: la caja de su silueta es la de la mascara
-        return np.stack([bx0 + (p[..., 0] - lo[0]) / (hi[0] - lo[0]) * (bx1 - bx0),
-                         by0 + (hi[1] - p[..., 1]) / (hi[1] - lo[1]) * (by1 - by0)], -1)
+        return np.stack([bx0 + (p[..., 0] - lof[0]) / (hif[0] - lof[0]) * (bx1 - bx0),
+                         by0 + (hif[1] - p[..., 1]) / (hif[1] - lof[1]) * (by1 - by0)], -1)
 
     # 1. Las regiones (la del hueso que mas pesa) con su eje (el de su hueso, en la pose T de la malla), y el atlas;
     #    cada texel, con su punto y su normal en la malla.
@@ -1547,16 +1552,25 @@ def textura(d, log=print):
         nor[fil, col] = nn / np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-12)
     hay = cara >= 0
     treg = np.where(hay, reg[np.maximum(cara, 0)], -1)
+
+    def en_pose(vp):  # el punto y la normal de cada texel con la malla en otra pose (los mismos vertices, movidos)
+        if vp is v0:
+            return pos, nor
+        ia = f[np.maximum(cara, 0)]
+        p_ = (bar[..., None] * vp[ia]).sum(-2)
+        n_ = (bar[..., None] * normales(vp, f)[ia]).sum(-2)
+        return p_, n_ / np.maximum(np.linalg.norm(n_, axis=-1, keepdims=True), 1e-12)
+    posf, norf = en_pose(vf)
     # 2. Lo que se ve en la imagen: lo de adelante en cada pixel, de frente. Su color, el de la imagen pintada (Kuwahara)
     #    tres pixeles adentro de la silueta: el borde y el fondo no se cuelan aunque la malla no calce justo.
     zb = np.full(mm.shape, -np.inf)
-    for t, fil, col, l1, l2, l3 in triangulos(a_imagen(v0[f]), mm.shape[1], mm.shape[0]):
-        z = v0[f[t], 2]
+    for t, fil, col, l1, l2, l3 in triangulos(a_imagen(vf[f]), mm.shape[1], mm.shape[0]):
+        z = vf[f[t], 2]
         zb[fil, col] = np.maximum(zb[fil, col], l1 * z[0] + l2 * z[1] + l3 * z[2])
-    pi = a_imagen(pos)
+    pi = a_imagen(posf)
     ci = np.clip(pi[..., 0].astype(np.int64), 0, mm.shape[1] - 1)
     ri = np.clip(pi[..., 1].astype(np.int64), 0, mm.shape[0] - 1)
-    visto = hay & (nor[..., 2] > VISTA) & (pos[..., 2] >= zb[ri, ci] - 0.02 * metro)
+    visto = hay & (norf[..., 2] > VISTA) & (posf[..., 2] >= zb[ri, ci] - 0.02 * metro)
     _, (iy, ix) = ndimage.distance_transform_edt(~ndimage.binary_erosion(mm, iterations=3), return_indices=True)
     pint = kuwahara(im, 2)
     lum = im.astype(float) @ np.array([0.299, 0.587, 0.114]) / 255.0
@@ -1683,19 +1697,23 @@ def textura(d, log=print):
         me = np.asarray(Image.open(ruta_e[:-4] + "_mascara.png").convert("L").resize(tam, Image.BILINEAR)) >= 128
         ys, xs = np.nonzero(me)
         ex0, ex1, ey0, ey1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+        if "caja_espalda" in d:  # la caja de la persona entera, si la hoja la corta (en pixeles de la hoja: protagonista.py)
+            ex0, ex1, ey0, ey1 = (c * ESPALDA_AUMENTO for c in d["caja_espalda"])
+        loe, hie = ve.min(0), ve.max(0)
+        pose_e, nore = en_pose(ve)
 
         def caja_e(p):
-            return np.stack([ex0 + (hi[0] - p[..., 0]) / (hi[0] - lo[0]) * (ex1 - ex0),
-                             ey0 + (hi[1] - p[..., 1]) / (hi[1] - lo[1]) * (ey1 - ey0)], -1)
+            return np.stack([ex0 + (hie[0] - p[..., 0]) / (hie[0] - loe[0]) * (ex1 - ex0),
+                             ey0 + (hie[1] - p[..., 1]) / (hie[1] - loe[1]) * (ey1 - ey0)], -1)
 
         def de_atras(p2):  # en cada pixel de la hoja, lo de mas atras de la malla (z menor); inf, nada
             zz = np.full(me.shape, np.inf)
             for t, fil, col, l1, l2, l3 in triangulos(p2[f], me.shape[1], me.shape[0]):
-                z = v0[f[t], 2]
+                z = ve[f[t], 2]
                 zz[fil, col] = np.minimum(zz[fil, col], l1 * z[0] + l2 * z[1] + l3 * z[2])
             return zz
 
-        zbe = de_atras(caja_e(v0))
+        zbe = de_atras(caja_e(ve))
         s0 = np.isfinite(zbe)
         hm, he = hitos(s0), hitos(me)
 
@@ -1715,20 +1733,20 @@ def textura(d, log=print):
         brazo_v = np.isin(reg_hueso[d["juntas"][np.arange(len(v0)), np.argmax(d["pesos"], axis=1)]], (2, 3))
         calce, modo = (iou(s0, me), iou(s0, me)), (False, False)
         for prueba in ((True, False), (True, True)):
-            zz = de_atras(a_espalda(v0, brazo_v, *prueba))
+            zz = de_atras(a_espalda(ve, brazo_v, *prueba))
             puntos = iou(np.isfinite(zz), me)
             if puntos > calce[1] + 0.005:
                 calce, modo, zbe = (calce[0], puntos), prueba, zz
-        pe = a_espalda(pos, np.isin(treg, (2, 3)), *modo)
+        pe = a_espalda(pose_e, np.isin(treg, (2, 3)), *modo)
         ce = np.clip(pe[..., 0].astype(np.int64), 0, me.shape[1] - 1)
         re = np.clip(pe[..., 1].astype(np.int64), 0, me.shape[0] - 1)
         # Lo que cae fuera de la persona de la hoja (la malla lleva tela donde la hoja muestra fondo: un hueco junto a un
         # manto), a mas de dos pixeles de la hoja, se pinta como lo que no se ve: el borde no se estira.
         fuera = ndimage.distance_transform_edt(~me)
-        visto_e = hay & ~visto & (nor[..., 2] < -VISTA) & (pos[..., 2] <= zbe[re, ce] + 0.02 * metro) & \
+        visto_e = hay & ~visto & (nore[..., 2] < -VISTA) & (pose_e[..., 2] <= zbe[re, ce] + 0.02 * metro) & \
             (fuera[re, ce] <= 2 * ESPALDA_AUMENTO)
         if num in ESPALDA_ZONA:
-            visto_e &= ESPALDA_ZONA[num]((pos - lo) / (hi - lo), treg)
+            visto_e &= ESPALDA_ZONA[num]((pose_e - loe) / (hie - loe), treg)
         _, (jy, jx) = ndimage.distance_transform_edt(~ndimage.binary_erosion(me, iterations=2), return_indices=True)
         color[visto_e] = kuwahara(ie, 2)[jy[re[visto_e], ce[visto_e]], jx[re[visto_e], ce[visto_e]]]
         # La nuca, comparada sobre la boca: el cuello de la ropa no cuenta como pelo.

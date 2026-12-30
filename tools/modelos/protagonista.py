@@ -1,22 +1,30 @@
 #!/usr/bin/env python3
-"""El protagonista por piezas: cuatro mallas de Hunyuan3D del mismo cuerpo, en pose A: la base y la muda de cuero, de
-arte/fuentes/protagonista_2 (protagonista_2.json; las nuevas, que paso el usuario el 29/12 para mejorar el diseno), y
-la acolchada y la de hierro, de arte/fuentes/protagonista (protagonista.json). Las cuatro se arman con un solo esqueleto
-y se cortan en cabeza, torso, piernas y pies: el juego viste al jugador pieza por pieza con lo que lleva puesto.
+"""El protagonista por piezas: ocho mudas del mismo cuerpo, de mallas de Hunyuan3D, cada una cortada en cabeza, torso,
+piernas y pies: el juego viste al jugador pieza por pieza con lo que lleva puesto (src/sim/mudas.h, en el mismo orden
+que MUDAS). Las mallas:
+  - la base, de arte/fuentes/protagonista_2 (protagonista_2.json), y la acolchada, de arte/fuentes/protagonista
+    (protagonista.json);
+  - las seis que paso el usuario el 30/12, de arte/fuentes/protagonista_3 (protagonista_3.json): la coraza de cuero
+    sobre la tunica (la muda de cuero, con la cabeza del gorro de piel de la del torso desnudo), la de hierro, el torso
+    desnudo, el peto de bronce sin mangas, la coraza sola y las laminas de hierro sobre el abrigo acolchado.
 
-  python3 tools/modelos/protagonista.py armar         las cuatro mudas cortadas en sus piezas (sus GLB)
-  python3 tools/modelos/protagonista.py ver <png>     el esqueleto en cada malla y las cuatro en unas poses (para mirar)
-  python3 tools/modelos/protagonista.py ficha <png>   las 256 combinaciones de piezas, de frente (de los GLB)
+  python3 tools/modelos/protagonista.py armar         las ocho mudas cortadas en sus piezas (sus GLB)
+  python3 tools/modelos/protagonista.py ver <png>     el esqueleto en cada malla y las ocho en unas poses (para mirar)
+  python3 tools/modelos/protagonista.py ficha <png>   las combinaciones de piezas que el juego puede armar, de frente
 
 1. Cada malla, con su esqueleto (personajes.armar_persona, como una persona mas: NUM). Se parte de las proporciones del
-   cuerpo comun (plantilla) y de su escala por las manos (escala_por_manos), y los brazos caidos se miden a lo largo del
-   brazo (pose_a).
-2. Las cuatro, al esqueleto de la base (al_esqueleto): cada vertice va con los huesos que lo mueven, del esqueleto de su
+   cuerpo comun (plantilla) y de su escala por las manos (escala_por_manos), y los brazos abiertos se miden a lo largo
+   del brazo (pose_a).
+2. Su textura (personajes.textura): de frente, su imagen; lo que no se ve, su pintada de Hunyuan3D-2 Paint; de
+   espaldas, la figura de espaldas de su hoja de vistas (ESPALDA), con los brazos de la malla bajados como en la hoja
+   (brazos_como) y, si la hoja es de otra muda, solo en lo que tienen en comun (ZONAS).
+3. Las ocho, al esqueleto de la base (al_esqueleto): cada vertice va con los huesos que lo mueven, del esqueleto de su
    malla al de la base, en el reposo (los brazos abajo, de frente a +X y en metros).
-3. Las cuatro se cortan en cabeza, torso, piernas y pies por tres planos (el cuello, la cintura y la rodilla: cortar),
-   cada borde tapado (tapar); la cabeza de la base, ademas, sin su moño (con_mono: bajo un casco rigido no se ve).
-4. La base lleva los clips del cuerpo comun (clips_comunes: los mismos huesos y giros; solo cambian los largos), sin
-   los de yacer; las otras tres, ninguno: el juego las mueve con la pose de la base (props_draw_worn).
+4. Cada una se corta en cabeza, torso, piernas y pies por tres planos (el cuello, la cintura y la rodilla: cortar),
+   cada borde tapado (tapar); la cabeza de la base, ademas, sin su moño (con_mono: bajo un casco rigido no se ve). La
+   muda de cuero junta piezas de dos mallas (PIEZAS_DE), cada una con su textura.
+5. La base lleva los clips del cuerpo comun (clips_comunes: los mismos huesos y giros; solo cambian los largos), sin
+   los de yacer; las otras siete, ninguno: el juego las mueve con la pose de la base (props_draw_worn).
 """
 import argparse
 import contextlib
@@ -38,27 +46,169 @@ import rigs  # noqa: E402
 
 FUENTES = os.path.join(ROOT, "arte", "fuentes", "protagonista")
 FUENTES_2 = os.path.join(ROOT, "arte", "fuentes", "protagonista_2")
-MUDAS = ("base", "cuero", "acolchado", "hierro")
-# La carpeta de cada muda: la base y la de cuero, las de protagonista_2 (modelos/<n>.glb e imagenes/<n>.png, con el fondo
-# transparente); la acolchada y la de hierro, las de protagonista (imagenes/<n>.jpg con su _mascara.png). Las cuatro, con
-# su pintada de Hunyuan3D-2 Paint (pintadas/<n>.glb).
-ORIGEN = {"base": FUENTES_2, "cuero": FUENTES_2, "acolchado": FUENTES, "hierro": FUENTES}
-NUM = {"base": 91, "cuero": 92, "acolchado": 93, "hierro": 94}  # como personas de personajes.py, despues de las 68
-# La hoja de vistas del usuario (protagonista_2/imagenes/hoja_vistas.webp, de 1344 x 756): las cuatro mudas de frente, de
-# perfil, de espaldas y de tres cuartos. Su variante 1 es la muda de cuero vieja, con la tunica de mangas cortas (la de
-# arte/fuentes/protagonista). La caja (x0, y0, x1, y1) de las figuras que se usan: la espalda pinta la de su muda
-# (personajes.textura, 2b, sobre la pintada) y el frente lleva el color de la hoja al de su imagen (calibrar).
-HOJA = os.path.join(FUENTES_2, "imagenes", "hoja_vistas.webp")
-HOJA_CAJAS = {"base": {"frente": (48, 93, 213, 364), "espalda": (331, 93, 491, 364)},
-              "cuero": {"frente": (699, 93, 865, 364), "espalda": (994, 93, 1129, 364)},
-              "acolchado": {"frente": (48, 445, 213, 718), "espalda": (331, 445, 491, 718)},
-              "hierro": {"frente": (699, 445, 866, 718), "espalda": (992, 445, 1128, 718)}}
-HOJA_FONDO = 22  # distancia de color (RGB) al fondo de la hoja desde la que un pixel es de la persona
+FUENTES_3 = os.path.join(ROOT, "arte", "fuentes", "protagonista_3")
+# Las seis mallas que paso el usuario el 30/12 (protagonista_3.json): cada una con su imagen de frente sobre fondo negro
+# (imagenes/<n>.jpg), salvo la de hierro, que sale de la figura de frente de su hoja de vistas.
+NUEVAS = ("cuero", "hierro", "desnudo", "bronce", "coraza", "laminas")
+MUDAS = ("base", "cuero", "acolchado", "hierro", "desnudo", "bronce", "coraza", "laminas")  # como Muda (src/sim/mudas.h)
+# La carpeta de la malla de cada muda: la base, la de protagonista_2 (modelos/base.glb e imagenes/base.png, con el fondo
+# transparente); la acolchada, la de protagonista (imagenes/acolchado.jpg con su _mascara.png); las demas, las de
+# protagonista_3. Todas, con su pintada de Hunyuan3D-2 Paint (pintadas/<n>.glb).
+ORIGEN = {"base": FUENTES_2, "acolchado": FUENTES, **{n: FUENTES_3 for n in NUEVAS}}
+NUM = {n: 91 + k for k, n in enumerate(MUDAS)}  # como personas de personajes.py, despues de las 68
+# Las hojas de vistas (protagonista_3/imagenes/hoja_<hoja>.jpg: la base, la de cuero, la acolchada y la de hierro) traen
+# cinco figuras cada una, de izquierda a derecha: de frente, de tres cuartos, de perfil, de tres cuartos de atras y de
+# espaldas, cada una de pie sobre un disco gris. La espalda de cada malla sale de la figura de espaldas de la hoja de su
+# muda o de la de la muda que mas se le parece (las de bronce y laminas, la acolchada; las del torso desnudo y la coraza
+# sola, la de cuero), con el color de la imagen de frente de la muda de la hoja (calibrar, CALIBRAR).
+VISTAS_HOJA = ("frente", "tres_cuartos", "perfil", "tres_cuartos_atras", "espalda")
+ESPALDA = {"base": "base", "cuero": "cuero", "acolchado": "acolchado", "hierro": "hierro", "desnudo": "cuero",
+           "bronce": "acolchado", "coraza": "cuero", "laminas": "acolchado"}
 HOJA_MARGEN = 6  # px de fondo alrededor de cada figura recortada
-# El frente con el que se calibra cada figura: la imagen de su muda, salvo la de cuero, cuya figura es la muda vieja: se
-# calibra con la imagen de esa, y su espalda solo pinta lo que las dos tienen en comun (zona_cuero).
-HOJA_CALIBRAR = {"cuero": os.path.join(FUENTES, "imagenes", "cuero.jpg")}
-CUERO_RUEDO = 0.36  # bajo el ruedo de la tunica de la figura de cuero, de los pies (0) a lo alto del gorro (1)
+HOJA_ALTO = 384  # px: la figura de espaldas (de unos 1100), como la lee personajes.textura (ESPALDA_AUMENTO la amplia)
+# El ruedo de la tunica de la hoja de cuero y el del abrigo de la acolchada: de los pies (0) a lo mas alto (1), un poco
+# bajo el de su figura de espaldas (0,375 y 0,361, donde la falda se abre en dos piernas). Bajo el, el pantalon y las
+# botas, los de las mallas que no lo llevan.
+RUEDO = {"cuero": 0.36, "acolchado": 0.34}
+# Y lo de arriba del cinturon (de la coraza de la hoja de cuero, de las laminas de bronce de la acolchada), un poco sobre
+# el borde de abajo del suyo (0,54 en las dos): bajo el, la falda de la tunica o del abrigo, que las mallas sin ellos no
+# llevan.
+CINTURA = 0.56
+NEGRO_UMBRAL = 10  # niveles (de 255) sobre el negro del fondo desde los que un pixel es de la persona: con 16, la bota
+# oscura del peto de bronce quedaba afuera
+HUECO_MAX = 0.002  # los agujeros de la silueta que se rellenan: hasta esta parte de su caja (el pelo negro, una sombra);
+# el hueco entre las piernas, mas grande, queda afuera
+PARTE_MIN = 0.05  # las partes de la silueta que quedan, ademas de la mayor: desde esta parte de ella
+
+
+def mascara_negra(a, umbral=NEGRO_UMBRAL):
+    """La persona de una imagen sobre fondo negro (a: el arreglo RGB): lo que se aparta del color de su borde, la parte
+    mas grande, con los agujeros chicos rellenos (HUECO_MAX)."""
+    from scipy import ndimage
+    borde = np.concatenate([a[:6].reshape(-1, 3), a[-6:].reshape(-1, 3), a[:, :6].reshape(-1, 3), a[:, -6:].reshape(-1, 3)])
+    m = np.abs(a - np.median(borde, 0)).max(-1) > umbral
+    return parte_mayor(ndimage.binary_opening(m, iterations=2))
+
+
+def parte_mayor(m):
+    """La parte mas grande de la mascara m y las que tienen al menos PARTE_MIN de ella (las piernas, bajo la sombra
+    negra del ruedo de un abrigo, quedan sueltas), cerrada y con sus agujeros chicos (HUECO_MAX de su caja) rellenos."""
+    from scipy import ndimage
+    lab, _ = ndimage.label(m)
+    tam = np.bincount(lab.ravel())[1:]
+    m = ndimage.binary_closing(np.isin(lab, 1 + np.flatnonzero(tam >= PARTE_MIN * tam.max())), iterations=2)
+    ys, xs = np.nonzero(m)
+    hueco = ndimage.binary_fill_holes(m) & ~m
+    lab, n = ndimage.label(hueco)
+    if n:
+        tam = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
+        chicos = [i + 1 for i, t in enumerate(tam) if t <= HUECO_MAX * (np.ptp(ys) + 1) * (np.ptp(xs) + 1)]
+        m = m | np.isin(lab, chicos)
+    return m
+
+
+_FIGURAS = {}
+CORTADA = {}  # (hoja, vista): los lados ("izq", "der") por los que el borde de la imagen corta la figura (figuras_de_hoja)
+
+
+def figuras_de_hoja(nombre):
+    """Las cinco figuras de la hoja de vistas de una muda (VISTAS_HOJA): {vista: (imagen RGB, mascara 'L')}, cada una
+    recortada con HOJA_MARGEN de fondo alrededor. Los discos (lo ancho, gris y frio de abajo) separan las figuras: los
+    brazos abiertos de la acolchada se tocan. Desde la fila donde el disco se ensancha, solo es de la persona lo tibio
+    (las botas, la piel) o claro dentro del ancho de las piernas de justo encima: el disco brilla y refleja las botas.
+    Los rotulos, debajo, tampoco son de ella."""
+    if nombre in _FIGURAS:
+        return _FIGURAS[nombre]
+    from scipy import ndimage
+    a = np.asarray(Image.open(os.path.join(FUENTES_3, "imagenes", "hoja_%s.jpg" % nombre)).convert("RGB"), float)
+    alto, ancho = a.shape[:2]
+    algo = a.max(-1) > NEGRO_UMBRAL + 2
+    gris = (np.abs(a[..., 0] - a[..., 1]) < 14) & (a[..., 2] >= a[..., 0] - 8) & (a.max(-1) > 20) & (a.max(-1) < 110)
+    banda = np.zeros_like(algo)
+    banda[int(0.80 * alto):int(0.95 * alto)] = True
+    lab, k = ndimage.label(ndimage.binary_opening(gris & banda, iterations=2))
+    tam = ndimage.sum(np.ones_like(lab), lab, range(1, k + 1))
+    centros = sorted(float(np.mean(np.nonzero(lab == i + 1)[1])) for i in np.argsort(-tam)[:len(VISTAS_HOJA)])
+    bordes = [0] + [int(0.5 * (c0 + c1)) for c0, c1 in zip(centros, centros[1:])] + [ancho]
+    filas = np.arange(alto)[:, None]
+    out = {}
+    for j, vista in enumerate(VISTAS_HOJA):
+        x0, x1 = bordes[j], bordes[j + 1]
+        sub, al = a[:, x0:x1], algo[:, x0:x1]
+        w = al.sum(1).astype(float)
+        fila_max = int(np.argmax(np.where(np.arange(alto) > 0.75 * alto, w, 0)))
+        piernas = float(np.median(w[int(fila_max - 0.10 * alto):int(fila_max - 0.06 * alto)]))
+        y_disco = fila_max
+        while y_disco > 0.7 * alto and w[y_disco - 1] > 1.3 * piernas:
+            y_disco -= 1
+        xs_p = np.flatnonzero(al[y_disco - 6])
+        tibio = (sub[..., 0] > sub[..., 2] + 6) | (sub.max(-1) > 140)
+        if len(xs_p):
+            tibio[:, :max(xs_p.min() - 10, 0)] = False
+            tibio[:, xs_p.max() + 11:] = False
+        m = al & ~((filas >= y_disco - 2) & ~tibio) & (filas < 0.93 * alto)
+        m = parte_mayor(ndimage.binary_opening(m, iterations=1))
+        ys, xs = np.nonzero(m)
+        g = HOJA_MARGEN
+        y0, y1 = max(ys.min() - g, 0), min(ys.max() + 1 + g, alto)
+        c0, c1 = max(xs.min() - g, 0), min(xs.max() + 1 + g, x1 - x0)
+        CORTADA[(nombre, vista)] = {lado for lado, si in (("izq", x0 == 0 and xs.min() < g),
+                                                        ("der", x1 == ancho and xs.max() >= x1 - x0 - g)) if si}
+        out[vista] = completar(sub[y0:y1, c0:c1], m[y0:y1, c0:c1])
+    _FIGURAS[nombre] = out
+    return out
+
+
+def tronco(m):
+    """El tronco de una figura (m, su mascara): la columna del medio del cuerpo y su ancho, las medianas del centro y
+    del largo del tramo mas ancho de cada fila del torso (del 55 al 75 % de su alto, desde los pies), sin los brazos."""
+    ys = np.flatnonzero(m.any(1))
+    y0, y1 = ys.min(), ys.max()
+    centros, anchos = [], []
+    for y in range(int(y1 - 0.75 * (y1 - y0)), int(y1 - 0.55 * (y1 - y0))):
+        d = np.diff(np.r_[0, m[y].astype(int), 0])
+        a, b = np.flatnonzero(d == 1), np.flatnonzero(d == -1)
+        if len(a):
+            k = int(np.argmax(b - a))
+            centros.append(0.5 * (a[k] + b[k]))
+            anchos.append(float(b[k] - a[k]))
+    return float(np.median(centros)), float(np.median(anchos))
+
+
+def completar(a, m):
+    """La figura (a: RGB, m: su mascara) con lo que le corta el borde de su franja: los brazos abiertos de la acolchada
+    tocan los de la figura de al lado, y la mano izquierda de las de espaldas toca la de tres cuartos. Si la figura toca
+    un costado y llega menos lejos del eje del cuerpo (tronco) que del otro, se agranda de ese lado y se llena
+    con el otro, espejado sobre el eje (las figuras son casi simetricas), solo afuera de lo recortado. Con HOJA_MARGEN de
+    fondo alrededor: (imagen RGB, mascara 'L')."""
+    g = HOJA_MARGEN
+    eje = tronco(m)[0]
+    xs = np.flatnonzero(m.any(0))
+    izq, der = eje - xs.min(), xs.max() - eje
+    falta_izq = int(np.ceil(der - izq)) + g if m[:, :g].any() and der > izq else 0
+    falta_der = int(np.ceil(izq - der)) + g if m[:, -g:].any() and izq > der else 0
+    if falta_izq or falta_der:
+        alto, ancho = m.shape
+        A = np.zeros((alto, ancho + falta_izq + falta_der, 3))
+        M = np.zeros((alto, A.shape[1]), bool)
+        A[:, falta_izq:falta_izq + ancho], M[:, falta_izq:falta_izq + ancho] = a, m
+        col = np.arange(A.shape[1])
+        fuente = np.round(2.0 * (eje + falta_izq) - col).astype(int)
+        nueva = ((col < falta_izq) | (col >= falta_izq + ancho)) & (fuente >= falta_izq) & (fuente < falta_izq + ancho)
+        for c in np.flatnonzero(nueva):
+            M[:, c] = M[:, fuente[c]]
+            A[:, c] = A[:, fuente[c]]
+        a, m = A, M
+    return Image.fromarray(a.astype(np.uint8)), Image.fromarray((m * 255).astype(np.uint8))
+
+
+def imagen_de_frente(n):
+    """La imagen de frente de una malla nueva (NUEVAS) y su mascara: (imagen RGB, mascara 'L'). La de hierro, la figura
+    de frente de su hoja de vistas (no hay otra de frente con los brazos abiertos como su malla)."""
+    if n == "hierro":
+        return figuras_de_hoja("hierro")["frente"]
+    im = Image.open(os.path.join(FUENTES_3, "imagenes", n + ".jpg")).convert("RGB")
+    return im, Image.fromarray((mascara_negra(np.asarray(im, float)) * 255).astype(np.uint8))
 CUERPO_COMUN = os.path.join(ROOT, "assets", "models", "personaje", "base", "cuerpo_comun.glb")
 PROTAGONISTA = os.path.join(ROOT, "assets", "models", "personaje", "narrativo", "protagonista.glb")
 ESTATURA = 1.75  # m: la del inventario (personaje.narrativo.protagonista), sin el mono
@@ -72,9 +222,11 @@ def imagen_y_mascara(n):
     """La imagen de una muda como la lee personajes.textura: (imagen RGB, mascara 'L'), la de su carpeta (ORIGEN). La de
     protagonista_2 es un PNG con el fondo transparente: la mascara es su alfa (>= 128) y el fondo lleva el color del
     pixel mas cercano de la persona (asi el borde no mezcla con el transparente). La de protagonista es su JPEG y su
-    _mascara.png."""
+    _mascara.png; las de protagonista_3, imagen_de_frente."""
     from scipy import ndimage
     carpeta = ORIGEN[n]
+    if carpeta == FUENTES_3:
+        return imagen_de_frente(n)
     ruta = os.path.join(carpeta, "imagenes", n + (".png" if carpeta == FUENTES_2 else ".jpg"))
     im = Image.open(ruta)
     if carpeta != FUENTES_2:
@@ -87,24 +239,51 @@ def imagen_y_mascara(n):
     return Image.fromarray(a[iy, ix, :3]), Image.fromarray((mm * 255).astype(np.uint8))
 
 
-def figura_de_la_hoja(n, vista):
-    """La figura de una muda en la hoja (HOJA_CAJAS), con HOJA_MARGEN de fondo alrededor: (imagen RGB, mascara 'L'). La
-    mascara, dentro de su caja (afuera estan las lineas de la hoja): lo que se aparta del fondo (el color de los bordes de
-    la hoja) mas de HOJA_FONDO, la parte mas grande y sin agujeros."""
-    from scipy import ndimage
-    hoja = np.asarray(Image.open(HOJA).convert("RGB"), float)
-    borde = np.concatenate([hoja[:5].reshape(-1, 3), hoja[-5:].reshape(-1, 3), hoja[:, :5].reshape(-1, 3),
-                            hoja[:, -5:].reshape(-1, 3)])
-    x0, y0, x1, y1 = HOJA_CAJAS[n][vista]
-    m = np.linalg.norm(hoja[y0:y1, x0:x1] - np.median(borde, 0), axis=-1) > HOJA_FONDO
-    lab, k = ndimage.label(ndimage.binary_closing(m, iterations=1))
-    if k:
-        m = ndimage.binary_fill_holes(lab == 1 + int(np.argmax(np.bincount(lab.ravel())[1:])))
-    g = HOJA_MARGEN
-    mm = np.zeros((y1 - y0 + 2 * g, x1 - x0 + 2 * g), bool)
-    mm[g:-g, g:-g] = m
-    im = hoja[y0 - g:y1 + g, x0 - g:x1 + g].astype(np.uint8)
-    return Image.fromarray(im), Image.fromarray((mm * 255).astype(np.uint8))
+def espalda_de_hoja(hoja):
+    """La figura de espaldas de una hoja (figuras_de_hoja) con el color de la imagen de frente de su muda (calibrar: la
+    curva de la figura de frente de la hoja a esa imagen; la de hierro, que no tiene otra, tal cual), al alto HOJA_ALTO:
+    (imagen RGB, mascara 'L')."""
+    fig = figuras_de_hoja(hoja)
+    (fe, me), (ee, mm) = fig["frente"], fig["espalda"]
+    if hoja != "hierro":
+        ref, rm = imagen_y_mascara(hoja)
+        curva = calibrar(np.asarray(fe, float)[np.asarray(me) > 0], np.asarray(ref, float)[np.asarray(rm) > 0])
+        ee = Image.fromarray(np.clip(curva(np.asarray(ee, float)), 0, 255).astype(np.uint8))
+    tam = (round(ee.width * HOJA_ALTO / ee.height), HOJA_ALTO)
+    return ee.resize(tam, Image.LANCZOS), mm.resize(tam, Image.BILINEAR).point(lambda x: 255 if x >= 128 else 0)
+
+
+def zona(cabeza=False, torso=False, brazos=False, bajo=None, torso_sobre=0.0):
+    """Donde pinta la espalda de una hoja que es de otra muda (personajes.ESPALDA_ZONA: p, el lugar en la caja de la
+    malla, de 0 a 1, y la region de cada texel): las regiones que las dos tienen en comun (el torso, sobre la altura
+    torso_sobre) y, de las piernas, lo que esta bajo la altura bajo (1, todas)."""
+    R = PJ.REGIONES
+
+    def z(p, region):
+        out = np.zeros(region.shape, bool)
+        for si, nombres in ((cabeza, ("cabeza",)), (torso, ("torso",)), (brazos, ("brazo_l", "brazo_r"))):
+            if si:
+                sobre = p[..., 1] > torso_sobre if nombres == ("torso",) else True
+                out |= np.isin(region, [R.index(nm) for nm in nombres]) & sobre
+        if bajo is not None:
+            out |= np.isin(region, (R.index("pierna_l"), R.index("pierna_r"))) & (p[..., 1] < bajo)
+        return out
+    return z
+
+
+# Lo que pinta la hoja de cada malla, si es de otra muda o la malla no es la de la hoja: la de cuero, todo menos la
+# cabeza (la hoja lleva el gorro de piel; la malla, el moño); la acolchada, todo menos los brazos (en su hoja, uno sale
+# del borde de la imagen y el otro lo tapa el de la figura de al lado); el torso desnudo, el gorro, el pantalon y las
+# botas; la coraza sola, la coraza sobre el cinturon (CINTURA; sin los brazos: en la hoja van las mangas de la tunica),
+# el pantalon y las botas; el peto de bronce, el gorro y las laminas de la espalda sobre el cinturon, el pantalon y las
+# botas; las laminas de hierro, el pantalon y las botas (su gorro lleva pluma y su coraza es de hierro).
+ZONAS = {"cuero": zona(torso=True, brazos=True, bajo=1.0),
+         "acolchado": zona(cabeza=True, torso=True, bajo=1.0),
+         "desnudo": zona(cabeza=True, bajo=RUEDO["cuero"]),
+         "coraza": zona(torso=True, bajo=RUEDO["cuero"], torso_sobre=CINTURA),
+         "bronce": zona(cabeza=True, torso=True, bajo=RUEDO["acolchado"], torso_sobre=CINTURA),
+         "laminas": zona(bajo=RUEDO["acolchado"])}
+AL_AIRE = ("base", "desnudo", "bronce", "coraza")  # con el cuerpo (o los brazos) al aire: personajes.PIEL_CUERPO
 
 
 def calibrar(src, ref):
@@ -113,28 +292,6 @@ def calibrar(src, ref):
     q = np.linspace(1.0, 99.0, 50)
     ps, pr = np.percentile(src, q, axis=0), np.percentile(ref, q, axis=0)
     return lambda c: np.stack([np.interp(c[..., k], ps[:, k], pr[:, k]) for k in range(3)], -1)
-
-
-def espalda_de_la_hoja(n):
-    """La espalda de una muda, de la hoja, con el color de su imagen de frente (la curva de la figura de frente de la hoja
-    a esa imagen, calibrar; la de cuero, a la de la muda vieja, HOJA_CALIBRAR): (imagen RGB, mascara 'L')."""
-    fe, me = figura_de_la_hoja(n, "frente")
-    ee, mm = figura_de_la_hoja(n, "espalda")
-    if n in HOJA_CALIBRAR:
-        ref = Image.open(HOJA_CALIBRAR[n]).convert("RGB")
-        rm = Image.open(HOJA_CALIBRAR[n][:-4] + "_mascara.png").convert("L")
-    else:
-        ref, rm = imagen_y_mascara(n)
-    curva = calibrar(np.asarray(fe, float)[np.asarray(me) > 0], np.asarray(ref, float)[np.asarray(rm) > 0])
-    return Image.fromarray(np.clip(curva(np.asarray(ee, float)), 0, 255).astype(np.uint8)), mm
-
-
-def zona_cuero(p, region):
-    """Donde la espalda de la hoja pinta la muda de cuero (personajes.ESPALDA_ZONA; p, el lugar en la caja de la malla,
-    de 0 a 1): la cabeza (el gorro de piel y el moño) y las piernas bajo el ruedo de la tunica de la figura (el pantalon y
-    las botas). El chaleco sin mangas y los brazos desnudos de la muda no estan en la figura."""
-    piernas = (region == PJ.REGIONES.index("pierna_l")) | (region == PJ.REGIONES.index("pierna_r"))
-    return (region == PJ.REGIONES.index("cabeza")) | (piernas & (p[..., 1] < CUERO_RUEDO))
 
 
 def decimar(v, f, tris):
@@ -153,19 +310,21 @@ def decimar(v, f, tris):
 
 @contextlib.contextmanager
 def como_personas(log=print):
-    """Las cuatro mallas, como personas de personajes.py (NUM), en una carpeta temporal que personajes usa mientras dura:
+    """Las ocho mallas, como personas de personajes.py (NUM), en una carpeta temporal que personajes usa mientras dura:
     la malla, reducida (TRIS_MUDA); la imagen y su mascara, al alto de las de la gente (IMAGEN_ALTO); la pintada, tal
-    cual (personajes la calza por su caja); y la espalda de la hoja de vistas (espalda_de_la_hoja), exacta: va sobre la
-    pintada (personajes.ESPALDA_EXACTA; la de cuero, en zona_cuero). La base lleva el cuerpo al aire (PIEL_CUERPO)."""
+    cual (personajes la calza por su caja); y la espalda de su hoja de vistas (ESPALDA, espalda_de_hoja), exacta: va
+    sobre la pintada (personajes.ESPALDA_EXACTA), en lo que tiene en comun con la malla (ZONAS). Las que llevan el
+    cuerpo al aire, con su piel (AL_AIRE: personajes.PIEL_CUERPO)."""
     import trimesh
     import patron
     with tempfile.TemporaryDirectory(prefix="protagonista_") as tmp:
         for sub in ("modelos", "imagenes", "pintadas"):
             os.makedirs(os.path.join(tmp, sub))
+        espaldas = {}
         for n, k in NUM.items():
-            me = trimesh.load(os.path.join(ORIGEN[n], "modelos", n + ".glb"), force="mesh")
-            v, f = decimar(np.asarray(me.vertices, float), np.asarray(me.faces, np.int64), TRIS_MUDA)
-            log("%s: %d -> %d triangulos" % (n, len(me.faces), len(f)))
+            malla = trimesh.load(os.path.join(ORIGEN[n], "modelos", n + ".glb"), force="mesh")
+            v, f = decimar(np.asarray(malla.vertices, float), np.asarray(malla.faces, np.int64), TRIS_MUDA)
+            log("%s: %d -> %d triangulos" % (n, len(malla.faces), len(f)))
             with open(os.path.join(tmp, "modelos", "p%02d.glb" % k), "wb") as fh:
                 fh.write(patron.glb_mallas([(n, v, f)], "tools/modelos/protagonista.py"))
             im, mm = imagen_y_mascara(n)
@@ -175,21 +334,20 @@ def como_personas(log=print):
             pintada = os.path.join(ORIGEN[n], "pintadas", n + ".glb")
             if os.path.exists(pintada):  # pintada por Hunyuan3D-2 Paint desde su imagen de frente
                 os.symlink(pintada, os.path.join(tmp, "pintadas", "p%02d.glb" % k))
-            if n in HOJA_CAJAS:  # la espalda de la hoja de vistas, con el color de la imagen de frente
-                ee, me = espalda_de_la_hoja(n)
-                ee.save(os.path.join(tmp, "imagenes", "p%02d_espalda.png" % k))
-                me.save(os.path.join(tmp, "imagenes", "p%02d_espalda_mascara.png" % k))
-            elif not os.path.exists(pintada):  # sin hoja ni pintada: la espalda, de su imagen de frente espejada
-                im.resize(tam, Image.LANCZOS).transpose(Image.FLIP_LEFT_RIGHT).save(
-                    os.path.join(tmp, "imagenes", "p%02d_espalda.png" % k))
-                mm.resize(tam, Image.NEAREST).transpose(Image.FLIP_LEFT_RIGHT).save(
-                    os.path.join(tmp, "imagenes", "p%02d_espalda_mascara.png" % k))
+            else:
+                log("%s: sin pintada (%s)" % (n, os.path.relpath(pintada, ROOT)))
+            if ESPALDA[n] not in espaldas:
+                espaldas[ESPALDA[n]] = espalda_de_hoja(ESPALDA[n])
+            ee, me = espaldas[ESPALDA[n]]
+            ee.save(os.path.join(tmp, "imagenes", "p%02d_espalda.png" % k))
+            me.save(os.path.join(tmp, "imagenes", "p%02d_espalda_mascara.png" % k))
         antes = PJ.FUENTES, PJ.PINTADAS, PJ.PIEL_CUERPO, PJ.ESPALDA_EXACTA, PJ.ESPALDA_ZONA
-        PJ.FUENTES, PJ.PINTADAS, PJ.PIEL_CUERPO = tmp, os.path.join(tmp, "pintadas"), PJ.PIEL_CUERPO | {NUM["base"]}
-        PJ.ESPALDA_EXACTA = PJ.ESPALDA_EXACTA | {NUM[n] for n in HOJA_CAJAS}
-        PJ.ESPALDA_ZONA = {**PJ.ESPALDA_ZONA, NUM["cuero"]: zona_cuero}
+        PJ.FUENTES, PJ.PINTADAS = tmp, os.path.join(tmp, "pintadas")
+        PJ.PIEL_CUERPO = PJ.PIEL_CUERPO | {NUM[n] for n in AL_AIRE}
+        PJ.ESPALDA_EXACTA = PJ.ESPALDA_EXACTA | set(NUM.values())
+        PJ.ESPALDA_ZONA = {**PJ.ESPALDA_ZONA, **{NUM[n]: z for n, z in ZONAS.items()}}
         try:
-            yield
+            yield tmp
         finally:
             PJ.FUENTES, PJ.PINTADAS, PJ.PIEL_CUERPO, PJ.ESPALDA_EXACTA, PJ.ESPALDA_ZONA = antes
 
@@ -225,25 +383,134 @@ def escala_por_manos(v, base):
     return manos(base) / manos(v)
 
 
+BRAZOS_PASO = 3.0  # grados: la busqueda del angulo de los brazos (brazos_como); despues, de a 1 cada uno
+BRAZOS_ALTO = 400  # px: la silueta con la que se compara, de este alto
+
+
+def brazos(d, ang):
+    """La malla de d (v0, en sus unidades) con cada brazo bajado ang[lado] grados desde el hombro, en el plano de frente
+    (XY): cada vertice, con lo que pesan en el los huesos de ese brazo (BRAZO; piel lineal: el hombro se dobla de a
+    poco). Solo para proyectar la imagen y la hoja (personajes.textura: v0_frente, v0_espalda)."""
+    esq, PT, v0 = d["esq"], d["PT"], d["v0"]
+    i = esq.idx
+
+    def J(nm):  # una articulacion de la pose de la malla, en sus unidades (como en personajes.textura)
+        return (PT[i[nm]] - np.array([d["pel"][0], d["suelo"], d["pel"][2]])) / d["k"] + d["centro"]
+    out = v0.copy()
+    for lado in ("l", "r"):
+        o, mano = J("upperarm_" + lado), J("hand_" + lado)
+        a = np.arctan2(mano[0] - o[0], o[1] - mano[1])  # desde la vertical hacia abajo; positivo hacia +X
+        phi = -np.sign(a) * np.radians(ang[lado])
+        c, s_ = np.cos(phi), np.sin(phi)
+        del_brazo = np.array([nm.startswith(BRAZO) and nm.endswith("_" + lado) for nm in esq.names])
+        w = (d["pesos"] * del_brazo[d["juntas"]]).sum(1)
+        q = v0[:, :2] - o[:2]
+        giro = np.column_stack([q[:, 0] * c - q[:, 1] * s_, q[:, 0] * s_ + q[:, 1] * c]) + o[:2]
+        out[:, :2] += w[:, None] * (giro - v0[:, :2])
+    return out
+
+
+def silueta(p2, f, forma):
+    """Lo que cubren los triangulos f de los puntos p2 (en pixeles) en una imagen de forma (alto, ancho)."""
+    im = Image.new("L", (forma[1], forma[0]), 0)
+    dr = ImageDraw.Draw(im)
+    for tri in p2[f]:
+        dr.polygon([tuple(x) for x in tri], fill=255)
+    return np.asarray(im) > 0
+
+
+def brazos_como(d, mascara, espalda, cortada=False):
+    """La malla de d con los brazos bajados para que su silueta calce con mascara (la de su imagen de frente o, con
+    espalda, la de su hoja de espaldas, espejada), con la caja de la malla en la de la mascara, como la lleva
+    personajes.textura: los dos brazos a la vez, de a BRAZOS_PASO grados, y despues cada uno, de a uno. Si la figura
+    sale cortada por el borde de la hoja (cortada: los brazos de la acolchada, que ademas tapa el brazo de la figura de
+    al lado), su caja no es la de la persona: la malla va a la escala de su alto, con la cadera en el eje del cuerpo de
+    la figura (tronco), y el calce se mide solo en el cuerpo (hasta un ancho y medio de su tronco del eje), sin los
+    brazos. Devuelve la malla (v0 movida), los grados de cada brazo, el calce (iou) de la malla
+    tal cual y con los brazos bajados y, si la figura esta cortada, la caja de la persona entera en la mascara (x0, x1,
+    y0, y1, en sus pixeles: personajes.textura, caja_espalda)."""
+    k = BRAZOS_ALTO / mascara.height
+    m = np.asarray(mascara.resize((round(mascara.width * k), BRAZOS_ALTO), Image.BILINEAR)) >= 128
+    ys, xs = np.nonzero(m)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    f = d["f"]
+    eje, ancho = tronco(m)
+    mira = np.ones(m.shape[1], bool)
+    if cortada:  # solo el cuerpo: los brazos de la figura no son de fiar
+        mira = np.abs(np.arange(m.shape[1]) - eje) <= 0.75 * ancho
+    i = d["esq"].idx
+    cadera = ((d["PT"][i["pelvis"]] - np.array([d["pel"][0], d["suelo"], d["pel"][2]])) / d["k"] + d["centro"])[0]
+
+    def caja(v):  # la de la persona entera en la mascara: la de la mascara o, cortada, la de su alto y su eje
+        lo, hi = v.min(0), v.max(0)
+        if not cortada:
+            return x0, x1, y0, y1
+        s_ = (y1 - y0) / (hi[1] - lo[1])
+        c0 = eje - ((hi[0] - cadera) if espalda else (cadera - lo[0])) * s_
+        return c0, c0 + (hi[0] - lo[0]) * s_, y0, y1
+
+    def calce(ang):
+        v = brazos(d, ang)
+        lo, hi = v.min(0), v.max(0)
+        c0, c1, r0, r1 = caja(v)
+        u = (hi[0] - v[:, 0]) if espalda else (v[:, 0] - lo[0])
+        p2 = np.column_stack([c0 + u / (hi[0] - lo[0]) * (c1 - c0), r0 + (hi[1] - v[:, 1]) / (hi[1] - lo[1]) * (r1 - r0)])
+        return PJ.iou(silueta(p2, f, m.shape)[:, mira], m[:, mira])
+    tal_cual = calce({"l": 0.0, "r": 0.0})
+    mejor, ang = tal_cual, {"l": 0.0, "r": 0.0}
+    for g in np.arange(BRAZOS_PASO, 75.0, BRAZOS_PASO):
+        c = calce({"l": g, "r": g})
+        if c > mejor:
+            mejor, ang = c, {"l": g, "r": g}
+    for lado in ("l", "r"):
+        base_g = ang[lado]
+        for dg in (-3.0, -2.0, -1.0, 1.0, 2.0, 3.0):
+            prueba = dict(ang, **{lado: max(base_g + dg, 0.0)})
+            c = calce(prueba)
+            if c > mejor:
+                mejor, ang = c, prueba
+    v = brazos(d, ang)
+    return v, ang, (tal_cual, mejor), (tuple(float(c) / k for c in caja(v)) if cortada else None)
+
+
 def armar_mallas(log=print, pintar=False):
-    """Cada malla con su esqueleto (personajes.armar_persona): {muda: el dict de armar_persona}. Con pintar, ademas su
-    textura (personajes.textura, opaca: el alfa de las capas de la gente no va en el protagonista), en el dict: tex, y v,
-    f, juntas, pesos y uv de la malla con las costuras de su atlas."""
+    """Cada malla con su esqueleto (personajes.armar_persona): {muda: el dict de armar_persona}. El hombro de la base y
+    la acolchada (los brazos caidos) sale de la coronilla de la base y de la escala de cada una por las manos
+    (escala_por_manos); el de las de protagonista_3 (los brazos abiertos), del borde de arriba de sus brazos, como en la
+    gente. Con pintar, ademas su textura (personajes.textura, opaca: el alfa de las capas de la gente no va en el
+    protagonista), con los brazos como en su hoja de espaldas y, la de hierro, como en la figura de frente de su hoja
+    (brazos_como), en el dict: tex, y v, f, juntas, pesos y uv de la malla con las costuras de su atlas."""
     T, R = plantilla()
     base = leer_malla("base")
     hombro = SUELO + PJ.HOMBRO_ESTATURA * (CORONILLA - SUELO)  # el borde de arriba de los hombros, en la base
     ds = {}
-    with como_personas(log):
+    with como_personas(log) as tmp:
         for n in MUDAS:
-            e = escala_por_manos(leer_malla(n), base)
-            log("%s: escala %.4f respecto de la base" % (n, e))
-            ds[n] = PJ.armar_persona(NUM[n], log, hombro_malla=SUELO + (hombro - SUELO) / e, pose_a=True,
-                                     plantilla=(T, R), estatura_m=ESTATURA)
+            hm = None
+            if ORIGEN[n] != FUENTES_3:
+                e = escala_por_manos(leer_malla(n), base)
+                log("%s: escala %.4f respecto de la base" % (n, e))
+                hm = SUELO + (hombro - SUELO) / e
+            ds[n] = PJ.armar_persona(NUM[n], log, hombro_malla=hm, pose_a=True, plantilla=(T, R), estatura_m=ESTATURA)
             if pintar:
-                tex, v, f, juntas, pesos, uv, _ = PJ.textura(ds[n], log)
+                d = ds[n]
+                ruta = os.path.join(tmp, "imagenes", "p%02d" % NUM[n])
+                cortada = bool(CORTADA[(ESPALDA[n], "espalda")])
+                d["v0_espalda"], ang, (c0, c1), caja = brazos_como(
+                    d, Image.open(ruta + "_espalda_mascara.png").convert("L"), True, cortada)
+                if caja is not None:
+                    d["caja_espalda"] = caja
+                log("  de espaldas%s: los brazos %.0f y %.0f grados abajo (calce %.3f a %.3f)" % (
+                    " (la hoja la corta: por su alto)" if cortada else "", ang["l"], ang["r"], c0, c1))
+                if n == "hierro":  # su imagen de frente es la figura de su hoja: los brazos caidos
+                    d["v0_frente"], ang, (c0, c1), _ = brazos_como(d, Image.open(ruta + "_mascara.png").convert("L"),
+                                                                   False)
+                    log("  de frente: los brazos %.0f y %.0f grados abajo (calce %.3f a %.3f)" % (ang["l"], ang["r"], c0,
+                                                                                                 c1))
+                tex, v, f, juntas, pesos, uv, _ = PJ.textura(d, log)
                 rgba = np.asarray(tex).copy()
                 rgba[..., 3] = 255
-                ds[n]["pintada"] = dict(tex=Image.fromarray(rgba, "RGBA"), v=v, f=f, juntas=juntas, pesos=pesos, uv=uv)
+                d["pintada"] = dict(tex=Image.fromarray(rgba, "RGBA"), v=v, f=f, juntas=juntas, pesos=pesos, uv=uv)
     return ds
 
 
@@ -267,6 +534,12 @@ CABEZA, TORSO, PIERNAS, PIES = range(4)
 # hombro, la base del cuello) se corta como el tronco, y el borde del cuello queda entero en el plano (tapar).
 BRAZO = ("upperarm_", "lowerarm_", "hand_", "thumb_", "index_", "middle_", "ring_", "pinky_")
 SUELO_PIE = 0.12  # m: lo que llega hasta aca desde la rodilla es una pierna (el resto, el ruedo de un abrigo largo)
+# Las piezas de una muda que salen de otra malla: la cabeza de la de cuero (el gorro de piel), de la del torso desnudo;
+# su malla lleva el moño. Cada una, con la textura de la suya (el GLB lleva una por malla: hasta 256 px cada una).
+PIEZAS_DE = {"cuero": {CABEZA: "desnudo"}}
+# Las mudas de cada pieza que el juego elige (src/sim/mudas.c): la cabeza, las piernas y los pies, de las cuatro primeras;
+# el torso, de las ocho. La ficha muestra esas combinaciones.
+ELEGIBLES = (4, len(MUDAS), 4, 4)
 
 
 def planos(b):
@@ -559,8 +832,10 @@ def clips_comunes(escala):
 
 def escribir(b, piezas, tex, nombre, clips=None):
     """El GLB de una muda: sus piezas (una primitiva cada una, en el orden de PIEZAS: el juego muestra cada una por su
-    numero), su textura (de punto, como la gente), el esqueleto del maniqui en el reposo del de b, con su piel, y los
+    numero), su textura (de punto, como la gente; o una lista, una por malla de donde salen sus piezas, y cada pieza
+    con la suya en mat: un material por textura), el esqueleto del maniqui en el reposo del de b, con su piel, y los
     clips (clips_comunes) si los lleva: solo la base; las otras mudas se mueven con su pose."""
+    texs = list(tex) if isinstance(tex, (list, tuple)) else [tex]
     import io
     import json
     import struct
@@ -593,10 +868,12 @@ def escribir(b, piezas, tex, nombre, clips=None):
                  "JOINTS_0": accesor(p["juntas"].astype(np.uint8), 5121, "VEC4", 34962),
                  "WEIGHTS_0": accesor(p["pesos"].astype(np.float32), 5126, "VEC4", 34962)}
         prims.append({"attributes": attrs, "indices": accesor(p["f"].reshape(-1, 1).astype(np.uint16), 5123, "SCALAR", 34963),
-                      "material": 0, "mode": 4})
-    png = io.BytesIO()
-    tex.save(png, format="PNG", optimize=True)
-    img = vista(png.getvalue())
+                      "material": int(p.get("mat", 0)), "mode": 4})
+    imgs = []
+    for t in texs:
+        png = io.BytesIO()
+        t.save(png, format="PNG", optimize=True)
+        imgs.append(vista(png.getvalue()))
     nodes = []
     for j, nd0 in enumerate(esq.nodes):
         nd = {"name": esq.names[j], "translation": [float(x) for x in b["TI"][j]], "rotation": [float(x) for x in b["RI"][j]]}
@@ -623,10 +900,12 @@ def escribir(b, piezas, tex, nombre, clips=None):
     doc = {"asset": {"version": "2.0", "generator": "tools/modelos/protagonista.py"},
            "scene": 0, "scenes": [{"nodes": [raiz, len(nodes) - 1]}], "nodes": nodes,
            "meshes": [{"name": nombre, "primitives": prims}],
-           "materials": [{"name": nombre, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0,
-                                                                   "roughnessFactor": 1.0}}],
-           "textures": [{"source": 0, "sampler": 0}], "samplers": [{"magFilter": 9728, "minFilter": 9728}],
-           "images": [{"bufferView": img, "mimeType": "image/png"}],
+           "materials": [{"name": nombre if k == 0 else "%s_%d" % (nombre, k),
+                          "pbrMetallicRoughness": {"baseColorTexture": {"index": k}, "metallicFactor": 0.0,
+                                                   "roughnessFactor": 1.0}} for k in range(len(texs))],
+           "textures": [{"source": k, "sampler": 0} for k in range(len(texs))],
+           "samplers": [{"magFilter": 9728, "minFilter": 9728}],
+           "images": [{"bufferView": img, "mimeType": "image/png"} for img in imgs],
            "skins": [{"joints": list(range(len(esq.nodes))), "skeleton": raiz,
                       "inverseBindMatrices": accesor(ibm, 5126, "MAT4")}],
            "accessors": accs, "bufferViews": views, "buffers": [{"byteLength": len(buf)}]}
@@ -730,26 +1009,41 @@ def ruta_muda(muda):
     return PROTAGONISTA if muda == "base" else PROTAGONISTA[:-4] + "_" + muda + ".glb"
 
 
+def juntar(n, cortadas, texturas):
+    """Las piezas de la muda n y sus texturas: las de su malla, salvo las que salen de otra (PIEZAS_DE), cada una con la
+    textura de la suya (mat: el numero de su textura en la lista)."""
+    de = PIEZAS_DE.get(n, {})
+    fuentes = [n] + sorted(set(de.values()) - {n})
+    piezas = [dict(cortadas[de.get(k, n)][k] if k in de else pz, mat=fuentes.index(de.get(k, n)))
+              for k, pz in enumerate(cortadas[n])]
+    return piezas, [texturas[m] for m in fuentes]
+
+
 def armar(log=print):
-    """Las cuatro mudas: armadas, pintadas, al esqueleto de la base, cortadas en sus piezas y escritas (ruta_muda). La
-    base lleva los clips. Devuelve {muda: (piezas, textura)} y el dict de la base."""
+    """Las ocho mudas: cada malla armada, pintada, al esqueleto de la base y cortada en sus piezas; cada muda, con sus
+    piezas (las de su malla, o de otra: PIEZAS_DE, juntar), escrita (ruta_muda). La base lleva los clips. Devuelve
+    {muda: (piezas, texturas)} y el dict de la base."""
     ds = armar_mallas(log, pintar=True)
     b = ds["base"]
     clips = clips_comunes(b["s"])
-    out = {}
+    cortadas = {}
     for n in MUDAS:
         pi = ds[n]["pintada"]
         v = pi["v"] if n == "base" else al_esqueleto(ds[n], b, pi["v"], pi["juntas"], pi["pesos"])
         juntas, pesos, nf = faldones(b, v, pi["juntas"], pi["pesos"])
         log("%s: %d vertices de faldon" % (n, nf))
-        piezas = cortar(b, dict(pi, v=v, juntas=juntas, pesos=pesos), log, alto_mono(v) if n == "base" else None)
-        datos = escribir(b, piezas, pi["tex"], "protagonista" if n == "base" else "protagonista_" + n,
+        cortadas[n] = cortar(b, dict(pi, v=v, juntas=juntas, pesos=pesos), log, alto_mono(v) if n == "base" else None)
+    out = {}
+    for n in MUDAS:
+        piezas, texs = juntar(n, cortadas, {m: ds[m]["pintada"]["tex"] for m in MUDAS})
+        datos = escribir(b, piezas, texs, "protagonista" if n == "base" else "protagonista_" + n,
                          clips if n == "base" else None)
         with open(ruta_muda(n), "wb") as fh:
             fh.write(datos)
-        log("  %s: %d triangulos, %.0f KB" % (os.path.relpath(ruta_muda(n), ROOT), sum(len(p["f"]) for p in piezas),
-                                              len(datos) / 1024))
-        out[n] = (piezas, pi["tex"])
+        log("  %s: %d triangulos, %d textura%s, %.0f KB" % (
+            os.path.relpath(ruta_muda(n), ROOT), sum(len(p["f"]) for p in piezas), len(texs),
+            "" if len(texs) == 1 else "s", len(datos) / 1024))
+        out[n] = (piezas, texs)
     return out, b
 
 
@@ -833,7 +1127,7 @@ def ver(salida, log=print):
         fila.paste(dibujo(vs[n], ds[n]["f"], "frente", b["PI"]), (720 * k, 0))
         fila.paste(dibujo(vs[n], ds[n]["f"], "lado", b["PI"]), (720 * k + 360, 0))
     filas.append(fila)
-    # 2. Las cuatro en unas poses de los clips del protagonista.
+    # 2. Las ocho en unas poses de los clips del protagonista.
     poses = (("caminar", 0.25), ("ataque_una_1", 0.35), ("agacharse_trabajar", 0.8), ("jinete_idle", 0.0),
              ("correr", 0.2), ("bloquear", 0.3), ("lanzar", 0.4), ("parry", 0.2))
     for n in MUDAS:
@@ -854,18 +1148,23 @@ def ver(salida, log=print):
 
 
 def leer_mudas():
-    """Las piezas de las cuatro mudas como las dibuja el juego (sus GLB, ruta_muda): {muda: [(v, f, el color de cada
-    cara: su textura en el centro de su UV), ...]}, en el orden de PIEZAS (la base, con el moño al final)."""
+    """Las piezas de las ocho mudas como las dibuja el juego (sus GLB, ruta_muda): {muda: [(v, f, el color de cada
+    cara: la textura de su material en el centro de su UV), ...]}, en el orden de PIEZAS (la base, con el moño al
+    final)."""
     import patron
     out = {}
     for n in MUDAS:
         doc, bb = patron.leer(ruta_muda(n))
-        bv = doc["bufferViews"][doc["images"][0]["bufferView"]]
-        o = bv.get("byteOffset", 0)
-        img = np.asarray(Image.open(io.BytesIO(bb[o:o + bv["byteLength"]])).convert("RGB"), float)
-        h, w = img.shape[:2]
+        imgs = []
+        for im in doc["images"]:
+            bv = doc["bufferViews"][im["bufferView"]]
+            o = bv.get("byteOffset", 0)
+            imgs.append(np.asarray(Image.open(io.BytesIO(bb[o:o + bv["byteLength"]])).convert("RGB"), float))
         piezas = []
         for pr in doc["meshes"][0]["primitives"]:
+            mat = doc["materials"][pr.get("material", 0)]["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+            img = imgs[doc["textures"][mat]["source"]]
+            h, w = img.shape[:2]
             a = pr["attributes"]
             v = patron.acc(doc, bb, a["POSITION"]).astype(float)
             f = patron.acc(doc, bb, pr["indices"]).reshape(-1, 3).astype(np.int64)
@@ -891,36 +1190,36 @@ def combinacion(mudas, eleccion):
     return np.concatenate(vs), np.concatenate(fs), np.concatenate(cs)
 
 
-def ficha(salida, tam=150, log=print):
-    """Las 256 combinaciones de frente (de sus GLB: leer_mudas), en 16 filas (la muda de la cabeza y la del torso) por
-    16 columnas (la de las piernas y la de los pies). Las letras: b (la base), c (cuero), a (acolchado), h (hierro)."""
+def ficha(salida, tam=120, log=print):
+    """Las combinaciones que el juego puede armar (ELEGIBLES), de frente (de sus GLB: leer_mudas): en filas, la muda del
+    torso y la de la cabeza; en columnas, la de las piernas y la de los pies."""
     mudas = leer_mudas()
-    letra = "bcah"
-    margen = 70
-    out = Image.new("RGB", (margen + 16 * tam, margen + 16 * tam), (30, 30, 30))
+    margen = 110
+    filas = list(itertools.product(range(ELEGIBLES[TORSO]), range(ELEGIBLES[CABEZA])))
+    cols = list(itertools.product(range(ELEGIBLES[PIERNAS]), range(ELEGIBLES[PIES])))
+    out = Image.new("RGB", (margen + len(cols) * tam, margen + len(filas) * tam), (30, 30, 30))
     dr = ImageDraw.Draw(out)
-    pares = list(itertools.product(range(len(MUDAS)), repeat=2))
-    for j, (pi, pe) in enumerate(pares):
-        dr.text((margen + j * tam + tam // 2 - 30, 8), "piernas %s" % letra[pi], fill=(220, 220, 220))
-        dr.text((margen + j * tam + tam // 2 - 30, 26), "pies %s" % letra[pe], fill=(220, 220, 220))
-    for i, (ca, to) in enumerate(pares):
-        dr.text((6, margen + i * tam + tam // 2 - 18), "cabeza %s" % letra[ca], fill=(220, 220, 220))
-        dr.text((6, margen + i * tam + tam // 2), "torso %s" % letra[to], fill=(220, 220, 220))
-        for j, (pi, pe) in enumerate(pares):
+    for j, (pi, pe) in enumerate(cols):
+        dr.text((margen + j * tam + 6, 8), "piernas %s" % MUDAS[pi], fill=(220, 220, 220))
+        dr.text((margen + j * tam + 6, 26), "pies %s" % MUDAS[pe], fill=(220, 220, 220))
+    for i, (to, ca) in enumerate(filas):
+        dr.text((6, margen + i * tam + tam // 2 - 18), "torso %s" % MUDAS[to], fill=(220, 220, 220))
+        dr.text((6, margen + i * tam + tam // 2), "cabeza %s" % MUDAS[ca], fill=(220, 220, 220))
+        for j, (pi, pe) in enumerate(cols):
             v, f, c = combinacion(mudas, (ca, to, pi, pe))
             out.paste(dibujo(v, f, "frente", col=c, tam=tam, caja=((-0.5, -0.03), (0.5, 1.83))),
                       (margen + j * tam, margen + i * tam))
     out.save(salida)
-    log("escrito %s: %d combinaciones" % (salida, len(pares) ** 2))
+    log("escrito %s: %d combinaciones" % (salida, len(filas) * len(cols)))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="orden", required=True)
-    sub.add_parser("armar", help="las cuatro mudas, cortadas en sus piezas, en assets/models/personaje/narrativo")
+    sub.add_parser("armar", help="las ocho mudas, cortadas en sus piezas, en assets/models/personaje/narrativo")
     v = sub.add_parser("ver", help="el esqueleto en cada malla y unas poses")
     v.add_argument("png")
-    fi = sub.add_parser("ficha", help="las 256 combinaciones de piezas, de sus GLB")
+    fi = sub.add_parser("ficha", help="las combinaciones de piezas que arma el juego, de sus GLB")
     fi.add_argument("png")
     a = ap.parse_args()
     if a.orden == "armar":

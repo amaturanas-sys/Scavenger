@@ -25,6 +25,7 @@ Y despues:
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --naufragios [--repintar | --solo pecio]  # a naufragios/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --campamento [--repintar | --solo fogata]  # a campamento/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --titulo [--repintar]  # el logo, a titulo/pintadas
+  .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --protagonista [--repintar | --solo hierro]  # a protagonista_3/pintadas
   .venv-pintar/bin/python tools/modelos/hunyuan_pintar.py --malla M.glb --imagen I.png [--mascara K.png] --salida S.glb
 
 Los animales que salieron de una imagen de costado (los de la ficha de animales.py y los de MEJORES de rigs.py, sin
@@ -344,6 +345,27 @@ def trabajos_fuente(fuente, repintar=False, solo=(), carpeta=None):
     return out
 
 
+def trabajos_protagonista(repintar=False, solo=(), carpeta=None):
+    """Las seis mallas nuevas del protagonista (arte/fuentes/protagonista_3, protagonista.NUEVAS), cada una desde su
+    imagen de frente sobre fondo negro, con su mascara (protagonista.imagen_de_frente: la de hierro, la figura de frente
+    de su hoja de vistas), a pintadas/. Las que ya estan, no, salvo repintar; con solo (nombres), solo esas. Las imagenes
+    y las mascaras, en carpeta (build/pintar)."""
+    import protagonista
+    carpeta = carpeta or os.path.join(ROOT, "build", "pintar")
+    os.makedirs(carpeta, exist_ok=True)
+    out = []
+    for n in protagonista.NUEVAS:
+        salida = os.path.join(protagonista.FUENTES_3, "pintadas", n + ".glb")
+        if (solo and n not in solo) or (os.path.exists(salida) and not (repintar or solo)):
+            continue
+        im, mm = protagonista.imagen_de_frente(n)
+        base = os.path.join(carpeta, "protagonista_" + n)
+        im.save(base + ".png")
+        mm.save(base + "_mascara.png")
+        out.append((os.path.join(protagonista.FUENTES_3, "modelos", n + ".glb"), base + ".png", base + "_mascara.png", salida))
+    return out
+
+
 def trabajos_quemadas(repintar=False, solo=(), carpeta=None):
     """Los brutos, los caidos, las ruinas, los campos y los arboles de las tierras quemadas (QUEMADAS), como
     trabajos_fuente, pero cada malla desde la imagen que dice quemadas.json (dos mallas salieron de la misma) y, si
@@ -422,6 +444,9 @@ def main():
                          "que aun no tienen pintada (desde su imagen)")
     ap.add_argument("--titulo", action="store_true",
                     help="el logo de la pantalla de inicio de arte/fuentes/titulo, si aun no tiene pintada (desde su imagen)")
+    ap.add_argument("--protagonista", action="store_true",
+                    help="las seis mallas nuevas del protagonista (arte/fuentes/protagonista_3) que aun no tienen pintada, "
+                         "desde su imagen de frente")
     ap.add_argument("--repintar", action="store_true",
                     help="con --animales, --naves, --puentes, --murallas, --ciudades, --quemadas o --naufragios, tambien los ya "
                          "pintados")
@@ -441,6 +466,9 @@ def main():
         return 0
     if a.quemadas:
         pintar(trabajos_quemadas(a.repintar, a.solo))
+        return 0
+    if a.protagonista:
+        pintar(trabajos_protagonista(a.repintar, a.solo))
         return 0
     if a.naves or a.puentes or a.murallas or a.ciudades or a.naufragios or a.campamento or a.titulo:
         fuente = (NAVES if a.naves else PUENTES if a.puentes else MURALLAS if a.murallas else CIUDADES if a.ciudades

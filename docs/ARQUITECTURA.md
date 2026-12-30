@@ -24,7 +24,7 @@ src/
     combat.*     armas y sus rasgos (pico, maza, martillo, sable, lanza pesada, daga de anillo; templada o fragil), enemigos (y jinetes, el soldado del reino y su ejercito: infante pesado, arquero, ballestero y carro de guerra), reglas de cada golpe y su paso por la armadura, botin, inercia montada y armas que se traban
     body.*       cuerpo humano articulado por zonas (dibujo e impactos)
     armor.*      armadura por piezas: materiales, cobertura, durabilidad
-    mudas.*      las mudas del protagonista: de que muda sale cada pieza del jugador (cabeza, torso, piernas, pies), segun lo puesto
+    mudas.*      las mudas del protagonista: de cual de sus ocho mudas sale cada pieza del jugador (cabeza, torso, piernas, pies), segun lo puesto (el torso, tambien segun lo que va debajo)
     gente.*      la gente: que malla lleva cada persona (y cada niño) segun su papel y su region, sus colores, y los guerreros legendarios del mundo (donde esta cada uno, su actitud, si prefiere morir y el gran guerrero que es al sumarse)
     ballistics.* armas a distancia (y cuanto les pesa la montura) y trayectoria de proyectiles
     inventory.*  inventario de assets (lee assets/inventario.tsv)

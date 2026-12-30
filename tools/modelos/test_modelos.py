@@ -1635,10 +1635,12 @@ def test_protagonista_tapar(tmp):
 
 
 def test_protagonista_mudas(tmp):
-    """Las cuatro mudas del protagonista (protagonista.py armar): la base, con sus cuatro piezas, el moño y los clips del
-    cuerpo comun sin los de yacer; las otras tres, con sus cuatro piezas y sin clips. Las cuatro, con el mismo
+    """Las ocho mudas del protagonista (protagonista.py armar): la base, con sus cuatro piezas, el moño y los clips del
+    cuerpo comun sin los de yacer; las otras siete, con sus cuatro piezas y sin clips. Las ocho, con el mismo
     esqueleto, dentro de su tris_max, con los pies en el suelo y cada pieza en su franja (los pies bajo la rodilla, las
-    piernas bajo la cintura). Las 256 combinaciones (combinacion), con el moño solo sobre la cabeza de la base."""
+    piernas bajo la cintura), y una textura de hasta 256 px por malla de donde salen sus piezas (la de cuero, dos: la
+    cabeza, de la del torso desnudo). Todas las combinaciones (combinacion), con el moño solo sobre la cabeza de la
+    base."""
     import inventario
     import patron
     import protagonista as P
@@ -1669,6 +1671,10 @@ def test_protagonista_mudas(tmp):
         for p in prims:
             w = patron.acc(doc, b, p["attributes"]["WEIGHTS_0"]).astype(float)
             assert np.allclose(w.sum(1), 1.0, atol=0.01), n
+        de = P.PIEZAS_DE.get(n, {})
+        assert len(doc["materials"]) == len(doc["images"]) == 1 + len(set(de.values())), (n, len(doc["materials"]))
+        for k, p in enumerate(prims[:len(P.PIEZAS)]):
+            assert (p.get("material", 0) > 0) == (k in de), (n, k, p.get("material", 0))
         clips = sorted(a["name"] for a in doc.get("animations", []))
         if n == "base":
             cc, _ = patron.leer(P.CUERPO_COMUN)
@@ -1683,7 +1689,7 @@ def test_protagonista_mudas(tmp):
         extra = len(mudas["base"][len(P.PIEZAS)][1]) if eleccion[P.CABEZA] == 0 else 0
         con_mono += extra > 0
         assert len(f) == sum(len(p[1]) for p in partes) + extra and len(c) == len(f) and f.max() < len(v)
-    assert con_mono == 64, con_mono
+    assert con_mono == len(P.MUDAS) ** (len(P.PIEZAS) - 1), con_mono
 
 
 def test_jinete_holgura(tmp):
@@ -1755,20 +1761,34 @@ def test_protagonista_faldon(tmp):
 
 
 def test_protagonista_hoja(tmp):
-    """protagonista.py y la hoja de vistas: cada figura que se usa es una sola silueta dentro de su caja (la mascara no
-    toma las lineas de la hoja); calibrar lleva los percentiles de un color a los de otro; la espalda de cuero solo pinta
-    la cabeza y las piernas bajo el ruedo de la tunica (zona_cuero)."""
+    """protagonista.py y las hojas de vistas: cada una trae sus cinco figuras (figuras_de_hoja), cada una casi entera en
+    una sola silueta (sin el disco ni los rotulos de abajo), con su margen de fondo; la espalda, al alto con que la lee
+    personajes (espalda_de_hoja); calibrar lleva los percentiles de un color a los de otro; la espalda de una hoja que no
+    es la de la malla solo pinta lo que tienen en comun (zona, ZONAS: la del torso desnudo, la cabeza y las piernas bajo
+    el ruedo de la tunica; la de cuero, todo menos la cabeza; la coraza sola, el torso sobre el cinturon y las piernas
+    bajo el ruedo; la acolchada, todo menos los brazos)."""
     from scipy import ndimage
     import personajes as PJ
     import protagonista as P
-    for n, vistas in P.HOJA_CAJAS.items():
-        for vista, (x0, y0, x1, y1) in vistas.items():
-            im, mm = P.figura_de_la_hoja(n, vista)
+    for hoja in sorted(set(P.ESPALDA.values())):
+        figs = P.figuras_de_hoja(hoja)
+        assert tuple(figs) == P.VISTAS_HOJA, (hoja, tuple(figs))
+        for vista, (im, mm) in figs.items():
             m = np.asarray(mm) > 0
             g = P.HOJA_MARGEN
-            assert im.size == mm.size == (x1 - x0 + 2 * g, y1 - y0 + 2 * g), (n, vista, im.size)
-            assert ndimage.label(m)[1] == 1 and not m[:g].any() and not m[-g:].any(), (n, vista)
-            assert 0.2 < m.mean() < 0.7, (n, vista, m.mean())
+            assert im.size == mm.size, (hoja, vista, im.size, mm.size)
+            lab, _ = ndimage.label(m)
+            assert np.bincount(lab.ravel())[1:].max() >= 0.9 * m.sum(), (hoja, vista)
+            assert not m[:g].any() and not m[-g:].any(), (hoja, vista)
+            if vista in ("frente", "espalda"):  # las que se usan: con su margen, salvo lo que corta el borde de la
+                cortes = P.CORTADA[(hoja, vista)]  # imagen (los brazos de la acolchada), y completas (completar)
+                assert ("izq" in cortes or not m[:, :g].any()) and ("der" in cortes or not m[:, -g:].any()), (hoja, vista)
+                eje, _ = P.tronco(m)
+                xs = np.flatnonzero(m.any(0))
+                assert abs((eje - xs.min()) - (xs.max() - eje)) <= 0.05 * m.shape[1], (hoja, vista)
+            assert 0.2 < m.mean() < 0.7, (hoja, vista, m.mean())
+        ee, me = P.espalda_de_hoja(hoja)
+        assert ee.size == me.size and ee.height == P.HOJA_ALTO, (hoja, ee.size)
     rng = np.random.default_rng(3)
     ref = rng.uniform(0.0, 255.0, (4000, 3))
     curva = P.calibrar(0.5 * ref + 60.0, ref)
@@ -1776,7 +1796,55 @@ def test_protagonista_hoja(tmp):
     p = np.array([[0.5, 0.95, 0.5], [0.5, 0.6, 0.5], [0.5, 0.5, 0.5], [0.5, 0.1, 0.5]])
     r = np.array([PJ.REGIONES.index("cabeza"), PJ.REGIONES.index("torso"), PJ.REGIONES.index("pierna_l"),
                   PJ.REGIONES.index("pierna_r")])
-    assert P.zona_cuero(p, r).tolist() == [True, False, False, True]
+    assert P.ZONAS["desnudo"](p, r).tolist() == [True, False, False, True]
+    assert P.ZONAS["cuero"](p, r).tolist() == [False, True, True, True]
+    assert P.ZONAS["coraza"](p, r).tolist() == [False, True, False, True]
+    falda = np.array([[0.5, P.CINTURA - 0.02, 0.5]])  # el torso bajo el cinturon: la falda de la tunica de la hoja
+    torso = np.array([PJ.REGIONES.index("torso")])
+    assert not P.ZONAS["coraza"](falda, torso).any() and P.ZONAS["cuero"](falda, torso).all()
+    assert all(n in P.ZONAS for n, hoja in P.ESPALDA.items() if hoja != n), sorted(P.ZONAS)
+    assert P.ZONAS["acolchado"](p, r).tolist() == [True, True, True, True]
+    brazo = np.array([PJ.REGIONES.index("brazo_l"), PJ.REGIONES.index("brazo_r")])
+    assert not P.ZONAS["acolchado"](p[:2], brazo).any() and P.ZONAS["cuero"](p[:2], brazo).all()
+
+
+def test_protagonista_brazos(tmp):
+    """protagonista.brazos: lo que mueve un brazo gira desde el hombro, en el plano de frente, los grados pedidos hacia
+    abajo (a la misma distancia del hombro); lo que no es del brazo queda; lo que es mitad del brazo, a mitad de camino.
+    juntar: la muda de cuero lleva la cabeza de la del torso desnudo, con su textura (mat 1); lo demas, de la suya."""
+    import humanoide as H
+    import personajes as PJ
+    import protagonista as P
+    esq = H.Esqueleto(PJ.ESQUELETO)
+    i = esq.idx
+    T, R = esq.pose_inicial("Idle_A")
+    PT, _ = esq.mundo(T, R)
+    o = PT[i["upperarm_l"]]
+    ab = PT[i["hand_l"]] - o
+    lado = 1.0 if ab[0] >= 0.0 else -1.0
+    mano = o + np.array([lado * 0.5, -0.5, 0.1])  # a 45 grados de la vertical, hacia afuera
+    pelvis = PT[i["pelvis"]]
+    d = dict(esq=esq, PT=PT, pel=np.zeros(3), suelo=0.0, k=1.0, centro=np.zeros(3), f=np.array([[0, 1, 2]]),
+             v0=np.array([mano, pelvis, mano]),
+             juntas=np.array([[i["hand_l"], 0, 0, 0], [i["pelvis"], 0, 0, 0], [i["hand_l"], i["pelvis"], 0, 0]]),
+             pesos=np.array([[1.0, 0, 0, 0], [1.0, 0, 0, 0], [0.5, 0.5, 0, 0]]))
+    PT2 = PT.copy()
+    PT2[i["hand_l"]] = o + np.array([lado * 0.3, -0.3, 0.0])  # la mano de la malla, tambien a 45 grados
+    d["PT"] = PT2
+    v = P.brazos(d, {"l": 30.0, "r": 0.0})
+    q = v[0] - o
+    ang = np.degrees(np.arctan2(lado * q[0], -q[1]))
+    assert abs(ang - 15.0) < 1e-6, ang
+    assert abs(np.linalg.norm(q[:2]) - np.linalg.norm((mano - o)[:2])) < 1e-9 and abs(v[0][2] - mano[2]) < 1e-12
+    assert np.allclose(v[1], pelvis) and np.allclose(v[2], 0.5 * (v[0] + mano)), (v[1], v[2])
+    assert np.allclose(P.brazos(d, {"l": 0.0, "r": 0.0}), d["v0"])
+    cortadas = {n: [dict(v=np.full((3, 3), float(k)), f=np.array([[0, 1, 2]]), origen=n) for k in range(len(P.PIEZAS))]
+                for n in ("cuero", "desnudo")}
+    piezas, texs = P.juntar("cuero", cortadas, {"cuero": "tex_cuero", "desnudo": "tex_desnudo"})
+    assert texs == ["tex_cuero", "tex_desnudo"], texs
+    assert [(p["origen"], p["mat"]) for p in piezas] == [("desnudo", 1), ("cuero", 0), ("cuero", 0), ("cuero", 0)]
+    piezas, texs = P.juntar("desnudo", cortadas, {"cuero": "tex_cuero", "desnudo": "tex_desnudo"})
+    assert texs == ["tex_desnudo"] and [p["mat"] for p in piezas] == [0] * len(P.PIEZAS)
 
 
 def test_hornear_cascara(tmp):
@@ -1972,7 +2040,7 @@ def main():
              test_rigs_escribir_textura, test_brutos_quitar_humo, test_brutos_hornear, test_posturas,
              test_protagonista_partir, test_protagonista_tapar, test_protagonista_mudas, test_jinete_holgura,
              test_humanoide_no_pisa_al_protagonista, test_protagonista_faldon, test_protagonista_hoja,
-             test_hornear_cascara, test_campamento, test_titulo, test_optimizar]
+             test_hornear_cascara, test_campamento, test_titulo, test_optimizar, test_protagonista_brazos]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

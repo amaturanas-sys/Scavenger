@@ -1,7 +1,9 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas
+## Novedades: el protagonista en ocho mudas, las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas
 
+- **El protagonista, en ocho mudas:** de seis modelos nuevos con sus imágenes y sus hojas de vistas. La de cuero es ahora la coraza sobre la túnica, con el gorro de piel; la de hierro, nueva, con el cuello de piel, las hombreras, el casco con penacho y las grebas. Y cuatro más: el torso desnudo con los brazales, el peto de bronce sin mangas, la coraza de cuero sola y las láminas de hierro sobre el abrigo acolchado. Las espaldas salen de las hojas de vistas: la base y la acolchada también se ven mejor de atrás.
+- **Se ve la combinación que llevas:** la coraza de cuero sin nada debajo deja los brazos al aire, y sobre la túnica va encima; el peto de fieltro solo es el de bronce sin mangas; las escamas de hierro sobre el deel de invierno van sobre el abrigo acolchado; los brazales sin nada en el torso, con el torso desnudo.
 - **El juego, más liviano:** las murallas, las torres, las ruinas, los puentes, las naves, los naufragios, las casas y la gente se dibujan con un 20 % menos de triángulos y un 28 % menos de vértices, y se ven igual. Las ciudades amuralladas y sus plazas, hasta un 16 % más rápido.
 - **El que muere en el suelo queda tendido:** al rematar a un abatido, o cuando un guerrero legendario prefiere morir, ya no se levanta para volver a caer.
 - **Adentro de las yurtas, a la sombra:** por la puerta abierta de las yurtas y la tienda de cueros, y por el hueco bajo su pared, ya no se ve el pasto claro de afuera: el piso de adentro queda oscuro, en cualquier pendiente. En tu campamento, en las aldeas y ciudades de la estepa y en la pantalla de inicio.

@@ -7,10 +7,30 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.30.1, las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas (lo pidió
-  el usuario el 30/12: «Optimize recently added meshes... Then, resume your tasks», y después que adentro de las yurtas
-  no se vea el suelo, en cualquier pendiente; desde `claude/scavenger-meal-prep-3f4kri`), en el PR #236, esperando el OK
-  del usuario para fusionar y publicar:
+- **La versión:** v0.31.0, el protagonista en ocho mudas, las mallas más livianas, el remate sin salto y la sombra de
+  adentro de las yurtas (lo pidió el usuario el 30/12: «Optimize recently added meshes... Then, resume your tasks»,
+  después que adentro de las yurtas no se vea el suelo, en cualquier pendiente, y después seis mallas de Hunyuan3D y 21
+  imágenes para mejorar al protagonista; desde `claude/scavenger-meal-prep-3f4kri`), en el PR #236 (el usuario pidió
+  todo junto), esperando el OK del usuario para fusionar y publicar:
+  - el protagonista en ocho mudas (el usuario eligió «Ocho mudas»): las seis mallas y las 21 imágenes, en
+    `arte/fuentes/protagonista_3` con su procedencia (`protagonista_3.json`), pintadas con Hunyuan3D-2 Paint
+    (`hunyuan_pintar.py --protagonista`) y armadas por `tools/modelos/protagonista.py armar`:
+    - la de cuero es ahora la coraza sobre la túnica (malla 23) con la cabeza del gorro de piel de la del torso desnudo
+      (malla 20; `PIEZAS_DE`, `juntar`: el GLB lleva una textura por malla, dos materiales); la de hierro, la malla 25,
+      con el frente de la figura de su hoja; y cuatro nuevas: el torso desnudo, el peto de bronce, la coraza sola y las
+      láminas sobre el abrigo (`MUDA_DESNUDO` a `MUDA_LAMINAS`, al final del enum);
+    - las espaldas, de las cuatro hojas de vistas (`figuras_de_hoja`, `completar`, `espalda_de_hoja`) y solo en lo que
+      la malla y la hoja tienen en común (`ZONAS`, `CINTURA`, `RUEDO`); las mallas nuevas abren los brazos y las hojas
+      los bajan: `brazos_como` los baja hasta que la silueta calza (de 0,46-0,63 a 0,83-0,85), y `personajes.textura`
+      proyecta con esa pose (`v0_espalda`, `v0_frente`, `caja_espalda`; sin ellos, igual que antes para la gente). La
+      hoja acolchada sale cortada por el borde de la imagen y con el brazo de la figura de al lado encima: va a la
+      escala de su alto y sin los brazos;
+    - el juego elige el torso por combinación (`src/sim/mudas.c`, `test_mudas_combinaciones`): la coraza de cuero sin
+      ropa en el torso, la coraza sola; el peto de fieltro, el de bronce; las escamas sobre el deel de invierno, las
+      láminas; los brazales sin nada en el torso, el torso desnudo (rango 1, bajo la ropa: los brazales no tienen
+      modelo y bajo la ropa no se ven);
+    - falta la túnica sola: no hay malla de ella (las imágenes de la túnica con botas o descalzo); con la túnica se ve la
+      coraza encima;
   - `tools/modelos/optimizar.py` (meshoptimizer; la skill `modelos`, «Optimizar lo importado») suelda los vértices
     repetidos, simplifica con el error acotado y medido de verdad, y ordena para la caché. El error es de 4 mm en la
     gente; en lo quieto, que se vuelve a hornear, el 0,15 % de la diagonal (nunca más de 2 cm). Lo que se corre más
@@ -69,7 +89,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
     vencido, F le ofrece sumarse, y el que se suma es un gran guerrero con su malla (`Champion.persona`). Lo hecho con
     cada uno, en `GameActions.leyendas`;
   - el salto de abatido a `morir` (el clip arranca de pie) ya pasaba al rematar con H a cualquier abatido; con el
-    legendario que prefiere morir pasaba lo mismo. Lo arregla la v0.30.1.
+    legendario que prefiere morir pasaba lo mismo. Lo arregla la v0.31.0.
 
   Antes, la v0.28.0, el protagonista por piezas (lo pidió el usuario el 28/12, con sus cuatro mallas y sus cuatro
   imágenes), con su PR y su release:
@@ -493,6 +513,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, ahora de la v0.31.0):** lo pidió el usuario: seis mallas de Hunyuan3D y 21 imágenes para mejorar al protagonista; eligió ocho mudas y todo en el PR #236. Guarda las fuentes en `arte/fuentes/protagonista_3` con su procedencia, las pinta con Hunyuan3D-2 Paint y rehace `tools/modelos/protagonista.py` (ocho mudas, la de cuero con dos mallas, las espaldas de las cuatro hojas con los brazos bajados como en ellas: `brazos_como`, y `v0_espalda`, `v0_frente` y `caja_espalda` en `personajes.textura`); `src/sim/mudas.c` elige el torso por combinación (`test_mudas_combinaciones`); cuatro filas nuevas en el inventario. Las pruebas de `test_modelos.py` de las hojas y las mudas pasan a las hojas nuevas y a las ocho (`test_protagonista_hoja`, `test_protagonista_mudas`; la de la hoja vieja se reemplaza: la hoja vieja ya no se usa) y se suma `test_protagonista_brazos`. Falta la túnica sola (no hay malla) y el OK del usuario para fusionar y publicar.
 - **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, de la v0.30.1):** lo pidió el usuario: que adentro de las yurtas no se vea el suelo, en cualquier pendiente. Hace `src/sim/recinto.c` (el piso oscuro de adentro: el círculo recortado por los triángulos del suelo como se dibuja) con `test_recinto_piso` (en una ladera y en dos suelos de matas, a 0,2 mm de su triángulo y sin huecos), y lo dibuja `props.c` en las yurtas común y del jefe y en la tienda. Las capturas de antes y después (el campamento del comienzo, la aldea de la estepa, la pantalla de inicio y la galería): la puerta, oscura. Pendiente: el OK del usuario para fusionar y publicar.
 - **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, de la v0.30.1):** lo pidió el usuario: optimizar las mallas recientes sin perder detalle. Hace `tools/modelos/optimizar.py` (meshoptimizer, con el error medido de verdad y la vuelta que fija lo que se corre de más) y lo pasa por las 164 mallas desde el 20/12: escribe 124 (−20 % de triángulos, −28 % de vértices). Rehace los `.inc`, suma `test_optimizar`, la versión 0.30.1 y sus documentos. La verificación completa, en verde, y las capturas de antes y después, iguales. Después retoma lo pendiente: el remate sin salto (el que muere en el suelo queda tendido; `test_morir_desde_el_suelo`, y la secuencia del legendario 11 antes y después). Pendiente: el OK del usuario para fusionar y publicar, y medirlo en la tableta.
 - **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri`:** con el OK del usuario, fusiona el PR #235 (squash, 73e236e) y publica la release v0.30.0, con el APK y el ZIP de Windows. Pendiente de esta tarea: nada; lo que queda abierto, en «Ahora».

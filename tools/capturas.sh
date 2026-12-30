@@ -358,10 +358,20 @@ shot protagonista_hierro 70 --vista cerca --giro-camara 160 --desnudo --puesto a
 shot protagonista_mezcla 70 --vista cerca --giro-camara 160 --desnudo --puesto vestimenta.cabeza.gorro_punta \
   --puesto armadura.torso.escamas_hierro --puesto armadura.grebas.escamas_hierro
 shot protagonista_rigido 70 --vista cerca --giro-camara 160 --desnudo --puesto armadura.casco.oro_padre
-# De espaldas (la espalda de la hoja de vistas del usuario, arte/fuentes/protagonista_2): la base y la de hierro.
+# De espaldas (la espalda de las hojas de vistas del usuario, arte/fuentes/protagonista_3): la base y la de hierro.
 shot protagonista_espalda 70 --vista cerca --giro-camara -20 --desnudo
 shot protagonista_espalda_hierro 70 --vista cerca --giro-camara -20 --desnudo --puesto armadura.casco.escamas_hierro \
   --puesto armadura.torso.escamas_hierro --puesto armadura.faldar.escamas_hierro --puesto armadura.grebas.escamas_hierro
+# Las mudas por combinacion (v0.31.0, src/sim/mudas.c): la coraza de cuero sola con el gorro de piel, los brazales sin nada
+# en el torso, el peto de fieltro solo y las escamas de hierro sobre el deel de invierno, con el gorro puntiagudo. Sin
+# nada en las manos: el escudo tapa el torso.
+shot protagonista_coraza 70 --vista cerca --giro-camara 160 --manos nada --desnudo --puesto armadura.torso.laminar_cuero \
+  --puesto vestimenta.cabeza.gorro_piel
+shot protagonista_brazales 70 --vista cerca --giro-camara 160 --manos nada --desnudo --puesto armadura.brazales.laminar_cuero \
+  --puesto vestimenta.cabeza.gorro_piel
+shot protagonista_bronce 70 --vista cerca --giro-camara 160 --manos nada --desnudo --puesto armadura.torso.fieltro
+shot protagonista_laminas 70 --vista cerca --giro-camara 160 --manos nada --desnudo --puesto armadura.torso.escamas_hierro \
+  --puesto vestimenta.torso.deel_invierno --puesto vestimenta.cabeza.gorro_punta
 # La gente con su cuerpo y los legendarios (v0.29.0, docs/PLAN_BIBLIOTECAS_Y_MONTURA.md, fase 3): la tribu alrededor de su
 # fogon (dos que conversan, el guardia y dos niños), los niños de una plaza, el preso de rodillas en su celda, los dos del
 # carro de guerra; y los legendarios: el amigo junto a su fuego, hablandole, el hostil que pelea, el neutral que ronda su

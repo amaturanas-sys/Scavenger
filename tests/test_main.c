@@ -11849,6 +11849,69 @@ static void test_recinto_piso(void) {
     CHECK(recinto_piso(0.0f, 0.0f, yurta, &grillas[1], 0.0f, tris, 3) == 3); // no pasa de lo que cabe
 }
 
+// Las mudas por combinacion: el torso segun lo que va debajo de la coraza, y los brazales con nada en el torso.
+static void test_mudas_combinaciones(void) {
+    Armor a;
+    Outfit o;
+    // La coraza de cuero sin ropa en el torso es la coraza sola (los brazos al aire); sobre la tunica, la de cuero.
+    memset(&a, 0, sizeof a);
+    outfit_clear(&o);
+    CHECK(armor_equip(&a, "armadura.torso.laminar_cuero"));
+    MudasPuestas mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_CORAZA && mp.muda[PIEZA_PIERNAS] == MUDA_BASE && mp.muda[PIEZA_PIES] == MUDA_BASE);
+    CHECK(mudas_mallas(&mp, MUDA_CORAZA) == 1u << PIEZA_TORSO && mudas_mallas(&mp, MUDA_CUERO) == 0u);
+    mp = mudas_puestas(&a, NULL);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_CORAZA);
+    outfit_wear(&o, garment_find("vestimenta.torso.tunica_lana"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_CUERO && mp.muda[PIEZA_PIERNAS] == MUDA_CUERO);
+    // Con el gorro de piel y el taparrabos: la cabeza de cuero y la coraza sola; las piernas y los pies, de la base.
+    outfit_clear(&o);
+    outfit_wear(&o, garment_find("vestimenta.cabeza.gorro_piel"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_CABEZA] == MUDA_CUERO && mp.muda[PIEZA_TORSO] == MUDA_CORAZA);
+    CHECK(mudas_mallas(&mp, MUDA_BASE) == ((1u << PIEZA_PIERNAS) | (1u << PIEZA_PIES))); // sin la cabeza ni el moño
+    // El peto de fieltro sin ropa en el torso es el de bronce sin mangas; sobre el deel, la acolchada.
+    memset(&a, 0, sizeof a);
+    outfit_clear(&o);
+    CHECK(armor_equip(&a, "armadura.torso.fieltro"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_BRONCE && mudas_mallas(&mp, MUDA_ACOLCHADO) == 0u);
+    outfit_wear(&o, garment_find("vestimenta.torso.deel"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_ACOLCHADO && mp.muda[PIEZA_PIERNAS] == MUDA_ACOLCHADO);
+    // Las escamas de hierro: solas o sobre el deel, la de hierro; sobre el deel de invierno, las laminas sobre el abrigo
+    // acolchado (las piernas, las del deel).
+    memset(&a, 0, sizeof a);
+    outfit_clear(&o);
+    CHECK(armor_equip(&a, "armadura.torso.escamas_hierro"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_HIERRO);
+    outfit_wear(&o, garment_find("vestimenta.torso.deel_invierno"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_LAMINAS && mp.muda[PIEZA_PIERNAS] == MUDA_ACOLCHADO);
+    CHECK(mudas_mallas(&mp, MUDA_LAMINAS) == 1u << PIEZA_TORSO && mudas_mallas(&mp, MUDA_HIERRO) == 0u);
+    // Los brazales: con nada en el torso, el torso desnudo con sus brazales (la cabeza, con su moño); bajo la ropa o la
+    // armadura del torso, lo de encima.
+    memset(&a, 0, sizeof a);
+    outfit_clear(&o);
+    CHECK(armor_equip(&a, "armadura.brazales.laminar_cuero"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_DESNUDO && mp.muda[PIEZA_CABEZA] == MUDA_BASE && mp.mono);
+    CHECK(mudas_mallas(&mp, MUDA_DESNUDO) == 1u << PIEZA_TORSO);
+    CHECK(mudas_mallas(&mp, MUDA_BASE) == ((1u << PIEZA_CABEZA) | (1u << PIEZA_PIERNAS) | (1u << PIEZA_PIES) | (1u << PIEZA_MONO)));
+    Muda m = MUDA_COUNT;
+    CHECK(muda_de_prenda("armadura.brazales.fieltro", &m) == 1u << PIEZA_TORSO && m == MUDA_DESNUDO);
+    CHECK(muda_de_prenda("armadura.brazales.malla", &m) == 0u); // sin muda: aparte, como los demas
+    outfit_wear(&o, garment_find("vestimenta.torso.tunica_campesina"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_CUERO);
+    outfit_clear(&o);
+    CHECK(armor_equip(&a, "armadura.torso.escamas_hierro"));
+    mp = mudas_puestas(&a, &o);
+    CHECK(mp.muda[PIEZA_TORSO] == MUDA_HIERRO);
+}
+
 int main(void) {
     RUN(test_recruit_and_roles);
     RUN(test_progress_levels);
@@ -12079,6 +12142,7 @@ int main(void) {
     RUN(test_mudas_por_lo_puesto);
     RUN(test_morir_desde_el_suelo);
     RUN(test_recinto_piso);
+    RUN(test_mudas_combinaciones);
     printf("\n%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }

@@ -274,7 +274,31 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
-Las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas (v0.30.1):
+El protagonista en ocho mudas, las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas (v0.31.0):
+- **Ocho mudas del protagonista, de las seis mallas y las 21 imágenes nuevas del usuario** (`arte/fuentes/protagonista_3`,
+  con su procedencia en `protagonista_3.json`), pintadas con Hunyuan3D-2 Paint desde su imagen de frente y armadas por
+  `tools/modelos/protagonista.py` con el esqueleto de la base, cortadas en cabeza, torso, piernas y pies:
+  - **mejoradas:** la de cuero, ahora la coraza de cuero sobre la túnica de mangas cortas con la cabeza del gorro de piel
+    (de la malla del torso desnudo: el GLB lleva una textura por malla); la de hierro, la malla nueva con el cuello de
+    piel, las hombreras, el casco con penacho y las grebas; la base y la acolchada, con la espalda de sus hojas de
+    vistas nuevas;
+  - **nuevas:** el torso desnudo con los brazales (`protagonista_desnudo`), el peto de bronce sin mangas
+    (`protagonista_bronce`), la coraza de cuero sola (`protagonista_coraza`) y las láminas de hierro con hombreras sobre el
+    abrigo acolchado (`protagonista_laminas`).
+- **El juego elige cada pieza por combinación** (`src/sim/mudas.c`): la coraza de cuero sin nada en el torso es la coraza
+  sola, con los brazos al aire, y sobre la túnica, la de cuero; el peto de fieltro sin ropa en el torso, el de bronce sin
+  mangas; las escamas de hierro sobre el deel de invierno, las láminas sobre el abrigo acolchado; los brazales sin nada en
+  el torso, el torso desnudo con sus brazales (bajo la ropa o una coraza no se ven). Así salen las combinaciones de las
+  imágenes del usuario: la coraza con el gorro de piel y el taparrabos, la coraza sola, la coraza sobre la túnica, el gorro
+  de piel con los brazales y el taparrabos, y las láminas con el gorro puntiagudo.
+- **Las espaldas, de las cuatro hojas de vistas** (frente, tres cuartos, perfil, tres cuartos de atrás y espaldas): cada
+  malla toma la de su muda o la de la muda que más se le parece, solo en lo que tienen en común (la coraza sola, la
+  coraza sobre el cinturón, sin la falda de la túnica). Los brazos de las mallas nuevas, abiertos, se bajan como los de la
+  hoja antes de proyectarla: el calce de la silueta sube de 0,46-0,63 a 0,83-0,85 (`brazos_como`, y `v0_espalda` y `v0_frente` en
+  `tools/modelos/personajes.py`, que sigue igual para la gente). La figura que corta el borde de su franja se completa
+  espejada; la de la acolchada, que la imagen corta, va a la escala de su alto y sin los brazos.
+- **Pendiente:** la túnica sola (las imágenes de la túnica con botas o descalzo): no hay malla de ella, y con la túnica se ve
+  la coraza encima. Y los brazales bajo la ropa no se ven.
 - **124 mallas recientes, optimizadas** con `tools/modelos/optimizar.py` (meshoptimizer): de 404 573 a 322 444
   triángulos (un 20 % menos) y de 505 218 a 364 721 vértices (un 28 % menos), y se ven igual:
   - **la gente** (63 de las 68 personas): solo se quitan vértices, con el error acotado en 4 mm; la cara, las manos y
@@ -312,8 +336,9 @@ Las mallas más livianas, el remate sin salto y la sombra de adentro de las yurt
   - **las casas, los salones y los cuarteles** tienen la puerta pintada y no lo necesitan, y las yurtas de vóxeles de
     las tribus ya traen lo oscuro de adentro. Un recinto nuevo con abertura va en la tabla de `src/sim/recinto.c`.
 
-Pruebas: en `tools/modelos/test_modelos.py`, `test_optimizar`; en `tests/test_main.c`, `test_morir_desde_el_suelo` y
-`test_recinto_piso`.
+Pruebas: en `tools/modelos/test_modelos.py`, `test_optimizar` y `test_protagonista_brazos` (y `test_protagonista_hoja` y
+`test_protagonista_mudas`, para las hojas nuevas y las ocho mudas); en `tests/test_main.c`, `test_morir_desde_el_suelo`,
+`test_recinto_piso` y `test_mudas_combinaciones`.
 
 Los modelos del campamento y la pantalla de inicio (v0.30.0):
 - **La pantalla de inicio, nueva** (`src/game/title_scene.c`): de fondo, el video del usuario (la estepa que arde junto
