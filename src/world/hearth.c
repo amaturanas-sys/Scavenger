@@ -61,6 +61,9 @@ void hearth_unload(void) {
 }
 
 void hearth_frame_begin(void) { g_count = 0; }
+
+static HearthBaseFn g_base; // hearth_set_base: la base con un modelo
+void hearth_set_base(HearthBaseFn fn) { g_base = fn; }
 int hearth_lit_count(void) { return g_count; }
 float hearth_nearest(Vector3 from) {
     float best = 1.0e9f;
@@ -90,6 +93,10 @@ static void log_piece(Vector3 a, Vector3 b, float r, float burnt, Color bark) {
 }
 
 void hearth_draw_base(Vector3 pos, float s, uint32_t seed, bool lit) {
+    if (g_base && g_base(pos, s, seed)) { // el modelo de la fogata (hearth_set_base): piedras, leños y brasas
+        if (lit && g_count < FIRE_MAX) g_fires[g_count++] = (Fire){ pos, s, seed };
+        return;
+    }
     // Ceniza y tierra quemada.
     DrawCylinder((Vector3){ pos.x, pos.y - 0.02f, pos.z }, 0.62f * s, 0.66f * s, 0.05f, 9, (Color){ 52, 48, 45, 255 });
     DrawCylinder((Vector3){ pos.x, pos.y, pos.z }, 0.34f * s, 0.4f * s, 0.05f, 8, (Color){ 74, 70, 66, 255 });

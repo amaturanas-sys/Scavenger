@@ -12,7 +12,7 @@ Los menús usan **iconos** (siluetas del atlas [`assets/ui/iconos.png`](../asset
 
 | | |
 |---|---|
-| ![Título](capturas/01_titulo.png) | **Título** (`--menu`): nueva partida, cargar, instructivo, salir. |
+| ![Título](capturas/01_titulo.png) | **Título** (`--menu`): nueva partida, cargar, instructivo, salir. Desde la v0.30.0, el video del usuario de fondo y, como en su imagen de referencia, la cima de la loma con la yurta, el armero, la fogata, piedras y hierbas, el caballo negro de perfil en el borde y el logo en 3D, con los botones al pie (`src/game/title_scene.c`). |
 | ![Cargar](capturas/02_cargar.png) | **Cargar partida** (`--huecos`): tres huecos con minifoto, fecha, día y tribu. |
 | ![Instructivo](capturas/03_instructivo.png) | **Instructivo** (`--instructivo`): láminas con las reglas; botones de página anterior, volver y siguiente. |
 
@@ -443,7 +443,7 @@ cargan, saltan y se agarran ([GDD.md](GDD.md), «Fauna»):
 
 | | |
 |---|---|
-| ![La fogata](capturas/llamas_fogata.png) | **La fogata de una tribu** (`--cueva tribu:fogata --antorcha --dron 5 --camara 0.3`): lenguas en gota por capas, de la roja de fuera al corazón casi blanco, que tiemblan; antes, conos y esferas. |
+| ![La fogata](capturas/llamas_fogata.png) | **La fogata de una tribu** (`--cueva tribu:fogata --antorcha --dron 5 --camara 0.3`): lenguas en gota por capas, de la roja de fuera al corazón casi blanco, que tiemblan; antes, conos y esferas. Desde la v0.30.0, sobre la fogata del usuario (`hearth_set_base`). |
 | ![La antorcha](capturas/llamas_antorcha.png) | **La antorcha en la mano** (`--cueva abandonada:1 --antorcha`): la llama en gota sobre la cabeza de trapo; antes, una bola naranja. |
 | ![El agarre](capturas/fauna_agarre.png) | **Un lobo te agarra** (`--enemigos lobos --vista media`, 100 cuadros): saltó desde menos de 4,6 m y quedó prendido; muerde cada 0,65 s («Un lobo te muerde agarrado: mordida en el antebrazo derecho»). El aviso: «K: cubrirte · H: apuñalarlo». Al jinete no se le agarra, y lo suelta si monta. |
 

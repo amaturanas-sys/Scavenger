@@ -1491,8 +1491,12 @@ void ga_draw_world(GameActions *ga, Props *props, const Terrain *t, const Troop 
     for (int i = 0; i < props->count; i++) { // fogatas y hogueras: piedras, leños, llamas y humo
         const Prop *pr = &props->items[i];
         float scale;
-        if (props_is_fire(pr->item, &scale) && !props_has_model(props, pr->item))
-            hearth_draw_base(pr->pos, scale, (uint32_t)(int)(pr->pos.x * 13.0f + pr->pos.z * 7.0f), !ga->fires_out);
+        if (!props_is_fire(pr->item, &scale)) continue;
+        uint32_t seed = (uint32_t)(int)(pr->pos.x * 13.0f + pr->pos.z * 7.0f);
+        if (!props_has_model(props, pr->item))
+            hearth_draw_base(pr->pos, scale, seed, !ga->fires_out);
+        else if (!ga->fires_out) // su modelo (props_draw) trae las piedras y los leños: la llama y el humo, de hearth.c
+            hearth_add_flame(pr->pos, scale, seed);
     }
     for (int i = 0; i < ga->project_count; i++) {
         const BuildProject *bp = &ga->projects[i];

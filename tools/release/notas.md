@@ -1,6 +1,16 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: la gente y los guerreros legendarios
+## Novedades: la pantalla de inicio y el campamento
+
+- **Una pantalla de inicio nueva:** parado en la cima de una loma, ves la estepa que arde junto al río, abajo y a lo lejos. En la cima, una yurta grande con su armero (lanzas, arcos, aljaba y escudo) y la fogata apagada, piedras y matas en flor, y en el borde un caballo negro ensillado que mira el río. Arriba, el nombre del juego en hierro y bronce, que se mece despacio.
+- **Las yurtas, como en las imágenes:** la yurta común, de fieltro claro atado con sogas, con su corona de madera, su puerta de tablas y el enrejado asomando abajo; la del jefe, con ornamentos, la puerta tallada y dos estandartes de crin.
+- **La tienda de cueros:** un cono de pértigas cubierto de cueros remendados, para levantar en el camino.
+- **La kibitka:** la casilla de fieltro sobre un carro de cuatro ruedas, en las ciudades de la estepa.
+- **La fogata:** un corro de piedras alrededor de los leños, en tu campamento, en las tribus, en las plazas de las ciudades, junto a los guerreros legendarios y en las cuevas.
+- **El armero:** dos caballetes de troncos unidos por un travesaño, con sus lanzas apoyadas.
+- **Nieve en los techos:** en invierno, las yurtas del campamento se cubren de nieve a su medida.
+
+## De la v0.29.0: la gente y los guerreros legendarios
 
 - **Las tribus, con su gente:** alrededor del fogón, dos que conversan, un guardia que hace la ronda y dos niños.
 - **Los niños:** más chicos, en las plazas de las ciudades y en las tribus.

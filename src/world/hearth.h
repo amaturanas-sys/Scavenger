@@ -25,6 +25,11 @@ void hearth_forget_gpu(void); // ver terrain_forget_gpu
 void hearth_frame_begin(void);
 // Piedras, leños y ceniza en pos (el suelo). seed: variacion de cada fuego. lit: arde.
 void hearth_draw_base(Vector3 pos, float scale, uint32_t seed, bool lit);
+// Quien dibuja la base de hearth_draw_base en lugar de las primitivas (el modelo de la fogata del inventario: src/main.c):
+// en pos, a la escala del fuego (1: el corro de ~1,2 m) y girada segun seed; false si no pudo (sin modelo), y entonces van
+// las primitivas. NULL: siempre las primitivas. La llama y el humo, igual en los dos casos.
+typedef bool (*HearthBaseFn)(Vector3 pos, float scale, uint32_t seed);
+void hearth_set_base(HearthBaseFn fn);
 // Solo la llama, sin piedras ni lenos (la de una antorcha), con su base en pos. Por cuadro, como hearth_draw_base.
 void hearth_add_flame(Vector3 pos, float scale, uint32_t seed);
 // Humo de los fuegos encendidos de este cuadro. wind: fuerza del viento (0..1); light: luz del

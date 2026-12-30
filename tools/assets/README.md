@@ -4,7 +4,10 @@ Los modelos se escriben como programas JavaScript para [Kiln](https://github.com
 
 | Programa | Salida | Triángulos |
 |---|---|---|
-| `yurta_comun.kiln.js` | `assets/models/estructura/vivienda/yurta_comun.glb` | 296 |
+| `yurta_comun.kiln.js` | la primera `yurta_comun.glb` del juego (hasta la v0.29.0) | 296 |
+
+La yurta del juego ya no sale de Kiln: es la del usuario, de Hunyuan3D, pintada desde su imagen y traída con
+`tools/modelos/campamento.py`. El programa queda como ejemplo; su salida va a `build/`, para no pisarla.
 
 ## Instalar Kiln (una vez)
 
@@ -22,7 +25,7 @@ el espacio de trabajo: `claude` para Claude Code, `copilot` para la CLI de Copil
 ```bash
 cd ~/kiln-workspace
 node kiln.mjs render /ruta/al/repo/tools/assets/yurta_comun.kiln.js --render cpu \
-  --out /ruta/al/repo/assets/models/estructura/vivienda/yurta_comun.glb --views yurt_vistas.png
+  --out /ruta/al/repo/build/kiln/yurta_comun.glb --views yurt_vistas.png
 ```
 
 `--views` genera una hoja con 6 vistas para revisar el modelo; el reporte de QA de Kiln valida la exportación y el costo de render.

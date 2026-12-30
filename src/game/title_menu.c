@@ -33,6 +33,11 @@ static const char *PAUSE_ITEMS[] = { N_("Continuar"), N_("Guardar partida"), N_(
 #define PAUSE_LANG 5
 #define TITLE_SOUND 4 // el del volumen (sin pista: dice el volumen actual)
 #define PAUSE_SOUND 6
+// Con la escena de la pantalla de inicio (title_scene.c): la fila de botones, al pie (sobre la leyenda); el lema, bajo el
+// logo; y lo oscuro de abajo, desde la fila.
+#define TITLE_SCENE_ROW_Y 288
+#define TITLE_SCENE_MOTTO_Y 150
+#define TITLE_SCENE_SHADE_Y 270
 
 // Laminas del instructivo: un titulo, la lamina que la ilustra y sus lineas.
 typedef struct {
@@ -301,7 +306,8 @@ static int item_count(const TitleMenu *m) {
 // ------------------------------------------------------------------ disposicion (dibujo y raton)
 static Rectangle item_rect(const TitleMenu *m, int i, int n) {
     const int s = 44, gap = 12, total = n * s + (n - 1) * gap;
-    int y = m->screen == MENU_TITLE ? 214 : 150;
+    // En el titulo, bajo el lema; con la escena (title_scene.c), al pie, para no tapar el caballo ni la puerta de la yurta.
+    int y = m->screen != MENU_TITLE ? 150 : m->scene ? TITLE_SCENE_ROW_Y : 214;
     return (Rectangle){ (float)((m->w - total) / 2 + i * (s + gap)), (float)y, (float)s, (float)s };
 }
 
@@ -579,6 +585,8 @@ void menu_draw(TitleMenu *m, bool in_game, const char *version, int w, int h) {
     // Fondo: las estelas en la estepa (o la partida oscurecida, en la pausa).
     if (in_game) {
         DrawRectangle(0, 0, w, h, (Color){ 10, 7, 5, 190 });
+    } else if (m->scene) { // el video y la loma (title_scene.c), ya dibujados: abajo, un poco mas oscuro para leer
+        DrawRectangleGradientV(0, TITLE_SCENE_SHADE_Y, w, h - TITLE_SCENE_SHADE_Y, (Color){ 10, 7, 5, 0 }, (Color){ 10, 7, 5, 150 });
     } else if (m->background.id) {
         float drift = sinf(m->time * 0.05f) * 6.0f; // la camara respira apenas
         DrawTexturePro(m->background, (Rectangle){ 8.0f + drift, 4, (float)m->background.width - 16, (float)m->background.height - 8 },
@@ -592,7 +600,7 @@ void menu_draw(TitleMenu *m, bool in_game, const char *version, int w, int h) {
     case MENU_TITLE:
     case MENU_PAUSE: {
         bool title = m->screen == MENU_TITLE;
-        if (m->emblem.id) { // el logo (con el nombre del juego), con un brillo que va y viene
+        if (m->emblem.id && !(title && m->scene_logo)) { // el logo (con el nombre del juego), con un brillo que va y viene
             float k = 0.9f + 0.1f * sinf(m->time * 1.3f);
             Color tint = { (unsigned char)(255 * k), (unsigned char)(255 * k), (unsigned char)(245 * k), 255 };
             float ew = title ? 168.0f : 96.0f, eh = ew * (float)m->emblem.height / (float)m->emblem.width;
@@ -600,9 +608,9 @@ void menu_draw(TitleMenu *m, bool in_game, const char *version, int w, int h) {
                            (Rectangle){ w / 2.0f - ew / 2.0f, title ? 14.0f : 18.0f, ew, eh }, (Vector2){ 0, 0 }, 0.0f, tint);
         }
         // El nombre del juego va en el logo; sin logo, en letras (no se traduce).
-        if (title && !m->emblem.id) ui_text_centered(GAME_TITLE, w / 2, 156, 30, UI_GOLD_LIGHT);
+        if (title && !m->emblem.id && !m->scene_logo) ui_text_centered(GAME_TITLE, w / 2, 156, 30, UI_GOLD_LIGHT);
         if (!title) ui_text_centered(T("Pausa"), w / 2, 120, 20, UI_GOLD_LIGHT);
-        if (title) ui_text_centered(GAME_SUBTITLE, w / 2, 190, 10, UI_TURQ_LIGHT);
+        if (title) ui_text_centered(GAME_SUBTITLE, w / 2, m->scene ? TITLE_SCENE_MOTTO_Y : 190, 10, UI_TURQ_LIGHT);
         if (title) draw_items(m, TITLE_ITEMS, TITLE_ICONS, TITLE_HINTS, TITLE_COUNT);
         else draw_items(m, PAUSE_ITEMS, PAUSE_ICONS, PAUSE_HINTS, PAUSE_COUNT);
         if (version) ui_text(version, 16, h - 26, 10, UI_BONE_DIM);

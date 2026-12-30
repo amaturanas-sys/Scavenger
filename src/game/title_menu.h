@@ -43,6 +43,9 @@ typedef struct {
     Texture2D background, emblem, plates[MENU_PLATES];
     float time;
     int w, h; // tamaño de la ultima pantalla dibujada (para el raton)
+    // La escena de la pantalla de inicio (src/game/title_scene.c), dibujada detras: sin la foto de fondo, y con el logo
+    // en 3D (scene_logo), sin el emblema en el titulo.
+    bool scene, scene_logo;
 } TitleMenu;
 
 void menu_init(TitleMenu *m);

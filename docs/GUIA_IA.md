@@ -514,7 +514,7 @@ traba.
 *(Lo actualiza quien publica cada versión, Claude Code o Freebuff: la versión, lo último y lo que sigue. El día a
 día entre una versión y otra, lo que quedó a medias y de quién es el turno, en [RELEVO.md](RELEVO.md).)*
 
-- **Versión:** 0.28.0: el protagonista por piezas (en «Hecho», con las de la 0.18.5 a la 0.27.1). La 0.25.0: las texturas de la gente y los brutos. La 0.24.0: el agua estilizada. La 0.23.0: las armas de la gente. La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
+- **Versión:** 0.30.0: los modelos del campamento y la pantalla de inicio (en «Hecho», con las de la 0.18.5 a la 0.29.0). La 0.25.0: las texturas de la gente y los brutos. La 0.24.0: el agua estilizada. La 0.23.0: las armas de la gente. La 0.18.4: las cuevas por dentro, con sus detalles (C3 a C16 de `docs/PLAN_CUEVAS_GRANDES.md`): los suelos
   de cada tipo, los cofres de vóxeles, las rocas y los derrumbes, las fuentes, el lago, los huesos, las antorchas de
   la pared, las celdas, la puerta del calabozo, las escaleras del imperio con su arco, la boca vista desde adentro y
   las cifras de la escena en el diagnóstico. De la 0.15.1 a la 0.18.3, en «Hecho». La 0.15.0: el decorado, las cuencas, los puentes y las colisiones: los 41 modelos de OpenGameArt
@@ -723,7 +723,14 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     legendarios en el mundo (`gente_leyendas`, `src/game/leyendas_game.c`), cada uno con su fuego: el hostil pelea, el
     neutral (`EN_CALM`) ronda su fuego y pelea si lo atacan, y el amigo se suma hablándole (Enter). Al hostil o al
     neutral vencido, F le ofrece sumarse: se suma como gran guerrero con su malla (`Champion.persona`) o prefiere
-    morir. Lo hecho con cada uno queda en la partida (`GameActions.leyendas`).
+    morir. Lo hecho con cada uno queda en la partida (`GameActions.leyendas`);
+  - los modelos del campamento y la pantalla de inicio (v0.30.0): la pantalla de inicio con el video del usuario de
+    fondo (`assets/ui/fondo_titulo.gif`: 320 x 180 a 12 cuadros por segundo, cada cuadro como índices de su paleta),
+    la cima de una loma vista desde ella, como en la imagen de referencia del usuario (la yurta, el armero con armas,
+    la fogata, piedras y hierbas, y un caballo negro ensillado de perfil en el borde), y el logo en 3D
+    (`src/game/title_scene.c`, `tools/modelos/titulo.py`); las yurtas común y del jefe, la tienda de cueros, la kibitka,
+    la fogata y el armero del usuario (`arte/fuentes/campamento`, `tools/modelos/campamento.py`: el color llevado al de
+    su imagen y `lowres --cascara`), y la fogata del usuario en todos los fuegos (`hearth_set_base`).
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -768,8 +775,8 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     por dentro y por fuera (v0.20.1), las tierras quemadas (v0.21.0), las monturas y los corrales (v0.22.0), las armas
     de la gente (v0.23.0), el agua estilizada (v0.24.0), las texturas de la gente y los brutos (v0.25.0), lo de
     Freebuff, revisado (v0.26.0), los naufragios y los restos (v0.27.0), los restos en las cuevas con las posturas de los
-    caídos y el lingote de cobre (v0.27.1), el protagonista por piezas (v0.28.0) y la gente con su cuerpo y los
-    legendarios (v0.29.0).
+    caídos y el lingote de cobre (v0.27.1), el protagonista por piezas (v0.28.0), la gente con su cuerpo y los
+    legendarios (v0.29.0) y los modelos del campamento con la pantalla de inicio (v0.30.0).
 
 ## 10. Cómo informar al usuario
 

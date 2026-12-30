@@ -46,6 +46,8 @@ bool fg_mount_seat(const GameActions *ga, Props *props, const Terrain *t, float 
 // La silla de montar en un asiento (seat: donde va la pelvis del jinete; yaw: el del modelo de la montura, que mira a +X).
 // false si la silla no tiene modelo.
 bool fg_draw_saddle(const GameActions *ga, Props *props, Vector3 seat, float yaw);
+// Lo mismo sin la partida: la silla del inventario inv (la pantalla de inicio, src/game/title_scene.c).
+bool fg_draw_saddle_item(Props *props, const Inventory *inv, Vector3 seat, float yaw);
 // Una montura de adorno, que no es un animal de la simulacion: los caballos de los corrales de las ciudades, los atados en
 // los campamentos de las tribus, los camellos y la escolta de las caravanas, los del carro de guerra y los de los que
 // parten. El modelo de su raza (src/sim/animals.h) en pos, avanzando segun yaw (0 = +Z), con su clip: una marcha, al

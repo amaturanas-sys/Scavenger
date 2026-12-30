@@ -177,6 +177,7 @@ if(ESTEPA_BUILD_GAME)
     src/game/cave_look.c
     src/game/cave_props.c
     src/game/title_menu.c
+    src/game/title_scene.c
     src/game/input.c
     src/game/inventory_game.c
     src/game/fx_game.c

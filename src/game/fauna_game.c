@@ -1315,6 +1315,10 @@ bool fg_draw_saddle(const GameActions *ga, Props *props, Vector3 seat, float yaw
     return draw_saddle(props, inventory_find(ga->inv, SADDLE_ID), seat, yaw);
 }
 
+bool fg_draw_saddle_item(Props *props, const Inventory *inv, Vector3 seat, float yaw) {
+    return draw_saddle(props, inv ? inventory_find(inv, SADDLE_ID) : NULL, seat, yaw);
+}
+
 // Las monturas de adorno: el lugar del clip de cada una (por su id), para fundir el cambio de quieta a pastando o de
 // parada a al paso. Uno que no se dibujo en DECO_STALE s queda libre para otra; si no queda ninguno, va sin fundir.
 #define DECO_SLOTS 64

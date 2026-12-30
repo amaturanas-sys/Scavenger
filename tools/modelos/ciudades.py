@@ -9,7 +9,8 @@ las deja de 5 a 13 puntos de L mas oscuras que su imagen.
   python3 tools/modelos/ciudades.py --traer             # y cada una, al juego: modelos.py traer (--reemplazar)
 
 El id de cada una y cuanto se gira para que su frente quede hacia +X, en EDIFICIOS: el frente de las mallas de Hunyuan3D
-mira a +z (--girar 90); el carro, con la lanza hacia -x (--girar 180). Entran con su textura horneada de 256 px,
+mira a +z (--girar 90). La carreta-casa (carro_yurta, con la lanza hacia -x: --girar 180) ya no esta: es la kibitka del
+campamento (campamento.py), y aca la pisaria. Entran con su textura horneada de 256 px,
 alisados (ALISAR: lo rugoso, aplanado conservando las aristas, con el relieve en la textura). Necesita
 numpy, pillow y trimesh (tools/modelos/requirements.txt).
 """
@@ -29,7 +30,6 @@ EDIFICIOS = {  # nombre: (id del inventario, --girar)
     "cabana_troncos": ("estructura.vivienda.cabana_troncos", 90.0),
     "casa_piedra_lajas": ("estructura.vivienda.casa_piedra_lajas", 90.0),
     "casa_larga_piedra": ("estructura.vivienda.casa_larga_piedra", 90.0),
-    "carro_yurta": ("estructura.vivienda.carro_yurta", 180.0),
     "salon_jarl": ("estructura.palacio.salon_jarl", 90.0),
     "palacio_adobe": ("estructura.palacio.palacio_adobe", 90.0),
     "granero_postes": ("estructura.almacen.granero_postes", 90.0),

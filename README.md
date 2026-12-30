@@ -274,6 +274,28 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Los modelos del campamento y la pantalla de inicio (v0.30.0):
+- **La pantalla de inicio, nueva** (`src/game/title_scene.c`): de fondo, el video del usuario (la estepa que arde junto
+  al río) a 320 x 180 y 12 cuadros por segundo, con la trama ordenada del estilo del juego y la vuelta sin salto
+  (`assets/ui/fondo_titulo.gif`); adelante, quieta, como en la imagen de referencia del usuario, la cima de una loma
+  vista desde ella, con el paisaje abajo y a lo lejos: la yurta grande a la derecha; delante, el armero con la aljaba,
+  dos lanzas, dos arcos y el escudo del umbo, y la fogata apagada; en el borde, un caballo negro ensillado, de perfil,
+  que mira el río; piedras, matas en flor y arbustos. Arriba, el logo en 3D, que se mece despacio
+  (`tools/modelos/titulo.py`), y los botones, al pie. Sin el video, el título de siempre.
+- **Las yurtas, la tienda y la kibitka del usuario** (`arte/fuentes/campamento`), pintadas desde sus imágenes y traídas
+  con `tools/modelos/campamento.py`: la yurta común (la del campamento, las tribus y las ciudades de la estepa; antes,
+  la de Kiln), la del jefe con sus estandartes (nueva), la tienda de cueros (la tienda ligera) y la kibitka (la
+  carreta-casa de las ciudades de la estepa, a 3 x 3,5 x 5 m).
+- **La fogata del usuario:** el corro de piedras con los leños, en el campamento, las ciudades, las tribus, las
+  leyendas y las cuevas, con sus llamas y su humo (`hearth_set_base`); la fogata que se coloca, con su llama.
+- **El armero** (`estructura.campamento.armero`, nuevo): dos caballetes en A unidos por un travesaño con muescas.
+- **El color de las pintadas:** Hunyuan3D-2 Paint las deja de 1,2 a 1,6 veces más oscuras que su imagen; cada canal se
+  lleva al de la imagen (`campamento.ganancia`). Y `lowres --cascara`: en una malla con grosor, cada texel se hornea
+  con lo que mira para su lado, y la cara de adentro de la pared de fieltro ya no mancha la de afuera.
+- **La nieve del techo** de las yurtas del campamento, a la medida de la nueva.
+
+Pruebas: en `tools/modelos/test_modelos.py`, `test_hornear_cascara`, `test_campamento` y `test_titulo`.
+
 La gente con su cuerpo y los guerreros legendarios (v0.29.0):
 - **La gente de las tribus:** alrededor de su fogón, dos que conversan, un guardia que hace la ronda mirando afuera y dos
   niños, con las mallas de la gente en lugar de las cápsulas (`ct_draw_camp_folk`).

@@ -156,7 +156,8 @@ A single oasis courtyard house of sun-dried mud brick, an L-shaped block of flat
 
 ### Carreta-casa (la estepa)
 `estructura.vivienda.carro_yurta` · 3 × 2.8 × 6.8 m · 700 triángulos · la casilla de fieltro sobre ruedas, entre las
-yurtas.
+yurtas. Desde la v0.30.0 es la kibitka del usuario (`arte/fuentes/campamento`, `tools/modelos/campamento.py`), a 3 × 3.5 × 5
+m y 1.600 triángulos.
 ```
 A single nomad house-wagon of the Scythian steppe, a small domed felt yurt-like cabin mounted on a heavy wooden cart with four solid spoked wheels and a long draw pole toward the viewer, white and brown felt with red woven bands, three-quarter front view, the whole wagon visible, isolated, centered, plain light gray background, no animals, no ground, no other objects, no people, no text, soft even daylight, clean readable shapes, matte materials
 ```

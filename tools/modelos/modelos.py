@@ -399,7 +399,7 @@ def check(quiet=False):
 
 
 def traer(mid, url=None, archivo=None, girar=0.0, rotar=None, escala=None, origen=None, colores=24, luz=True, limpiar=0.01,
-          riggeado=False, fuente="otro", reemplazar=False, log=print, suave=False, textura=0, alisar=0.0):
+          riggeado=False, fuente="otro", reemplazar=False, log=print, suave=False, textura=0, alisar=0.0, cascara=False):
     items, errors = inventario.load()
     if errors:
         raise SystemExit("\n".join(errors))
@@ -460,7 +460,7 @@ def traer(mid, url=None, archivo=None, girar=0.0, rotar=None, escala=None, orige
 
         data, informe = lowres.convertir(src, dims(it), int(it["tris_max"]) or 300, girar=girar, rotar=rotar, escala=escala,
                                          origen=origen, colores=colores, luz=luz, limpiar=limpiar, nombre=mid, suave=suave,
-                                         textura=textura, alisar=alisar)
+                                         textura=textura, alisar=alisar, cascara=cascara)
         entry["params"] = {"girar": girar, "rotar": informe["rotar"], "escala": informe["escala"], "origen": informe["origen"],
                            "colores": colores, "luz": luz, "limpiar": limpiar}
         if suave:
@@ -469,6 +469,8 @@ def traer(mid, url=None, archivo=None, girar=0.0, rotar=None, escala=None, orige
             entry["params"]["textura"] = int(textura)
         if alisar:
             entry["params"]["alisar"] = float(alisar)
+        if cascara:
+            entry["params"]["cascara"] = True
         entry["tris"] = informe["tris"]
         entry["source"]["tris"] = informe["tris_fuente"]
         log(f"[modelos] {informe['tris_fuente']} -> {informe['tris']} triangulos (tris_max {it['tris_max']}), "
@@ -579,6 +581,8 @@ def conversion_args(p):
     p.add_argument("--alisar", type=float, default=0.0,
                    help="la arquitectura: alisa lo rugoso de menos de estos m conservando las aristas (lowres.alisar_aristas)")
     p.add_argument("--limpiar", type=float, default=0.01)
+    p.add_argument("--cascara", action="store_true",
+                   help="con --textura, una malla con grosor (la pared de una yurta): cada texel, de lo que mira para su lado")
 
 
 def main(argv):
@@ -611,7 +615,8 @@ def main(argv):
         return estado(a.id)
     colores = a.colores if a.colores is not None else (0 if a.suave else 24)
     opts = dict(girar=a.girar, rotar=parse_rotations(a.rotar), escala=a.escala, origen=parse_origin(a.origen), colores=colores,
-                luz=not a.sin_luz, limpiar=a.limpiar, suave=a.suave, textura=a.textura, alisar=a.alisar)
+                luz=not a.sin_luz, limpiar=a.limpiar, suave=a.suave, textura=a.textura, alisar=a.alisar,
+                cascara=a.cascara)
     if a.cmd == "bajar":
         return bajar(a.id, a.fuente, a.salida, **opts)
     if a.cmd == "traer":
