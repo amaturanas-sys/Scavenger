@@ -9,3 +9,6 @@ xatlas>=0.0.9
 # La superficie suave de un volumen (tools/voxeles: voxeles.py ... -o algo.glb): marching cubes y su alisado.
 PyMCubes>=0.1.4
 pillow>=10.0
+# Optimizar las mallas ya importadas (optimizar.py): simplificar con el error acotado y ordenar para la cache de
+# vertices. Para Python solo hay una version alfa, que se compila al instalarse (MIT, como la biblioteca de C++).
+meshoptimizer==0.2.30a0

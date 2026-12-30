@@ -216,8 +216,45 @@ espalda sale de la hoja de vistas del usuario (`protagonista_2/imagenes/hoja_vis
 
 `humanoide.py` no lo rehace: con su id, se niega.
 
+## Optimizar lo importado
+
+`tools/modelos/optimizar.py` baja los triángulos y los vértices de lo que ya está en `assets/models`, sin perder lo que
+se ve (con meshoptimizer):
+1. **Soldar:** los vértices iguales en todo (posición, normal, textura, color, juntas y pesos) quedan en uno, con
+   índices. No cambia nada de lo que se ve.
+2. **Simplificar**, con el error acotado en metros (lo que la superficie se corre como mucho):
+   - **lo que tiene piel (la gente):** solo se quitan vértices; los que quedan no se mueven, con su textura, su normal,
+     sus juntas y sus pesos. El error es de 4 mm;
+   - **lo quieto de `lowres`** (murallas, ruinas, puentes, naves, naufragios): se simplifica por posición y se vuelve a
+     hornear como en `lowres` (el atlas, la textura desde la de antes y la luz del sol; sin textura, cada cara con el
+     color que más hay debajo). El error es el 0,15 % de la diagonal de la caja, y nunca más de 2 cm;
+   - **cada vuelta se mide de verdad:** la distancia de la superficie de antes a la nueva. Lo que se corrió más del
+     doble del error queda fijo para la siguiente. Así no se pierden las puntas finas, como el pico del muro de piedra,
+     que meshoptimizer se comía.
+3. **Ordenar** los vértices para la caché.
+
+No se toca:
+- lo que no baja al menos un 8 % (los triángulos o los vértices): queda como estaba;
+- el protagonista y los cuerpos de clase;
+- lo que tiene piel y la luz horneada cara por cara, sin índices (los brutos, el esqueleto, los animales). El juego se
+  la saca con la normal de cada cara (`src/world/model_light.c`); con índices usaría la del vértice.
+
+```bash
+python3 tools/modelos/optimizar.py --desde 2026-12-20 --probar   # el informe, sin escribir
+python3 tools/modelos/optimizar.py personaje.gente estructura.muralla.muro_piedra
+```
+
+Después:
+1. rehacer los `.inc` que se miden de las mallas: `murallas.py`, `naves.py`, `puentes.py` y `quemadas.py` (con
+   `--verificar`, dicen si cambiaron);
+2. `python3 tools/modelos/modelos.py check`;
+3. mirarlos antes y después con `--ver`.
+
+Lo hecho queda anotado en el GLB (`asset.extras.optimizado`) y en el manifiesto, y no se vuelve a simplificar (el error
+se sumaría), salvo con `--forzar`.
+
 ## Dependencias
 
-`pip install -r tools/modelos/requirements.txt` (numpy, scipy, trimesh, fast-simplification,
-pillow). El chequeo (`modelos.py check`) no las necesita. Pruebas: `python3 tools/modelos/test_modelos.py`
-(también en el CI).
+`pip install -r tools/modelos/requirements.txt` (numpy, scipy, trimesh, fast-simplification, pillow y meshoptimizer,
+que se compila al instalarse). El chequeo (`modelos.py check`) no las necesita. Pruebas:
+`python3 tools/modelos/test_modelos.py` (también en el CI).

@@ -1,6 +1,10 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: la pantalla de inicio y el campamento
+## Novedades: las mallas más livianas
+
+- **El juego, más liviano:** las murallas, las torres, las ruinas, los puentes, las naves, los naufragios, las casas y la gente se dibujan con un 20 % menos de triángulos y un 28 % menos de vértices, y se ven igual. Las ciudades amuralladas y sus plazas, hasta un 16 % más rápido.
+
+## De la v0.30.0: la pantalla de inicio y el campamento
 
 - **Una pantalla de inicio nueva:** parado en la cima de una loma, ves la estepa que arde junto al río, abajo y a lo lejos. En la cima, una yurta grande con su armero (lanzas, arcos, aljaba y escudo) y la fogata apagada, piedras y matas en flor, y en el borde un caballo negro ensillado que mira el río. Arriba, el nombre del juego en hierro y bronce, que se mece despacio.
 - **Las yurtas, como en las imágenes:** la yurta común, de fieltro claro atado con sogas, con su corona de madera, su puerta de tablas y el enrejado asomando abajo; la del jefe, con ornamentos, la puerta tallada y dos estandartes de crin.

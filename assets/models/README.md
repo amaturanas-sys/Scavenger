@@ -44,6 +44,11 @@ hiena: salen de poses (`LIEBRE_POSES` y `LIEBRE_CLIPS` en `rigs.py`), con los pi
 y su salto lleva la misma ventana que el juego (`HOP_FROM` y `HOP_TO`, `src/sim/anim_index.h`).
 `python3 tools/modelos/modelos.py check` (también en el CI) revisa triángulos, medidas, base y texturas.
 
+Lo ya importado se aligera con `tools/modelos/optimizar.py` (skill `modelos`, «Optimizar lo importado»): suelda los
+vértices repetidos, simplifica con el error acotado en centímetros y medido de verdad, y deja la malla con índices y en
+el orden de la caché. Las mallas con índices se dibujan igual; solo los brutos, el esqueleto y los animales, que llevan
+la luz horneada cara por cara, siguen sin índices (`src/world/model_light.c` se la saca con la normal de cada cara).
+
 ## Cómo importar un modelo
 
 1. Exporta el modelo como **GLB** (glTF binario), con las texturas embebidas.

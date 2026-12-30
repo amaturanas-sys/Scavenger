@@ -131,7 +131,8 @@ textura, colores e índices. La rehace cada 2 cuadros, o cada 4 a más de 60 m, 
 
 **Lo que queda del paso 3**, para cuando el panel lo pida en la tableta:
 - **la malla reducida para lo lejano:** con `simplify` de meshoptimizer, o con `fast_simplification`, que ya usa
-  `lowres.py`, llevando los pesos de los huesos. Para Python, meshoptimizer solo está como fuente alfa;
+  `lowres.py`, llevando los pesos de los huesos. Para Python, meshoptimizer solo está como fuente alfa, y ya la usa
+  `tools/modelos/optimizar.py` (v0.30.1) para aligerar las mallas importadas; la malla de lejos sigue sin hacer;
 - **la oveja y la liebre** tienen 5000 triángulos, como un caballo. Bajar su `tris_max` las aliviaría, pero eso lo
   decide el inventario.
 

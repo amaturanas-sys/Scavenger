@@ -274,6 +274,31 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las mallas más livianas (v0.30.1):
+- **124 mallas recientes, optimizadas** con `tools/modelos/optimizar.py` (meshoptimizer): de 404 573 a 322 444
+  triángulos (un 20 % menos) y de 505 218 a 364 721 vértices (un 28 % menos), y se ven igual:
+  - **la gente** (63 de las 68 personas): solo se quitan vértices, con el error acotado en 4 mm; la cara, las manos y
+    la ropa quedan como estaban;
+  - **42 de lo quieto de `lowres`** (las murallas, los puentes, las naves, los naufragios, las casas, el armero, el
+    granero, el cuartel de adobe y el muro del adarve de las tierras quemadas): se simplifica por posición, con el
+    error en el 0,15 % de su tamaño (nunca más de 2 cm), y se vuelve a hornear como en `lowres` (la misma textura y la
+    luz del sol). Cada vuelta mide de verdad cuánto se corrió la superficie y deja fijo lo que se corría de más: así
+    queda el pico del muro de piedra, que meshoptimizer se comía;
+  - **19 que no bajan al simplificar** (las armas y los escudos nuevos, la fogata, el torreón redondo, los palacios,
+    el templo del fuego, la cabaña y diez ruinas de las tierras quemadas): soldadas (los vértices repetidos en uno,
+    con índices) y ordenadas para la caché, sin perder nada.
+- **Lo que no se toca:** lo que no gana al menos un 8 %, el protagonista, los cuerpos de clase, y los brutos, el
+  esqueleto y los animales, que llevan la luz horneada cara por cara: el juego se la saca así (`model_light.c`), y con
+  índices usaría la del vértice.
+- **Más rápido donde hay murallas y gente** (OpenGL por software, `--perf`, el promedio de dos medidas): la plaza de la
+  estepa, de 46,0 a 38,8 ms por cuadro (los lugares, de 25,2 a 19,3); la capital, de 48,0 a 43,0; el muelle, de 29,6 a
+  26,1; la tribu, de 40,1 a 37,0. En las ocho escenas medidas, un 7 % menos.
+- **Los `.inc` que se miden de las mallas,** rehechos con su script (`murallas.py`, `naves.py`, `puentes.py` y
+  `quemadas.py`): las medidas se corren de 1 a 6 cm (el adarve de las murallas, el tablero del arco, las bancadas de
+  las naves y el alcance de las ruinas).
+
+Pruebas: en `tools/modelos/test_modelos.py`, `test_optimizar`.
+
 Los modelos del campamento y la pantalla de inicio (v0.30.0):
 - **La pantalla de inicio, nueva** (`src/game/title_scene.c`): de fondo, el video del usuario (la estepa que arde junto
   al río) a 320 x 180 y 12 cuadros por segundo, con la trama ordenada del estilo del juego y la vuelta sin salto

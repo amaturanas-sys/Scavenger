@@ -1862,6 +1862,101 @@ def test_titulo(tmp):
     assert all(w <= 256 and h <= 256 for _, w, h in g.imagenes()) and col.min() >= 254, (g.imagenes(), col.min())
 
 
+def test_optimizar(tmp):
+    """optimizar.py: soldar no cambia nada de lo que se ve (cada esquina queda con todos sus atributos, byte a byte);
+    simplificar baja lo plano y deja la punta, con el desvio medido (la superficie de antes a la nueva) dentro de
+    DESVIO_MAX veces el error, aunque meshoptimizer se coma la punta (lo que paso con el pico del muro de piedra: la
+    vuelta siguiente la deja fija); y un GLB de lowres sale con menos o los mismos triangulos, anotado, sin volver a
+    simplificarse (el error se sumaria). Los cuerpos de clase y el protagonista no se tocan."""
+    import optimizar as O
+    # desvio: distancias conocidas a un triangulo
+    v = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+    p = np.array([[0.2, 0.5, 0.2], [2.0, 0.0, 0.0], [0.5, 0.0, 0.5], [-1.0, 0.0, -1.0]])
+    assert np.allclose(O.desvio(p, v, np.array([[0, 1, 2]])), [0.5, 1.0, 0.0, np.sqrt(2.0)]), O.desvio(p, v, np.array([[0, 1, 2]]))
+    # una grilla plana de 1,2 m con una punta de 30 cm en el medio
+    n, h = 24, 0.05
+    xs = np.arange(n + 1) * h
+    pos = np.array([[x, 0.0, z] for z in xs for x in xs], np.float32)
+    punta = (n // 2) * (n + 1) + n // 2
+    pos[punta, 1] = 0.3
+    caras = []
+    for i in range(n):
+        for j in range(n):
+            a, b = i * (n + 1) + j, i * (n + 1) + j + 1
+            caras += [[a, a + n + 1, b], [b, a + n + 1, b + n + 1]]
+    idx = np.array(caras, np.int64).reshape(-1)
+    nada = np.zeros((len(pos), 1), np.float32)
+    error = 0.004
+    hecho, medido = O.simplificar(idx, pos, nada, [0.0], error, 4)
+    assert len(hecho) < len(idx) // 4 and punta in hecho, (len(hecho) // 3, len(idx) // 3)
+    assert medido <= O.DESVIO_MAX * error, medido
+    # meshoptimizer se come la punta en la primera vuelta: la siguiente la deja fija y queda
+    real, vueltas = O._simplificar_una, []
+
+    def come_la_punta(idx_, pos_, attrs, pesos, error_m, min_tris, fijos):
+        out, err = real(idx_, pos_, attrs, pesos, error_m, min_tris, fijos)
+        vueltas.append(int(fijos.sum()))
+        if not fijos.any():
+            otros = np.setdiff1d(np.unique(out), [punta])
+            cerca = otros[np.argmin(np.linalg.norm(pos_[otros] - pos_[punta] * [1, 0, 1], axis=1))]
+            out = np.where(out == punta, cerca, out).reshape(-1, 3)
+            out = out[(out[:, 0] != out[:, 1]) & (out[:, 1] != out[:, 2]) & (out[:, 0] != out[:, 2])].reshape(-1)
+        return out.astype(np.uint32), err
+
+    O._simplificar_una = come_la_punta
+    try:
+        hecho, medido = O.simplificar(idx, pos, nada, [0.0], error, 4)
+    finally:
+        O._simplificar_una = real
+    assert len(vueltas) >= 2 and vueltas[0] == 0 and vueltas[-1] > 0, vueltas
+    assert len(hecho) < len(idx) // 4 and punta in hecho and medido <= O.DESVIO_MAX * error, (len(hecho) // 3, medido)
+    # soldar: cada esquina con todos sus atributos, igual
+    src = os.path.join(tmp, "vasija_optimizar.glb")
+    fuente_trellis(src)
+    data, _ = lowres.convertir(src, (0.35, 0.5, 0.35), 400, girar=90, nombre="prueba", textura=64)
+    js, bn = O.leer_bytes(data)
+    _, at, idx0 = O.primitiva(js, bn)
+    assert idx0 is None, "lowres escribe tres vertices por cara"
+    at2, idx2 = O.soldar(at, idx0)
+    assert len(at2["POSITION"]) < len(at["POSITION"]), (len(at2["POSITION"]), len(at["POSITION"]))
+    for k in at:
+        assert np.array_equal(at2[k][idx2], at[k]), k
+    at3, idx3 = O.compactar(at2, idx2)
+
+    def esquinas(a, ix):
+        return sorted(b"".join(a[k][c].tobytes() for c in cara for k in sorted(a)) for cara in ix.reshape(-1, 3).tolist())
+
+    assert esquinas(at3, idx3) == esquinas(at, np.arange(len(at["POSITION"]))), "compactar cambia lo que se ve"
+    # el GLB: menos o los mismos triangulos, anotado y sin volver a simplificarse
+    ruta = os.path.join(tmp, "vasija_lowres.glb")
+    with open(ruta, "wb") as fh:
+        fh.write(data)
+    hecho, inf = O.optimizar_glb("utileria.prueba.vasija", ruta)
+    js2, bn2 = O.leer_bytes(hecho)
+    _, at4, idx4 = O.primitiva(js2, bn2)
+    assert inf["tris"] <= inf["tris_antes"] and len(idx4) // 3 == inf["tris"], inf
+    assert len(at4["POSITION"]) == inf["vertices"] < inf["vertices_antes"], inf
+    assert js2["asset"]["extras"]["optimizado"]["tris_antes"] == inf["tris_antes"], js2["asset"]
+    with open(ruta, "wb") as fh:
+        fh.write(hecho)
+    # con piel y la luz horneada cara por cara, sin indices (los brutos): el juego la saca por cara, y queda como esta
+    js3 = json.loads(json.dumps(js))
+    js3["skins"] = [{"joints": [0]}]
+    texto = json.dumps(js3).encode("utf-8")
+    texto += b" " * (-len(texto) % 4)
+    piel = os.path.join(tmp, "vasija_piel.glb")
+    with open(piel, "wb") as fh:
+        fh.write(struct.pack("<4sII", b"glTF", 2, 28 + len(texto) + len(bn)) + struct.pack("<I4s", len(texto), b"JSON") + texto
+                 + struct.pack("<I4s", len(bn), b"BIN\x00") + bn)
+    for mid, r, por in (("utileria.prueba.vasija", ruta, "ya optimizada"), ("personaje.base.cuerpo_comun", ruta, "como esta"),
+                        ("personaje.narrativo.protagonista", ruta, "como esta"), ("personaje.prueba.piel", piel, "cara por cara")):
+        try:
+            O.optimizar_glb(mid, r)
+            raise AssertionError(mid + ": se optimizo")
+        except O.OptimizarError as e:
+            assert por in str(e), (mid, str(e))
+
+
 def main():
     tests = [test_convertir, test_convertir_textura, test_rotar_y_escala, test_check_model, test_cline, test_traer, test_suave, test_refs_anigen,
              test_refs_anigen_registro, test_adaptar_oga, test_animales, test_animales_fantasma, test_capa_de_afuera,
@@ -1877,7 +1972,7 @@ def main():
              test_rigs_escribir_textura, test_brutos_quitar_humo, test_brutos_hornear, test_posturas,
              test_protagonista_partir, test_protagonista_tapar, test_protagonista_mudas, test_jinete_holgura,
              test_humanoide_no_pisa_al_protagonista, test_protagonista_faldon, test_protagonista_hoja,
-             test_hornear_cascara, test_campamento, test_titulo]
+             test_hornear_cascara, test_campamento, test_titulo, test_optimizar]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:
