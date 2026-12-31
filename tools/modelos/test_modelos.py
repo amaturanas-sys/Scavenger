@@ -1932,6 +1932,340 @@ def test_protagonista_estilo(tmp):
             assert len(np.unique(tex.reshape(-1, 3), axis=0)) <= P.ESTILO_COLORES + 1, (m, k)
 
 
+def _dibujar_sin_torch(A):
+    """hunyuan_albedo.dibujar con numpy (el suyo usa torch, que el CI no tiene): por pixel, 1 + la cara de mas cerca y sus
+    baricentricas (la camara es ortografica)."""
+    import personajes as PJ
+
+    def dibujar(p, f, azimut, altura, lado):
+        xy, z = A.en_pantalla(p, azimut, altura)
+        cara, bar, zb = np.zeros((lado, lado), np.int64), np.zeros((lado, lado, 3)), np.full((lado, lado), -np.inf)
+        for t, fil, col, l1, l2, l3 in PJ.triangulos((xy[f] * 0.5 + 0.5) * lado, lado, lado):
+            zt = l1 * z[f[t, 0]] + l2 * z[f[t, 1]] + l3 * z[f[t, 2]]
+            g = zt > zb[fil, col]
+            zb[fil[g], col[g]], cara[fil[g], col[g]] = zt[g], t + 1
+            bar[fil[g], col[g]] = np.stack([l1, l2, l3], -1)[g]
+        return cara, bar
+    return dibujar
+
+
+def test_albedo_hornear(tmp):
+    """hunyuan_albedo.py, sin la red: las camaras y el horneado. Una caja distinta en cada eje, con cada lado de un color
+    "pintado" en las seis vistas fijas: de frente (azimut 0) se ve el lado de +Z, y a la derecha y a la izquierda los de
+    X; horneada, cada lado queda entero de su color (de la vista que lo mira de frente, con las normales para afuera); un
+    lado que ninguna vista ve (sin su camara) toma el de lo visto mas cercano. Y las vistas que se eligen: las fijas y,
+    despues, solo las que dejan ver algo mas. cuadrada: la figura recortada, centrada y entera sobre blanco."""
+    import hunyuan_albedo as A
+    caja = trimesh.creation.box((0.6, 1.7, 0.3))
+    v, f = np.asarray(caja.vertices, float), np.asarray(caja.faces, np.int64)
+    lados = {"+x": (200, 40, 40), "-x": (40, 200, 40), "+y": (40, 40, 200), "-y": (200, 200, 40), "+z": (200, 40, 200),
+             "-z": (40, 200, 200)}
+    nf = np.cross(v[f][:, 1] - v[f][:, 0], v[f][:, 2] - v[f][:, 0])
+    eje = np.abs(nf).argmax(1)
+    lado = [("+" if nf[k, e] > 0 else "-") + "xyz"[e] for k, e in enumerate(eje)]
+    col = np.array([lados[x] for x in lado], float)
+    antes, A.dibujar = A.dibujar, _dibujar_sin_torch(A)
+    try:
+        p, fp = A.soldar(A.al_cubo(v), f)
+        assert np.abs(np.linalg.norm(p, axis=1).max() - 0.5 * A.ESCALA) < 1e-5
+        vistas = []
+        for a, e, _ in A.FIJAS:
+            cara, _ = A.dibujar(p, fp, a, e, 128)
+            im = np.full((128, 128, 3), 127.0)
+            im[cara > 0] = col[cara[cara > 0] - 1]
+            vistas.append(Image.fromarray(im.astype(np.uint8)))
+        medio = [tuple(np.asarray(im)[64, 64]) for im in vistas]
+        assert medio[0] == lados["+z"] and medio[2] == lados["-z"] and medio[4] == lados["+y"], medio
+        assert {medio[1], medio[3]} == {lados["+x"], lados["-x"]} and medio[5] == lados["-y"], medio
+        partes = []
+        for camaras, ims, menos in ((A.FIJAS, vistas, None), (A.FIJAS[:5], vistas[:5], "-y")):
+            vn, fn, uv, tex, visto = A.hornear(v, f, camaras, ims, tam=128)
+            assert np.allclose(np.sort(vn[fn].reshape(-1, 3), 0), np.sort(v[f].reshape(-1, 3), 0)), "la malla, tal cual"
+            c = uv[fn].mean(1)
+            sale = tex[(c[:, 1] * 128).astype(int), (c[:, 0] * 128).astype(int)].astype(float)
+            n2 = np.cross(vn[fn][:, 1] - vn[fn][:, 0], vn[fn][:, 2] - vn[fn][:, 0])
+            for k, e in enumerate(np.abs(n2).argmax(1)):
+                x = ("+" if n2[k, e] > 0 else "-") + "xyz"[e]
+                if x != menos:
+                    assert np.abs(sale[k] - lados[x]).max() <= 2, (menos, x, sale[k])
+            partes.append(visto)
+        assert 0.6 < partes[1] < partes[0] < 1.0, partes  # sin los bordes de cada vista (BORDE), y sin el lado de abajo
+        A.guardar(os.path.join(tmp, "caja_albedo.glb"), vn, fn, uv, tex)
+        v2, f2 = A.leer_malla(os.path.join(tmp, "caja_albedo.glb"))
+        assert len(v2) == 8 and len(f2) == 12, (len(v2), len(f2))
+        assert A.elegir_vistas(p, fp, 9, 128) == list(A.FIJAS), "a una caja las seis fijas la ven entera"
+        paredes = trimesh.util.concatenate([trimesh.creation.box((0.05, 1.0, 1.0), trimesh.transformations.translation_matrix(
+            (x, 0.0, 0.0))) for x in (-0.4, 0.4)])  # las caras de adentro: tapadas de costado y de canto de frente
+        q, fq = A.soldar(A.al_cubo(np.asarray(paredes.vertices, float)), np.asarray(paredes.faces, np.int64))
+        mas = A.elegir_vistas(q, fq, 9, 128)
+        assert mas[:6] == list(A.FIJAS) and 7 <= len(mas) <= 9 and all(c in A.CANDIDATAS for c in mas[6:]), mas
+        assert A.elegir_vistas(q, fq, 6, 128) == list(A.FIJAS)
+    finally:
+        A.dibujar = antes
+    figura = Image.new("RGBA", (300, 200), (0, 0, 0, 0))
+    figura.paste((10, 200, 30, 255), (200, 20, 240, 180))
+    q = np.asarray(A.cuadrada(figura, 100)).astype(int)
+    verde = np.abs(q - (10, 200, 30)).max(-1) < 30
+    ys, xs = np.nonzero(verde)
+    assert q.shape == (100, 100, 3) and (q[0] == 255).all(), q.shape
+    assert abs((ys.max() + ys.min()) / 2 - 49.5) <= 1 and abs((xs.max() + xs.min()) / 2 - 49.5) <= 1, (ys.min(), xs.min())
+    assert abs(np.ptp(ys) / np.ptp(xs) - 4.0) < 0.4 and np.ptp(ys) >= 85, (np.ptp(ys), np.ptp(xs))
+
+
+def test_albedo_grises(tmp):
+    """hunyuan_albedo.grises: el metal, a la luz que tiene en la imagen. Una figura de prueba (un casco gris, el cuerpo de
+    piel con un brazo a cada lado, uno hacia adelante, y dos grebas grises, del mismo albedo claro) y su imagen, girada 30
+    grados, con el casco algo mas oscuro y las grebas mucho mas. La malla se gira sola hasta calzar; el casco y las grebas
+    toman cada uno su luz, tambien por atras, donde la imagen no llega; la piel queda como estaba, aunque en la imagen sea
+    mas clara; la cabeza sola (entera) sale igual que con el cuerpo; y sin grises no se toca nada."""
+    import hunyuan_albedo as A
+    import personajes as PJ
+    mover = trimesh.transformations.translation_matrix
+    partes = [("casco", (0.24, 0.3, 0.26), (0.0, 0.85, 0.0)), ("piel", (0.5, 0.8, 0.26), (0.0, 0.3, 0.0)),
+              ("piel", (0.3, 0.1, 0.1), (0.4, 0.55, 0.0)), ("piel", (0.3, 0.1, 0.5), (-0.4, 0.55, 0.2)),
+              ("piel", (0.4, 0.4, 0.2), (0.0, -0.3, 0.0)),
+              ("greba", (0.16, 0.5, 0.18), (0.13, -0.75, 0.0)), ("greba", (0.16, 0.5, 0.18), (-0.13, -0.75, 0.0))]
+    mallas = [trimesh.creation.box(m, mover(o)) for _, m, o in partes]
+    figura = trimesh.util.concatenate(mallas)
+    v, f = np.asarray(figura.vertices, float), np.asarray(figura.faces, np.int64)
+    de = np.repeat([n for n, _, _ in partes], [len(m.faces) for m in mallas])
+    albedo = {"casco": (150, 150, 148), "greba": (150, 150, 148), "piel": (196, 134, 98)}
+    luz = {"casco": 0.8, "greba": 0.5, "piel": 1.2}  # la de la imagen contra la del albedo (en L*)
+    celda = 8  # px de cada cara en la textura
+    lado = int(np.ceil(np.sqrt(len(f)))) * celda
+    esq = np.stack([np.arange(len(f)) % (lado // celda), np.arange(len(f)) // (lado // celda)], 1) * celda
+    uv = (esq[:, None] + np.array([[1.0, 1.0], [7.0, 1.0], [1.0, 7.0]])).reshape(-1, 2) / lado
+    tex = np.zeros((lado, lado, 3), np.uint8)
+    for (x, y), n in zip(esq, de):
+        tex[y:y + celda, x:x + celda] = albedo[n]
+    v3, f3 = v[f].reshape(-1, 3), np.arange(3 * len(f)).reshape(-1, 3)
+    en_imagen = {n: PJ.rgb_de_lab(PJ.lab_de(np.array(c, float)) * [luz[n], 1.0, 1.0]) for n, c in albedo.items()}
+
+    def luces(t):  # L* de cada cara (en el medio de la suya), sobre la de su albedo
+        c = np.clip((uv[f3].mean(1) * lado).astype(int), 0, lado - 1)
+        return PJ.lab_de(t[c[:, 1], c[:, 0]].astype(float))[:, 0] / np.array([PJ.lab_de(np.array(albedo[n], float))[0] for n in de])
+    antes, A.dibujar = A.dibujar, _dibujar_sin_torch(A)
+    try:
+        p = A.al_cubo(v)
+        cara, _ = A.dibujar(p, f, 30, 0, 400)
+        im = np.zeros((400, 400, 4), np.uint8)
+        im[cara > 0] = np.column_stack([np.array([en_imagen[n] for n in de])[cara[cara > 0] - 1],
+                                        np.full((cara > 0).sum(), 255)]).astype(np.uint8)
+        ys, xs = np.nonzero(cara)
+        im = Image.fromarray(im[ys.min():ys.max() + 1, xs.min():xs.max() + 1]).resize((600, 1100))
+        im = im.resize((round(1100 * (np.ptp(xs) + 1) / (np.ptp(ys) + 1)), 1100))
+        a, calce = A.girada(*A.soldar(p, f), np.asarray(im)[..., 3] > 127)
+        assert abs(a - 30) <= 4 and calce > 0.95, (a, calce)
+        sale = luces(A.grises(v3, f3, uv, tex, im, log=lambda *x: None))
+        for n in luz:
+            quiere = min(luz[n], 1.0) ** A.GRIS_PARTE if n != "piel" else 1.0
+            assert np.abs(sale[de == n] - quiere).max() < 0.03, (n, quiere, sale[de == n])
+        k = np.repeat(de == "casco", 3)
+        solo = A.grises(v3[k], np.arange(k.sum()).reshape(-1, 3), uv[k], tex, im, (v, f), log=lambda *x: None)
+        assert np.abs(luces(solo)[de == "casco"] - luz["casco"] ** A.GRIS_PARTE).max() < 0.03, luces(solo)[de == "casco"]
+        de_piel = np.full_like(tex, albedo["piel"])
+        assert A.grises(v3, f3, uv, de_piel, im, log=lambda *x: None) is de_piel
+    finally:
+        A.dibujar = antes
+
+
+def test_protagonista_bloques(tmp):
+    """protagonista.color_de_bloques, llevar_piel y caras_de_cabeza: el color de cada bloque. En el borde de dos materiales
+    (la piel y el cuero), el que mas lo llena, y no una mezcla; entre las laminas de una coraza (el mismo tono, con sus
+    rendijas oscuras), la media; en la cabeza, siempre el que mas lo llena. Y que caras van con la cabeza."""
+    import personajes as PJ
+    import protagonista as P
+    laminas, rendija, medio = (48.0, 3.0, 9.0), (22.0, 4.0, 10.0), (38.0, 3.0, 9.0)
+    piel, cuero, entre = (55.0, 22.0, 30.0), (24.0, 8.0, 12.0), (42.0, 16.0, 22.0)
+    pal = np.array([laminas, rendija, medio] + [(90.0, 0.0, 0.0)] * (P.CABEZA_COLORES - 3) + [laminas, rendija, medio, piel, cuero, entre])
+    k = P.CABEZA_COLORES
+    bloques = [([laminas] * 6 + [rendija] * 3, (k, k + 1), k + 2),  # una hilera con su rendija: la media de las dos
+               ([laminas] * 9, (k, k + 1), k), ([rendija] * 9, (k + 1, k + 1), k + 1),
+               ([piel] * 5 + [cuero] * 4, (k + 3, k + 4), k + 3),  # el borde de un cinturon
+               ([cuero] * 5 + [piel] * 4, (k + 4, k + 3), k + 4),
+               ([laminas] * 6 + [rendija] * 3, (0, 1), 0)]  # lo mismo que el primero, en la cabeza
+    bloque = np.repeat(np.arange(len(bloques)), 9)
+    lab = np.array([c for m, _, _ in bloques for c in m])
+    color = np.concatenate([np.where((np.array(m) == np.array(m[0])).all(1), *de) for m, de, _ in bloques])
+    sale = P.color_de_bloques(bloque, color, lab, pal)
+    assert sale.tolist() == [q for _, _, q in bloques], sale.tolist()
+    # Y la piel de una muda, llevada a la de otra: se corre la piel, clara y en sombra, y el resto no. Un tono que no es de
+    # piel (el de un casco) no mueve nada.
+    colores = np.array([piel, (40.0, 24.0, 28.0), laminas, (17.0, 0.0, 5.0)])
+    otra = P.llevar_piel(colores, np.array(piel), (50.0, 25.0, 29.0))
+    assert np.allclose(otra - colores, [[-5.0, 3.0, -1.0]] * 2 + [[0.0, 0.0, 0.0]] * 2), otra
+    for tono, a in ((np.array((56.0, 10.0, 17.0)), piel), (None, piel), (np.array(piel), None)):
+        assert P.llevar_piel(colores, tono, a) is colores, tono
+    # Las caras que van con la cabeza: las suyas y, de las del tronco, las que quedan sobre el corte del cuello (la solapa
+    # de un gorro salia con el color del cuerpo entero), menos la piel de los hombros. El cuello, en el origen; la cabeza,
+    # a 20 cm: el corte, a 11.
+    casos = [("la cabeza, bajo el corte", (0.0, 0.05, 0.1), "z", 0, True), ("la solapa del gorro", (0.12, 0.13, 0.0), "x", 1, True),
+             ("la nuca", (0.0, 0.13, -0.05), "y", 1, True), ("la piel de un hombro", (-0.12, 0.13, 0.0), "y", 1, False),
+             ("un gorro alto, mirando arriba", (0.12, 0.30, 0.0), "y", 1, True), ("el pecho", (0.0, 0.05, 0.1), "z", 1, False),
+             ("un brazo en alto", (0.3, 0.3, 0.0), "x", 2, False)]
+    tri = {"x": [(0, 0, 0), (0, 1, 0), (0, 0, 1)], "y": [(0, 0, 0), (0, 0, 1), (1, 0, 0)], "z": [(0, 0, 0), (1, 0, 0), (0, 1, 0)]}
+    v0 = np.array([np.array(c) + 0.01 * (np.array(tri[eje], float) - 1.0 / 3.0) for _, c, eje, _, _ in casos]).reshape(-1, 3)
+    d = dict(v0=v0 / 1.6, f=np.arange(len(v0)).reshape(-1, 3), s=2.0, k=0.8)  # la malla, a otra escala: s * k metros por unidad
+    antes, PJ.articulacion = PJ.articulacion, lambda _, nm: np.array([0.0, {"neck_01": 0.0, "head": 0.2}[nm], 0.0]) / 1.6
+    try:
+        van = P.caras_de_cabeza(d, np.array([r for _, _, _, r, _ in casos]))
+    finally:
+        PJ.articulacion = antes
+    assert van.tolist() == [q for *_, q in casos], [n for (n, *_, q), x in zip(casos, van) if x != q]
+
+
+def test_protagonista_albedo(tmp):
+    """protagonista.textura_de_albedo: del albedo de una muda a su textura en el juego. La malla de la base, con una
+    pintada de prueba (cada triangulo de un color liso, segun su lugar: el pelo atras, la piel, la faja, el pantalon y
+    el reves del paño que cuelga): la malla sale tal cual, cada bloque de un color y con la paleta corta, y cada cara, del
+    color de su lugar y de su lado (el paño tiene un par de centimetros de grueso), tambien las que el atlas deja de
+    canto o tapadas por otra: esas van de un solo color. El tono de la piel sale de la cara; con el de otra muda, la
+    piel va a el y lo demas no cambia. Y con que se pinta cada muda (para_pintar): su malla, su imagen y, las que tienen
+    hoja de vistas, la espalda."""
+    import patron
+    import personajes as PJ
+    import protagonista as P
+    me = trimesh.load(os.path.join(P.ORIGEN["base"], "modelos", "base.glb"), force="mesh", process=False)
+    v, f = np.asarray(me.vertices, float), np.asarray(me.faces, np.int64)
+    colores = {"piel": (196, 134, 98), "pelo": (22, 20, 20), "faja": (170, 156, 124), "pantalon": (44, 52, 46),
+               "reves": (40, 90, 190)}
+
+    def normales(t):
+        n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+    def prenda(p, n):  # la de cada cara (su centro y su normal), en las unidades de la malla (de -1 a 1 de alto, a +Z)
+        y, z = p[:, 1], p[:, 2]
+        out = np.full(len(p), "piel", dtype=object)
+        out[(y > 0.70) & (z < 0.0)] = "pelo"
+        out[(np.abs(p[:, 0]) < 0.24) & (y > 0.0) & (y <= 0.10)] = "faja"
+        out[(np.abs(p[:, 0]) < 0.24) & (y > -0.25) & (y <= 0.0)] = "pantalon"
+        cuelga = (np.abs(p[:, 0]) < 0.10) & (y > -0.25) & (y <= 0.0) & (z > 0.08)
+        out[cuelga] = np.where(n[cuelga, 2] > 0.0, "faja", "reves")
+        return out
+    de = prenda(v[f].mean(1), normales(v[f]))
+    lado, celda = int(np.ceil(np.sqrt(len(f)))), 4  # una celda de texeles por triangulo
+    tex = np.zeros((lado * celda, lado * celda, 3), np.uint8)
+    k = np.arange(len(f))
+    for a in range(celda):
+        for b in range(celda):
+            tex[(k // lado) * celda + a, (k % lado) * celda + b] = np.array([colores[x] for x in de])
+    esq = np.array([[0.25, 0.25], [0.75, 0.25], [0.25, 0.75]])
+    uv = np.stack([(k % lado)[:, None] + esq[None, :, 0], (k // lado)[:, None] + esq[None, :, 1]], -1).reshape(-1, 2) / lado
+    ruta = os.path.join(tmp, "base_albedo.glb")
+    trimesh.Trimesh(v[f].reshape(-1, 3), np.arange(3 * len(f)).reshape(-1, 3), process=False, visual=trimesh.visual.TextureVisuals(
+        uv=np.column_stack([uv[:, 0], 1.0 - uv[:, 1]]), image=Image.fromarray(tex))).export(ruta)
+    os.makedirs(os.path.join(tmp, "modelos"), exist_ok=True)
+    with open(os.path.join(tmp, "modelos", "p%02d.glb" % P.NUM["base"]), "wb") as fh:
+        fh.write(patron.glb_mallas([("base", *P.decimar(v, f, P.TRIS_MUDA))], "prueba"))
+    antes = PJ.FUENTES, P.MUESTRAS
+    PJ.FUENTES, P.MUESTRAS = tmp, 2
+    try:
+        d = PJ.armar_persona(P.NUM["base"], lambda *a: None, pose_a=True, plantilla=P.plantilla(), estatura_m=P.ESTATURA,
+                             hombro_malla=P.SUELO + PJ.HOMBRO_ESTATURA * (P.CORONILLA - P.SUELO))
+        im, v1, f1, j1, w1, uv1, tono = P.textura_de_albedo(d, ruta, log=lambda *a: None)
+        otra = np.array(tono) + np.array([9.0, 4.0, -5.0])
+        im2, _, f2, _, _, uv2, tono2 = P.textura_de_albedo(d, ruta, otra.tolist(), log=lambda *a: None)
+    finally:
+        PJ.FUENTES, P.MUESTRAS = antes
+    assert np.allclose(v1[f1], d["v"][d["f"]]) and len(j1) == len(w1) == len(uv1) == len(v1), "la malla, tal cual"
+    t1, t2 = np.asarray(im), np.asarray(im2)
+    assert t1.shape == (PJ.TEX, PJ.TEX, 4) and (t1[..., 3] == 255).all()
+    assert len(np.unique(t1.reshape(-1, 4), axis=0)) <= P.ESTILO_COLORES + 1
+    hay, carta, _ = P.cartas_del_atlas(uv1, f1, PJ.TEX)
+    B, enteros = P.ESTILO_BLOQUE, 0
+    for y in range(0, PJ.TEX - B + 1, B):
+        for x in range(0, PJ.TEX - B + 1, B):
+            c = carta[y:y + B, x:x + B]
+            if hay[y:y + B, x:x + B].all() and (c == c[0, 0]).all():
+                assert (t1[y:y + B, x:x + B] == t1[y, x]).all(), (y, x)
+                enteros += 1
+    assert enteros > 1000, enteros
+    # Cada cara, del color de su lugar: el de su centro en la malla de la muda (salvo justo en el borde de una prenda).
+    tri = d["v0"][d["f"]]
+    area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+    nt = normales(tri)
+    quiere = prenda(tri.mean(1), nt)
+    junto = (np.abs(nt[:, 2]) < 0.3) & np.isin(quiere, ("faja", "reves"))  # el canto del paño, y lo que esta a menos de
+    for q in 0.03 * np.vstack([np.eye(3), -np.eye(3)]):  # 3 cm de otra prenda
+        junto |= prenda(tri.mean(1) + q, nt) != quiere
+
+    def sale(t, uv_, f_):
+        c = np.clip((uv_[f_].mean(1) * PJ.TEX).astype(int), 0, PJ.TEX - 1)
+        return t[c[:, 1], c[:, 0], :3].astype(float)
+    s1 = sale(t1, uv1, f1)
+    bien = np.abs(s1 - np.array([colores[x] for x in quiere], float)).max(1) <= 3.0
+    assert area[bien & ~junto].sum() >= 0.999 * area[~junto].sum(), area[bien & ~junto].sum() / area[~junto].sum()
+    reves = (quiere == "reves") & ~junto
+    assert reves.sum() >= 5 and bien[reves].all(), (reves.sum(), bien[reves].mean())
+    # Y entera, no solo su centro: en quince puntos (una cara que el atlas tapa con otra salia con un pedazo de su color).
+    b15 = np.array([[i + 1, j + 1, 7 - i - j] for i in range(5) for j in range(5 - i)], float) / 9.0
+    u15 = np.clip((np.einsum("bk,nkc->nbc", b15, uv1[f1]) * PJ.TEX).astype(int), 0, PJ.TEX - 1)
+    s15 = t1[u15[..., 1], u15[..., 0], :3].astype(float)
+    parte = (np.abs(s15 - np.array([colores[x] for x in quiere], float)[:, None]).max(-1) <= 3.0).mean(1)
+    lejos = ~junto & (area > 1e-9)
+    assert parte[lejos].min() >= 0.6, (int((parte[lejos] < 0.6).sum()), parte[lejos].min())
+    # De un solo color, solo las que lo necesitan; en la cabeza, casi ninguna: ahi mandan los bloques.
+    planas, cabeza = (uv1[f1] == uv1[f1][:, :1]).all((1, 2)), PJ.despliegue(d)[1] == 0
+    assert 20 <= planas.sum() <= 0.1 * len(f1) and planas[cabeza].mean() < 0.02, (planas.sum(), planas[cabeza].sum())
+    assert np.linalg.norm(np.array(tono) - PJ.lab_de(np.array(colores["piel"], float))) < 1.5, tono
+    assert np.allclose(tono2, tono), "el tono que mide es el suyo, no el de la otra"
+    dif = PJ.lab_de(sale(t2, uv2, f2)) - PJ.lab_de(s1)
+    piel = (quiere == "piel") & bien & ~junto
+    assert np.abs(np.median(dif[piel], axis=0) - (9.0, 4.0, -5.0)).max() < 1.0, np.median(dif[piel], axis=0)
+    assert np.abs(dif[(quiere != "piel") & bien & ~junto]).max() < 0.5
+    for n in P.MUDAS:
+        t = P.para_pintar(n)
+        ims = t["imagenes"]
+        assert os.path.exists(t["malla"]) and t["salida"] == P.pintada(n) and len(ims) == 1 + (P.ESPALDA[n] == n), (n, len(ims))
+        assert min(ims[0].size) >= 1700 and all(im_.height >= 1000 for im_ in ims), (n, [i.size for i in ims])
+    # Las cabezas que el juego elige, pintadas ademas de cerca: la malla, del cuello para arriba y sin los hombros.
+    elige = {P.PIEZAS_DE.get(n, {}).get(P.CABEZA, n) for n in P.MUDAS[:P.ELEGIBLES[P.CABEZA]]}
+    assert set(P.CABEZAS) == elige, (sorted(P.CABEZAS), sorted(elige))
+    for n in P.CABEZAS:
+        t = P.para_pintar_cabeza(n)
+        vc, fc = t["malla"]
+        ve, fe = t["entera"]
+        assert vc[:, 1].max() == ve[:, 1].max() and vc[:, 1].min() < P.menton(ve, fe) - 0.01, (n, "con el menton", vc[:, 1].min())
+        assert np.ptp(vc[:, 1]) < 0.6 and np.ptp(vc[:, 0]) < 2.0 * P.CABEZA_LADO + 0.1 and len(fc) > 400, (n, np.ptp(vc, axis=0))
+        assert fc.max() == len(vc) - 1 and t["salida"] == P.pintada_cabeza(n) and 0.15 < t["alto"] < 0.3, n
+
+
+def test_protagonista_menton(tmp):
+    """protagonista.menton y el corte del cuello: las ocho mudas, a la misma escala por su cara, y cada cabeza con la suya
+    entera. En una figura de prueba, el menton es donde la cara sale del cuello, tambien con hombreras y un gorro alto. En
+    los GLB del juego, los ocho mentones a la altura del de la base (con la escala por el borde de los hombros, el de la
+    de hierro quedaba 10 cm mas abajo: su corte caia en los ojos, y con otra cabeza se le veian dos caras), y con la
+    cabeza no se va la piel de los hombros, que mira arriba (la de hierro se llevaba 333 cm2; las orejeras de un gorro, que
+    cuelgan ahi, miran a los lados)."""
+    import patron
+    import protagonista as P
+    mover = trimesh.transformations.translation_matrix
+    cuerpo = [trimesh.creation.box(m, mover(o)) for m, o in (
+        ((0.8, 1.5, 0.3), (0.0, -0.25, 0.0)), ((0.12, 0.3, 0.12), (0.0, 0.55, 0.0)),  # el tronco (hasta 0.5) y el cuello
+        ((0.18, 0.3, 0.2), (0.0, 0.78, 0.04)))]  # la cabeza: de 0.63 a 0.93, y la cara sale 8 cm del cuello
+    ropa = [trimesh.creation.box(m, mover(o)) for m, o in (
+        ((0.3, 0.14, 0.4), (0.45, 0.55, 0.0)), ((0.3, 0.14, 0.4), (-0.45, 0.55, 0.0)), ((0.24, 0.3, 0.26), (0.0, 1.0, 0.0)))]
+    for partes in (cuerpo, cuerpo + ropa):
+        t = trimesh.util.concatenate(partes)
+        assert abs(P.menton(np.asarray(t.vertices, float), np.asarray(t.faces)) - 0.63) <= 0.011
+    altos = {}
+    for n in P.MUDAS:
+        doc, bb = patron.leer(P.ruta_muda(n))
+        ps = []
+        for pr in doc["meshes"][0]["primitives"][:2]:
+            v = patron.acc(doc, bb, pr["attributes"]["POSITION"]).astype(float)
+            ps.append((np.column_stack([-v[:, 2], v[:, 1], v[:, 0]]), patron.acc(doc, bb, pr["indices"]).reshape(-1, 3).astype(int)))
+        (vc, fc), (vt, ft) = ps  # la cabeza y el torso
+        altos[n] = P.menton(np.vstack([vc, vt]), np.vstack([fc, ft + len(vc)]), (1.30, 1.70))
+        t = vc[fc]
+        c, m = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), t.mean(1)
+        doble = np.linalg.norm(c, axis=1)
+        hombro = (np.abs(m[:, 0]) > 0.12) & (m[:, 1] < altos[n] + 0.06) & (c[:, 1] > 0.5 * doble)
+        assert 0.5e4 * doble[hombro].sum() < 60.0, (n, 0.5e4 * doble[hombro].sum())  # cm2
+    assert max(abs(h - altos["base"]) for h in altos.values()) <= 0.02, altos
+
+
 def test_hornear_cascara(tmp):
     """lowres --cascara: en una malla con grosor, lo diezmado queda entre la cara de afuera y la de adentro (oscura,
     porque ninguna vista de la pintada la ve: la pared de fieltro de una yurta). Sin cascara, cada texel toma lo mas
@@ -2126,7 +2460,8 @@ def main():
              test_protagonista_partir, test_protagonista_tapar, test_protagonista_mudas, test_jinete_holgura,
              test_humanoide_no_pisa_al_protagonista, test_protagonista_faldon, test_protagonista_hoja,
              test_hornear_cascara, test_campamento, test_titulo, test_optimizar, test_protagonista_brazos,
-             test_protagonista_estilo]
+             test_protagonista_estilo, test_albedo_hornear, test_protagonista_albedo, test_albedo_grises,
+             test_protagonista_bloques, test_protagonista_menton]
     failed = 0
     tmp = tempfile.mkdtemp(prefix="modelos-")
     try:

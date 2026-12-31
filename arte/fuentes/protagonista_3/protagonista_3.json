@@ -1,5 +1,5 @@
 {
- "_origen": "Las subio el usuario el 30/12/2026 (despues de la v0.30.0, con la v0.30.1 en el PR #236) para mejorar al protagonista: seis mallas de Hunyuan3D sin color (10 000 triangulos, en pose A con los brazos abiertos, las seis del mismo cuerpo) y 21 imagenes de Gemini (20 distintas: dos eran el mismo archivo): la imagen de frente de cinco de las mallas (la de hierro no tiene una con los brazos abiertos), tres de tres cuartos, las hojas de vistas de la base, la de cuero, la acolchada y la de hierro (de frente, de tres cuartos, de perfil, de tres cuartos de atras y de espaldas) y ocho combinaciones de piezas (descalzo con el pantalon, el taparrabos con la coraza, la tunica sola). Aca, las mallas tal cual (modelos/), las imagenes tal cual (imagenes/ e imagenes/combinaciones/; JPEG sobre fondo negro) y las mallas pintadas desde su imagen de frente con Hunyuan3D-2 Paint (pintadas/, tools/modelos/hunyuan_pintar.py --protagonista). Cada malla es una fuente de las piezas de las ocho mudas del protagonista (tools/modelos/protagonista.py y src/sim/mudas.c).",
+ "_origen": "Las subio el usuario el 30/12/2026 (despues de la v0.30.0, con la v0.30.1 en el PR #236) para mejorar al protagonista: seis mallas de Hunyuan3D sin color (10 000 triangulos, en pose A con los brazos abiertos, las seis del mismo cuerpo) y 21 imagenes de Gemini (20 distintas: dos eran el mismo archivo): la imagen de frente de cinco de las mallas (la de hierro no tiene una con los brazos abiertos), tres de tres cuartos, las hojas de vistas de la base, la de cuero, la acolchada y la de hierro (de frente, de tres cuartos, de perfil, de tres cuartos de atras y de espaldas) y ocho combinaciones de piezas (descalzo con el pantalon, el taparrabos con la coraza, la tunica sola). Aca, las mallas tal cual (modelos/), las imagenes tal cual (imagenes/ e imagenes/combinaciones/; JPEG sobre fondo negro) y las mallas pintadas con Hunyuan3D-2.1 Paint (pintadas/, tools/modelos/hunyuan_albedo.py --protagonista), como la base que texturizo el usuario (protagonista_4): desde su imagen y, la de cuero y la de hierro, tambien desde la figura de espaldas de su hoja; las cabezas del torso desnudo y de la de hierro, ademas, de cerca. Cada malla es una fuente de las piezas de las ocho mudas del protagonista (tools/modelos/protagonista.py y src/sim/mudas.c).",
  "fecha": "2026-12-30",
  "desnudo": {
   "que": "el torso desnudo con los brazales de cuero y el cinturon con sus bolsas, el gorro de piel, el pantalon pardo y las botas altas",
@@ -8,7 +8,9 @@
   "imagen": "Gemini_Generated_Image_48a9303449238271_4.jpeg",
   "sha256_imagen": "9ad63624d259984209b520e427023c2e518f119088450a358224cb40aaf9084d",
   "pintada": "pintadas/desnudo.glb",
-  "sha256_pintada": "41c41cab8b8a5b1939ba350d3667446f73d8958dc67b6ccfbcc2169000a70338"
+  "sha256_pintada": "4a1e6731ae534865ff9b9858174709c1fc187394a98f33b5738b2a4318b8bbdc",
+  "pintada_cabeza": "pintadas/desnudo_cabeza.glb",
+  "sha256_pintada_cabeza": "482c884eb68611bcd8a51b614f597b054b87a201aa8ba9844181e3339775ffbd"
  },
  "bronce": {
   "que": "el peto de laminas de bronce sin mangas sobre los brazos desnudos, el gorro puntiagudo de piel con orejeras, el pantalon a rayas y las botas",
@@ -17,7 +19,7 @@
   "imagen": "Gemini_Generated_Image_48a9303449238271_3.jpeg",
   "sha256_imagen": "64baf1c4a99004b9f881ff2e9f8e063fea4ed537ff0276ffaf53a83237ddb511",
   "pintada": "pintadas/bronce.glb",
-  "sha256_pintada": "f74e49d94a02c5ace8fd9cd89d978d36b02577b6909311b33aa70d8e338d7d89"
+  "sha256_pintada": "94d0abc4ebd03a4ec4be6fc87f284e54da4889dd41fa45b2c97922e6aa1f3bc2"
  },
  "coraza": {
   "que": "la coraza de cuero sobre los brazos desnudos, con los brazales, el moño, el pantalon pardo y las botas",
@@ -26,7 +28,7 @@
   "imagen": "Gemini_Generated_Image_48a9303449238271_2.jpeg",
   "sha256_imagen": "6e2705059efb132ca10f8ca3204f8c4a5c8f734090d05bd89995295865bc8338",
   "pintada": "pintadas/coraza.glb",
-  "sha256_pintada": "18c48f85b4be5f196cd7f57002a4e4f4e5c9106654a5691f62d6e333ddd13931"
+  "sha256_pintada": "8397765f4e1753596ca8ab5cbc7e61cb324ccd5574d1541785808e75ef375868"
  },
  "cuero": {
   "que": "la coraza de cuero sobre la tunica rojiza de mangas cortas, con los brazales, el moño, el pantalon pardo y las botas",
@@ -35,7 +37,7 @@
   "imagen": "Gemini_Generated_Image_af3dc56065147392_1.jpeg",
   "sha256_imagen": "6f56ed8a8dafdfe442ee5df8e849d28d35eead4ee8fa080c8091f9dae96b2d7a",
   "pintada": "pintadas/cuero.glb",
-  "sha256_pintada": "4603971b3249311d810ef6cb3fd415463f3d10598d37cc6595bfca57103fe9ca"
+  "sha256_pintada": "750ae5ee87215f26e67e2d63192b870f7ee17a69a5d3f446bddb42e423decd0e"
  },
  "laminas": {
   "que": "las laminas de hierro con hombreras sobre el abrigo acolchado, el gorro puntiagudo de piel con penacho, el pantalon a rayas y las botas",
@@ -44,15 +46,17 @@
   "imagen": "Gemini_Generated_Image_af3dc56065147392_3.jpeg (y _2, el mismo archivo)",
   "sha256_imagen": "3f463ffed2f7af2bcefd22c7d683746f644f641ff9186540b8bb78cc1e0432c2",
   "pintada": "pintadas/laminas.glb",
-  "sha256_pintada": "7f8f1fd11801e32f43a08aba34f63557354843df9c951c225b258a9e662b0207"
+  "sha256_pintada": "33203f4ec1e34b934fae9a80d407e20ed088a3aed55c99142b8886a4c5c1ecbe"
  },
  "hierro": {
   "que": "la coraza larga de laminas de hierro con el cuello de piel sobre el deel morado, las hombreras, los brazales y las grebas; el casco con nasal y penacho de crin",
   "malla": "hy3d-model_25.glb",
   "sha256_malla": "4280df08ed25b377d26819f33a2b2553d64e001754793d7c1d4b32b6a941e70f",
-  "imagen": "la figura de frente de imagenes/hoja_hierro.jpg (protagonista.py, figuras_de_hoja)",
+  "imagen": "la de tres cuartos, imagenes/hierro_tres_cuartos.jpg (abajo, en tres_cuartos)",
   "pintada": "pintadas/hierro.glb",
-  "sha256_pintada": "fb8d545f88927dc3622852006d2bc2019778c83063fc837749ad52e5bc2afd89"
+  "sha256_pintada": "f70cd9bd0382e97784eda25cfd811045727ca000705c4caaf859869cfba04e60",
+  "pintada_cabeza": "pintadas/hierro_cabeza.glb",
+  "sha256_pintada_cabeza": "6bbdcf23ba9924d14389749526649daec87876b281accf3983c7c548b5d88424"
  },
  "tres_cuartos": {
   "cuero_tres_cuartos.jpg": {

@@ -1,5 +1,5 @@
 {
- "_origen": "Las subio el usuario el 29/12/2026 (despues de la v0.28.0) en una carpeta de Google Drive (https://drive.google.com/drive/folders/1cDCdGdw97585ZRsZuGqGeirEO-3pFJKr), para mejorar el diseno del personaje: dos mallas de Hunyuan3D, sin color (5000 triangulos, en pose A y de la misma caja), y las dos imagenes de las que salieron (PNG de 1728x2304, con el fondo transparente). Son el protagonista: la base, sin ropa, y la muda de cuero. Aca, las imagenes tal cual (imagenes/, PNG originales) y las mallas tal cual (modelos/). Cada malla se empareja con su imagen por la forma: la de la base tiene las piernas desnudas, como la base de arte/fuentes/protagonista. Desde el 29/12 son la base y la muda de cuero del juego (tools/modelos/protagonista.py); la acolchada y la de hierro siguen en arte/fuentes/protagonista. Las dos llevan su pintada de Hunyuan3D-2 Paint (pintadas/, tools/modelos/hunyuan_pintar.py, desde su imagen de frente), y la espalda de las cuatro mudas sale de la hoja de vistas que paso el usuario despues (hoja).",
+ "_origen": "Las subio el usuario el 29/12/2026 (despues de la v0.28.0) en una carpeta de Google Drive (https://drive.google.com/drive/folders/1cDCdGdw97585ZRsZuGqGeirEO-3pFJKr), para mejorar el diseno del personaje: dos mallas de Hunyuan3D, sin color (5000 triangulos, en pose A y de la misma caja), y las dos imagenes de las que salieron (PNG de 1728x2304, con el fondo transparente). Son el protagonista: la base, sin ropa, y la muda de cuero. Aca, las imagenes tal cual (imagenes/, PNG originales) y las mallas tal cual (modelos/). Cada malla se empareja con su imagen por la forma: la de la base tiene las piernas desnudas, como la base de arte/fuentes/protagonista. La base es la del juego (tools/modelos/protagonista.py); la muda de cuero la reemplaza protagonista_3. Desde el 31/12, la base y su cabeza van pintadas con Hunyuan3D-2.1 Paint (pintadas/, tools/modelos/hunyuan_albedo.py): desde su imagen y la figura de espaldas de su hoja de vistas (protagonista_3/imagenes/hoja_base.jpg); la de cuero, con Hunyuan3D-2 Paint (tools/modelos/hunyuan_pintar.py). La hoja de vistas de esta tanda (hoja) ya no se usa.",
  "base": {
   "que": "el cuerpo sin ropa: el pano claro atado a la cintura sobre un calzon oscuro, descalzo, el mono en lo alto de la cabeza y la franja negra pintada sobre los ojos",
   "malla": "hy3d-model.glb",
@@ -7,7 +7,9 @@
   "sha256_malla": "9115b7a362a239b9e9da9688c29e0902ba7d867ec48609ba4d612eef731df9cb",
   "sha256_imagen": "49201f9c793c78637e1accd6506c5da51813d6256da3c05fbd2481169f8c3855",
   "pintada": "pintadas/base.glb",
-  "sha256_pintada": "077eda5913b18780f207b49e391b842a295c4f50c84b56ac9cbb73b563b7ad40"
+  "sha256_pintada": "249799492deca5e49e408394bdb76549a956bd6b6cde431d70ac30e45b760c0e",
+  "pintada_cabeza": "pintadas/base_cabeza.glb",
+  "sha256_pintada_cabeza": "bbad491a437d1c5e9f88a2e492086fb363ab3f3b63070aa3a8657b4c46a8821b"
  },
  "cuero": {
   "que": "el chaleco de cuero sin mangas sobre los brazos desnudos, el gorro de piel, los brazales de cuero, el cinturon con sus bolsas, el pantalon pardo y las botas altas",
@@ -19,7 +21,7 @@
   "sha256_pintada": "f268dc1ff495dab1a0a92533efa2b30919d4562a942efdd3c03828f95ff7c23b"
  },
  "hoja": {
-  "que": "las tres imagenes que paso el usuario el 29/12/2026 para pintar las mudas con mas precision, tal cual (WebP): la hoja de vistas de las cuatro mudas (la base; la variante 1, la muda de cuero vieja, con la tunica de mangas cortas; la 2, la acolchada; la 3, la de hierro), cada una de frente, de perfil izquierdo, de espaldas y de tres cuartos, a 1344 x 756; el frente de las cuatro en pose A; y el retrato del guerrero de hierro sentado junto a su yurta. La espalda de la hoja pinta la de cada muda (protagonista.py, HOJA_CAJAS: la caja de cada figura), con el color calibrado contra la imagen de frente de la muda por la figura de frente de la hoja; en la muda de cuero, solo el gorro y las piernas bajo el ruedo de la tunica. El frente en pose A y el retrato quedan de referencia.",
+  "que": "las tres imagenes que paso el usuario el 29/12/2026 para pintar las mudas con mas precision, tal cual (WebP): la hoja de vistas de las cuatro mudas (la base; la variante 1, la muda de cuero vieja, con la tunica de mangas cortas; la 2, la acolchada; la 3, la de hierro), cada una de frente, de perfil izquierdo, de espaldas y de tres cuartos, a 1344 x 756; el frente de las cuatro en pose A; y el retrato del guerrero de hierro sentado junto a su yurta. Las tres quedan de referencia: desde el 30/12, las espaldas salen de las hojas de protagonista_3.",
   "hoja_vistas": "imagenes/hoja_vistas.webp",
   "sha256_hoja_vistas": "c17cfc9956a7786d0d1c4e304d72657de468fc0dcb54497d07a193f7aad590c1",
   "frente_pose_a": "imagenes/frente_pose_a.webp",

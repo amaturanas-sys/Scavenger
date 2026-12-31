@@ -1,6 +1,11 @@
 Versión @VERSION@ de **SCAVENGERS THRIVE — THEY COME FROM THE STEPPES**: la tribu acampa en la estepa central de un mundo de cinco regiones que cambia en cada partida nueva.
 
-## Novedades: el protagonista en ocho mudas, las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas
+## Novedades: el protagonista, pintado de nuevo
+
+- **Las ocho mudas, con sus colores de verdad:** cada una lleva los de su imagen, sin la luz de la foto e iguales de frente y de espaldas, en píxeles grandes y con pocos colores, como el resto del mundo. Se distinguen la franja negra de los ojos, la boca, las láminas, las pieles, las correas y los cinturones, y el casco de hierro se ve de acero.
+- **Una sola cara:** con la coraza de escamas de hierro y otro gorro (o la cabeza descubierta) se veía media cara de más, y el casco de hierro sobre otra ropa quedaba hundido en el cuello. Ahora cada cabeza calza con cada torso.
+
+## De la v0.31.0: el protagonista en ocho mudas, las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas
 
 - **El protagonista, en ocho mudas:** de seis modelos nuevos con sus imágenes y sus hojas de vistas. La de cuero es ahora la coraza sobre la túnica, con el gorro de piel; la de hierro, nueva, con el cuello de piel, las hombreras, el casco con penacho y las grebas. Y cuatro más: el torso desnudo con los brazales, el peto de bronce sin mangas, la coraza de cuero sola y las láminas de hierro sobre el abrigo acolchado. Las espaldas salen de las hojas de vistas: la base y la acolchada también se ven mejor de atrás.
 - **Pintado como el resto del mundo:** el protagonista va ahora con píxeles grandes, pocos colores y sin la luz de foto de sus imágenes: de cerca ya no parece una foto pegada en la estepa. El pelo negro y la franja pintada sobre los ojos siguen ahí.

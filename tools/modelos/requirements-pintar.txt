@@ -1,4 +1,4 @@
-# El entorno de tools/modelos/hunyuan_pintar.py (Hunyuan3D-2 Paint en la CPU): .venv-pintar
+# El entorno de tools/modelos/hunyuan_pintar.py y hunyuan_albedo.py (Hunyuan3D-2 y 2.1 Paint en la CPU): .venv-pintar
 torch
 torchvision
 diffusers==0.32.2
@@ -13,3 +13,4 @@ einops
 omegaconf
 scipy
 pillow
+onnxruntime

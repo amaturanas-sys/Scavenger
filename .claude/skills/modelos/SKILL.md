@@ -201,17 +201,48 @@ Para un casco nuevo:
    - mirarlo en el juego, de frente, de tres cuartos y de lado, en los cuatro cuerpos:
      `--ver armadura.casco.<nombre> --desde frente|tres_cuartos|lado --cuerpo <id>`.
 
+## Texturizar una malla
+
+El flujo de la base que texturizó el usuario (`arte/fuentes/protagonista_4`: su malla, pintada desde su imagen con
+Hunyuan3D-2.1 en Hugging Face), con el resultado bajado a la resolución y a los colores del juego. Así van las ocho
+mudas del protagonista:
+1. **La imagen:** la figura entera, de tres cuartos o de frente, en la pose de la malla y de 1000 px o más. El fondo se
+   quita solo (BiRefNet). Con una segunda imagen de espaldas, el pintor copia la espalda en vez de inventarla.
+2. **El albedo** (`tools/modelos/hunyuan_albedo.py`): el color de cada material, sin la luz ni las sombras de la imagen y
+   de todos los lados a la vez.
+   ```bash
+   .venv-pintar/bin/python tools/modelos/hunyuan_albedo.py --malla M.glb --imagen I.png [espalda.png] --salida S.glb
+   .venv-pintar/bin/python tools/modelos/hunyuan_albedo.py --protagonista --solo hierro
+   ```
+   - Pide unos 13 GB de memoria y tarda unos 10 minutos por malla en cuatro núcleos, sin GPU. En un entorno más chico
+     no entra: el espacio de [Hunyuan3D-2.1](https://huggingface.co/spaces/tencent/Hunyuan3D-2.1) en Hugging Face,
+     donde lo hizo el usuario, usa el mismo pintor.
+   - La cara de una persona, además, **de cerca:** la cabeza cortada de la malla y la imagen recortada bajo el mentón
+     (`para_pintar_cabeza`).
+   - Las vistas quedan en `build/albedo/<nombre>/`. Se miran antes de seguir; si una salió mal, con otra
+     `--semilla`. Si solo cambia el horneado, `--otra-vez` lo repite sin pintar, en medio minuto por malla.
+   - **El metal** toma parte de la luz de la imagen (`grises`): su albedo es claro, y en el juego, sin reflejos, se vería
+     de yeso.
+   - **La medida:** la malla y la imagen de `protagonista_4` tienen que dar los colores de la textura del usuario. Hoy
+     quedan a 6 o 7 (CIELAB) por vista. Si se toca el pintor, se vuelve a medir.
+3. **La textura del juego:** de 256 px, en bloques y con una paleta corta. En el protagonista la hace `protagonista.py
+   armar` (`textura_de_albedo`; sus reglas, en `assets/models/README.md`). En lo que entra con `modelos.py traer`, `lowres`
+   (`--textura 256`).
+4. **Mirarlo en el juego,** de frente y de espaldas, de cerca y a la distancia de siempre, contra la imagen.
+
+La licencia de Hunyuan3D (la de las mallas, la 2.0 y la 2.1) no rige en la Unión Europea, el Reino Unido ni Corea del Sur,
+y tampoco deja distribuir ahí lo que genera.
+
 ## El protagonista por piezas
 
-El jugador va en cuatro piezas (la cabeza, el torso, las piernas y los pies), y cada una sale de una de sus cuatro
-mudas: la base, la de cuero, la acolchada y la de hierro (`assets/models/README.md`, «El protagonista por piezas»). Las
-arma `tools/modelos/protagonista.py`, desde `arte/fuentes/protagonista` (la acolchada y la de hierro) y
-`arte/fuentes/protagonista_2` (la base y la de cuero). Las cuatro llevan su pintada de Hunyuan3D-2 Paint, y su
-espalda sale de la hoja de vistas del usuario (`protagonista_2/imagenes/hoja_vistas.webp`; las cajas de cada figura, en
-`HOJA_CAJAS`), con el color calibrado contra su imagen de frente:
-- `armar` rehace los cuatro GLB. Después va `patron.py hacer` con las corazas y las botas que tienen su
-  `@protagonista` (`git ls-files '*@protagonista.glb'`), que también rehace los anclajes de la cabeza.
-- `ficha <png>` dibuja de frente las 256 combinaciones, para mirarlas.
+El jugador va en cuatro piezas (la cabeza, el torso, las piernas y los pies), y cada una sale de una de sus ocho mudas
+(`assets/models/README.md`, «El protagonista por piezas»). Las arma `tools/modelos/protagonista.py`, desde
+`arte/fuentes/protagonista_2` (la base), `arte/fuentes/protagonista` (la acolchada) y `arte/fuentes/protagonista_3` (las
+otras seis), cada una con su pintada (arriba, «Texturizar una malla»):
+- `armar` rehace los ocho GLB. Si cambian las mallas, después va `patron.py hacer` con las corazas y las botas que
+  tienen su `@protagonista` (`git ls-files '*@protagonista.glb'`), que también rehace los anclajes de la cabeza. Si solo
+  cambian las texturas, no hace falta.
+- `ficha <png>` dibuja de frente las 512 combinaciones que arma el juego, para mirarlas.
 - En el juego se miran con `--desnudo` y `--puesto <id>` (`docs/GUIA_IA.md`, sección 7).
 
 `humanoide.py` no lo rehace: con su id, se niega.

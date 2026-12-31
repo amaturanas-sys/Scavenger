@@ -1,0 +1,12 @@
+{
+ "_origen": "Lo subio el usuario el 31/12/2026 (despues de la v0.31.0) como referencia de como texturizar las mallas del protagonista: la base que texturizo con Hunyuan3D-2.1 en el espacio de Tencent en Hugging Face (https://huggingface.co/spaces/tencent/Hunyuan3D-2.1), y la imagen de Gemini de la que salio. Aca, los dos tal cual (modelos/ e imagenes/). No va en el juego: tiene mas resolucion de la que pide su estilo (40 000 triangulos y 2048 px). Sirve de medida: tools/modelos/hunyuan_albedo.py, el mismo pintor en este entorno, pinta esta malla desde esta imagen y tiene que dar los mismos colores; con el se pintaron despues las ocho mudas (pintadas/ de protagonista, protagonista_2 y protagonista_3), que tools/modelos/protagonista.py lleva a la textura del juego.",
+ "fecha": "2026-12-31",
+ "base": {
+  "que": "el cuerpo sin ropa: la faja clara sobre un calzon oscuro, descalzo, el mono, las sienes rapadas y la franja negra pintada sobre los ojos; en pose A, con los brazos abiertos",
+  "malla": "textured_mesh.glb",
+  "sha256_malla": "409f12375fd2070840acaa89a3740145eb93234a0221a7e4d4b5b1879016e596",
+  "imagen": "Gemini_Generated_Image_af3dc56065147392_4.jpeg",
+  "sha256_imagen": "cca084af1084fa8ddeb077970283c46c0ec43f64486d10037288365c25fca1c9",
+  "textura": "albedo de 2048 x 2048 (JPEG) y metalico y rugoso de 2048 x 2048 (PNG)"
+ }
+}
