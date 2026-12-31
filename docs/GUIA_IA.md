@@ -749,6 +749,13 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     Y el que muere en el suelo queda tendido: morir empieza en su último cuadro (`anim_switch_start`). Y adentro de
     las yurtas y la tienda, a la sombra: un piso oscuro que copia los triángulos del suelo como se dibuja, en cualquier
     pendiente (`src/sim/recinto.c`, `props_set_floor` y `props_draw_floor` en `src/world/props.c`);
+  - las texturas del protagonista, con el flujo de la base que texturizó el usuario (v0.31.1; `arte/fuentes/protagonista_4`;
+    el paso a paso, en la skill `modelos`, «Texturizar una malla»): el albedo de Hunyuan3D-2.1 Paint, sin la luz de la
+    imagen y de todos los lados (`tools/modelos/hunyuan_albedo.py`, en la CPU; las cuatro cabezas que usa el juego,
+    además, de cerca), bajado al estilo del juego (`textura_de_albedo` en `tools/modelos/protagonista.py`: bloques de
+    3 × 3 texeles, 24 colores por muda y la piel de la base). El flujo de antes (la foto, la hoja y `estilo_juego`) queda
+    para una muda que no tenga su pintada. Y la escala de cada malla sale de su mentón (`escala_por_menton`): en la de
+    hierro, el corte del cuello caía en los ojos;
 - **En archivo, sin fusionar** (rama `cline/rescate-codespace`):
   - el VAT de Copilot: un renderer y sus shaders sin conectar, sin herramienta que hornee las texturas y
     con modelos vacíos;
@@ -794,8 +801,9 @@ día entre una versión y otra, lo que quedó a medias y de quién es el turno, 
     de la gente (v0.23.0), el agua estilizada (v0.24.0), las texturas de la gente y los brutos (v0.25.0), lo de
     Freebuff, revisado (v0.26.0), los naufragios y los restos (v0.27.0), los restos en las cuevas con las posturas de los
     caídos y el lingote de cobre (v0.27.1), el protagonista por piezas (v0.28.0), la gente con su cuerpo y los
-    legendarios (v0.29.0), los modelos del campamento con la pantalla de inicio (v0.30.0) y el protagonista en ocho
-    mudas con las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas (v0.31.0).
+    legendarios (v0.29.0), los modelos del campamento con la pantalla de inicio (v0.30.0), el protagonista en ocho
+    mudas con las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas (v0.31.0) y las texturas
+    del protagonista con el flujo del usuario (v0.31.1).
 
 ## 10. Cómo informar al usuario
 

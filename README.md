@@ -274,6 +274,25 @@ El objetivo con Ctrl+Q y Ctrl+E (v0.10.5): en combate, `Ctrl+Q` pasa al enemigo 
 
 Personajes con equipamiento, sin conectar (v0.10.8): `src/entities/` tiene la base de un sistema de personajes 3D con piezas de armadura en los huesos y texturas por material. Nada del juego lo usa todavía: espera los cuerpos riggeados y los modelos de cada pieza (ver `docs/ARQUITECTURA.md`).
 
+Las texturas del protagonista, con el flujo del usuario (v0.31.1):
+- **Las ocho mudas, pintadas de nuevo como la base que texturizó el usuario** (`arte/fuentes/protagonista_4`: su malla,
+  pintada con Hunyuan3D-2.1 en Hugging Face desde su imagen), con menos resolución, como pide el mundo del juego:
+  - **el albedo** (`tools/modelos/hunyuan_albedo.py`): el mismo pintor, ahora en la CPU de este entorno. Da el color de
+    cada material sin la luz de la foto y de todos los lados a la vez. En la malla del usuario y desde su imagen queda a
+    6 o 7 (CIELAB) de su textura en cada vista: la piel a 2, el pelo a 1. Las cuatro mudas con hoja de vistas copian de
+    ella la espalda, y las cuatro cabezas que usa el juego se pintan además de cerca. El metal lleva parte de la luz de
+    su imagen: su albedo es claro, y sin reflejos un casco de hierro se veía de yeso;
+  - **la textura del juego** (`textura_de_albedo`): 256 px en bloques de 3 × 3 texeles y 24 colores por muda, 9 para la
+    cabeza. Todo sale del albedo; en la v0.31.0, de cuatro fuentes (la foto de frente, la espalda de la hoja, otra
+    pintada y los vecinos de cada texel) que no eran del mismo color. La base queda en cada zona a entre 2 y 7 de la
+    textura del usuario. La piel de todas las mudas es la de la base: así casan las piezas en el cuello, la cintura y la
+    rodilla.
+- **Arreglado: las dos caras de la muda de hierro.** En la v0.31.0, su torso con otra cabeza (un gorro, o ninguno) dejaba
+  ver media cara de más, y su casco sobre otro torso quedaba hundido: las hombreras y la piel de los hombros agrandaban
+  el esqueleto un 9 %, y el corte del cuello caía en los ojos. La escala sale ahora de la altura del mentón
+  (`escala_por_menton`), y los ocho quedan a menos de 2 cm.
+- **El paso a paso,** para texturizar cualquier malla así, en la skill `modelos` («Texturizar una malla»).
+
 El protagonista en ocho mudas, las mallas más livianas, el remate sin salto y la sombra de adentro de las yurtas (v0.31.0):
 - **Ocho mudas del protagonista, de las seis mallas y las 21 imágenes nuevas del usuario** (`arte/fuentes/protagonista_3`,
   con su procedencia en `protagonista_3.json`), pintadas con Hunyuan3D-2 Paint desde su imagen de frente y armadas por

@@ -1,5 +1,5 @@
 {
- "_origen": "Las subio el usuario el 28/12/2026 (despues de la v0.27.1) para el protagonista nuevo, por piezas: las cuatro mallas de Hunyuan3D, sin color (10 000 triangulos, en pose A, las cuatro del mismo cuerpo), y las imagenes de Gemini de las que salieron. Aca, las mallas tal cual (modelos/), las imagenes en JPEG (imagenes/, la de hierro sobre negro: su fondo era transparente) con su mascara, y las mallas pintadas desde ellas con Hunyuan3D-2 Paint (pintadas/, tools/modelos/hunyuan_pintar.py). Cada pieza (cabeza, torso, piernas y pies) de cada una es una variante del protagonista: tools/modelos/protagonista.py.",
+ "_origen": "Las subio el usuario el 28/12/2026 (despues de la v0.27.1) para el protagonista nuevo, por piezas: las cuatro mallas de Hunyuan3D, sin color (10 000 triangulos, en pose A, las cuatro del mismo cuerpo), y las imagenes de Gemini de las que salieron. Aca, las mallas tal cual (modelos/), las imagenes en JPEG (imagenes/, la de hierro sobre negro: su fondo era transparente) con su mascara, y las mallas pintadas desde ellas con Hunyuan3D-2 Paint (pintadas/, tools/modelos/hunyuan_pintar.py). De las cuatro, el juego usa la acolchada: sus piezas (cabeza, torso, piernas y pies) son una de las mudas del protagonista (tools/modelos/protagonista.py); las otras las reemplazan protagonista_2 y protagonista_3. La acolchada y su cabeza, desde el 31/12, van pintadas con Hunyuan3D-2.1 Paint (tools/modelos/hunyuan_albedo.py): desde su imagen de tres cuartos y su figura de espaldas (protagonista_3/imagenes, acolchado_tres_cuartos.jpg y hoja_acolchado.jpg).",
  "base": {
   "que": "el cuerpo sin ropa: el taparrabos sobre un calzon oscuro, descalzo, el mono en lo alto de la cabeza y la franja negra pintada sobre los ojos",
   "malla": "hy3d-model_9.glb",
@@ -19,7 +19,11 @@
   "malla": "hy3d-model_11.glb",
   "imagen": "Gemini_Generated_Image_f3ceedd3c6cc262a_2.png",
   "sha256_malla": "33becdc7885187ca001d87791eb77dd61358502476c7913237a0f991511f4425",
-  "sha256_imagen": "1b03722b7a9098261f01c53bc48a7bf439affcf55a95da37135a3bc030361675"
+  "sha256_imagen": "1b03722b7a9098261f01c53bc48a7bf439affcf55a95da37135a3bc030361675",
+  "pintada": "pintadas/acolchado.glb",
+  "sha256_pintada": "a8ae0fa9e8054387b5c27cc63854da03fb30ff02699cf3e96787ea4a8e0c3573",
+  "pintada_cabeza": "pintadas/acolchado_cabeza.glb",
+  "sha256_pintada_cabeza": "f1d807047e44c914d8a3613b41c2388c970b8019d00fc82d04e7746d3578d0e5"
  },
  "hierro": {
   "que": "la coraza larga de laminas de hierro con el cuello de piel, las hombreras, los brazales y las grebas; el casco de hierro con nasal y penacho de crin",

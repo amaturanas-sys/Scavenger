@@ -7,11 +7,36 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 ## Ahora
 
-- **La versión:** v0.31.0, el protagonista en ocho mudas, las mallas más livianas, el remate sin salto y la sombra de
-  adentro de las yurtas (lo pidió el usuario el 30/12: «Optimize recently added meshes... Then, resume your tasks»,
-  después que adentro de las yurtas no se vea el suelo, en cualquier pendiente, y después seis mallas de Hunyuan3D y 21
-  imágenes para mejorar al protagonista; desde `claude/scavenger-meal-prep-3f4kri`), en el PR #236 (el usuario pidió
-  todo junto), esperando el OK del usuario para fusionar y publicar:
+- **La versión:** v0.31.1, las texturas del protagonista con el flujo del usuario (lo pidió el 31/12, con su base
+  texturizada con Hunyuan3D-2.1 en Hugging Face y la imagen de la que salió: «tomes como referencia este modelo, la
+  textura y en base a ello establezcas un flujo de trabajo más exacto para re-texturizar los demás meshes», con menos
+  resolución; desde `claude/scavenger-meal-prep-3f4kri`), con su PR y su release, con el OK del usuario:
+  - La referencia, en `arte/fuentes/protagonista_4`. El paso a paso, en la skill `modelos`, «Texturizar una malla».
+  - `tools/modelos/hunyuan_albedo.py` corre el mismo pintor en la CPU (13 GB de memoria, unos 10 minutos por malla): el
+    albedo, sin la luz de la imagen y de todos los lados. En la malla del usuario da los colores de la suya (6 o 7 en
+    CIELAB por vista). Ojo: la atención a la imagen de Tencent mezcla los valores del albedo y los del mapa metálico
+    entre sus cabezas; sin los segundos, los colores salen pálidos (el cambio `salen`, en `CPU`).
+  - El metal (los grises claros del albedo) toma tres cuartos de la luz que tiene en la imagen, por zonas (`grises`,
+    `test_albedo_grises`): su albedo es claro, y sin reflejos el hierro se veía de yeso.
+  - Las cuatro mudas con hoja de vistas llevan también su figura de espaldas, y las cuatro cabezas que usa el juego
+    (`CABEZAS`) se pintan además de cerca (`<muda>_cabeza.glb`). Su pintada vale también para lo que mueve el tronco sobre
+    el corte del cuello, como la solapa de un gorro (`caras_de_cabeza`).
+  - `textura_de_albedo` (en `protagonista.py`) lo baja al juego: 256 px, bloques de 3 × 3 texeles, 24 colores por muda (9
+    de la cabeza), la piel de todas en la de la base, y de un solo color las caras que el atlas deja de canto o tapa con
+    otra. Lo prueban `test_albedo_hornear`, `test_protagonista_bloques` y `test_protagonista_albedo`.
+  - `textura_de_imagenes` (el flujo de la v0.31.0: la foto, la hoja y `estilo_juego`) queda para una muda que todavía no
+    tenga su pintada. `hunyuan_pintar.py` ya no pinta al protagonista.
+  - **Un error de la v0.31.0, arreglado:** el corte del cuello de la muda de hierro caía en los ojos. Con otra cabeza se
+    veían dos caras, y su casco sobre otro torso quedaba hundido. La escala de cada malla salía del borde de los hombros,
+    que suben las hombreras y la piel; ahora, de la altura del mentón (`escala_por_menton`, `test_protagonista_menton`).
+    La piel de los hombros queda con el torso (`HOMBRERA`, en `cortar`).
+  - La gente (las 68 personas) sigue con el flujo de antes (`personajes.textura`, Hunyuan3D-2 Paint).
+
+  Antes, la v0.31.0, el protagonista en ocho mudas, las mallas más livianas, el remate sin salto y la sombra de adentro
+  de las yurtas (lo pidió el usuario el 30/12: «Optimize recently added meshes... Then, resume your tasks», después que
+  adentro de las yurtas no se vea el suelo, en cualquier pendiente, y después seis mallas de Hunyuan3D y 21 imágenes para
+  mejorar al protagonista; desde `claude/scavenger-meal-prep-3f4kri`), fusionada por el usuario (PR #236) y publicada (la
+  release v0.31.0, con el APK y el ZIP de Windows):
   - el protagonista en ocho mudas (el usuario eligió «Ocho mudas»): las seis mallas y las 21 imágenes, en
     `arte/fuentes/protagonista_3` con su procedencia (`protagonista_3.json`), pintadas con Hunyuan3D-2 Paint
     (`hunyuan_pintar.py --protagonista`) y armadas por `tools/modelos/protagonista.py armar`:
@@ -520,6 +545,7 @@ Freebuff»), y el detalle, en [GUIA_IA.md](GUIA_IA.md), sección 2.
 
 Lo más nuevo arriba. Una línea por turno: la fecha, quién, la rama o el PR, lo hecho y lo pendiente.
 
+- **2026-12-31 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (la v0.31.1):** el usuario fusionó el PR #236 y publicó la v0.31.0 el 30/12, y pidió, con su base texturizada con Hunyuan3D-2.1 en Hugging Face y la imagen de la que salió, un flujo más exacto para texturizar las demás mallas, con menos resolución que la suya. Guarda la referencia en `arte/fuentes/protagonista_4`; hace `tools/modelos/hunyuan_albedo.py` (el mismo pintor en la CPU, medido contra su textura) y con él pinta las ocho mudas y, de cerca, las cuatro cabezas que usa el juego; `protagonista.py` saca de ahí la textura del juego (`textura_de_albedo`). De paso arregla un error de la v0.31.0: el corte del cuello de la muda de hierro caía en los ojos, y con otra cabeza se veían dos caras (`escala_por_menton`). Suma cinco pruebas a `test_modelos.py`, rehace las 11 capturas del protagonista y pone al día los documentos (el paso a paso, en la skill `modelos`, «Texturizar una malla»). Con el OK del usuario, va a `main` en su PR y se publica. Pendiente: la gente (68 personas) sigue con el flujo de antes; con este serían unas 11 horas de pintura en la CPU, si el usuario lo pide.
 - **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, de la v0.31.0):** lo pidió el usuario: el protagonista se veía «very off», y que lo pinte de nuevo con una textura de menos resolución, más acorde al juego. Prueba en el juego siete variantes: bloques de 4, 6 y 8; paleta por capa o común; regiones planas. Elige bloques de 4 × 4 y 16 colores por muda, y lo hace `estilo_juego` en `tools/modelos/protagonista.py`: la luz del render se va por carta y capa, pasa Kuwahara, se limpian los bloques sueltos, un 20 % más clara, y la piel va a la de la base donde la paleta la tiene. Suma `test_protagonista_estilo`, rehace las ocho mudas y las 11 capturas del protagonista, y pone al día los documentos. Ojo: para comparar variantes en el juego, la carpeta necesita una copia del ejecutable, no un enlace, porque los assets se leen junto al ejecutable real (`platform_asset_path`). Pendiente: el OK del usuario para fusionar y publicar la v0.31.0.
 - **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, ahora de la v0.31.0):** lo pidió el usuario: seis mallas de Hunyuan3D y 21 imágenes para mejorar al protagonista; eligió ocho mudas y todo en el PR #236. Guarda las fuentes en `arte/fuentes/protagonista_3` con su procedencia, las pinta con Hunyuan3D-2 Paint y rehace `tools/modelos/protagonista.py` (ocho mudas, la de cuero con dos mallas, las espaldas de las cuatro hojas con los brazos bajados como en ellas: `brazos_como`, y `v0_espalda`, `v0_frente` y `caja_espalda` en `personajes.textura`); `src/sim/mudas.c` elige el torso por combinación (`test_mudas_combinaciones`); cuatro filas nuevas en el inventario. Las pruebas de `test_modelos.py` de las hojas y las mudas pasan a las hojas nuevas y a las ocho (`test_protagonista_hoja`, `test_protagonista_mudas`; la de la hoja vieja se reemplaza: la hoja vieja ya no se usa) y se suma `test_protagonista_brazos`. Falta la túnica sola (no hay malla) y el OK del usuario para fusionar y publicar.
 - **2026-12-30 · Claude Code · `claude/scavenger-meal-prep-3f4kri` (el PR #236, de la v0.30.1):** lo pidió el usuario: que adentro de las yurtas no se vea el suelo, en cualquier pendiente. Hace `src/sim/recinto.c` (el piso oscuro de adentro: el círculo recortado por los triángulos del suelo como se dibuja) con `test_recinto_piso` (en una ladera y en dos suelos de matas, a 0,2 mm de su triángulo y sin huecos), y lo dibuja `props.c` en las yurtas común y del jefe y en la tienda. Las capturas de antes y después (el campamento del comienzo, la aldea de la estepa, la pantalla de inicio y la galería): la puerta, oscura. Pendiente: el OK del usuario para fusionar y publicar.

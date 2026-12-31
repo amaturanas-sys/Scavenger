@@ -1368,6 +1368,17 @@ def lab_de(rgb):
     return np.stack([116.0 * f[..., 1] - 16.0, 500.0 * (f[..., 0] - f[..., 1]), 200.0 * (f[..., 1] - f[..., 2])], -1)
 
 
+def rgb_de_lab(lab):
+    """El RGB (0-255, sRGB) de cada color CIELAB (D65): la inversa de lab_de."""
+    lab = np.asarray(lab, float)
+    fy = (lab[..., 0] + 16.0) / 116.0
+    f = np.stack([fy + lab[..., 1] / 500.0, fy, fy - lab[..., 2] / 200.0], -1)
+    xyz = np.where(f > 0.206893, f ** 3, (f - 16.0 / 116.0) / 7.787) * np.array([0.95047, 1.0, 1.08883])
+    c = xyz @ np.array([[3.2406, -1.5372, -0.4986], [-0.9689, 1.8758, 0.0415], [0.0557, -0.2040, 1.0570]]).T
+    c = np.where(c > 0.0031308, 1.055 * np.maximum(c, 0.0) ** (1 / 2.4) - 0.055, 12.92 * c)
+    return np.clip(c * 255.0, 0.0, 255.0)
+
+
 def regiones_de_color(n, i, j, w, minimo):
     """Felzenszwalb y Huttenlocher (2004) sobre un grafo de n nodos con las aristas (i, j) de peso w (la diferencia de
     color): dos regiones se unen si su arista mas liviana no pesa mas que lo que varia cada una por dentro (mas
@@ -1502,6 +1513,30 @@ def capas_por_prendas(capa, hay, pos, metro, color, cab, manos, cuerpo_al_aire=F
     return out
 
 
+def articulacion(d, nm):
+    """El lugar de la articulacion nm de la persona d (armar_persona) en su malla (v0), en la pose T de la malla."""
+    return (d["PT"][d["esq"].idx[nm]] - np.array([d["pel"][0], d["suelo"], d["pel"][2]])) / d["k"] + d["centro"]
+
+
+def despliegue(d):
+    """El atlas de la persona d: la region de cada hueso y la de cada cara (la del hueso que mas pesa), el marco de cada
+    region (el origen y el eje de su hueso, en la pose T de la malla) y las cartas. Devuelve (reg_hueso, reg, marcos,
+    (orig, uv, fn, carta, cajas): atlas)."""
+    v0, f = d["v0"], d["f"]
+    reg_hueso = np.array([region_de(nm) for nm in d["esq"].names])
+    r3 = reg_hueso[d["juntas"][np.arange(len(v0)), np.argmax(d["pesos"], axis=1)]][f]
+    reg = np.where(r3[:, 1] == r3[:, 2], r3[:, 1], r3[:, 0])
+
+    def J(nm):
+        return articulacion(d, nm)
+
+    arriba = np.array([0.0, 1.0, 0.0])
+    marcos = [(J("head"), arriba), (0.5 * (J("pelvis") + J("spine_03")), arriba)]
+    for h0, h1 in (("upperarm_l", "hand_l"), ("upperarm_r", "hand_r"), ("thigh_l", "foot_l"), ("thigh_r", "foot_r")):
+        marcos.append((J(h0), (J(h1) - J(h0)) / np.linalg.norm(J(h1) - J(h0))))
+    return reg_hueso, reg, marcos, atlas(v0, f, reg, marcos)
+
+
 def textura(d, log=print):
     """La textura de la persona (TEX x TEX, RGBA), pintada por partes, y la UV de cada vertice (los de los bordes de las
     cartas, repetidos). Ver la nota de arriba (REGIONES). Devuelve (imagen, v, f, juntas, pesos, uv, base): base, el
@@ -1525,21 +1560,12 @@ def textura(d, log=print):
         return np.stack([bx0 + (p[..., 0] - lof[0]) / (hif[0] - lof[0]) * (bx1 - bx0),
                          by0 + (hif[1] - p[..., 1]) / (hif[1] - lof[1]) * (by1 - by0)], -1)
 
-    # 1. Las regiones (la del hueso que mas pesa) con su eje (el de su hueso, en la pose T de la malla), y el atlas;
-    #    cada texel, con su punto y su normal en la malla.
-    esq, i, PT = d["esq"], d["esq"].idx, d["PT"]
-    reg_hueso = np.array([region_de(nm) for nm in esq.names])
-    r3 = reg_hueso[d["juntas"][np.arange(len(v0)), np.argmax(d["pesos"], axis=1)]][f]
-    reg = np.where(r3[:, 1] == r3[:, 2], r3[:, 1], r3[:, 0])
+    # 1. Las regiones, sus ejes y el atlas (despliegue); cada texel, con su punto y su normal en la malla.
+    reg_hueso, reg, marcos, (orig, uv, fn, carta, cajas) = despliegue(d)
 
     def J(nm):
-        return (PT[i[nm]] - np.array([d["pel"][0], d["suelo"], d["pel"][2]])) / d["k"] + d["centro"]
+        return articulacion(d, nm)
 
-    arriba = np.array([0.0, 1.0, 0.0])
-    marcos = [(J("head"), arriba), (0.5 * (J("pelvis") + J("spine_03")), arriba)]
-    for h0, h1 in (("upperarm_l", "hand_l"), ("upperarm_r", "hand_r"), ("thigh_l", "foot_l"), ("thigh_r", "foot_r")):
-        marcos.append((J(h0), (J(h1) - J(h0)) / np.linalg.norm(J(h1) - J(h0))))
-    orig, uv, fn, carta, cajas = atlas(v0, f, reg, marcos)
     vn = normales(v0, f)
     cara = np.full((TEX, TEX), -1, np.int64)
     pos, nor, bar = np.zeros((TEX, TEX, 3)), np.zeros((TEX, TEX, 3)), np.zeros((TEX, TEX, 3))

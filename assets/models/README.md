@@ -128,23 +128,27 @@ El jugador no lleva un cuerpo entero sino cuatro piezas (la cabeza, el torso, la
 de sus ocho mudas. Las arma `tools/modelos/protagonista.py armar` con las mallas y las imágenes del usuario: la base, de
 `arte/fuentes/protagonista_2`; la acolchada, de `arte/fuentes/protagonista`; y las otras seis, de
 `arte/fuentes/protagonista_3` (las que pasó el 30/12, con su procedencia en `protagonista_3.json`). La textura de cada una
-sale de su imagen de frente, de su pintada de Hunyuan3D-2 Paint y de la espalda de una de las cuatro hojas de vistas
-(`protagonista_3/imagenes/hoja_*.jpg`: de frente, de tres cuartos, de perfil, de tres cuartos de atrás y de espaldas):
-- **La espalda:** la de su muda o la de la que más se le parece (el torso desnudo y la coraza sola, la de cuero; el peto
-  de bronce y las láminas, la acolchada), con el color calibrado contra el frente y solo en lo que la malla y la hoja
-  tienen en común (`ZONAS`: la coraza sola, por ejemplo, toma la coraza sobre el cinturón y el pantalón bajo la túnica).
-  Las mallas nuevas tienen los brazos abiertos y las hojas, caídos: antes de proyectar, los brazos se bajan hasta que la
-  silueta calza con la de la hoja (`brazos_como`). La figura que corta el borde de su franja se completa espejada
-  (`completar`); la de la acolchada, que la imagen corta, va a la escala de su alto y sin los brazos.
-- **El estilo del juego** (`estilo_juego`, desde la v0.31.0): las imágenes son renders con la luz de un estudio de foto,
-  y de cerca el protagonista se veía como una foto sobre el mundo de píxeles. Su textura de 256 px va ahora de a
-  bloques de 4 × 4 texeles de un color dentro de cada carta (como una de 64 px, con el filtro al más cercano) y con 16
-  colores por muda: la luz del render se va casi toda (lo que cambia despacio en cada carta y en cada capa de color),
-  el ruido de la foto se alisa (Kuwahara), el bloque suelto toma el color de sus vecinos y todo queda un 20 % más
-  claro. El pelo negro y la franja pintada sobre los ojos quedan. Los colores de la paleta que son de piel (hoy, en el
-  torso desnudo y en el peto de bronce) se corren hasta la piel de la base: en el cuello, las piezas de dos mudas
-  casan. En las otras, la piel comparte sus colores con el cuero, de su mismo tono, y no se corre. La luz la pone el
-  juego.
+sale de sus imágenes con el flujo de la base texturizada del usuario (`arte/fuentes/protagonista_4`, su malla pintada con
+Hunyuan3D-2.1 en Hugging Face; el paso a paso, en la skill `modelos`, «Texturizar una malla»):
+- **El albedo** (`tools/modelos/hunyuan_albedo.py`, Hunyuan3D-2.1 Paint en la CPU): el color de cada material, sin la luz
+  ni las sombras de la foto, de todos los lados de la malla y de una vez, sin costuras entre el frente y la espalda.
+  Sale de su imagen de tres cuartos y, en las cuatro que tienen su hoja de vistas (la base, la de cuero, la acolchada y la
+  de hierro), también de la figura de espaldas de la hoja. En la malla y la imagen del usuario da los colores de la
+  suya: a 6 o 7 (CIELAB) por vista, la piel a 2 y el pelo a 1. Y la base del juego, ya en 256 px, queda en cada zona a
+  entre 2 y 7 de la suya (la faja a 2, la piel del torso a 3, las piernas a 7).
+- **El metal** (`grises`): el albedo de un metal es claro, porque es el color de sus reflejos, y el juego no los tiene:
+  el casco de hierro salía de yeso. Los grises claros toman tres cuartos de la luz que tienen en la imagen, por zonas:
+  la malla se gira hasta calzar con la figura, y el casco, las láminas y las grebas llevan cada uno la suya, también por
+  atrás.
+- **Las cabezas, además, de cerca:** en las vistas del cuerpo entero la cara mide unos 60 píxeles. Las cuatro que el juego
+  usa (`CABEZAS`) se pintan solas, con la imagen recortada bajo el mentón: así salen los ojos, la boca y la franja negra.
+- **La textura del juego** (`textura_de_albedo`), con menos resolución: 256 px en bloques de 3 × 3 texeles de un color
+  dentro de cada carta (como una de 85 px, con el filtro al más cercano) y 24 colores por muda, 9 de ellos para la
+  cabeza. Cada bloque lleva el color que más lo llena, no una mezcla: el borde de un cinturón queda limpio. Dentro de un
+  mismo tono, la media: las rendijas de una coraza la oscurecen, y se ven sus hileras. De dos capas pegadas, gana la de
+  afuera. Y una cara que así no sale como su albedo (el atlas la deja de canto, o la tapa con otra) va entera de su
+  color. La piel de todas las mudas se lleva a la de la base, para que casen en el cuello, la cintura y la rodilla. La
+  luz la pone el juego.
 - **Las mudas** (`personaje.narrativo.protagonista` y `_<muda>`, en el orden de `Muda`, `src/sim/mudas.h`): la base (el
   paño claro atado a la cintura sobre un calzón oscuro, descalzo y con el moño), la de cuero (la coraza sobre la túnica
   de mangas cortas, el pantalón y las botas; su cabeza, el gorro de piel, es la del torso desnudo), la acolchada (el peto
@@ -152,13 +156,15 @@ sale de su imagen de frente, de su pintada de Hunyuan3D-2 Paint y de la espalda 
   piel y las hombreras, el casco con penacho y las grebas), el torso desnudo con los brazales, el peto de bronce sin
   mangas, la coraza de cuero sola y las láminas de hierro con hombreras sobre el abrigo acolchado.
 - **El esqueleto:** el de la base en las ocho, con los 56 huesos del maniquí y las proporciones del cuerpo común. La
-  base lleva los clips del cuerpo común, sin los `yacer_*`. Las otras siete no llevan clips: el juego las mueve con la
-  pose de la base (`props_draw_worn`).
+  escala de cada malla sale de la altura de su mentón (`escala_por_menton`): las hombreras y los gorros altos cambian la
+  silueta, pero no la cara. La base lleva los clips del cuerpo común, sin los `yacer_*`. Las otras siete no llevan
+  clips: el juego las mueve con la pose de la base (`props_draw_worn`).
 - **Las piezas:** cada GLB tiene una primitiva por pieza, en ese orden; la base tiene una quinta, el moño. Las ocho
-  mudas se cortan en los mismos tres planos (el cuello, la cintura y la rodilla) y cada borde se tapa. Así una pieza
-  de una muda calza con la vecina de cualquier otra. Una muda puede tomar piezas de otra malla (`PIEZAS_DE`), cada una
-  con su textura: el GLB lleva un material por malla, de hasta 256 px. `protagonista.py ficha <png>` dibuja de frente
-  las 512 combinaciones que arma el juego.
+  mudas se cortan en los mismos tres planos (el cuello, bajo el mentón; la cintura, y la rodilla) y cada borde se tapa.
+  Así una pieza de una muda calza con la vecina de cualquier otra. La piel de los hombros, aunque suba un poco del
+  corte, queda con el torso. Una muda puede tomar piezas de otra malla (`PIEZAS_DE`), cada una con su textura: el GLB
+  lleva un material por malla, de hasta 256 px. `protagonista.py ficha <png>` dibuja de frente las 512 combinaciones
+  que arma el juego.
 - **Cuál se ve:** la decide lo que lleva puesto (`src/sim/mudas.c`): la armadura antes que la ropa, las grebas antes
   que las botas y la ropa antes que los brazales. El torso, además, según lo que va debajo: la coraza de cuero sin ropa
   en el torso es la coraza sola; el peto de fieltro, el de bronce sin mangas; las escamas de hierro sobre el deel de
